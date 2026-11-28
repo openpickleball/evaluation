@@ -1,0 +1,11 @@
+# Weekly update pull requests for the actions in .github/workflows, which
+# are pinned to commit SHAs. Minor and patch updates come grouped.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions-minor-and-patch:
+        update-types: [minor, patch]
