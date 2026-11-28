@@ -30,6 +30,12 @@ Start with [`writeup.md`](writeup.md). Its "Limitations first" section comes bef
 - **Match data.** The data are private and are not published, even with names removed. Every file here holds aggregates only. Every report was written through a player-name check.
 - **Evaluation code.** The reports were produced by code that reads the private data. It is not published here.
 
+## Challenging a result
+
+If you think a result here is wrong, overstated, or missing a caveat, [open an issue](https://github.com/openpickleball/evaluation/issues/new). Say which file and section you mean, what you think is wrong, and your evidence: a calculation, a reference, or a check anyone can repeat. A maintainer will add the `needs-evidence` label if more is needed to settle it.
+
+The match data are private, so a challenge can't rerun the evaluation on them. It can still question the method, the arithmetic in the reports, or how a result is worded. Corrections are made in new commits, and nothing already published is rewritten. A change to the locked plan in `preregistration/` is reported as a deviation, as plan section 13 requires.
+
 ## License
 
 [CC BY 4.0](LICENSE).
