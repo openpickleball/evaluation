@@ -1,6 +1,8 @@
 # Pre-registered test (plan v3)
 
-This folder holds the plan for a pre-registered test of the OPEN engine on play after 2026-11-24, and the record of when it was locked. The test has not been scored yet.
+> **Withdrawn on 2026-12-05. This test will not be scored.** The plan was written for one club's league play, which served only to get the engine and the evaluation method started. OPEN has no users yet, so there is no real play for this test to measure. The real evaluation will run on matches that players submit through OPEN, under a method published in this repository before any of that play is scored. No result from this test's window was computed. The plan and lock record below are kept unchanged, as a record of what was planned and when.
+
+This folder holds the plan for a pre-registered test of the OPEN engine on play after 2026-11-24, and the record of when it was locked.
 
 | File | What it holds |
 | --- | --- |
@@ -24,6 +26,6 @@ It is the `plan_sha256` in the lock record. To check the file here, run `sha256s
 - Commands such as `v3-lock` and `v3-score` belong to the evaluation code, which is not published.
 - Owner decision 11 records that the plan runs no comparison with any outside rating system.
 
-## What happens next
+## What the plan set out to do
 
-New play is counted each week. The test stops at 400 matches eligible after burn-in, or on 2027-06-30, whichever comes first. It is then scored once, and that first scored run is the result. Any later run, or any change to the plan, the code or the engine pin, is reported as a deviation (plan section 13).
+The plan was to count new play each week and stop at 400 matches eligible after burn-in, or on 2027-06-30, whichever came first, then score the test once, with that first scored run as the result. It was withdrawn before it stopped and was never scored.
