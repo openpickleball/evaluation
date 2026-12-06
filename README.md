@@ -30,7 +30,7 @@ Start with [`writeup.md`](writeup.md). Its "Limitations first" section comes bef
 ## What is not here
 
 - **Match data.** The data are private and are not published, even with names removed. Every file here holds aggregates only. Every report was written through a player-name check.
-- **Evaluation code.** The reports were produced by code that reads the private data. It is not published here. That code, the private data and the private record of when each rule was fixed were retired on 2026-12-05, so these reports will not be rerun. The evaluation code for the next evaluation will be published here.
+- **Evaluation code.** The reports were produced by code that reads the private data. It is not published here. That code is being ported here for the next evaluation, without the parts that read the private data. The private data and the private record of when each rule was fixed are being retired, so these reports will not be rerun on the original data.
 
 ## Challenging a result
 
