@@ -4,7 +4,7 @@ This repository holds the methodology and results of the first evaluation of the
 
 > **Status:** Initial evaluation, not pre-registered. The method was fixed before each result was computed, but it was not locked in advance, so no result here is confirmatory. No OPEN rating is live.
 
-> **What comes next:** this evaluation used one club's data to get the engine and the method started. The next evaluation will run on matches that players submit through OPEN, under a method published here before any of that play is scored. The pre-registered test in `preregistration/` was withdrawn on 2026-12-05 for that reason.
+> **What comes next:** this evaluation used one club's data to get the engine and the method started. The next evaluation will run on matches that players submit through OPEN, under a method published here before any of that play is scored. The pre-registered test in `preregistration/` was withdrawn on 2026-12-05 for that reason. The draft of that method is [`METHOD.md`](METHOD.md).
 
 ## The short version
 
@@ -19,6 +19,7 @@ Start with [`writeup.md`](writeup.md). Its "Limitations first" section comes bef
 
 | Path | What it holds |
 | --- | --- |
+| `METHOD.md` | The draft method for evaluating matches submitted through OPEN |
 | `writeup.md` | The full evaluation: method, data, validation design, results with intervals, limitations, related work |
 | `reports/initial-2026-11/` | The initial evaluation: plain-language summary, technical report, rolling splits, figures |
 | `reports/v1-fit-2026-11/` | The `v1` fit and the test of whether `v1` should replace the defaults |
