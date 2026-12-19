@@ -81,4 +81,6 @@ Written before 1.0.0 shipped. Since then, 1.0.0 declared what a rating gap means
 
 A pre-registered test on matches played after a locked plan would turn this first look into confirmatory evidence.
 
+> **Note added 2026-12-19:** the pre-registered test planned after this report was [withdrawn on 2026-12-05](../../preregistration/README.md) and will not be scored. The next evaluation will run on matches that players submit through OPEN, under [`METHOD.md`](../../METHOD.md), which is a draft until its first cycle locks.
+
 Details, intervals and method: `technical-report.md`. Data version `28bcab9de3af`, engine tag `eval-2026-11` (commit `e62468c`).
