@@ -2,6 +2,8 @@
 
 **Status: initial, not pre-registered.** On 2026-11-21 an earlier evaluation plan was rescoped to an initial evaluation on all existing data. The split date, metrics and comparisons were chosen before any result below was computed, but they were not locked, and the data include an earlier plan's holdout, which was seen before. Treat every result as evidence to plan the next, pre-registered test, not as a validation.
 
+> **Note added 2026-12-19:** the pre-registered test planned after this report was [withdrawn on 2026-12-05](../../preregistration/README.md) and will not be scored. The next evaluation will run on matches that players submit through OPEN, under [`METHOD.md`](../../METHOD.md), which is a draft until its first cycle locks.
+
 ## Provenance
 
 - Engine: `openpickleball-engine` 0.3.0.dev0 at commit `e62468c508126ed46b5a26a82f175ba17dd78371` (tag `eval-2026-11` in the engine repository).
