@@ -11,6 +11,7 @@ from pathlib import Path
 from open_engine import MatchType, RatingFormat
 
 from .dataset import MATCHES_FILE, data_version, parse_matches
+from .paths import private_path
 from .withheld import WITHHELD_FILE, parse_withheld
 
 
@@ -30,15 +31,24 @@ class InputSummary:
 
 
 def validate(data_dir: Path) -> InputSummary:
-    """Read both files of a data folder. Raises InputError for the first bad row."""
+    """Read both files of a data folder.
+
+    Raises PrivatePathError when the folder or a file is inside a checkout, and
+    InputError for the first bad row.
+    """
+    folder = private_path(data_dir)
+    # Both files are checked before either is read, because one can be a symlink.
+    matches_path = private_path(folder / MATCHES_FILE)
+    withheld_link = folder / WITHHELD_FILE
+    withheld_path = private_path(withheld_link)
+
     # One read, so the version and the rows describe the same bytes.
-    data = (data_dir / MATCHES_FILE).read_bytes()
+    data = matches_path.read_bytes()
     matches = [record.match for record in parse_matches(data)]
 
     withheld = None
-    withheld_path = data_dir / WITHHELD_FILE
     # A broken link is an error, not a folder without the file.
-    if withheld_path.exists() or withheld_path.is_symlink():
+    if withheld_link.exists() or withheld_link.is_symlink():
         counted = {match.match_id for match in matches}
         withheld = parse_withheld(withheld_path.read_bytes(), counted)
 
