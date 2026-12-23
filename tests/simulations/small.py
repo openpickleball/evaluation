@@ -37,11 +37,17 @@ SMALL_GAMING = GamingSizes(
 )
 
 
+# A result that the original code did not have, so that the goldens cannot hold it.
+ADDED = {"padding.lowest_variety"}
+
+
 def leaves(value: object, path: str) -> Iterator[tuple[str, object]]:
     """Every value inside a result, named as in the goldens."""
     if is_dataclass(value):
         for field in fields(value):
             yield from leaves(getattr(value, field.name), f"{path}.{field.name}")
+    elif path in ADDED:
+        return
     elif isinstance(value, list | tuple):
         for index, item in enumerate(value):
             yield from leaves(item, f"{path}[{index}]")

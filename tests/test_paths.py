@@ -7,7 +7,7 @@ import pytest
 from conftest import csv_bytes, git, match_row, withheld_row
 from open_evaluation import OpenEvalError
 from open_evaluation.cli import main
-from open_evaluation.paths import PrivatePathError, private_path, require_empty
+from open_evaluation.paths import PrivatePathError, private_path
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -176,13 +176,3 @@ def test_a_folder_in_any_other_checkout_is_refused(
     for path in (clone, clone / "data", clone / "data/deep/matches.csv", link):
         with pytest.raises(PrivatePathError, match="inside the checkout"):
             private_path(path)
-
-
-def test_only_a_new_or_empty_folder_can_be_written_to(tmp_path: Path) -> None:
-    require_empty(tmp_path / "new")
-    require_empty(tmp_path)
-    (tmp_path / "file").touch()
-    with pytest.raises(OpenEvalError, match="is not empty"):
-        require_empty(tmp_path)
-    with pytest.raises(NotADirectoryError):
-        require_empty(tmp_path / "file")

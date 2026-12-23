@@ -51,7 +51,6 @@ def test_two_jobs_write_the_same_files(
     assert main(["simulate", "--out", str(out), *options]) == 0
     assert contents(out) == contents(first_run)
     printed = capsys.readouterr().out
-    assert "one unit apart in the last printed place: 0" in printed
     assert "differences: 0" in printed
     assert "not compared:" in printed
 

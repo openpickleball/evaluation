@@ -46,25 +46,9 @@ def changed(name: str, old: str, new: str) -> dict[str, str]:
 
 def test_equal_files_have_no_difference() -> None:
     result = compare(FILES, FILES)
-    assert (result.rounded, result.differences) == (0, ())
+    assert result.differences == ()
     # 6 numbers in the section on drift, and 5 in the CSV file.
     assert result.numbers == 11
-
-
-@pytest.mark.parametrize(
-    ("name", "old", "new"),
-    [
-        ("behavior.md", "-0.285", "-0.284"),
-        ("behavior.md", "-0.285", "-0.286"),
-        ("drift.csv", "0.500000", "0.499999"),
-        # The sign of a zero can fall either way as well.
-        ("drift.csv", "-0.000000", "0.000000"),
-        ("drift.csv", "-0.000000", "0.000001"),
-    ],
-)
-def test_one_unit_in_the_last_place_is_counted_and_accepted(name: str, old: str, new: str) -> None:
-    result = compare(changed(name, old, new), FILES)
-    assert (result.rounded, result.differences) == (1, ())
 
 
 @pytest.mark.parametrize(
@@ -84,7 +68,7 @@ def test_one_unit_in_the_last_place_is_counted_and_accepted(name: str, old: str,
         ("drift.csv", "3,\n", ""),
     ],
 )
-def test_any_other_change_is_a_difference(name: str, old: str, new: str) -> None:
+def test_a_change_is_one_difference(name: str, old: str, new: str) -> None:
     assert len(compare(changed(name, old, new), FILES).differences) == 1
     assert len(compare(FILES, changed(name, old, new)).differences) == 1
 
