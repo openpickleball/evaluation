@@ -26,7 +26,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         return args.run(args)
     except OpenEvalError as error:
-        print(f"open-eval: {error}", file=sys.stderr)
+        # Every line gets the prefix, because GitHub Actions obeys a line that starts with "::"
+        # and a message can start a line with a path from a pull request.
+        for line in str(error).splitlines():
+            print(f"open-eval: {line}", file=sys.stderr)
         return error.exit_code
     except OSError as error:
         print(f"open-eval: {error}", file=sys.stderr)
