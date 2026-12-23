@@ -162,3 +162,9 @@ def test_a_standard_plan_has_its_own_six_fields_only(change: dict[str, object]) 
     plan = json.loads(standard_plan(2, "no_plan_merged")[1])
     with pytest.raises(CyclePlanError):
         parse_cycle_plan(data_of(plan | change), 2)
+
+
+def test_the_example_in_the_readme_is_valid() -> None:
+    text = (METHOD.parent / "cycles/README.md").read_text()
+    example = text.split("```json\n")[1].split("```")[0]
+    assert parse_cycle_plan(example.encode(), 2).rule == "parameter-set"

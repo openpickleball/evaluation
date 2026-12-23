@@ -8,7 +8,7 @@ command could not be run as asked.
 import argparse
 from typing import NoReturn
 
-from . import OpenEvalError, __version__, count, standin, terms, validate
+from . import OpenEvalError, __version__, count, lock, standin, terms, validate
 from .output import complain, one_line
 from .simulations import command as simulate
 
@@ -23,6 +23,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--version", action="version", version=f"open-eval {__version__}")
     commands = parser.add_subparsers(title="commands", required=True, metavar="command")
     count.register(commands)
+    lock.register(commands)
     simulate.register(commands)
     standin.register(commands)
     terms.register(commands)

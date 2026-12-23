@@ -174,3 +174,9 @@ def test_records_inside_a_checkout_are_refused(repo: Path, data: Path) -> None:
 def test_the_records_and_the_export_are_apart(name: str, data: Path) -> None:
     with pytest.raises(RecordsError, match="separate"):
         open_records(data.parent / name, data)
+
+
+def test_an_unfinished_lock_can_be_written_again(records: Records) -> None:
+    records.write_pending(1, COMMIT, b"lock", b"history")
+    records.write_pending(1, COMMIT, b"again", b"history")
+    assert records.pending_lock(1, COMMIT) == b"again"

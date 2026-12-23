@@ -123,8 +123,8 @@ The package source sha256 is over sorted lines `<sha256>  <path>` of the files u
 ### 8. `lock.py`: `open-eval lock --repo DIR --data DIR --records DIR --cycle N [--candidate-wheel PATH] [--late-reason TEXT]`
 
 1. Session guard. Clean checkout, untracked files included.
-2. `git ls-remote origin` for main, lock tags and lock branches. Fetch main. HEAD must be that commit. The running package's files must have the sha256 of the package at that commit.
-3. If the cycle's tag exists: finish an unfinished lock whose pending folder names the tagged commit, or refuse. Otherwise the lock tags must be exactly cycles 1 to N-1.
+2. `git ls-remote origin` for main, lock tags and lock branches. HEAD must be main's commit there. Nothing is fetched, because a checkout at that commit already has it, and `ls-remote` cannot be out of date. The running package's files must have the sha256 of the package at that commit.
+3. If the cycle's tag exists, refuse. (An unfinished lock whose pending folder names the tagged commit is looked for before step 1, because finishing needs no session.) Otherwise the lock tags must be exactly cycles 1 to N-1.
 4. The conditions of section 8: hash list, section 9's flags (the phrase "flagged for the owner to confirm" anywhere in section 9, whatever its line breaks; a `METHOD.md` with no section 9 is refused), the installed release with `check_engine`, a complete export with history.
 5. From cycle 2: the previous stop, and today's count run on the same data version. A stop set on an earlier date makes this a late lock, which needs `--late-reason`. The reason stays in the private record; `lock.md` shows the two dates. Giving it for a lock that is not late is refused.
 6. Plan: merged, or the standard plan (missing if either file is missing; stale; parity failed).
@@ -132,13 +132,14 @@ The package source sha256 is over sorted lines `<sha256>  <path>` of the files u
 8. The private record and export are written to the pending folder.
 9. The session guard again, on the same date, and `ls-remote` again: main must not have moved.
 10. `git push --atomic` of the commit to `refs/heads/lock/cycle-NN` and `refs/tags/cycle-NN-lock`, never forced. This is the moment of the lock.
-11. The pending folder is renamed to its final name and the tag is made locally. It prints how to open the pull request.
+11. The tag is made locally and the pending folder is renamed to its final name, in that order, so a run stopped between the two can still be finished. Other pending folders of the cycle, from runs that never reached the remote, are removed. It prints how to open the pull request.
 
-If the push fails and the remote shows no tag, the pending folder is removed. If the remote cannot be asked, it stays, and the message says to run `lock` again. Finishing is allowed at any time, because the tag already fixed the lock.
+If a guard of step 9 refuses, or the push fails and the remote shows no tag, the pending folder is removed. If the remote cannot be asked, it stays, and the message says to run `lock` again. Finishing is allowed at any time, because the tag already fixed the lock.
 
 ### 9. `check_cycles.py`: `open-eval check-cycles --repo DIR --base REV`
 
-- Each `cycles/NN` has both plan files or neither, a valid `cycle.json` with its own number, and, before its lock, the package source named for an in-repository candidate.
+- Each `cycles/NN` has both plan files or neither, a valid `cycle.json` with its own number, and, before its lock, the candidate that its plan names: the package source and a registered name for one in the repository, and the fingerprint for changed parameters. A stale plan is left alone, as `lock` replaces it.
+- A `lock.md` with no tag is refused, because it would stop that cycle's lock. So is a file in a folder that is not a cycle's, such as `cycles/1`, because `lock` would take the plan in it for a missing one.
 - Of the files that differ from `REV`, a `plan.md`, `cycle.json` or `lock.md` of a locked cycle must equal the one at its tag. A deleted file differs. So the lock branch's own pull request passes.
 - The CI job runs on pull requests only, with the full history and tags, and `--base HEAD^1`, main's side of the merge commit.
 
@@ -182,7 +183,7 @@ Not done here: scoring, ship records, monitoring, relock, deleting old exports, 
 | 14 | `test_check_cycles.py`, and the pull request's CI run |
 | 15, 16 | `test_lock.py` |
 
-An end-to-end test on the stand-in cuts its file by date as weekly exports: cycle 1 locks on 2026-02-02, weekly counts find the stop, and cycle 2 locks in that session.
+`test_two_cycles.py`, an end-to-end test on the stand-in, cuts its file by date as weekly exports: cycle 1 locks on 2026-02-02, weekly counts find the stop, and cycle 2 locks in that session.
 
 The live drive repeats this from a script in a scratch folder with a local bare repository: two cycles, a killed run between push and record, a late lock, and the refusals. It also runs both commands from the command line, which refuse unless it is a Monday before 10:00 UTC. The script must not use this checkout or its remote.
 

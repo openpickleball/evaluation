@@ -112,7 +112,12 @@ class Records:
             raise RecordsError(f"{self.root} has no lock record of cycle {cycle}") from None
 
     def write_pending(self, cycle: int, commit: str, record: bytes, history: bytes) -> None:
-        """Keep a lock that is not public yet, under the commit that its tag will name."""
+        """Keep a lock that is not public yet, under the commit that its tag will name.
+
+        One that is already there never reached the remote, or that commit would
+        have its tag, so it is replaced.
+        """
+        self.drop_pending(cycle, commit)
         folder = self._pending(cycle, commit)
         _write_new(folder / HISTORY_FILE, history)
         _write_new(folder / LOCK_FILE, record)
