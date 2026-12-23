@@ -115,3 +115,24 @@ No planned test compares behaviour with `origin/main`, which has no code (`git l
 Gate, from the top of the checkout: `uv sync --locked`, `uv run ruff check`, `uv run ruff format --check`, `uv run pytest`, `uv run open-eval check-terms --repo .`.
 
 Live drive, with synthetic files in a folder outside the checkout: `validate` on a good export, on one with a bad row, and on a folder inside the checkout and a symlink into it; `check-terms` on a throwaway repository with a planted made-up term in a Markdown table and in a PDF, with a clean tree, and with no list, a malformed list, and `--require-list`; `--text-env` with text that starts with `--`.
+
+### Red proof: a path can give GitHub a workflow command
+
+Found in the live drive. From the second hit on, `check-terms` started a line of output with the file's path, and GitHub Actions obeys a line that starts with `::`.
+
+`uv run pytest -q tests/test_terms.py`, at `f8974fc` plus the setup correction below:
+
+```text
+        lines = "".join(capsys.readouterr()).splitlines()
+        assert len(lines) == 3
+>       assert not any(line.startswith("::") for line in lines)
+E       assert not True
+
+tests/test_terms.py:394: AssertionError
+FAILED tests/test_terms.py::test_a_path_cannot_give_github_a_workflow_command
+1 failed, 65 passed in 1.18s
+```
+
+It is proved there and not at the merge base, because the merge base has no package: a failure there would only be an import error.
+
+Setup correction to a frozen test: as first committed in `f8974fc`, the test failed in its setup, because `git add` reads a leading `:` as pathspec syntax. The `add` fixture now passes `--literal-pathspecs`. No assertion changed. The maintainer approved a setup-only correction on 2026-12-23, in answer to a question on issue #7.

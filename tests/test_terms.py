@@ -33,7 +33,7 @@ def add(repo: Path) -> Callable[[str, str | bytes], Path]:
         path = repo / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(content.encode() if isinstance(content, str) else content)
-        git(repo, "add", "-f", "--", name)
+        git(repo, "--literal-pathspecs", "add", "-f", "--", name)
         return path
 
     return add_file
