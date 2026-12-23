@@ -6,8 +6,10 @@ command could not be run as asked.
 """
 
 import argparse
+import logging
+import sys
 
-from . import __version__
+from . import OpenEvalError, __version__, terms
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -15,6 +17,16 @@ def main(argv: list[str] | None = None) -> int:
         prog="open-eval", description="Evaluate the OPEN reference rating engine."
     )
     parser.add_argument("--version", action="version", version=f"open-eval {__version__}")
-    parser.add_subparsers(title="commands", required=True, metavar="command")
-    parser.parse_args(argv)
-    return 0
+    commands = parser.add_subparsers(title="commands", required=True, metavar="command")
+    terms.register(commands)
+    args = parser.parse_args(argv)
+    # The commands report a damaged PDF themselves.
+    logging.getLogger("pypdf").setLevel(logging.CRITICAL)
+    try:
+        return args.run(args)
+    except OpenEvalError as error:
+        print(f"open-eval: {error}", file=sys.stderr)
+        return error.exit_code
+    except OSError as error:
+        print(f"open-eval: {error}", file=sys.stderr)
+        return 2
