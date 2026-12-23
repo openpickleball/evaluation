@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import subprocess
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
+from open_engine import Match, MatchType, RatingFormat
 
 
 def git(folder: Path, *args: str) -> str:
@@ -73,3 +75,29 @@ def csv_bytes(*rows: dict[str, str]) -> bytes:
     """The rows as a CSV file. No cell used in these tests needs quoting."""
     lines = [",".join(rows[0]), *(",".join(row.values()) for row in rows)]
     return "".join(f"{line}\n" for line in lines).encode()
+
+
+DAY = date(2027, 3, 1)
+
+
+def engine_match(
+    number: int,
+    day: int = 0,
+    *,
+    a: tuple[int, ...] = (1, 2),
+    b: tuple[int, ...] = (3, 4),
+    games: tuple[tuple[int, int], ...] = ((11, 5),),
+    rating_format: RatingFormat = RatingFormat.DOUBLES,
+    **changes: object,
+) -> Match:
+    """An invented league match, some days after DAY. Players are given by number."""
+    fields = {"match_type": MatchType.LEAGUE} | changes
+    return Match(
+        match_id=match_id(number),
+        team_a=tuple(player(one) for one in a),
+        team_b=tuple(player(one) for one in b),
+        games=games,
+        played_on=DAY + timedelta(days=day),
+        rating_format=rating_format,
+        **fields,
+    )
