@@ -90,7 +90,7 @@ locks/cycle-NN.pending-<commit>/      an unfinished lock
 
 ### 4. `count.py`: `open-eval count --data DIR --records DIR`
 
-`run_count(data, records, clock) -> CountRun(cycle, run_at, data_version, matches_sha256, withheld_sha256, rows_after_run_date, eligible_in_window, missed_mondays, stop)`. The open cycle is the last one with a lock record. It refuses before any lock, on the lock date itself (the window has not started), and a second run on one Monday, and a run dated before an earlier one. Eligibility uses the parameter set that the cycle locked. Once a stop is set, later runs carry it unchanged and count the window up to it. If an unfinished lock is present, it says so and still counts. It prints counts and dates only.
+`run_count(data, records, clock) -> CountRun(cycle, run_at, data_version, matches_sha256, withheld_sha256, rows_after_run_date, eligible_in_window, missed_mondays, stop)`. The open cycle is the last one with a lock record. It refuses before any lock, on the lock date itself (the window has not started), and a second run on one Monday, and a run dated before an earlier one. Eligibility uses the parameter set that the cycle locked. Once a stop is set, later runs carry it unchanged and count the window up to it. If an unfinished lock is present, it says so and still counts. When that is the first lock there is nothing to count yet, so it refuses and says how to finish the lock. It prints counts and dates only.
 
 ### 5. `cycle_plan.py`: `cycle.json` and the standard plan
 

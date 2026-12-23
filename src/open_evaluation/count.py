@@ -57,6 +57,8 @@ def run_count(data: Path, records: Path, clock: Clock = utc_now) -> CountRun:
     today = session_date(now)
     store = open_records(records, data)
     cycles = store.locked_cycles()
+    if not cycles and store.pending(1):
+        raise CountError(f"{_unfinished(1)} Then count again.")
     if not cycles:
         raise CountError(f"no cycle is locked in {records}, so there is no window to count")
     lock = decode(LockRecord, store.lock(cycles[-1]))
@@ -88,6 +90,10 @@ def run_count(data: Path, records: Path, clock: Clock = utc_now) -> CountRun:
     store.keep_export(export)
     store.write_count(lock.cycle, today, encode(run))
     return run
+
+
+def _unfinished(cycle: int) -> str:
+    return f"The lock of cycle {cycle} is unfinished. Run lock again to finish it."
 
 
 def _check_order(earlier: Sequence[CountRun], cycle: int, today: date) -> None:
@@ -131,7 +137,7 @@ def _run(args: argparse.Namespace) -> int:
     say(f"stopping date: {_describe(run.stop)}")
     following = run.cycle + 1
     if open_records(args.records, args.data).pending(following):
-        say(f"The lock of cycle {following} is unfinished. Run lock again to finish it.")
+        say(_unfinished(following))
     elif run.stop is not None and run.stop.set_on == run.run_date:
         say(f"Cycle {following} locks in this session, before {CLOSING_HOUR}:00 UTC.")
     elif run.stop is not None:
