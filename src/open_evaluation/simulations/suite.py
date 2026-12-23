@@ -3,10 +3,12 @@
 
 from collections.abc import Iterable
 from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass, field
 from itertools import batched
 from multiprocessing import get_context
 
+from .. import OpenEvalError
 from .behavior import (
     BehaviorSizes,
     Convergence,
@@ -102,7 +104,13 @@ def run(seed: int, replicates: int, jobs: int, sizes: Sizes) -> Results:
         results = _summarize(map(_replicate, tasks), replicates, sizes)
     else:
         # Python 3.12 and 3.13 fork by default, which can hang a child when there are threads.
-        with ProcessPoolExecutor(min(jobs, len(tasks)), get_context("spawn")) as pool:
-            # map keeps the order of the tasks.
-            results = _summarize(pool.map(_replicate, tasks), replicates, sizes)
+        try:
+            with ProcessPoolExecutor(min(jobs, len(tasks)), get_context("spawn")) as pool:
+                # map keeps the order of the tasks.
+                results = _summarize(pool.map(_replicate, tasks), replicates, sizes)
+        except BrokenProcessPool as error:
+            raise OpenEvalError(
+                "a process of the simulation was stopped before it was done, perhaps for lack "
+                "of memory. Try again, or use fewer jobs."
+            ) from error
     return Results(seed, replicates, sizes, **results)
