@@ -42,17 +42,22 @@ _COMPARISON = re.compile(
     r"""[a-z_]+\s*(?:===?|!=|~=|<=?|>=?)\s*(?:'[^']*'|"[^"]*")""",
 )
 _NAMES_EXTRA = re.compile(r"""extra\s*==\s*(?:'[^']+'|"[^"]+")""")
-# Runs with the engine in the folder that is its first argument.
-_FINGERPRINT_SCRIPT = """\
+# The start of every script that runs an engine from the folder in its first argument.
+# It ends with the candidate's Config in cfg.
+ENGINE_SCRIPT = """\
 import json, sys
+from pathlib import Path
 sys.path.insert(0, sys.argv[1])
+import open_engine
 from open_engine import Config
+if not Path(open_engine.__file__).resolve().is_relative_to(Path(sys.argv[1]).resolve()):
+    sys.exit("open_engine was not imported from the candidate's folder")
 cfg = Config.published(sys.argv[2])
 changes = json.loads(sys.argv[3])
 if changes:
     cfg = Config.from_dict({**cfg.to_dict(), "params_version": None, **changes})
-print(cfg.parameter_fingerprint())
 """
+_FINGERPRINT_SCRIPT = f"{ENGINE_SCRIPT}print(cfg.parameter_fingerprint())\n"
 
 
 class CandidateError(OpenEvalError):
@@ -102,7 +107,7 @@ def check_candidate_rule(candidate: Candidate, rule: Rule) -> None:
     cycle.json says enough about the other kinds, so its reader checks theirs.
     """
     if isinstance(candidate, InRepositoryCandidate):
-        check_rule(rule, _registered(candidate).changes_parameter)
+        check_rule(rule, registered(candidate).changes_parameter)
 
 
 def candidate_lock(
@@ -123,7 +128,7 @@ def candidate_lock(
             )
         case InRepositoryCandidate():
             _check_package(candidate, package)
-            _registered(candidate)
+            registered(candidate)
             return replace(
                 release_lock(locked),
                 kind="in_repository",
@@ -148,7 +153,7 @@ def parity_holds(candidate: InRepositoryCandidate, release: Release) -> bool:
 
     It runs on the synthetic stand-in, so it reads no outcome of any window.
     """
-    entry = _registered(candidate)
+    entry = registered(candidate)
     ledger = [record.match for record in generate(_PARITY_SEED)]
     cfg = Config.published(release.parameter_set)
     expected = predict(ledger, cfg)
@@ -159,13 +164,33 @@ def parity_holds(candidate: InRepositoryCandidate, release: Release) -> bool:
         return False
 
 
-def _registered(candidate: InRepositoryCandidate) -> InRepository:
+def registered(candidate: InRepositoryCandidate) -> InRepository:
+    """The code of the candidate. Raises CandidateError when this package has none by its name."""
     if candidate.name not in IN_REPOSITORY:
         raise CandidateError(f"this package has no candidate named {candidate.name}")
     return IN_REPOSITORY[candidate.name]
 
 
 def _engine_lock(candidate: EngineCandidate, wheel: Path | None) -> EngineLock:
+    with tempfile.TemporaryDirectory() as name:
+        files = unpack_engine(candidate, wheel, Path(name))
+        fingerprint = _checked_fingerprint(candidate, Path(name))
+    return EngineLock(
+        kind="engine",
+        version=candidate.engine_version,
+        wheel_sha256=candidate.wheel_sha256,
+        package_sha256=None,
+        installed_files_sha256=files_digest(files),
+        parameter_set=candidate.parameter_set,
+        parameter_fingerprint=fingerprint,
+    )
+
+
+def unpack_engine(candidate: EngineCandidate, wheel: Path | None, folder: Path) -> dict[str, bytes]:
+    """Unpack the candidate's wheel into folder. Returns the files of its package folder.
+
+    Raises CandidateError unless the bytes that are unpacked are the ones in the plan.
+    """
     if wheel is None:
         raise CandidateError("the plan's candidate is an engine, so --candidate-wheel is needed")
     data = wheel.read_bytes()
@@ -174,22 +199,12 @@ def _engine_lock(candidate: EngineCandidate, wheel: Path | None) -> EngineLock:
         raise CandidateError(
             f"{wheel} has the wheel sha256 {digest}, not {candidate.wheel_sha256} as in the plan"
         )
-    with tempfile.TemporaryDirectory() as name:
-        version, files = _unpack(data, wheel, Path(name))
-        if version != candidate.engine_version:
-            raise CandidateError(
-                f"{wheel} is version {version}, not {candidate.engine_version} as in the plan"
-            )
-        fingerprint = _checked_fingerprint(candidate, Path(name))
-    return EngineLock(
-        kind="engine",
-        version=version,
-        wheel_sha256=digest,
-        package_sha256=None,
-        installed_files_sha256=files_digest(files),
-        parameter_set=candidate.parameter_set,
-        parameter_fingerprint=fingerprint,
-    )
+    version, files = _unpack(data, wheel, folder)
+    if version != candidate.engine_version:
+        raise CandidateError(
+            f"{wheel} is version {version}, not {candidate.engine_version} as in the plan"
+        )
+    return files
 
 
 def _unpack(data: bytes, wheel: Path, folder: Path) -> tuple[str, dict[str, bytes]]:
