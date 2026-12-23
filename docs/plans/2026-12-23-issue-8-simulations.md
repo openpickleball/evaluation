@@ -92,7 +92,7 @@ Left out because nothing uses it: the original's general league generator (the s
 - **Wrong units under `v1` in the behavior scenarios.** The original never ran them that way, so there is no golden. A hand-computed test covers the conversion.
 - **Slow CI.** The parity test uses small sizes (the original takes under a second on them). The full run is by hand.
 - **Published figures depend on the matplotlib version**, so the command does not compare them. They are compared by hand once.
-- **Wording.** The wording check has no list yet, so its green result proves nothing. The diff is read by hand against `METHOD.md` section 15.
+- **Wording.** The wording check now has its list, but a list cannot catch a paraphrase. The diff is also read by hand against `METHOD.md` section 15.
 
 Not done here: any grid over engine settings, bridge weighting, connectivity, reliability calibration (#16, #18, #19), a "shock" scenario (#18 names one, and the original has none), and the real-data parts.
 
