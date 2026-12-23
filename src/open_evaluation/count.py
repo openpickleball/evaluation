@@ -11,6 +11,7 @@ from open_engine import Config, ConfigError
 
 from . import OpenEvalError
 from .clock import CLOSING_HOUR, Clock, session_date, utc_now
+from .cycle_plan import cycle_label
 from .lock_record import LockRecord
 from .output import say
 from .records import ExistingRecordError, Records, open_records, read_export
@@ -107,13 +108,22 @@ def _check_order(earlier: Sequence[CountRun], cycle: int, today: date) -> None:
 
 
 def _locked_config(lock: LockRecord) -> Config:
+    """The parameter set that the cycle locked, which a later engine can lack or give anew."""
     name = lock.locked_release.parameter_set
+    advice = f"Count from a checkout of the tag cycle-{cycle_label(lock.cycle)}-lock."
     try:
-        return Config.published(name)
+        cfg = Config.published(name)
     except ConfigError:
         raise CountError(
-            f"the installed engine has no parameter set {name}, which cycle {lock.cycle} locked"
+            f"the installed engine has no parameter set {name}, which cycle {lock.cycle} locked. "
+            f"{advice}"
         ) from None
+    if cfg.parameter_fingerprint() != lock.locked_release.parameter_fingerprint:
+        raise CountError(
+            f"parameter set {name} of the installed engine is not the one that cycle "
+            f"{lock.cycle} locked. {advice}"
+        )
+    return cfg
 
 
 def register(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:

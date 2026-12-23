@@ -8,6 +8,7 @@ uses the same reader, because it reads no outcome either.
 import csv
 import io
 from collections.abc import Callable, Iterable, Mapping
+from dataclasses import replace
 
 from open_engine import Match, ledger_order
 
@@ -51,14 +52,9 @@ def parse_schedule(data: bytes) -> list[Match]:
 
 def _parse_match(row: Mapping[str, str]) -> Match:
     match = parse_schedule_cells({column: row[column] for column in SCHEDULE_COLUMNS})
-    # The engine's own check of a match also needs its scores, so it cannot run here.
-    size = match.rating_format.team_size
-    for column, team in (("team_a", match.team_a), ("team_b", match.team_b)):
-        if len(team) != size:
-            raise CellError(f"{column} must have {size} player{'s' if size > 1 else ''}")
-    players = match.team_a + match.team_b
-    if len(set(players)) != len(players):
-        raise CellError("a player appears more than once")
+    # The engine's own check needs scores, so it gets made-up ones that fit the format.
+    wins_needed = match.best_of // 2 + 1
+    replace(match, games=((match.game_format.points_to, 0),) * wins_needed).validate()
     return match
 
 

@@ -18,7 +18,7 @@ LOCKED = EngineLock(
     package_sha256=None,
     installed_files_sha256="2" * 64,
     parameter_set="v1",
-    parameter_fingerprint="3" * 16,
+    parameter_fingerprint="f9149f3c38a01efc",
 )
 FIRST = LockRecord(
     cycle=1,
@@ -94,7 +94,7 @@ def test_the_public_text_holds_every_field_of_section_14() -> None:
         "1.0.0",
         "1" * 64,
         "2" * 64,
-        "3" * 16,
+        "f9149f3c38a01efc",
         f"Data version: `{'a' * 12}`",
         "Matches: 1234",
         "First date: 2026-12-01",

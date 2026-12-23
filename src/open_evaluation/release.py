@@ -6,10 +6,9 @@ METHOD.md section 4 names the release. release.json records it.
 
 import base64
 import hashlib
-import json
 import tomllib
 from collections.abc import Mapping
-from dataclasses import dataclass, fields
+from dataclasses import dataclass
 from importlib import metadata
 from pathlib import Path
 
@@ -17,6 +16,7 @@ import open_engine
 from open_engine import Config, ConfigError
 
 from . import OpenEvalError
+from .typed_json import JsonError, decode
 
 DISTRIBUTION = "openpickleball-engine"
 
@@ -49,17 +49,9 @@ class EngineMismatchError(OpenEvalError):
 
 def read_release(path: Path) -> Release:
     try:
-        found = json.loads(path.read_bytes())
-    except ValueError:
-        raise ReleaseFileError(f"{path} is not valid JSON") from None
-    names = [field.name for field in fields(Release)]
-    if (
-        not isinstance(found, dict)
-        or found.keys() != set(names)
-        or not all(isinstance(value, str) for value in found.values())
-    ):
-        raise ReleaseFileError(f"{path} must hold exactly these texts: {', '.join(names)}")
-    return Release(**found)
+        return decode(Release, path.read_bytes())
+    except JsonError as error:
+        raise ReleaseFileError(f"{path}: {error}") from None
 
 
 def same_release(one: Release, other: Release) -> bool:

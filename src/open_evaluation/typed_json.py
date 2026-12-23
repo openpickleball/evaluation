@@ -15,6 +15,8 @@ from typing import Any, Literal, NoReturn, Union, get_args, get_origin, get_type
 
 from . import OpenEvalError
 
+_MAX_DEPTH = 50
+_UNUSABLE = re.compile("[\0\ud800-\udfff]")
 _DATE = re.compile("[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 
@@ -23,8 +25,13 @@ class JsonError(OpenEvalError):
 
 
 def encode(record: object) -> bytes:
-    """The dataclass as indented JSON, with its fields in order."""
-    return (json.dumps(asdict(record), indent=2, default=_date_text) + "\n").encode()
+    """The dataclass as indented JSON, with its fields in order.
+
+    Raises JsonError for a record that could not be read back.
+    """
+    data = (json.dumps(asdict(record), indent=2, default=_date_text) + "\n").encode()
+    load(data)
+    return data
 
 
 def _date_text(value: object) -> str:
@@ -39,9 +46,30 @@ def load(data: bytes) -> dict[str, Any]:
         found = json.loads(data, object_pairs_hook=_unique, parse_constant=_refuse_constant)
     except ValueError:
         raise JsonError("not valid JSON") from None
+    except RecursionError:
+        raise JsonError("nested too deeply") from None
     if not isinstance(found, dict):
         raise JsonError("must hold one JSON object")
+    _check_values(found)
     return found
+
+
+def _check_values(found: dict[str, Any]) -> None:
+    """Refuse deep nesting, and text that no file or command can be given.
+
+    That is text with a NUL, or with half of a surrogate pair.
+    """
+    waiting: list[tuple[object, int]] = [(found, 1)]
+    while waiting:
+        value, depth = waiting.pop()
+        if depth > _MAX_DEPTH:
+            raise JsonError("nested too deeply")
+        if isinstance(value, str) and _UNUSABLE.search(value):
+            raise JsonError("a text holds a character that is not allowed")
+        if isinstance(value, dict):
+            waiting += ((part, depth + 1) for pair in value.items() for part in pair)
+        if isinstance(value, list):
+            waiting += ((part, depth + 1) for part in value)
 
 
 def _unique(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -129,9 +157,13 @@ def _whole(value: Any, where: str) -> int:
 
 
 def _number(value: Any, where: str) -> float:
-    if type(value) not in (int, float) or not math.isfinite(value):
-        _refuse(where, "a number")
-    return value
+    try:
+        if type(value) in (int, float) and math.isfinite(value):
+            return value
+    # A whole number can be larger than any float.
+    except OverflowError:
+        pass
+    _refuse(where, "a number")
 
 
 def _day(value: Any, where: str) -> date:

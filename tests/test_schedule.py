@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from dataclasses import replace
+from itertools import product
 
 import pytest
 
@@ -75,9 +76,9 @@ def test_only_the_ten_columns_reach_the_parser(monkeypatch: pytest.MonkeyPatch) 
 @pytest.mark.parametrize(
     ("change", "reason"),
     [
-        ({"team_a": player(1)}, "team_a must have 2 players"),
-        ({"team_b": f"{player(3)};{player(1)}"}, "a player appears more than once"),
-        ({"rating_format": "singles"}, "team_a must have 1 player"),
+        ({"team_a": player(1)}, "requires 2 player"),
+        ({"team_b": f"{player(3)};{player(1)}"}, "more than once"),
+        ({"rating_format": "singles"}, "requires 1 player"),
         ({"played_on": "14/03/2027"}, "played_on"),
         ({"points_to": "12"}, "points_to"),
     ],
@@ -86,6 +87,23 @@ def test_a_row_that_cannot_be_counted_is_refused(change: dict[str, str], reason:
     with pytest.raises(InputError, match=reason) as error:
         parse_schedule(csv_bytes(match_row(1), match_row(2, **change)))
     assert error.value.match_id == match_id(2)
+
+
+def test_every_format_of_the_file_can_be_counted() -> None:
+    sides = {"singles": (player(1), player(3))}
+    formats = ("singles", "doubles", "mixed_doubles", "doubles_men", "doubles_women")
+    pair = (f"{player(1)};{player(2)}", f"{player(3)};{player(4)}")
+    rows = [
+        {"rating_format": kind, "scoring": scoring, "points_to": points, "best_of": games}
+        | dict(zip(("team_a", "team_b"), sides.get(kind, pair), strict=True))
+        for kind, scoring, points, games in product(
+            formats, ("side_out", "rally"), ("11", "15", "21"), ("1", "3", "5")
+        )
+    ]
+    data = csv_bytes(*(match_row(number, **row) for number, row in enumerate(rows, start=1)))
+    matches = parse_schedule(data)
+    assert len(matches) == 90
+    assert all(match.games == () for match in matches)
 
 
 def test_every_code_is_found_without_reading_a_score() -> None:
