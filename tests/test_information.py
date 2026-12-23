@@ -261,8 +261,8 @@ def test_a_match_of_the_same_day_does_not_change_the_frozen_ratings() -> None:
 def test_the_months_by_hand() -> None:
     # The lock date is 11 March, and the window starts on the 12th.
     ledger = [engine_match(number, day=-28 + number // 5) for number in range(30)]
-    ledger += [engine_match(30 + number, day=10 + number // 15) for number in range(30)]
-    ledger += [engine_match(60 + number, day=35) for number in range(20)]
+    ledger += [engine_match(30 + number, day=10 + number // 20) for number in range(40)]
+    ledger += [engine_match(70 + number, day=35) for number in range(20)]
     ledger[10] = replace(ledger[10], games=((5, 11),))
     found = informed(cycle_with(ledger))
     table = values(found, "month")
@@ -270,18 +270,24 @@ def test_the_months_by_hand() -> None:
     # The first five matches are the burn-in.
     assert table["2027-02", side, "brier"] == close(25, (24 * 0.04 + 0.64) / 25)
     assert table["2027-02", side, "accuracy"] == close(25, 24 / 25)
-    assert table["2027-03", side, "brier"] == close(30, 0.04)
+    assert table["2027-03, history", side, "brier"] == close(20, 0.04)
+    assert table["2027-03, window", side, "brier"] == close(20, 0.04)
     assert table["2027-04", side, "brier"] == close(20, 0.04)
-    assert found.months == {"2027-02": "history", "2027-03": "both", "2027-04": "window"}
+    assert found.months == {
+        "2027-02": "history",
+        "2027-03, history": "history",
+        "2027-03, window": "window",
+        "2027-04": "window",
+    }
     assert list(found.months) == sorted(found.months)
-    assert len(table) == 6
+    assert len(table) == 8
 
 
 def test_a_month_leaves_out_what_the_locked_release_declined() -> None:
     ledger = [engine_match(number, day=11 + number % 3) for number in range(30)]
     data = cycle_with(ledger, locked=without(flat(ledger, 0.6, 0.8), match_id(29)))
     table = values(informed(data), "month")
-    assert table["2027-03", "Locked release", "brier"][0] == 24
+    assert table["2027-03, window", "Locked release", "brier"][0] == 24
 
 
 @pytest.fixture

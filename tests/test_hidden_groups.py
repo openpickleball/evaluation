@@ -125,22 +125,6 @@ def test_two_small_experience_groups_take_the_last_one_with_them() -> None:
     assert shown_groups(of_table(informed(cycle_with(enough)), "experience")) == {"5 or more"}
 
 
-def test_only_months_with_matches_of_the_window_are_withheld_for_each_other() -> None:
-    history = [engine_match(number, day=-50 + number // 5) for number in range(30)]
-    february = [engine_match(100 + number, day=-20 + number) for number in range(5)]
-    march = [engine_match(200 + number, day=9 + number // 5) for number in range(22)]
-    april = [engine_match(300 + number, day=32 + number) for number in range(6)]
-    found = informed(cycle_with([*history, *february, *march, *april]))
-    measures = of_table(found, "month")
-    assert found.months["2027-03"] == "both"
-    # No total of the history is published, so its small month hides no other one.
-    assert shown_groups(measures) == {"2027-01"}
-    assert {one.group for one in measures if one.withheld} == {"2027-03"}
-    alone = informed(cycle_with([*history, *february, *march]))
-    assert shown_groups(of_table(alone, "month")) == {"2027-01", "2027-03"}
-    assert not any(one.withheld for one in of_table(alone, "month"))
-
-
 def test_a_total_is_never_withheld() -> None:
     ledger = [replace(one, match_type=MatchType.LEAGUE) for one in experience_ledger({6: 3})]
     found = informed(cycle_with(ledger, scored=tuple(ledger)))
