@@ -8,7 +8,7 @@ command could not be run as asked.
 import argparse
 from typing import NoReturn
 
-from . import OpenEvalError, __version__, terms, validate
+from . import OpenEvalError, __version__, standin, terms, validate
 from .output import complain, one_line
 
 
@@ -21,6 +21,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = _Parser(prog="open-eval", description="Evaluate the OPEN reference rating engine.")
     parser.add_argument("--version", action="version", version=f"open-eval {__version__}")
     commands = parser.add_subparsers(title="commands", required=True, metavar="command")
+    standin.register(commands)
     terms.register(commands)
     validate.register(commands)
     args = parser.parse_args(argv)
