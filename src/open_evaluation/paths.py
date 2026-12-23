@@ -19,8 +19,9 @@ class GitError(OpenEvalError):
 # slash. In bytes, only ASCII white space ends a word, as in git. The rest of the
 # word is matched too, so that no word is read twice.
 _ADDRESS = re.compile(rb"(://)(?:\S*@)?(\S*)")
-# Ssh begins a line with the user and the host. The user can hold spaces.
-_SSH_USER = re.compile(rb"^.*@(?=[^\s@]+: Permission denied)", re.MULTILINE)
+# Ssh begins a line with the user and the host. The user can hold spaces. The ( is
+# in ssh's message and not in one about a file, whose path can hold an @.
+_SSH_USER = re.compile(rb"^.*@(?=[^\s@]+: Permission denied \()", re.MULTILINE)
 
 
 class PrivatePathError(OpenEvalError):
@@ -44,8 +45,8 @@ def git(
 
     A failure raises GitError with the words of git and ssh. They can repeat the
     user part of a remote's address, which can be a token. It is removed from
-    every address with :// and from ssh's refusal of a login. An address that git
-    cannot use can still show it or a piece of it.
+    every address with :// and from ssh's refusal of a login. A rare form can
+    still show it or a piece of it.
     """
     env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
     env["LC_ALL"] = "C"
