@@ -5,6 +5,7 @@ from collections.abc import Iterable
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 from itertools import batched
+from multiprocessing import get_context
 
 from .behavior import (
     BehaviorSizes,
@@ -100,7 +101,8 @@ def run(seed: int, replicates: int, jobs: int, sizes: Sizes) -> Results:
     if jobs == 1:
         results = _summarize(map(_replicate, tasks), replicates, sizes)
     else:
-        with ProcessPoolExecutor(min(jobs, len(tasks))) as pool:
+        # Python 3.12 and 3.13 fork by default, which can hang a child when there are threads.
+        with ProcessPoolExecutor(min(jobs, len(tasks)), get_context("spawn")) as pool:
             # map keeps the order of the tasks.
             results = _summarize(pool.map(_replicate, tasks), replicates, sizes)
     return Results(seed, replicates, sizes, **results)
