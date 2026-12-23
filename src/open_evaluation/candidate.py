@@ -5,6 +5,7 @@ import email
 import hashlib
 import io
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -35,6 +36,12 @@ from .standin import generate
 _ENGINE_FOLDER = "open_engine/"
 _LABELS = ("version", "params_version")  # they name a Config and change no rating
 _PARITY_SEED = 1
+# A Requires-Dist that no installer follows unless an extra is asked for: one or more
+# simple comparisons joined with "and", and one of them names an extra.
+_COMPARISON = re.compile(
+    r"""[a-z_]+\s*(?:===?|!=|~=|<=?|>=?)\s*(?:'[^']*'|"[^"]*")""",
+)
+_NAMES_EXTRA = re.compile(r"""extra\s*==\s*(?:'[^']+'|"[^"]+")""")
 # Runs with the engine in the folder that is its first argument.
 _FINGERPRINT_SCRIPT = """\
 import json, sys
@@ -205,12 +212,26 @@ def _unpack(data: bytes, wheel: Path, folder: Path) -> tuple[str, dict[str, byte
     metadata = email.message_from_bytes(contents[described[0]])
     if metadata["Name"] != DISTRIBUTION or not metadata["Version"]:
         raise refusal
+    # It runs from its folder with nothing installed beside it.
+    if not all(_only_for_an_extra(str(line)) for line in metadata.get_all("Requires-Dist", [])):
+        raise CandidateError(
+            f"{wheel} needs another package outside an extra, and a candidate must run alone"
+        )
     files = {
         name.removeprefix(_ENGINE_FOLDER): content
         for name, content in contents.items()
         if name.startswith(_ENGINE_FOLDER)
     }
     return metadata["Version"], files
+
+
+def _only_for_an_extra(requirement: str) -> bool:
+    """Whether a Requires-Dist is only for an extra. Any marker that is not simple gives False."""
+    _, _, marker = requirement.partition(";")
+    parts = re.split(r"\s+and\s+", marker.strip())
+    return all(_COMPARISON.fullmatch(part) for part in parts) and any(
+        _NAMES_EXTRA.fullmatch(part) for part in parts
+    )
 
 
 def _checked_fingerprint(candidate: EngineCandidate | ParametersCandidate, folder: Path) -> str:
