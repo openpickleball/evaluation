@@ -16,11 +16,14 @@ from open_evaluation.candidate import (
     candidate_lock,
 )
 from open_evaluation.cycle_plan import ParametersCandidate
+from open_evaluation.dataset import InputError
 from open_evaluation.engine_run import (
     Prediction,
     PredictionError,
     by_id,
+    parse_predictions,
     predict_candidate,
+    predictions_csv,
 )
 from open_evaluation.predict import predict
 from score_data import records_of
@@ -204,3 +207,37 @@ def test_a_value_that_is_no_share_or_probability_is_refused(value: float) -> Non
     for one in (Prediction(match_id(1), value, 0.5), Prediction(match_id(1), 0.5, value)):
         with pytest.raises(PredictionError, match="from 0 to 1"):
             by_id([one])
+
+
+def test_the_private_file_gives_the_same_numbers_back(ledger: list[Match]) -> None:
+    found = expected(ledger, CFG)
+    found[match_id(90)] = Prediction(match_id(90), 0.1 + 0.2, 5e-324)
+    data = predictions_csv(found)
+    assert data.startswith(b"match_id,expected,win_probability\n")
+    assert f"{match_id(90)},0.30000000000000004,5e-324\n".encode() in data
+    assert parse_predictions(data) == found
+    assert list(parse_predictions(data)) == list(found)
+    assert parse_predictions(predictions_csv({})) == {}
+
+
+@pytest.mark.parametrize(
+    ("row", "reason"),
+    [
+        (f"{match_id(1)},0.5,nan", "win_probability must be a number from 0 to 1"),
+        (f"{match_id(1)},1.5,0.5", "expected must be a number from 0 to 1"),
+        (f"{match_id(1)},0.50,0.5", "expected must be a number from 0 to 1"),
+        (f"{match_id(1)},half,0.5", "expected must be a number from 0 to 1"),
+        (f"{match_id(1)},0.5,0.5\n{match_id(1)},0.5,0.5", "more than once"),
+        (f"{match_id(1)},0.5", "3 cells"),
+    ],
+)
+def test_a_damaged_private_file_is_refused(row: str, reason: str) -> None:
+    data = f"match_id,expected,win_probability\n{row}\n".encode()
+    with pytest.raises(InputError, match=reason) as caught:
+        parse_predictions(data)
+    assert str(caught.value).startswith("predictions.csv: ")
+
+
+def test_a_private_file_with_other_columns_is_refused() -> None:
+    with pytest.raises(PredictionError, match="columns"):
+        parse_predictions(b"match_id,expected\n")

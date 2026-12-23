@@ -4,11 +4,13 @@
 Every candidate follows the protocol of predict: METHOD.md sections 4 and 9.
 """
 
+import csv
+import io
 import json
 import subprocess
 import sys
 import tempfile
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -25,10 +27,12 @@ from .cycle_plan import (
     InRepositoryCandidate,
     ParametersCandidate,
 )
-from .dataset import MATCHES_FILE, MatchRecord, write_matches
+from .dataset import MATCHES_FILE, CellError, MatchRecord, parse_rows, write_matches
 from .eligibility import DOUBLES_FAMILY
 from .predict import predict
 
+PREDICTIONS_FILE = "predictions.csv"
+_COLUMNS = ("match_id", "expected", "win_probability")
 # This package's own modules get the wheel's engine here, because it is imported already.
 _PREDICT_SCRIPT = f"""\
 {ENGINE_SCRIPT}
@@ -77,8 +81,44 @@ def by_id(predictions: Iterable[Predicted]) -> dict[str, Prediction]:
         # A NaN is in no range either.
         if not (0 <= one.expected <= 1 and 0 <= one.win_probability <= 1):
             raise PredictionError("every predicted share and probability must be from 0 to 1")
-        found[one.match_id] = Prediction(one.match_id, one.expected, one.win_probability)
+        found[one.match_id] = Prediction(
+            one.match_id, float(one.expected), float(one.win_probability)
+        )
     return found
+
+
+def predictions_csv(predictions: Mapping[str, Prediction]) -> bytes:
+    """A private file with every digit, so that a later run can compare within 1e-12."""
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator="\n")
+    writer.writerow(_COLUMNS)
+    for one in predictions.values():
+        writer.writerow((one.match_id, repr(one.expected), repr(one.win_probability)))
+    return out.getvalue().encode()
+
+
+def parse_predictions(data: bytes) -> dict[str, Prediction]:
+    """The predictions in a file that predictions_csv wrote."""
+    if not data.startswith(",".join(_COLUMNS).encode() + b"\n"):
+        raise PredictionError(f"{PREDICTIONS_FILE} must have the columns {', '.join(_COLUMNS)}")
+    return by_id(parse_rows(data, PREDICTIONS_FILE, _COLUMNS, _parse_prediction))
+
+
+def _parse_prediction(row: Mapping[str, str]) -> Prediction:
+    return Prediction(
+        row["match_id"], _parse_share(row, "expected"), _parse_share(row, "win_probability")
+    )
+
+
+def _parse_share(row: Mapping[str, str], column: str) -> float:
+    try:
+        value = float(row[column])
+        # Only the text that predictions_csv writes, so that no digit was lost since.
+        if 0 <= value <= 1 and repr(value) == row[column]:
+            return value
+    except ValueError:
+        pass
+    raise CellError(f"{column} must be a number from 0 to 1, with every digit")
 
 
 def predict_candidate(
