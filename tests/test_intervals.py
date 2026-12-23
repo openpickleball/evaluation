@@ -5,6 +5,7 @@ import statistics
 import subprocess
 import sys
 from collections import defaultdict
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from pathlib import Path
@@ -12,6 +13,8 @@ from pathlib import Path
 import pytest
 
 from open_evaluation.intervals import Interval, IntervalError, date_interval, two_way_interval
+
+type IntervalFunction = Callable[[Sequence[Played], Sequence[float]], Interval]
 
 INTERVALS = [two_way_interval, date_interval]
 
@@ -60,7 +63,7 @@ def test_two_dates_by_hand() -> None:
 
 
 @pytest.mark.parametrize("interval", INTERVALS)
-def test_the_estimate_is_the_mean(interval) -> None:
+def test_the_estimate_is_the_mean(interval: IntervalFunction) -> None:
     matches, values = season()
     found = interval(matches, values)
     assert found.estimate == pytest.approx(statistics.fmean(values))
@@ -83,7 +86,7 @@ def test_the_two_way_width_follows_its_variance() -> None:
 
 
 @pytest.mark.parametrize("interval", INTERVALS)
-def test_the_order_of_the_matches_and_players_does_not_matter(interval) -> None:
+def test_the_order_of_the_matches_and_players_does_not_matter(interval: IntervalFunction) -> None:
     matches, values = season()
     pairs = list(zip(matches, values, strict=True))
     random.Random(1).shuffle(pairs)
@@ -112,7 +115,7 @@ def test_the_hash_seed_does_not_matter() -> None:
 
 
 @pytest.mark.parametrize("interval", INTERVALS)
-def test_one_date_cannot_be_resampled(interval) -> None:
+def test_one_date_cannot_be_resampled(interval: IntervalFunction) -> None:
     matches, values = season(days=1)
     with pytest.raises(IntervalError, match="2 dates"):
         interval(matches, values)
@@ -135,7 +138,7 @@ def test_matches_need_the_same_number_of_players(players: tuple[str, ...]) -> No
 
 
 @pytest.mark.parametrize("interval", INTERVALS)
-def test_every_match_needs_a_value(interval) -> None:
+def test_every_match_needs_a_value(interval: IntervalFunction) -> None:
     matches, values = season()
     with pytest.raises(ValueError):
         interval(matches, values[1:])

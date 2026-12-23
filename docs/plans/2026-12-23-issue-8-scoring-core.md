@@ -36,6 +36,7 @@ New, under `src/open_evaluation/`: `eligibility.py`, `predict.py`, `metrics.py`,
 Edited:
 
 - `src/open_evaluation/cli.py`: registers `stand-in`.
+- `tests/conftest.py`: adds `DAY` and `engine_match`, which the new tests share.
 - `README.md`: the "Layout" rows only. The rewrite belongs to #11.
 - `METHOD.md`, section 4: one sentence says `release.json` arrives with issue #7. It arrives here, so the sentence now says that the file exists. No rule changes.
 
@@ -52,6 +53,7 @@ Port of the original generator: skills with a weekly random walk, league nights 
 - Tournament divisions split the entrants by true skill that day, the only number a player carries. `matches.csv` is the only file.
 - No cap: tournament games are win by 2, because `cap` must be empty (section 2).
 - Codes: players `P-TEST-####`, with numbers drawn at random without repeats, so that the code says nothing about the player. Matches `M-TEST-0000-####` in order. One club, `C-TEST-0001`, on every match. One event, `E-TEST-####`, per tournament and none for league nights. Submitters are two invented `S-` codes: an app for league nights, and a user who did not play for tournaments. `confirmed_by`, `played_at` and `submitter_team` are empty.
+- Each league round reshuffles the previous round's order. The original reshuffled the night's first order every time. The random draws are the same.
 - As in the original, team A holds the smallest player code.
 
 `generate(seed: int) -> list[MatchRecord]`. `write_stand_in(out: Path, seed: int)` writes `matches.csv` with `write_matches`. It refuses a folder that is not empty, and a folder inside a checkout (through `private_path`), because `validate` would refuse the data there. Both are `OpenEvalError`s. The command takes `--out` and `--seed`, both required, and prints the match count and data version.
@@ -60,7 +62,9 @@ It writes no `withheld.csv`: `validate` accepts a folder without one, and #9 sti
 
 ### 2. Goldens
 
-Run the script under "Proof" with the original code on the seed-1 stand-in and commit its output as `tests/parity/goldens-seed1.csv`. Then write `tests/test_parity.py`, which is red until step 7. Never edit the goldens to match the port.
+Run the script under "Proof" with the original code on the seed-1 stand-in and commit its output as `tests/parity/goldens-seed1.csv`. Never edit the goldens to match the port.
+
+The goldens were committed at this step. `tests/test_parity.py` was not: it was written after the baselines of step 5 and passed on its first run, so it was never seen to fail.
 
 ### 3. Eligibility and predictions: `eligibility.py`, `predict.py`
 
@@ -91,11 +95,11 @@ Every metric is a mean over matches, so each is a function of one match, `(predi
 - `Release(engine_version, wheel_sha256, parameter_set, parameter_fingerprint)`, `read_release(path)`: exactly these four fields, or an error.
 - `check_engine(release, uv_lock) -> EngineRecord`: the installed version, the wheel sha256 in `uv.lock`, the parameter set's fingerprint, and each installed engine file against the hash recorded by its wheel's `RECORD`. The last catches an install that was edited under the same version. A wheel built from elsewhere has a `RECORD` that fits its own files, so an install with a `direct_url.json`, which installers write for every source but the package index, is refused too. `EngineRecord` adds the installed-files digest of section 4, for #9's locks. Failures raise `EngineMismatchError`, which names what differs.
 - A test runs the check on the repository's own files, so CI fails when the pin and `release.json` disagree.
-- Parity must now pass. A failure is fixed in the port.
+- `tests/test_parity.py` is committed last and must pass. A failure is fixed in the port.
 
 ## Risks
 
-- **A port error that the stand-in does not show.** Riskiest part. The parity test covers defaults, tuned settings, bins and both intervals. What differs from the original on purpose has hand-computed tests: rating pools, burn-in with categories and self-reported matches, the 400-match rule and `a`.
+- **A port error that the stand-in does not show.** Riskiest part. The parity test covers defaults, tuned settings, bins and both intervals. What differs from the original on purpose has hand-computed tests: rating pools, burn-in with categories and self-reported matches, the 400-match rule and `a`. The coordinator also compared the package with the original on seeds 2 and 3, by hand and not in CI: 179 and 176 quantities, with a largest difference of 4.9e-15. Those seeds tune Elo to K 48 and 40, while seed 1 tunes it to the default 32.
 - **Floating-point differences between machines.** The tolerance is 1e-12. The parity test first checks the stand-in's data version, so a changed stand-in is not mistaken for a scoring error.
 - **Wording.** The wording check has no list yet, so its green result proves nothing. The diff is read by hand against section 15.
 
