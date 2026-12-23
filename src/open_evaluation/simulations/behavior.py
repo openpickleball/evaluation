@@ -78,8 +78,8 @@ class BehaviorSizes:
 
     def __post_init__(self) -> None:
         least = {
-            # On one court the same four players meet in every round, so equal
-            # ratings are common and the ranking says little.
+            # On one court the same four players meet in every round, so the
+            # ranking says little.
             "pool_sizes": 8,
             "drift_nights": 2,  # the first and the last week are compared
             "cross_rates": 0,

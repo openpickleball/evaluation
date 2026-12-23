@@ -44,9 +44,9 @@ Not touched: `reports/`, `preregistration/`, `writeup.md`, `METHOD.md`, `checks/
 
 ### Sizes and equal ratings
 
-`BehaviorSizes` and `GamingSizes` check themselves once, when they are made, and a `ValueError` names the field: every count has a least value (8 for a pool in ranking recovery, because on one court the same four players meet in every round, so equal ratings are common and the ranking says little), no tuple is empty or repeats a value, and the players fill the courts wherever the report says so. The report's text is written for the published kinds of sizes and variants.
+`BehaviorSizes` and `GamingSizes` check themselves once, when they are made, and a `ValueError` names the field: every count has a least value (8 for a pool in ranking recovery, because on one court the same four players meet in every round, so the ranking says little), no tuple is empty or repeats a value, and the players fill the courts wherever the report says so. The report's text is written for the published kinds of sizes and variants.
 
-Larger pools can tie too: after one night, all ratings of a system can still be equal. Such ratings say nothing about the order, so their Spearman and Kendall count as 0, in ranking recovery and in isolation, and the report's header says so. `metrics.py` still refuses constant input, and an equal true skill is still an error. No published number has such a tie.
+In a pool of any size, all ratings of a system can still be equal after a night, though that is rare. Such ratings say nothing about the order, so their Spearman and Kendall count as 0, in ranking recovery and in isolation, and the report's header says so. `metrics.py` still refuses constant input, and an equal true skill is still an error. No published number has such a tie.
 
 ### Leagues, apart from ratings
 
@@ -109,7 +109,7 @@ Not done here: any grid over engine settings, bridge weighting, connectivity, re
 
 | Criterion | Test |
 | --- | --- |
-| 1 | `test_equal_ratings.py`, `test_league.py`, `test_behavior.py`, `test_gaming.py`: schedules (who plays, cross-pool counts, tank window, farming trio, fabricated matches), truth models by hand; parity |
+| 1 | `test_equal_ratings.py`, `test_equal_skill.py`, `test_league.py`, `test_behavior.py`, `test_gaming.py`: schedules (who plays, cross-pool counts, tank window, farming trio, fabricated matches), truth models by hand; parity |
 | 2 | `test_command_wording.py`, `test_publish.py`, `test_suite.py` (1 job and 2 jobs give the same results), `test_report.py`, `test_command.py` |
 | 3 | `test_compare.py`: a changed number, a changed word, a missing row; `test_compare_exact.py`: one unit in the last place, a changed label, a lost sign |
 | 4 | parity; the full run below |
