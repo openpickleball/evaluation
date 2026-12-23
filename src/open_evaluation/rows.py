@@ -59,7 +59,7 @@ _SYSTEMS: Mapping[str, tuple[Sequence[Settings], Settings]] = {
     "TrueSkill": (TRUESKILL_GRID, DEFAULT_TRUESKILL),
 }
 
-type _Values = dict[str, list[float]]  # by metric, one value for each match
+type Values = dict[str, list[float]]  # by metric, one value for each match
 
 
 @dataclass(frozen=True)
@@ -137,13 +137,24 @@ def estimate(
     """The mean of one value for each match, with both intervals of section 7."""
     if not matches:
         return Estimate(0, None, None, None)
-    played = [_Played(one.match_id, one.played_on, one.team_a + one.team_b) for one in matches]
+    played = _played(matches)
     return Estimate(
         matches=len(matches),
         value=math.fsum(values) / len(values),
         two_way=_or_none(two_way_interval, played, values, resamples),
         by_date=_or_none(date_interval, played, values, resamples),
     )
+
+
+def by_date(
+    matches: Sequence[Match], values: Sequence[float], resamples: int = RESAMPLES
+) -> Interval | None:
+    """The date interval alone, for a bin of a reliability table."""
+    return _or_none(date_interval, _played(matches), values, resamples)
+
+
+def _played(matches: Sequence[Match]) -> list[_Played]:
+    return [_Played(one.match_id, one.played_on, one.team_a + one.team_b) for one in matches]
 
 
 def _or_none(
@@ -179,9 +190,9 @@ def build_table(data: CycleData, resamples: int = RESAMPLES) -> Table:
     common = tuple(
         match for match in data.scored if all(match.match_id in found for found in predicted)
     )
-    locked = _engine_values(common, data.locked)
+    locked = engine_values(common, data.locked)
 
-    def row(name: str, values: _Values, settings: str = "", note: str = "") -> Row:
+    def row(name: str, values: Values, settings: str = "", note: str = "") -> Row:
         return Row(
             name=name,
             settings=settings,
@@ -189,7 +200,7 @@ def build_table(data: CycleData, resamples: int = RESAMPLES) -> Table:
             metrics=_estimates(common, values, resamples),
             differences=_estimates(
                 common,
-                _minus({key: values[key] for key in WIN_METRICS if key in values}, locked),
+                minus({key: values[key] for key in WIN_METRICS if key in values}, locked),
                 resamples,
             ),
         )
@@ -202,7 +213,7 @@ def build_table(data: CycleData, resamples: int = RESAMPLES) -> Table:
             _estimates(common, locked, resamples),
             {},
         ),
-        row("Engine defaults", _engine_values(common, data.default), "Config()"),
+        row("Engine defaults", engine_values(common, data.default), "Config()"),
     ]
     for name, (_, default) in _SYSTEMS.items():
         one = tuned[name]
@@ -211,24 +222,24 @@ def build_table(data: CycleData, resamples: int = RESAMPLES) -> Table:
         rows += [
             row(
                 f"{name}, tuned and calibrated",
-                _win_values(common, one.calibrated),
+                win_values(common, one.calibrated),
                 f"{settings}, a {one.fitted.a:.2f}",
                 untuned or _bound_note(one.fitted.a),
             ),
             row(
                 f"{name}, tuned, uncalibrated",
-                _win_values(common, one.uncalibrated),
+                win_values(common, one.uncalibrated),
                 settings,
                 untuned,
             ),
-            row(f"{name}, default", _win_values(common, defaults[name]), _describe(default)),
+            row(f"{name}, default", win_values(common, defaults[name]), _describe(default)),
         ]
     calls = {match.match_id: higher_rated(data.locked[match.match_id].expected) for match in common}
-    hard = _win_values(common, calls)
+    hard = win_values(common, calls)
     del hard["log_loss"]  # not defined for a call of 1 or 0
     rows += [
         row("Higher-rated team wins", hard),
-        row("Coin flip", _win_values(common, {match.match_id: COIN_FLIP for match in common})),
+        row("Coin flip", win_values(common, {match.match_id: COIN_FLIP for match in common})),
     ]
     return Table(common, tuple(rows), tuned)
 
@@ -238,14 +249,14 @@ def compare_candidate(data: CycleData, resamples: int = RESAMPLES) -> Comparison
     if data.candidate is None:
         raise ValueError("the cycle has no candidate")
     common = tuple(match for match in data.scored if match.match_id in data.candidate)
-    locked = _engine_values(common, data.locked)
-    candidate = _engine_values(common, data.candidate)
+    locked = engine_values(common, data.locked)
+    candidate = engine_values(common, data.candidate)
     decisive = {key: locked[key] for key in ("brier", "log_loss")}
     return Comparison(
         common=common,
         locked=_estimates(common, locked, resamples),
         candidate=_estimates(common, candidate, resamples),
-        differences=_estimates(common, _minus(decisive, candidate), resamples),
+        differences=_estimates(common, minus(decisive, candidate), resamples),
         candidate_declined=len(data.scored) - len(common),
         locked_declined=sum(
             match.match_id in data.candidate and match.match_id not in data.locked
@@ -262,29 +273,30 @@ def point_share(match: Match) -> float:
 
 def _values(
     metrics: Mapping[str, Metric], predicted: Sequence[float], observed: Sequence[float]
-) -> _Values:
+) -> Values:
     return {
         name: [metric(p, o) for p, o in zip(predicted, observed, strict=True)]
         for name, metric in metrics.items()
     }
 
 
-def _win_values(matches: Sequence[Match], chances: Mapping[str, float]) -> _Values:
+def win_values(matches: Sequence[Match], chances: Mapping[str, float]) -> Values:
+    """The values of a row that only predicts who wins."""
     won = [float(team_a_won(match)) for match in matches]
     return _values(WIN_METRICS, [chances[match.match_id] for match in matches], won)
 
 
-def _engine_values(matches: Sequence[Match], predictions: Mapping[str, Prediction]) -> _Values:
+def engine_values(matches: Sequence[Match], predictions: Mapping[str, Prediction]) -> Values:
     """The values of an engine, which alone also predicts a share of the points."""
     found = [predictions[match.match_id] for match in matches]
     chances = {one.match_id: one.win_probability for one in found}
     shares = [point_share(match) for match in matches]
-    return _win_values(matches, chances) | _values(
+    return win_values(matches, chances) | _values(
         SHARE_METRICS, [one.expected for one in found], shares
     )
 
 
-def _minus(values: _Values, other: _Values) -> _Values:
+def minus(values: Values, other: Values) -> Values:
     """The paired differences of every metric in values."""
     return {
         name: [a - b for a, b in zip(ours, other[name], strict=True)]
@@ -292,7 +304,7 @@ def _minus(values: _Values, other: _Values) -> _Values:
     }
 
 
-def _estimates(matches: Sequence[Match], values: _Values, resamples: int) -> dict[str, Estimate]:
+def _estimates(matches: Sequence[Match], values: Values, resamples: int) -> dict[str, Estimate]:
     return {name: estimate(matches, one, resamples) for name, one in values.items()}
 
 

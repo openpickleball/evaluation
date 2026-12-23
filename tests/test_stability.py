@@ -53,6 +53,9 @@ def test_a_rating_a_quarter_away_is_within_and_a_later_departure_counts() -> Non
     assert found is not None
     assert [one.within for one in found.checkpoints[:3]] == [1, 1, 1]
     assert found.matches_to_settle == Quartiles(20, 7, 7, 7)
+    always = settling_of(players_with([path((4.25, 20), (4, 10))] * 20))
+    assert always is not None
+    assert always.matches_to_settle == Quartiles(20, 1, 1, 1)
 
 
 def test_a_player_who_only_gets_there_in_the_last_ten_matches_never_settled() -> None:

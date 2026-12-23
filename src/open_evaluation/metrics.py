@@ -68,7 +68,7 @@ def bins(predicted: Sequence[float], observed: Sequence[float]) -> tuple[Bin, ..
     """The table's ten bins of predicted value, each 0.1 wide, without the empty ones."""
     members: dict[int, list[tuple[float, float]]] = {}
     for p, o in zip(predicted, observed, strict=True):
-        members.setdefault(_bin_index(p), []).append((p, o))
+        members.setdefault(bin_index(p), []).append((p, o))
     if not members:
         raise ValueError("there are no matches to average")
     return tuple(
@@ -107,8 +107,8 @@ def _mean(values: Sequence[float]) -> float:
     return sum(values) / len(values)
 
 
-def _bin_index(value: float) -> int:
-    """The last bin that starts at or below the value.
+def bin_index(value: float) -> int:
+    """The number of a value's bin: the last one that starts at or below the value.
 
     The edges are compared as the table prints them, because value * 10 can round
     to the wrong side of one.
