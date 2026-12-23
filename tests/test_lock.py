@@ -14,7 +14,7 @@ import pytest
 from conftest import csv_bytes, git, match_id, match_row, player
 from lock_repo import FIRST_LOCK, FLAG, TERM, FakeClock, Place, at
 from open_evaluation import OpenEvalError, lock
-from open_evaluation.candidate import IN_REPOSITORY, InRepository
+from open_evaluation.candidate import IN_REPOSITORY, CandidateError, InRepository
 from open_evaluation.cli import main
 from open_evaluation.clock import SessionError
 from open_evaluation.cycle_plan import standard_plan
@@ -30,6 +30,7 @@ from open_evaluation.standin import generate
 from open_evaluation.terms import ForbiddenTermError, MissingHashListError
 from open_evaluation.typed_json import decode
 from open_evaluation.window import Stop
+from test_candidate import engine_candidate, make_wheel
 
 BRANCH, TAG = "refs/heads/lock/cycle-01", "refs/tags/cycle-01-lock"
 SECOND_LOCK = FIRST_LOCK + timedelta(weeks=2)
@@ -243,6 +244,19 @@ def test_a_candidate_in_the_package_is_locked_if_its_parity_holds(
     else:
         assert (record.rule, record.standard_plan_reason) == ("none", "parity_failed")
         assert record.candidate is None
+
+
+def test_an_engine_candidate_is_locked_from_its_wheel(place: Place, refused: Callable) -> None:
+    wheel = make_wheel(place.folder / "engine.whl")
+    release = read_release(place.repo / "release.json")
+    candidate = asdict(engine_candidate(wheel, built_on=release))
+    merge_plan(place, rule="feature", reason="Why.", candidate=candidate)
+    refused("--candidate-wheel is needed", CandidateError)
+    record = place.lock(candidate_wheel=wheel).record
+    assert (record.rule, record.standard_plan_reason) == ("feature", None)
+    assert record.candidate.wheel_sha256 == sha256(wheel.read_bytes())
+    assert record.candidate.version == "1.1.0"
+    assert record.candidate.wheel_sha256 in show(place, TAG, LOCK_MD).decode()
 
 
 # The refusals. Each leaves the checkout and the remote as they were.
