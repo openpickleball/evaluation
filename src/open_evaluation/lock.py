@@ -154,20 +154,10 @@ def run_lock(
     previous = _previous_stop(store, cycle, today, found.export, late_reason)
     choice = _choose_plan(top, base, names, candidate_wheel)
 
+    history = schedule_csv(found.history)
     with tempfile.TemporaryDirectory() as folder:
         builder = _Builder(top, Path(folder), found.codes, base.hashes)
-        parent = commit
-        if choice.standard_reason is not None:
-            plan, cycle_json = standard_plan(cycle, choice.standard_reason)
-            parent = builder.commit(
-                commit,
-                {names.plan: plan, names.cycle_json: cycle_json},
-                f"Use the standard plan for cycle {cycle}",
-                "METHOD.md, section 8, gives a cycle this plan when it has no merged plan that\n"
-                f"can be locked. The reason here is {choice.standard_reason}.",
-            )
-        files = files_at(top, parent, "METHOD.md", "release.json", names.plan, names.cycle_json)
-        history = schedule_csv(found.history)
+        parent = _commit_plan(builder, names, commit, choice.standard_reason)
         start = today + timedelta(days=1)
         record = LockRecord(
             cycle=cycle,
@@ -178,10 +168,7 @@ def run_lock(
             lock_date=today,
             window_start=start,
             twelve_month_date=twelve_month_date(start),
-            method_sha256=_sha256(files["METHOD.md"]),
-            plan_sha256=_sha256(files[names.plan]),
-            cycle_json_sha256=_sha256(files[names.cycle_json]),
-            release_json_sha256=_sha256(files["release.json"]),
+            **_file_hashes(top, parent, names),
             package_sha256=base.package.sha256,
             locked_release=release_lock(base.engine),
             candidate=choice.candidate,
@@ -397,6 +384,34 @@ class _Builder:
 
     def _ask(self, *args: str, stdin: bytes | None = None, index: Path | None = None) -> str:
         return git(self.top, *args, stdin=stdin, index=index).decode().strip()
+
+
+def _commit_plan(
+    builder: _Builder, names: _Names, commit: str, reason: StandardReason | None
+) -> str:
+    """The commit that the hashes of the lock cover: with the standard plan, if that is used."""
+    if reason is None:
+        return commit
+    plan, cycle_json = standard_plan(names.cycle, reason)
+    return builder.commit(
+        commit,
+        {names.plan: plan, names.cycle_json: cycle_json},
+        f"Use the standard plan for cycle {names.cycle}",
+        "METHOD.md, section 8, gives a cycle this plan when it has no merged plan that\n"
+        f"can be locked. The reason here is {reason}.",
+    )
+
+
+def _file_hashes(top: Path, commit: str, names: _Names) -> dict[str, str]:
+    """The sha256 of each file that a lock fixes by itself, by its field of LockRecord."""
+    fixed = {
+        "method_sha256": "METHOD.md",
+        "plan_sha256": names.plan,
+        "cycle_json_sha256": names.cycle_json,
+        "release_json_sha256": "release.json",
+    }
+    files = files_at(top, commit, *fixed.values())
+    return {field: _sha256(files[name]) for field, name in fixed.items()}
 
 
 def _check_again(top: Path, refs: Mapping[str, str], today: date, clock: Clock) -> None:
