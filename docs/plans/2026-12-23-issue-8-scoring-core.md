@@ -50,7 +50,7 @@ The goldens are made right after the stand-in and before any scoring code exists
 
 Port of the original generator: skills with a weekly random walk, league nights that reshuffle the players each round, six one-day tournaments with pools and medal matches, and games played rally by rally under side-out rules. Same dates, player counts and constants. Differences:
 
-- Tournament divisions split the entrants by true skill that day, the only number a player carries. `matches.csv` is the only file.
+- Tournament divisions split the entrants by true skill that day, the only measure of how well a player plays. `matches.csv` is the only file.
 - No cap: tournament games are win by 2, because `cap` must be empty (section 2).
 - Codes: players `P-TEST-####`, with numbers drawn at random without repeats, so that the code says nothing about the player. Matches `M-TEST-0000-####` in order. One club, `C-TEST-0001`, on every match. One event, `E-TEST-####`, per tournament and none for league nights. Submitters are two invented `S-` codes: an app for league nights, and a user who did not play for tournaments. `confirmed_by`, `played_at` and `submitter_team` are empty.
 - Each league round reshuffles the previous round's order. The original reshuffled the night's first order every time. The random draws are the same.

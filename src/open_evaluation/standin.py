@@ -5,8 +5,8 @@ Every player, match and score is invented by a seeded generator. The shape
 follows the first evaluation's data: 189 players, 52 dates and about 1,600
 doubles matches. The numbers it leads to say nothing about real play.
 
-The only thing a player carries is an invented true skill, which takes a small
-random step between dates. It decides the chance to win each rally.
+An invented true skill is the only measure of how well a player plays. It takes
+a small random step between dates, and it decides the chance to win each rally.
 """
 
 import argparse
