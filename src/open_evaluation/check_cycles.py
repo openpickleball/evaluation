@@ -1,0 +1,137 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Check the cycle folders of a pull request before it merges.
+
+A plan that is not valid would stop its lock, and a change to what a cycle
+locked would show another plan than the one that ran (METHOD.md section 8).
+"""
+
+import argparse
+import os
+import re
+from collections.abc import Iterator, Mapping
+from pathlib import Path
+
+from . import OpenEvalError
+from .candidate import candidate_lock, is_stale
+from .cycle_plan import (
+    Candidate,
+    CyclePlanError,
+    EngineCandidate,
+    cycle_label,
+    parse_cycle_plan,
+)
+from .output import complain, say
+from .paths import checkout_top, git
+from .release import check_engine, read_release
+from .source import files_at, package_at
+
+CYCLES = "cycles"
+PROBLEM_FOUND = 1
+_PLAN_FILES = ("plan.md", "cycle.json")
+_LOCKED_FILES = (*_PLAN_FILES, "lock.md")
+_CYCLE_FILE = re.compile(f"{CYCLES}/([0-9]{{2,}})/.+")
+
+
+def check_cycles(repo: Path, base: str) -> list[str]:
+    """The problems of the cycle folders at the checked-out commit, against the commit base."""
+    top = checkout_top(repo)
+    files = files_at(top, "HEAD", CYCLES)
+    changed = _changed_files(top, base)
+    problems = [
+        f"{name}: only README.md and the cycle folders 01, 02 and so on belong in {CYCLES}"
+        for name in files
+        if name != f"{CYCLES}/README.md" and _cycle_of(name) is None
+    ]
+    # A deleted folder is in no commit's files, so the changed names count too.
+    for cycle in sorted({cycle for name in (*files, *changed) if (cycle := _cycle_of(name))}):
+        tag = f"refs/tags/cycle-{cycle_label(cycle)}-lock"
+        locked = bool(git(top, "for-each-ref", tag))
+        if locked:
+            problems += _changes_after_lock(top, tag, cycle, files, changed)
+        problems += _plan_problems(top, cycle, files, locked)
+    return problems
+
+
+def _cycle_of(name: str) -> int | None:
+    """The cycle whose folder holds a file, or None when it is in no valid one."""
+    found = _CYCLE_FILE.fullmatch(name)
+    if found is None or found[1] != cycle_label(int(found[1])) or int(found[1]) == 0:
+        return None
+    return int(found[1])
+
+
+def _changed_files(top: Path, base: str) -> set[str]:
+    listed = git(top, "diff", "--name-only", "--no-renames", "-z", "--end-of-options", base, "HEAD")
+    return {os.fsdecode(name) for name in listed.split(b"\0") if name}
+
+
+def _changes_after_lock(
+    top: Path, tag: str, cycle: int, files: Mapping[str, bytes], changed: set[str]
+) -> Iterator[str]:
+    names = [f"{CYCLES}/{cycle_label(cycle)}/{name}" for name in _LOCKED_FILES]
+    locked = files_at(top, tag, *names)
+    for name in sorted(changed.intersection(names)):
+        if files.get(name) != locked.get(name):
+            yield (
+                f"{name}: cycle {cycle} is locked, and this is not the file that its tag holds. "
+                "A candidate can wait for a later cycle's plan."
+            )
+
+
+def _plan_problems(
+    top: Path, cycle: int, files: Mapping[str, bytes], locked: bool
+) -> Iterator[str]:
+    folder = f"{CYCLES}/{cycle_label(cycle)}"
+    present = [name for name in _PLAN_FILES if f"{folder}/{name}" in files]
+    if len(present) == 1:
+        [missing] = set(_PLAN_FILES) - set(present)
+        yield f"{folder}: has {present[0]} and no {missing}"
+    if not locked and f"{folder}/lock.md" in files:
+        yield f"{folder}/lock.md: there is no tag cycle-{cycle_label(cycle)}-lock"
+    name = f"{folder}/cycle.json"
+    if name not in files:
+        return
+    try:
+        plan = parse_cycle_plan(files[name], cycle)
+        if not locked and plan.standard_plan:
+            raise CyclePlanError("only a lock writes the standard plan")
+        if not locked and plan.candidate is not None:
+            _check_candidate(top, plan.candidate)
+    except OpenEvalError as error:
+        yield f"{name}: {error}"
+
+
+def _check_candidate(top: Path, candidate: Candidate) -> None:
+    """Raise when the lock would refuse the candidate for what is in this repository.
+
+    An engine's wheel is not here, so only its lock can check it. The lock
+    replaces a stale plan and never reads its candidate.
+    """
+    release = read_release(top / "release.json")
+    if isinstance(candidate, EngineCandidate) or is_stale(candidate, release):
+        return
+    engine = check_engine(release, top / "uv.lock")
+    candidate_lock(candidate, engine, package_at(top, "HEAD"), None)
+
+
+def register(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    parser = commands.add_parser(
+        "check-cycles", help="check the cycle plans, and that no locked cycle's plan is changed"
+    )
+    parser.add_argument("--repo", type=Path, required=True, help="a folder in the checkout")
+    parser.add_argument(
+        "--base", metavar="REV", required=True, help="the commit to compare the checkout with"
+    )
+    parser.set_defaults(run=_run)
+
+
+def _run(args: argparse.Namespace) -> int:
+    problems = check_cycles(args.repo, args.base)
+    for problem in problems:
+        complain(problem)
+    if problems:
+        return PROBLEM_FOUND
+    names = files_at(checkout_top(args.repo), "HEAD", CYCLES)
+    count = len({cycle for name in names if (cycle := _cycle_of(name))})
+    say(f"The cycle files are valid ({count} cycle{'' if count == 1 else 's'} checked).")
+    return 0
