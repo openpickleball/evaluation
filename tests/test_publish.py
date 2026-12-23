@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from conftest import csv_bytes, match_id, match_row, player, withheld_row
+from open_evaluation import OpenEvalError
 from open_evaluation.dataset import parse_matches
 from open_evaluation.publish import (
     IdentifierError,
@@ -45,6 +46,8 @@ def test_codes_can_come_from_matches_alone() -> None:
         "{code}",
         "see ({code}).",
         "{code}'s matches",
+        "{code}\u00b9",
+        "{code}\u2122 and \u2460{code}",
         "cycles/{code}_a.md",
         "| 3 | {code} | 11-5 |",
     ],
@@ -65,6 +68,7 @@ def test_a_code_is_found_in_any_place(code: str, variant: str) -> None:
         ("-", "\u2212"),
         ("-", "\u00ad"),
         ("0", "0\n"),
+        ("-", "\u00b9-"),
     ],
 )
 def test_a_code_is_found_however_it_is_broken_up(code: str, old: str, new: str) -> None:
@@ -129,3 +133,28 @@ def test_nothing_is_written_without_a_hash_list(tmp_path: Path) -> None:
     with pytest.raises(MissingHashListError):
         write_public_texts(tmp_path / "out", {"a.md": "fine"}, codes=CODES, hashes=frozenset())
     assert not (tmp_path / "out").exists()
+
+
+@pytest.mark.parametrize(
+    "name", ["../b.md", "x/../../b.md", "{tmp}/b.md", "link/b.md", "link.md", "loop/b.md", ".", ""]
+)
+def test_nothing_is_written_when_a_name_leads_out_of_the_folder(tmp_path: Path, name: str) -> None:
+    out, elsewhere = tmp_path / "out", tmp_path / "elsewhere"
+    out.mkdir()
+    elsewhere.mkdir()
+    (out / "link").symlink_to(elsewhere)
+    (out / "link.md").symlink_to(elsewhere / "b.md")
+    (out / "loop").symlink_to(out / "loop")
+    texts = {"a.md": "fine", name.format(tmp=tmp_path): "fine"}
+    with pytest.raises(OpenEvalError, match="the name of file 2: "):
+        write_public_texts(out, texts, codes=CODES, hashes=HASHES)
+    assert not (out / "a.md").exists()
+    assert list(elsewhere.iterdir()) == []
+    assert not (tmp_path / "b.md").exists()
+
+
+def test_a_folder_reached_through_a_symlink_can_be_written(tmp_path: Path) -> None:
+    (tmp_path / "real").mkdir()
+    (tmp_path / "out").symlink_to(tmp_path / "real")
+    write_public_texts(tmp_path / "out", {"x/a.md": "fine"}, codes=CODES, hashes=HASHES)
+    assert (tmp_path / "real/x/a.md").read_text() == "fine"

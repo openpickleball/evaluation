@@ -110,6 +110,20 @@ TEAM_RULE = "must be the team the submitter played on, or empty when they did no
             "played_at must be empty or a date and time with a UTC offset",
         ),
         ({"played_at": "2027-03-15T18:30:00Z"}, "played_at must fall on played_on"),
+        *(
+            (
+                {"played_on": day, "played_at": time},
+                "played_at must be empty or a date and time with a UTC offset",
+            )
+            for day, time in (
+                ("2027-03-15", "2027-03-14T24:00:00Z"),
+                ("2027-03-15", "2027-03-14T24:00Z"),
+                ("2027-03-14", "2027-03-14T18:60:00Z"),
+                ("2027-03-14", "2027-03-14T18:30:60Z"),
+                ("2027-03-14", "2027-03-14T18:30:00+24:00"),
+                ("2027-03-14", "2027-03-14T18:30:00+05:60"),
+            )
+        ),
         ({"sequence": ""}, "sequence must be a whole number, 0 or more"),
         ({"sequence": "-1"}, "sequence must be a whole number, 0 or more"),
         ({"sequence": "01"}, "sequence must be a whole number, 0 or more"),

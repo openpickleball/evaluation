@@ -143,3 +143,14 @@ The same cause was then looked for in all output, with `tests/test_output.py`. T
 - `##[error]x` in a path, name or argument was printed as it was by every message that shows one.
 
 One change removes the cause: `output.py` replaces every unprintable character and `##[` with `?`, and all messages are printed through it, argparse's errors included.
+
+### Red proof: findings of the review
+
+`uv run pytest -q` with the new tests and before the fixes: 46 failed, 429 passed.
+
+- Marks (`™`, `¹`, `①`, `½`) that touch a word or a code: nothing found.
+- A PDF page with a damaged stream: exit 0. The filter name `/Fl`: a traceback (`DeprecationError`). Document properties, and the text of a file that only starts like a PDF: not checked.
+- `played_at` at hour 24: accepted on Python 3.14.
+- `withheld.csv`: a later bad row was named before a chain without a start.
+- `write_public_texts`: names that lead out of the folder were written there, or failed after the first file was written.
+- `private_path`: a folder in another checkout was accepted.

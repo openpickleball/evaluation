@@ -74,3 +74,43 @@ def test_a_wrong_header_is_an_error() -> None:
     assert str(error.value) == (
         "withheld.csv: line 1: the header must be the 4 columns of METHOD.md section 2, in order"
     )
+
+
+NO_START = "chain_id must be the match_id of the first match of a chain in this file"
+
+
+def error_for(data: bytes) -> str:
+    with pytest.raises(InputError) as error:
+        parse_withheld(data, set())
+    return str(error.value)
+
+
+def test_a_chain_without_a_start_is_named_before_a_later_bad_row() -> None:
+    data = csv_bytes(withheld_row(1, 9), withheld_row(2, 2, played_on="x"))
+    assert error_for(data) == f"withheld.csv: match {match_id(1)}: {NO_START}"
+
+
+def test_a_correction_can_come_before_the_start_of_its_chain() -> None:
+    rows = parse_withheld(csv_bytes(withheld_row(2, 1), withheld_row(1, 1)), set())
+    assert [row.match_id for row in rows] == [match_id(2), match_id(1)]
+
+
+@pytest.mark.parametrize("cells", [1, 2, 3, 5])
+def test_a_good_row_is_not_blamed_when_the_start_of_its_chain_has_the_wrong_cells(
+    cells: int,
+) -> None:
+    start = [*withheld_row(1, 1).values(), "extra"][:cells]
+    data = csv_bytes(withheld_row(2, 1)) + ",".join(start).encode() + b"\n"
+    assert error_for(data) == f"withheld.csv: match {match_id(1)}: the row must have 4 cells"
+
+
+def test_a_good_row_is_not_blamed_when_the_start_of_its_chain_cannot_be_reached() -> None:
+    start = csv_bytes(withheld_row(1, 1)).split(b"\n")[1]
+    data = csv_bytes(withheld_row(2, 1)) + b'"a"b,c\n' + start + b"\n"
+    assert error_for(data) == "withheld.csv: line 3: the file is not valid CSV"
+
+
+def test_an_error_of_the_file_is_not_hidden_by_a_chain_without_a_start() -> None:
+    data = csv_bytes(withheld_row(1, 9))
+    assert "the header must be" in error_for(data.replace(b"chain_id", b"chain"))
+    assert error_for(data + b"\xff\n") == "withheld.csv: line 3: the file must be UTF-8"

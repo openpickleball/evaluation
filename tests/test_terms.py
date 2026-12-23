@@ -1,12 +1,14 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import hashlib
 import io
+import zlib
 from collections.abc import Callable
 from pathlib import Path
 
 import pypdf
 import pytest
 import typst
+from pypdf.generic import DictionaryObject, NameObject, StreamObject
 
 from conftest import git
 from open_evaluation.cli import main
@@ -392,3 +394,108 @@ def test_a_path_cannot_give_github_a_workflow_command(
     lines = "".join(capsys.readouterr()).splitlines()
     assert len(lines) == 3
     assert not any(line.startswith("::") for line in lines)
+
+
+# Marks that touch a word
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "quokka\u2122",
+        "quokka\u00b9",
+        "quokka\u2460",
+        "quokka\u2776",
+        "\u00bdquokka",
+        "quokka\u02b0",
+    ],
+    ids=ascii,
+)
+def test_a_mark_that_touches_a_word_does_not_hide_it(text: str) -> None:
+    assert find_forbidden(f"fine\n{text}", HASHES) == [2]
+    assert find_forbidden(f"zebra\u00b2\ncrossing {text}", HASHES) == [1, 2]
+
+
+@pytest.mark.parametrize("text", ["CO\u2082", "co2", "\uff23\uff2f\u2082"], ids=ascii)
+def test_a_mark_can_also_be_part_of_a_word(text: str) -> None:
+    assert find_forbidden(text, frozenset({term_hash("CO2")})) == [1]
+
+
+def test_a_ligature_is_still_read_as_letters() -> None:
+    assert find_forbidden("\ufb01ne\u00b9", frozenset({term_hash("fine")})) == [1]
+
+
+def test_the_hash_of_a_term_with_a_mark_has_not_changed() -> None:
+    assert term_hash("zebra\u2122") == hashlib.sha256(b"zebratm").hexdigest()
+
+
+# What a PDF can hide
+
+
+def pdf_with(
+    stream: bytes = b"", filter_name: str = "/FlateDecode", info: dict[str, str] | None = None
+) -> bytes:
+    """A PDF with one page that says "fine", a page with the given stream, and properties."""
+    writer = pypdf.PdfWriter(clone_from=io.BytesIO(pdf("fine")))
+    content = StreamObject()
+    content._data = stream or zlib.compress(b" ")
+    content[NameObject("/Filter")] = NameObject(filter_name)
+    page = writer.add_blank_page(300, 300)
+    page[NameObject("/Contents")] = writer._add_object(content)
+    # pypdf does not read the stream of a page that has no font.
+    font = {"/Type": "/Font", "/Subtype": "/Type1", "/BaseFont": "/Helvetica"}
+    named = DictionaryObject({NameObject(key): NameObject(value) for key, value in font.items()})
+    fonts = DictionaryObject({NameObject("/F1"): named})
+    page[NameObject("/Resources")] = DictionaryObject({NameObject("/Font"): fonts})
+    writer.add_metadata(info or {})
+    out = io.BytesIO()
+    writer.write(out)
+    return out.getvalue()
+
+
+@pytest.mark.parametrize(
+    ("stream", "filter_name"), [(b"a damaged stream", "/FlateDecode"), (zlib.compress(b" "), "/Fl")]
+)
+def test_a_pdf_with_a_page_that_cannot_be_read_is_a_problem(
+    repo: Path,
+    add: Callable[..., Path],
+    capsys: pytest.CaptureFixture[str],
+    stream: bytes,
+    filter_name: str,
+) -> None:
+    write_list(repo)
+    add("a.pdf", pdf_with(stream, filter_name))
+    assert main(["check-terms", "--repo", str(repo)]) == 1
+    assert "".join(capsys.readouterr()) == "open-eval: a.pdf: this PDF could not be read\n"
+
+
+@pytest.mark.parametrize("key", ["/Title", "/Author", "/Subject", "/Keywords", "/Anything"])
+def test_the_properties_of_a_pdf_are_checked(
+    repo: Path, add: Callable[..., Path], key: str
+) -> None:
+    add("a.pdf", pdf_with(info={"/Creator": "fine", key: "Zebra crossing"}))
+    add("fine.pdf", pdf_with(info={"/Creator": "zebra", key: "crossing"}))
+    assert scan_repo(repo, HASHES).problems == ["a.pdf: forbidden term in the PDF properties"]
+
+
+def test_the_properties_of_a_pdf_with_no_text_are_checked(
+    repo: Path, add: Callable[..., Path]
+) -> None:
+    add("a.pdf", pdf('#set document(title: "quokka")\n#rect()'))
+    result = scan_repo(repo, HASHES)
+    assert result.problems == ["a.pdf: forbidden term in the PDF properties"]
+    assert result.not_checked == ["a.pdf: a PDF with no text in it"]
+
+
+def test_a_text_file_that_starts_like_a_pdf_is_also_checked_as_text(
+    repo: Path, add: Callable[..., Path]
+) -> None:
+    add("binary.md", b"%PDF-1.7\n\0quokka")
+    add("notes.md", "%PDF-1.7\nquokka")
+    add("raw.pdf", "%PDF-1.7\nquokka")
+    assert scan_repo(repo, HASHES).problems == [
+        "binary.md: this PDF could not be read",
+        "notes.md: this PDF could not be read",
+        "notes.md: forbidden term on line 2",
+        "raw.pdf: this PDF could not be read",
+    ]

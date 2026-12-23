@@ -151,3 +151,22 @@ def test_validate_refuses_a_file_that_links_into_the_checkout(
     (outside / name).symlink_to(inside)
     assert main(["validate", "--data", str(outside)]) == 2
     assert "inside the checkout" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("kind", ["folder", "file", "broken link"])
+def test_a_folder_in_any_other_checkout_is_refused(
+    checkout: Path, tmp_path: Path, kind: str
+) -> None:
+    clone = tmp_path / "clone"
+    (clone / "data").mkdir(parents=True)
+    if kind == "folder":
+        git(clone, "init", "-q")
+    elif kind == "file":
+        (clone / ".git").write_text("gitdir: /nowhere\n")
+    else:
+        (clone / ".git").symlink_to("/nowhere")
+    link = tmp_path / "link"
+    link.symlink_to(clone / "data")
+    for path in (clone, clone / "data", clone / "data/deep/matches.csv", link):
+        with pytest.raises(PrivatePathError, match="inside the checkout"):
+            private_path(path)
