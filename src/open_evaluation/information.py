@@ -53,7 +53,7 @@ DEFAULTS = "Engine defaults"
 TUNED_ELO = "Elo, tuned and calibrated"
 CANDIDATE = "Candidate"
 
-type MonthPart = Literal["history", "window", "both"]
+type MonthPart = Literal["history", "window"]
 
 
 @dataclass(frozen=True)
@@ -109,8 +109,8 @@ class Information:
     """Every result for information only, but for the play checks of section 13.
 
     The tables of measures are match_type, experience, live_frozen, month,
-    exact_share and no_burn_in. months says which part of the ledger the matches of
-    each month are from. settling is None when fewer than 20 players have enough matches.
+    exact_share and no_burn_in. months says which part of the ledger each group of the
+    month table is from. settling is None when fewer than 20 players have enough matches.
     """
 
     window: WindowPlay
@@ -143,7 +143,7 @@ def build_information(data: CycleData, table: Table, resamples: int = RESAMPLES)
             *_no_burn_in(data, in_window, resamples),
         ),
         tournament_days=len({match.played_on for match in tournament}),
-        months={month: _part(matches, data) for month, matches in by_month.items()},
+        months={month: _part(matches[0], data) for month, matches in by_month.items()},
         reliability=tuple(_reliability(data, table, resamples)),
         settling=settling_of(trajectories(data.ledger, data.cfg)),
         stability=stability_of(weekly_ratings(data.ledger, data.cfg)),
@@ -299,11 +299,18 @@ def _live_against_frozen(
 
 
 def _by_month(data: CycleData) -> dict[str, list[Match]]:
-    """The eligible matches of the whole ledger that the locked release predicted."""
+    """The eligible matches of the whole ledger that the locked release predicted.
+
+    The month of the lock date is two groups, so that the groups of the window hold
+    the scored set and nothing else.
+    """
+    lock_month = f"{data.lock_date:%Y-%m}"
     months: defaultdict[str, list[Match]] = defaultdict(list)
     for match in eligible(data.ledger, data.cfg):
         if match.match_id in data.locked:
-            months[f"{match.played_on:%Y-%m}"].append(match)
+            month = f"{match.played_on:%Y-%m}"
+            group = f"{month}, {_part(match, data)}" if month == lock_month else month
+            months[group].append(match)
     return dict(months)
 
 
@@ -312,18 +319,15 @@ def _months(
 ) -> Iterator[Measure]:
     # The scored set's total is published, and no total of the history is.
     withheld = _withheld_group(
-        _sizes({key: one for key, one in by_month.items() if _part(one, data) != "history"})
+        _sizes({key: one for key, one in by_month.items() if _part(one[0], data) == "window"})
     )
     for month, matches in by_month.items():
         values = _only(engine_values(matches, data.locked), "brier", "accuracy")
         yield from _group_measures("month", month, LOCKED, matches, values, resamples, withheld)
 
 
-def _part(matches: Iterable[Match], data: CycleData) -> MonthPart:
-    in_window = {match.played_on >= data.window_start for match in matches}
-    if len(in_window) == 2:
-        return "both"
-    return "window" if in_window == {True} else "history"
+def _part(match: Match, data: CycleData) -> MonthPart:
+    return "window" if match.played_on >= data.window_start else "history"
 
 
 def _exact_share(data: CycleData, resamples: int) -> Iterator[Measure]:
