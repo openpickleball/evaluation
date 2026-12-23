@@ -7,15 +7,19 @@ command could not be run as asked.
 
 import argparse
 import logging
-import sys
+from typing import NoReturn
 
 from . import OpenEvalError, __version__, terms, validate
+from .output import complain, one_line
+
+
+class _Parser(argparse.ArgumentParser):
+    def error(self, message: str) -> NoReturn:
+        super().error(one_line(message))
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        prog="open-eval", description="Evaluate the OPEN reference rating engine."
-    )
+    parser = _Parser(prog="open-eval", description="Evaluate the OPEN reference rating engine.")
     parser.add_argument("--version", action="version", version=f"open-eval {__version__}")
     commands = parser.add_subparsers(title="commands", required=True, metavar="command")
     terms.register(commands)
@@ -26,11 +30,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         return args.run(args)
     except OpenEvalError as error:
-        # Every line gets the prefix, because GitHub Actions obeys a line that starts with "::"
-        # and a message can start a line with a path from a pull request.
-        for line in str(error).splitlines():
-            print(f"open-eval: {line}", file=sys.stderr)
+        complain(str(error))
         return error.exit_code
     except OSError as error:
-        print(f"open-eval: {error}", file=sys.stderr)
+        complain(str(error))
         return 2

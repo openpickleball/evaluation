@@ -19,6 +19,7 @@ import pypdf
 from pypdf.errors import DependencyError, PyPdfError
 
 from . import OpenEvalError
+from .output import complain, one_line, say
 from .paths import checkout_top, git
 
 HASH_LIST = Path("checks/forbidden-terms.sha256")
@@ -148,8 +149,7 @@ def scan_repo(root: Path, hashes: Collection[str]) -> ScanResult:
     for number, (name, mode) in enumerate(modes.items(), start=1):
         if name in EXEMPT_FILES or name.startswith(EXEMPT_FOLDERS):
             continue
-        # A line break in a path must not start a line of output, which GitHub could obey.
-        where = "".join(char if char.isprintable() else "?" for char in name)
+        where = one_line(name)
         if find_forbidden(name, hashes):
             where = f"tracked file {number} in git ls-files (path not shown)"
             result.problems.append(f"{where}: forbidden term in its path")
@@ -237,8 +237,8 @@ def _run(args: argparse.Namespace) -> int:
     except MissingHashListError as error:
         if args.require_list:
             raise
-        prefix = "::warning::" if os.environ.get("GITHUB_ACTIONS") == "true" else ""
-        print(f"{prefix}Warning: {error}, so nothing was checked against any term.")
+        in_github = os.environ.get("GITHUB_ACTIONS") == "true"
+        say(f"Warning: {error}, so nothing was checked against any term.", warning=in_github)
         return 0
 
     result = scan_repo(top, hashes)
@@ -249,10 +249,12 @@ def _run(args: argparse.Namespace) -> int:
         except ForbiddenTermError as error:
             problems.append(str(error))
     for note in result.not_checked:
-        print(f"not checked: {note}")
+        say(f"not checked: {note}")
     if problems:
-        raise ForbiddenTermError("\n".join(problems))
+        for problem in problems:
+            complain(problem)
+        return ForbiddenTermError.exit_code
     files = "1 file" if result.checked == 1 else f"{result.checked} files"
     terms = "1 term" if len(hashes) == 1 else f"{len(hashes)} terms"
-    print(f"No forbidden term found ({files} checked against {terms}).")
+    say(f"No forbidden term found ({files} checked against {terms}).")
     return 0

@@ -11,6 +11,7 @@ from pathlib import Path
 from open_engine import MatchType, RatingFormat
 
 from .dataset import MATCHES_FILE, data_version, parse_matches
+from .output import say
 from .paths import private_path
 from .withheld import WITHHELD_FILE, parse_withheld
 
@@ -80,17 +81,17 @@ def register(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") ->
 def _run(args: argparse.Namespace) -> int:
     summary = validate(args.data)
     dates = f"{summary.first_day} to {summary.last_day}" if summary.matches else "none"
-    print(f"matches: {summary.matches}")
-    print(f"players: {summary.players}")
-    print(f"dates: {dates}")
-    print(f"rating formats: {_listed(summary.by_rating_format)}")
-    print(f"match types: {_listed(summary.by_match_type)}")
+    say(f"matches: {summary.matches}")
+    say(f"players: {summary.players}")
+    say(f"dates: {dates}")
+    say(f"rating formats: {_listed(summary.by_rating_format)}")
+    say(f"match types: {_listed(summary.by_match_type)}")
     if summary.withheld_matches is None:
-        print(f"withheld matches: no {WITHHELD_FILE}")
+        say(f"withheld matches: no {WITHHELD_FILE}")
     else:
-        print(f"withheld matches: {summary.withheld_matches}")
-        print(f"withheld chains: {summary.withheld_chains}")
-    print(f"data_version: {summary.data_version}")
+        say(f"withheld matches: {summary.withheld_matches}")
+        say(f"withheld chains: {summary.withheld_chains}")
+    say(f"data_version: {summary.data_version}")
     return 0
 
 
