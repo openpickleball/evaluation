@@ -6,10 +6,10 @@ from dataclasses import fields, is_dataclass
 from functools import cache
 
 from open_engine import Match
-from open_evaluation.simulations.suite import Results, Sizes, run
 
 from open_evaluation.simulations.behavior import BehaviorSizes
 from open_evaluation.simulations.gaming import GamingSizes
+from open_evaluation.simulations.suite import Results, Sizes, run
 
 SMALL_BEHAVIOR = BehaviorSizes(
     pool_sizes=(16, 32),

@@ -3,9 +3,9 @@ import shutil
 from pathlib import Path
 
 import pytest
-from open_evaluation.simulations.compare import compare, read_published
 
 from open_evaluation import OpenEvalError
+from open_evaluation.simulations.compare import compare, read_published
 
 PUBLISHED = Path(__file__).parents[2] / "reports" / "behavior-2026-11"
 

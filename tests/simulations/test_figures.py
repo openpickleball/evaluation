@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from pathlib import Path
 
-from open_evaluation.simulations.figures import draw_figures
 from small import small_results
+
+from open_evaluation.simulations.figures import draw_figures
 
 PUBLISHED = Path(__file__).parents[2] / "reports" / "behavior-2026-11"
 
