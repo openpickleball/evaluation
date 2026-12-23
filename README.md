@@ -27,9 +27,11 @@ Start with [`writeup.md`](writeup.md). Its "Limitations first" section comes bef
 | `reports/declared-scale-2026-11/`, `reports/ridge-check-2026-11/`, `reports/side-out-unit-2026-11/` | Checks on the rating scale and K |
 | `reports/behavior-2026-11/` | System behavior, doubles and gaming on simulated leagues, with CSV and figure files |
 | `preregistration/` | The plan for a pre-registered test on play after 2026-11-24, and its lock record. Withdrawn on 2026-12-05 and never scored; see its README |
-| `src/open_evaluation/`, `tests/` | The code for the next evaluation: so far, the input validation, the privacy and wording checks, the scoring core (predictions, metrics, baselines, intervals) and a synthetic stand-in for the match data |
+| `src/open_evaluation/`, `tests/` | The code for the next evaluation: so far, the input validation, the privacy and wording checks, the scoring core (predictions, metrics, baselines, intervals), the simulations and a synthetic stand-in for the match data |
 | `release.json` | The engine release that the next lock takes up |
 | `checks/` | How the wording check works and how its hash list is made |
+
+The simulated part of `reports/behavior-2026-11/` can be run again and compared with the published numbers: `uv run open-eval simulate --out <new folder> --compare reports/behavior-2026-11`.
 
 ## What is not here
 
