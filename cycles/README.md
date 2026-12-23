@@ -66,7 +66,12 @@ git ls-files src/open_evaluation | xargs sha256sum | LC_ALL=C sort | sha256sum
 
 A later change to the package changes this hash, so the plan has to be updated with it.
 
-A candidate that changes a parameter value needs the rule `parameter-set`. That is every candidate of kind `parameters`, and every one of kind `engine` that has `parameters` or uses another `parameter_set` than the release in `built_on`.
+### Which rule
+
+A candidate that changes a parameter value, or adds a parameter, needs the rule `parameter-set`. Any other one uses `feature` (`METHOD.md`, section 9).
+
+- `engine` and `parameters`: the candidate changes a value when its `parameter_fingerprint` is not the one in `built_on`. An engine that renames or removes a setting also has another fingerprint, so it needs `parameter-set` too, even if it changes no value. This is the strict side. A candidate of kind `parameters` with the same fingerprint changes nothing and is refused.
+- `in_repository`: the code that registers the candidate says whether its setting is a parameter value.
 
 ### Example
 

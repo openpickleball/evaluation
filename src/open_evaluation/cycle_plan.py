@@ -158,6 +158,14 @@ def parse_cycle_plan(data: bytes, cycle: int) -> CyclePlan:
     return plan
 
 
+def check_rule(rule: Rule, changes_a_value: bool) -> None:
+    """Raise CyclePlanError unless the rule is the one that METHOD.md section 9 gives."""
+    if changes_a_value and rule != "parameter-set":
+        _refuse("rule must be parameter-set when the candidate changes a parameter value")
+    if not changes_a_value and rule != "feature":
+        _refuse("rule must be feature when the candidate changes no parameter value")
+
+
 def _refuse(reason: str) -> NoReturn:
     raise CyclePlanError(reason)
 
@@ -202,10 +210,8 @@ def _check_candidate(candidate: Candidate, rule: Rule) -> None:
         _check_named("candidate.source", candidate.source)
         _check_named("candidate.engine_version", candidate.engine_version)
         _check_hex("candidate.wheel_sha256", candidate.wheel_sha256, _SHA256)
-    changes_a_value = (
-        isinstance(candidate, ParametersCandidate)
-        or candidate.parameters is not None
-        or candidate.parameter_set != release.parameter_set
-    )
-    if changes_a_value and rule != "parameter-set":
-        _refuse("rule must be parameter-set when the candidate changes a parameter value")
+    # The fingerprint also changes when the engine renames or removes a setting.
+    changes_a_value = candidate.parameter_fingerprint != release.parameter_fingerprint
+    if isinstance(candidate, ParametersCandidate) and not changes_a_value:
+        _refuse("the candidate changes no parameter value, so there is nothing to test")
+    check_rule(rule, changes_a_value)

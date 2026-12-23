@@ -99,7 +99,7 @@ def test_a_lock_file_without_a_lock_is_found(place: Place, problems) -> None:
 def test_the_package_must_be_the_one_that_the_plan_names(
     place: Place, problems, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setitem(IN_REPOSITORY, "test", InRepository(predict, {"w": 0.5}))
+    monkeypatch.setitem(IN_REPOSITORY, "test", InRepository(predict, {"w": 0.5}, False))
     feature = {"rule": "feature", "reason": "Why."}
     assert problems(plan_files(place, **feature, candidate=in_repository(place))) == []
     old = in_repository(place, package_sha256="0" * 64)

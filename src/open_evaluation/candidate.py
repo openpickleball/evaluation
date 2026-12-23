@@ -18,7 +18,14 @@ import open_engine
 from open_engine import Config, Match, PrequentialPrediction
 
 from . import OpenEvalError
-from .cycle_plan import Candidate, EngineCandidate, InRepositoryCandidate, ParametersCandidate
+from .cycle_plan import (
+    Candidate,
+    EngineCandidate,
+    InRepositoryCandidate,
+    ParametersCandidate,
+    Rule,
+    check_rule,
+)
 from .lock_record import EngineLock
 from .predict import predict
 from .release import DISTRIBUTION, EngineRecord, Release, files_digest, same_release
@@ -47,10 +54,16 @@ class CandidateError(OpenEvalError):
 
 @dataclass(frozen=True)
 class InRepository:
-    """A candidate built in this package: its predictions, and the setting that changes nothing."""
+    """A candidate built in this package.
+
+    no_change is the setting that repeats the release. changes_parameter says
+    whether its setting is a parameter value, such as a team weight, which decides
+    the rule of its cycle (METHOD.md section 9).
+    """
 
     predict: Callable[[Sequence[Match], Config, Mapping[str, Any]], Sequence[PrequentialPrediction]]
     no_change: Mapping[str, Any]
+    changes_parameter: bool
 
 
 # The candidates by the name that a cycle.json gives them.
@@ -74,6 +87,15 @@ def release_lock(locked: EngineRecord) -> EngineLock:
         parameter_set=release.parameter_set,
         parameter_fingerprint=release.parameter_fingerprint,
     )
+
+
+def check_candidate_rule(candidate: Candidate, rule: Rule) -> None:
+    """Raise CyclePlanError when a candidate in this package has the wrong rule.
+
+    cycle.json says enough about the other kinds, so its reader checks theirs.
+    """
+    if isinstance(candidate, InRepositoryCandidate):
+        check_rule(rule, _registered(candidate).changes_parameter)
 
 
 def candidate_lock(

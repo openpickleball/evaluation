@@ -30,7 +30,7 @@ ENGINE = {
     "wheel_sha256": "5" * 64,
     "parameter_set": "v1",
     "parameters": None,
-    "parameter_fingerprint": "e" * 16,
+    "parameter_fingerprint": "f" * 16,
     "built_on": RELEASE,
 }
 PARAMETERS = {
@@ -48,6 +48,7 @@ IN_REPOSITORY = {
     "package_sha256": "6" * 64,
     "built_on": RELEASE,
 }
+NEW_VALUES = {"parameters": {"k_min": 0.05}, "parameter_fingerprint": "e" * 16}
 FITTED = {"name": "w", "value": 0.4, "data_version": "0123456789ab", "cutoff": "2027-02-22"}
 NO_CANDIDATE = {
     "cycle": 2,
@@ -96,8 +97,7 @@ def test_the_standard_plan_can_be_read_back() -> None:
         (NO_CANDIDATE, type(None)),
         (FEATURE, EngineCandidate),
         (NEW_SET, ParametersCandidate),
-        (NEW_SET | {"candidate": ENGINE | {"parameter_set": "v2"}}, EngineCandidate),
-        (NEW_SET | {"candidate": ENGINE | {"parameters": {"k_min": 0.05}}}, EngineCandidate),
+        (NEW_SET | {"candidate": ENGINE | NEW_VALUES}, EngineCandidate),
         (NEW_SET | {"candidate": PARAMETERS | {"parameters": None}}, ParametersCandidate),
         (FEATURE | {"candidate": IN_REPOSITORY, "fitted_value": FITTED}, InRepositoryCandidate),
     ],
@@ -123,8 +123,7 @@ def test_valid_plans_are_read(plan: dict[str, object], kind: type) -> None:
         (FEATURE | {"reason": None}, "reason must"),
         (FEATURE | {"reason": "  "}, "reason must"),
         (FEATURE | {"candidate": PARAMETERS}, "rule must be parameter-set"),
-        (FEATURE | {"candidate": ENGINE | {"parameters": {"k_min": 0.05}}}, "rule must be param"),
-        (FEATURE | {"candidate": ENGINE | {"parameter_set": "v2"}}, "rule must be parameter-set"),
+        (FEATURE | {"candidate": ENGINE | NEW_VALUES}, "rule must be parameter-set"),
         (NEW_SET | {"candidate": PARAMETERS | {"parameters": {}}}, "candidate.parameters"),
         (FEATURE | {"candidate": ENGINE | {"wheel_sha256": "5"}}, "candidate.wheel_sha256"),
         (FEATURE | {"candidate": ENGINE | {"source": " "}}, "candidate.source"),

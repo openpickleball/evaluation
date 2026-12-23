@@ -189,7 +189,7 @@ def register(monkeypatch: pytest.MonkeyPatch) -> Callable[[Predictor], None]:
     """Register a predictor under the name of IN_REPO, with w = 0.5 for no change."""
 
     def add(predictor: Predictor) -> None:
-        monkeypatch.setitem(IN_REPOSITORY, "test", InRepository(predictor, {"w": 0.5}))
+        monkeypatch.setitem(IN_REPOSITORY, "test", InRepository(predictor, {"w": 0.5}, False))
 
     return add
 

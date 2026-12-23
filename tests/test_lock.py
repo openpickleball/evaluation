@@ -235,7 +235,7 @@ def test_a_candidate_in_the_package_is_locked_if_its_parity_holds(
     def predictor(ledger: list, cfg: object, setting: object) -> list:
         return predict(ledger, cfg)[0 if exact else 1 :]
 
-    monkeypatch.setitem(IN_REPOSITORY, "test", InRepository(predictor, {"w": 0.5}))
+    monkeypatch.setitem(IN_REPOSITORY, "test", InRepository(predictor, {"w": 0.5}, False))
     merge_plan(place, rule="feature", reason="Why.", candidate=in_repository(place))
     record = place.lock().record
     if exact:
@@ -404,10 +404,14 @@ def test_a_merged_plan_that_is_not_valid_is_refused(
     refused(reason)
 
 
-def test_a_package_that_changed_after_its_plan_is_refused(place: Place, refused: Callable) -> None:
+def test_a_package_that_changed_after_its_plan_is_refused(
+    place: Place, refused: Callable, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    entry = InRepository(lambda ledger, cfg, setting: [], {"w": 0.5}, False)
+    monkeypatch.setitem(IN_REPOSITORY, "test", entry)
     candidate = in_repository(place, package_sha256="0" * 64)
     merge_plan(place, rule="feature", reason="Why.", candidate=candidate)
-    refused("package", OpenEvalError)
+    refused("the plan names package version", CandidateError)
 
 
 def test_a_wheel_without_an_engine_candidate_is_refused(place: Place, refused: Callable) -> None:

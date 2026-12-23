@@ -102,7 +102,7 @@ locks/cycle-NN.pending-<commit>/      an unfinished lock
   - `engine`: `source` (release, tag or commit), `engine_version`, `wheel_sha256`, `parameter_set`, `parameters`, `parameter_fingerprint`, `built_on`.
   - `parameters`, rule `parameter-set` only: `parameter_set`, `parameters`, `parameter_fingerprint`, `built_on`.
   - `in_repository`: `name`, `setting`, `package_version`, `package_sha256`, `built_on`.
-- A candidate that changes a parameter value needs the rule `parameter-set` (section 9). That is one of kind `parameters`, one with `parameters`, and one whose `parameter_set` is not the one in `built_on`.
+- A candidate that changes a parameter value needs the rule `parameter-set`, and any other one uses `feature` (section 9: "A candidate that changes code with no parameter value changed uses the feature rule"). For kinds `engine` and `parameters`, a `parameter_fingerprint` that is not the one in `built_on` means a change. A renamed or removed engine setting also changes the fingerprint, so such a candidate needs `parameter-set` too, which is the strict side. A `parameters` candidate with the same fingerprint changes nothing and is refused.
 - `parameters` is null for a published set, or the engine settings that differ from it. `built_on` holds the four fields of `release.json`: the release it was built on, or its parity shown against.
 
 `standard_plan(cycle, reason) -> (plan text, cycle.json text)`. A test compares both with Appendix A of the repository's `METHOD.md`, so neither can change alone. A merged `cycle.json` that says `standard_plan: true` for a cycle that is not locked is refused: only `lock` writes it.
@@ -112,7 +112,7 @@ locks/cycle-NN.pending-<commit>/      an unfinished lock
 - `is_stale(candidate, release)`: `built_on` is not the same release.
 - Engine record of each kind. `engine`: from the wheel given with `--candidate-wheel PATH`, whose sha256 must match `cycle.json`. The version comes from its metadata and the digest from its files. The fingerprint comes from the unpacked wheel in a separate `python -I` process, so it never mixes with the installed engine. The second pull request makes the environment that scores with it. `parameters`: the locked engine and the fingerprint of the changed settings. `in_repository`: the package version and source sha256 in place of a wheel.
 - A value that differs from `cycle.json` is refused. So is an in-repository candidate whose package source changed after its plan merged. `check-cycles` shows both of these before the merge.
-- `IN_REPOSITORY: dict[str, InRepository]`, empty until #14, holds each candidate's predictor and its no-change setting. `parity_holds(candidate, release)` compares it with `predict` on `standin.generate(1)`, never on real data. It asks for exactly equal numbers and matches, because section 9 says "exactly". An exception in the candidate counts as a failure; a name that is not registered is refused.
+- `IN_REPOSITORY: dict[str, InRepository]`, empty until #14, holds each candidate's predictor, its no-change setting, and a required field that says whether its setting is a parameter value. `lock` and `check-cycles` both check the plan's rule against that field. `parity_holds(candidate, release)` compares it with `predict` on `standin.generate(1)`, never on real data. It asks for exactly equal numbers and matches, because section 9 says "exactly". An exception in the candidate counts as a failure; a name that is not registered is refused.
 
 ### 7. `lock_record.py`
 

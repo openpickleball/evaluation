@@ -12,11 +12,12 @@ from collections.abc import Iterator, Mapping
 from pathlib import Path
 
 from . import OpenEvalError
-from .candidate import candidate_lock, is_stale
+from .candidate import candidate_lock, check_candidate_rule, is_stale
 from .cycle_plan import (
     Candidate,
     CyclePlanError,
     EngineCandidate,
+    Rule,
     cycle_label,
     parse_cycle_plan,
 )
@@ -96,12 +97,12 @@ def _plan_problems(
         if not locked and plan.standard_plan:
             raise CyclePlanError("only a lock writes the standard plan")
         if not locked and plan.candidate is not None:
-            _check_candidate(top, plan.candidate)
+            _check_candidate(top, plan.candidate, plan.rule)
     except OpenEvalError as error:
         yield f"{name}: {error}"
 
 
-def _check_candidate(top: Path, candidate: Candidate) -> None:
+def _check_candidate(top: Path, candidate: Candidate, rule: Rule) -> None:
     """Raise when the lock would refuse the candidate for what is in this repository.
 
     An engine's wheel is not here, so only its lock can check it. The lock
@@ -110,6 +111,7 @@ def _check_candidate(top: Path, candidate: Candidate) -> None:
     release = read_release(top / "release.json")
     if isinstance(candidate, EngineCandidate) or is_stale(candidate, release):
         return
+    check_candidate_rule(candidate, rule)
     engine = check_engine(release, top / "uv.lock")
     candidate_lock(candidate, engine, package_at(top, "HEAD"), None)
 

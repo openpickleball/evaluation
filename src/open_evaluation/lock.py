@@ -19,7 +19,7 @@ from pathlib import Path
 from open_engine import Match
 
 from . import OpenEvalError
-from .candidate import candidate_lock, is_stale, parity_holds, release_lock
+from .candidate import candidate_lock, check_candidate_rule, is_stale, parity_holds, release_lock
 from .clock import CLOSING_HOUR, Clock, session_date, utc_now
 from .count import read_runs
 from .cycle_plan import (
@@ -345,6 +345,10 @@ def _choose_plan(top: Path, base: _Base, names: _Names, wheel: Path | None) -> _
     release = base.engine.release
     if is_stale(candidate, release):
         return _Choice("none", None, "stale_plan")
+    try:
+        check_candidate_rule(candidate, plan.rule)
+    except CyclePlanError as error:
+        raise LockError(f"{names.cycle_json}: {error}") from None
     record = candidate_lock(candidate, base.engine, base.package, wheel)
     if isinstance(candidate, InRepositoryCandidate) and not parity_holds(candidate, release):
         return _Choice("none", None, "parity_failed")
