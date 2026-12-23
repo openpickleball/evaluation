@@ -22,6 +22,7 @@ from open_engine import Match
 from . import OpenEvalError
 from .candidate import candidate_lock, check_candidate_rule, is_stale, parity_holds, release_lock
 from .clock import CLOSING_HOUR, Clock, seconds_left, session_date, utc_now
+from .commits import CheckoutError, CommitBuilder, check_addresses, check_clean, parse_refs
 from .count import read_runs
 from .cycle_plan import (
     CyclePlanError,
@@ -36,7 +37,6 @@ from .cycle_plan import (
 from .lock_record import EngineLock, History, LockRecord, render_lock
 from .output import say
 from .paths import GitError, checkout_top, git
-from .publish import write_public_texts
 from .records import Export, Records, open_records, read_export
 from .release import EngineRecord, check_engine_against, parse_release
 from .schedule import codes_in, parse_schedule, schedule_csv
@@ -147,8 +147,7 @@ def run_lock(
         return finished
 
     today = session_date(clock())
-    _check_clean(top)
-    _check_addresses(top)
+    _check_checkout(top)
     refs = _remote_refs(top)
     commit = _checked_commit(top, refs)
     _check_next(top, refs, store, names, commit)
@@ -159,7 +158,7 @@ def run_lock(
 
     history = schedule_csv(found.history)
     with tempfile.TemporaryDirectory() as folder:
-        builder = _Builder(top, Path(folder), found.codes, base.hashes)
+        builder = CommitBuilder(top, Path(folder), found.codes, base.hashes)
         parent = _commit_plan(builder, names, commit, choice.standard_reason)
         start = today + timedelta(days=1)
         record = LockRecord(
@@ -220,32 +219,18 @@ def _sha256(data: bytes) -> str:
 # Before the lock: what is refused.
 
 
-def _check_clean(top: Path) -> None:
-    if git(top, "status", "--porcelain", "--untracked-files=all"):
-        raise LockError(f"{top} has uncommitted changes or new files")
-
-
-def _check_addresses(top: Path) -> None:
-    """Refuse a remote whose push would not go where the guards look.
-
-    No message shows an address, because one can hold a token.
-    """
-    fetched, pushed = (
-        git(top, "remote", "get-url", *push, "--all", "origin").splitlines()
-        for push in ((), ("--push",))
-    )
-    if len(fetched) != 1 or fetched != pushed:
-        raise LockError("origin must have one address, for both fetch and push. See git remote -v.")
+def _check_checkout(top: Path) -> None:
+    try:
+        check_clean(top)
+        check_addresses(top)
+    except CheckoutError as error:
+        raise LockError(str(error)) from None
 
 
 def _remote_refs(top: Path) -> dict[str, str]:
     """The commit of main and of every lock tag and lock branch on the remote."""
-    listed = git(
-        top, "ls-remote", "origin", MAIN, "refs/tags/cycle-*", "refs/heads/lock/*"
-    ).decode()
-    pairs = (line.split("\t") for line in listed.splitlines())
-    # An annotated tag is listed twice, and the second line names its commit.
-    return {name.removesuffix("^{}"): commit for commit, name in pairs}
+    listed = git(top, "ls-remote", "origin", MAIN, "refs/tags/cycle-*", "refs/heads/lock/*")
+    return parse_refs(listed)
 
 
 def _checked_commit(top: Path, refs: Mapping[str, str]) -> str:
@@ -381,40 +366,8 @@ def _choose_plan(top: Path, base: _Base, names: _Names, wheel: Path | None) -> _
 # The lock itself.
 
 
-@dataclass(frozen=True)
-class _Builder:
-    """Makes commits from checked texts, without the checkout, its index or its branches.
-
-    Nothing leads to these commits until they are pushed.
-    """
-
-    top: Path
-    folder: Path
-    codes: frozenset[str]
-    hashes: frozenset[str]
-
-    def commit(self, parent: str, texts: Mapping[str, str], subject: str, body: str) -> str:
-        """A signed-off commit that adds the texts to parent, or replaces them there."""
-        out = self.folder / parent
-        write_public_texts(out, texts, codes=self.codes, hashes=self.hashes)
-        index = self.folder / f"{parent}.index"
-        git(self.top, "read-tree", parent, index=index)
-        for name in texts:
-            blob = self._ask("hash-object", "-w", "--no-filters", "--", str(out / name))
-            entry = f"100644,{blob},{name}"
-            git(self.top, "update-index", "--add", "--cacheinfo", entry, index=index)
-        tree = self._ask("write-tree", index=index)
-        # The identity is followed by a time, which a sign-off does not have.
-        who = self._ask("var", "GIT_COMMITTER_IDENT").rpartition(">")[0]
-        message = f"{subject}\n\n{body}\n\nSigned-off-by: {who}>\n"
-        return self._ask("commit-tree", tree, "-p", parent, stdin=message.encode())
-
-    def _ask(self, *args: str, stdin: bytes | None = None, index: Path | None = None) -> str:
-        return git(self.top, *args, stdin=stdin, index=index).decode().strip()
-
-
 def _commit_plan(
-    builder: _Builder, names: _Names, commit: str, reason: StandardReason | None
+    builder: CommitBuilder, names: _Names, commit: str, reason: StandardReason | None
 ) -> str:
     """The commit that the hashes of the lock cover: with the standard plan, if that is used."""
     if reason is None:
@@ -549,7 +502,8 @@ def register(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") ->
     parser.add_argument(
         "--late-reason",
         metavar="TEXT",
-        help="why the lock was not taken in the session that set the stopping date (kept private)",
+        help="why the lock was not taken in the session that set the stopping date "
+        "(the cycle's report shows it)",
     )
     parser.set_defaults(run=_run)
 

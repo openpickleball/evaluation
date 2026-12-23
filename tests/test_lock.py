@@ -497,6 +497,15 @@ def test_a_late_lock_needs_a_reason_and_keeps_it_private(place: Place, refused: 
     assert "maintainer was ill" not in public
 
 
+def test_the_help_says_that_the_reason_for_a_late_lock_becomes_public() -> None:
+    parser = argparse.ArgumentParser()
+    commands = parser.add_subparsers()
+    lock.register(commands)
+    [option] = [one for one in commands.choices["lock"]._actions if one.dest == "late_reason"]
+    assert "the cycle's report shows it" in option.help
+    assert "private" not in option.help
+
+
 def test_a_late_reason_for_a_lock_in_time_is_refused(second: Place, refused: Callable) -> None:
     refused("not late", cycle=2, clock=SECOND_CLOCK, late_reason="Ill.")
 
