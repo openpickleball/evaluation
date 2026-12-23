@@ -10,6 +10,9 @@ from pathlib import Path
 
 from .. import OpenEvalError
 from ..output import say
+from ..paths import GitError, checkout_top
+from ..publish import write_public_texts
+from ..terms import HASH_LIST, load_hashes
 from .compare import NOT_COMPARED, Comparison, compare, read_published
 from .report import REPORT_NAME, csv_files, markdown
 from .suite import Sizes, run
@@ -53,6 +56,12 @@ def register(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") ->
     parser.add_argument(
         "--compare", type=Path, metavar="DIR", help="a folder with a published report to compare"
     )
+    parser.add_argument(
+        "--hashes",
+        type=Path,
+        help="the hash list for the wording check of the report "
+        f"(default: {HASH_LIST} in the checkout of the current folder)",
+    )
     parser.set_defaults(run=_run)
 
 
@@ -62,6 +71,16 @@ def _writing_to(folder: Path) -> Iterator[None]:
         yield
     except OSError as error:
         raise OpenEvalError(f"cannot write to {folder}: {error}") from error
+
+
+def _hash_list() -> Path:
+    try:
+        return checkout_top(Path.cwd()) / HASH_LIST
+    except GitError as error:
+        raise OpenEvalError(
+            f"no hash list for the wording check: {error}. Run this in the checkout, or name "
+            "the list with --hashes."
+        ) from error
 
 
 def _claim(folder: Path) -> None:
@@ -78,14 +97,14 @@ def _run(args: argparse.Namespace) -> int:
     # matplotlib is slow to load, and neither the other commands nor the processes need it.
     from .figures import draw_figures
 
+    hashes = load_hashes(args.hashes or _hash_list())
     published = None if args.compare is None else read_published(args.compare)
     _claim(args.out)
     results = run(args.seed, args.replicates, args.jobs, SIZES)
     texts = {REPORT_NAME: markdown(results), **csv_files(results)}
     with _writing_to(args.out):
-        for name, text in texts.items():
-            with (args.out / name).open("x", encoding="utf-8", newline="\n") as file:
-                file.write(text)
+        # Simulated data has no codes of real players or matches.
+        write_public_texts(args.out, texts, codes=frozenset(), hashes=hashes)
         figures = draw_figures(results, args.out)
     say(f"wrote {len(texts) + len(figures)} files to {args.out}")
     if published is None:

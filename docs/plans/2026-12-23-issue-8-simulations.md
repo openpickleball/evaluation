@@ -2,7 +2,7 @@
 
 Risk tier: High. The code decides nothing on its own, reads no private data and changes no existing behavior. The tier rules still add up to High: it spans many files, it runs work in parallel processes, and #16, #18 and #19 will rest on its numbers.
 
-Approval: this run is autonomous. The maintainer has not separately approved this plan.
+Approval: this run is autonomous. The maintainer has not separately approved this plan. Review stopped after two delta rounds in a row led to fixes. The orchestrating session then decided to fix the case of equal ratings and to put the wording check in the command. The maintainer has not reviewed those decisions.
 
 Domain skills: `superpowers:test-driven-development`: invoke. `dataviz`: not applicable, because the figures reproduce published ones and nothing is redesigned. Django, Celery, allauth, API, React, Expo, email, design: not applicable, because this is a command-line Python package.
 
@@ -11,7 +11,7 @@ Issue #8 is closed by the first pull request (#25). Its scope comment covers thi
 ## Acceptance criteria
 
 1. The package simulates leagues with known skill for ranking recovery, convergence, drift, separate pools (isolation), carrying, lopsided teams, sandbagging, farming, padding and closed groups. The scenario sizes are parameters, and their defaults are the published ones.
-2. `open-eval simulate --out DIR` runs every scenario at the published seed (0) and replicates (20) and writes `behavior.md`, the nine simulated CSV files and the seven simulated figures. `--seed`, `--replicates` and `--jobs` change the run. The number of jobs never changes a result.
+2. `open-eval simulate --out DIR` runs every scenario at the published seed (0) and replicates (20) and writes `behavior.md`, the nine simulated CSV files and the seven simulated figures. `--seed`, `--replicates` and `--jobs` change the run. It checks the wording of the report and the CSV files before it writes any of them. The number of jobs never changes a result.
 3. `--compare reports/behavior-2026-11` checks the new CSV files and every simulated section of `behavior.md` against the published ones. It prints how many numbers it compared and what differs, and exits 1 on a difference.
 4. At the published settings that comparison passes. On small sizes the package matches the original code within 1e-12, and counts and text exactly. That test runs in CI and is skipped, with its reason, when the installed engine is not 1.0.0.
 5. A later issue can run any scenario under other engine settings (`win_weight`, `match_weights`, the self-reported repeat limit), or under a changed engine class (such as bridge weighting), without editing a scenario.
@@ -36,7 +36,7 @@ New, in the subpackage `src/open_evaluation/simulations/`:
 
 New tests: one file per module under `tests/simulations/`, plus the parity test there, `test_simulation_parity.py` (pytest cannot hold two files called `test_parity.py`), `small.py` with the small sizes, and `tests/parity/simulations-seed0.csv`.
 
-Edited: `cli.py` (registers `simulate`), `metrics.py` (`spearman`, `kendall_tau`), `baselines.py`, `glicko2.py`, `trueskill.py` (each pool gets `ratings()`), `intervals.py` (its percentile becomes public, so that `summary.py` can use it), their tests, and `README.md` (the "Layout" rows, one line with the command, and a sentence under "What is not here", which said that no report can be rerun). The README rewrite belongs to #11.
+Edited: `cli.py` (registers `simulate`), `metrics.py` (`spearman`, `kendall_tau`), `baselines.py`, `glicko2.py`, `trueskill.py` (each pool gets `ratings()`), `publish.py` (never replaces a file), `intervals.py` (its percentile becomes public, so that `summary.py` can use it), their tests, and `README.md` (the "Layout" rows, one line with the command, and a sentence under "What is not here", which said that no report can be rerun). The README rewrite belongs to #11.
 
 Not touched: `reports/`, `preregistration/`, `writeup.md`, `METHOD.md`, `checks/`, the workflows, `pyproject.toml`, `uv.lock`.
 
@@ -76,13 +76,13 @@ All randomness comes from `random.Random(f"{seed}-{scenario}-{replicate}")`, and
 
 - Each scenario is split into `replicate(...)`, which returns plain picklable values, and `summarize(...)`. `run_<scenario>(seed, replicates, ...)` joins them: it is a `Scenario`, which can be called, and whose two steps the suite uses. A gaming replicate holds one entry for each variant, in their order, so two variants with one name stay apart. The result dataclasses keep the original's names and field names, because the goldens are keyed by them. One field is new, `Padding.lowest_variety`: the report says that T's variety factor is 1 throughout only when that holds in every replicate, which a 10th percentile cannot show. The parity test leaves that field out by name.
 - `suite.run(seed, replicates, jobs, sizes)` sends one task per scenario and replicate to a `ProcessPoolExecutor` and puts the results back in replicate order. The processes are spawned on every Python version, because a fork beside other threads can hang, so tasks are module-level functions. With one job there is no pool. A process that is killed is an error with exit code 2, since 1 means that a check found a problem.
-- `simulate` options: `--out` (required), `--seed` 0, `--replicates` 20 (at least 1), `--jobs` (at least 1, default the CPU count), `--compare DIR`. Check the options and both folders before simulating: read the `--compare` folder, then create the output folder, refuse it if it is not empty, and write a temporary file in it. An empty folder can stay behind after a failed run. Write only after every scenario has finished, and never replace a file that has appeared meanwhile. Print through `output.py`.
+- `simulate` options: `--out` (required), `--seed` 0, `--replicates` 20 (at least 1), `--jobs` (at least 1, default the CPU count), `--compare DIR`. `--hashes FILE` names another hash list. Check the options, the hash list and both folders before simulating: read the hash list and the `--compare` folder, then create the output folder, refuse it if it is not empty, and write a temporary file in it. An empty folder can stay behind after a failed run. Write only after every scenario has finished, and never replace a file that has appeared meanwhile. Print through `output.py`.
 - A figure that has fewer colours than series is refused with an error, so no series is silently left out.
 - `behavior.md` keeps the published section headings, tables and text for the simulated sections, taken from the published file rather than the original code where the two differ. The header is new: how to reproduce, the engine version and parameter fingerprints, and that the real-data parts are left out. No private issue number and no private path appears.
 - The published introduction of "Doubles and gaming" names config fingerprints of a build from before 1.0.0 and a check on real data, so the report has its own introduction there, and `compare` leaves it out like the header. The paragraphs on units and truth models keep the published text.
 - `compare` works line by line. Every line must be equal, and every difference is reported. An earlier version accepted one unit in the last printed place, because rounding can fall either way on another machine. That also accepted a changed label, key column or setting (a carry fraction of 0.6 for 0.5) and a lost sign, and no machine has needed it: the published numbers come out equal on Python 3.12 and 3.14. The header, that introduction, the two real-data sections and the figures are not compared, and the command says so. When a file or section has another number of lines, that is one difference and its lines are not listed.
 
-- The command does not run the wording check of `METHOD.md` section 15 on the report. The report has no input data: every word in it is written in `report.py` or is a label from the scenario modules, and CI's wording check reads those files as source. Some sentences depend on the results, and the source check can miss a term that is split over two string literals. So a test also renders the report with each of those sentences, asserts that the sentence is there, and checks the text and the CSV files against the committed hash list.
+- The command runs the wording check of `METHOD.md` section 15 itself, because later issues will build new reports on this code. It reads the hash list before simulating, from the checkout of the current folder or from `--hashes`, and a missing or empty list stops it with exit code 2. `publish.write_public_texts` then checks and writes the report and the CSV files, with no input codes, since simulated data has none. A forbidden term gives exit code 1 and no file. The figures are drawn after that. `write_public_texts` used to replace an existing file and had no caller; it now never does. `test_report_wording.py` also checks every sentence that depends on the results, so that a term in one of them is found in CI and not in a later run.
 
 Left out because nothing uses it: the original's general league generator (the stand-in replaced it), `pearson`, the JSON record, the name check (the names are invented) and the "matplotlib is missing" path (it is a dependency).
 
@@ -110,7 +110,7 @@ Not done here: any grid over engine settings, bridge weighting, connectivity, re
 | Criterion | Test |
 | --- | --- |
 | 1 | `test_equal_ratings.py`, `test_league.py`, `test_behavior.py`, `test_gaming.py`: schedules (who plays, cross-pool counts, tank window, farming trio, fabricated matches), truth models by hand; parity |
-| 2 | `test_suite.py` (1 job and 2 jobs give the same results), `test_report.py`, `test_command.py` |
+| 2 | `test_command_wording.py`, `test_publish.py`, `test_suite.py` (1 job and 2 jobs give the same results), `test_report.py`, `test_command.py` |
 | 3 | `test_compare.py`: a changed number, a changed word, a missing row; `test_compare_exact.py`: one unit in the last place, a changed label, a lost sign |
 | 4 | parity; the full run below |
 | 5 | `test_gaming.py`: another `win_weight` changes the sandbagging drop, no repeat limit raises the counted share of self-reported fabricated matches, another self-reported weight changes the target's gain. `test_behavior.py`: an engine subclass that ignores cross-pool matches changes the isolation offset |
@@ -118,7 +118,7 @@ Not done here: any grid over engine settings, bridge weighting, connectivity, re
 | 7 | `test_command.py`, `test_output_folder.py`; `git diff --stat origin/main` over the published folders is empty |
 | 8 | the gate and the pull request's CI run |
 
-The live drive runs the command in full with `--compare`, then the failures: a folder that is not empty, zero replicates or jobs, a compare folder that is missing or lacks a file, a compare folder with one changed number or label, output folders that cannot be created or written to, and a killed process.
+The live drive runs the command in full with `--compare`, then the failures: a folder that is not empty, zero replicates or jobs, a compare folder that is missing or lacks a file, a compare folder with one changed number or label, output folders that cannot be created or written to, a killed process, a report with a listed term, a missing hash list, and a run outside a checkout.
 
 Measured before the port, with the original code at commit `0a319b3` of its repository, exported to a scratch folder, and engine 1.0.0:
 

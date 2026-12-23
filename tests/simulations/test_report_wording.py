@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The wording check of METHOD.md section 15, on texts that the command writes unchecked.
+"""The wording check of METHOD.md section 15, on every sentence that the report can hold.
 
-Some sentences of the report depend on the results, so each of them is rendered here.
+The command checks what it writes. Some sentences depend on the results, so each of them is
+rendered here, and a term in one is found before a run happens to print it.
 """
 
 from dataclasses import replace

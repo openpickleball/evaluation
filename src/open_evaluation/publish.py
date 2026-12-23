@@ -17,6 +17,10 @@ class IdentifierError(OpenEvalError):
     exit_code = 1
 
 
+class ExistingFileError(OpenEvalError):
+    """A file that would be written is already there."""
+
+
 class OutsideFolderError(OpenEvalError):
     """A file name leads out of the folder the texts are written to."""
 
@@ -74,8 +78,9 @@ def write_public_texts(
 ) -> None:
     """Write each text to its file name under out.
 
-    If any text or name fails a check, nothing is written. A disk error while
-    writing, such as a name that is already a folder, can leave earlier files.
+    If any text or name fails a check, or a file is already there, nothing is
+    written. No file is ever replaced. A disk error while writing, or a file that
+    appears meanwhile, can leave earlier files.
     """
     folder = resolve(out)
     encoded: dict[Path, bytes] = {}
@@ -87,7 +92,13 @@ def write_public_texts(
         path = resolve(out / name)
         if folder is None or path is None or folder not in path.parents:
             raise OutsideFolderError(f"the name of file {number}: leads out of {out}")
+        if path.exists():
+            raise ExistingFileError(f"{name} is already in {out}")
         encoded[path] = text.encode()
     for path, data in encoded.items():
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(data)
+        try:
+            with path.open("xb") as file:
+                file.write(data)
+        except FileExistsError as error:
+            raise ExistingFileError(f"{path} appeared before it could be written") from error
