@@ -78,7 +78,7 @@ Every metric is a mean over matches, so each is a function of one match, `(predi
 - Each system is a small class that rates one pool, with `predict_and_update(match) -> float`, and a frozen settings class with `start(first_day: date)` that makes one. `EloSettings(k)`, `Glicko2Settings(tau, initial_rd, period_days)`, `TrueSkillSettings(beta, tau)`. The formulas are the original's, line for line in effect, including Glicko-2's gap guard and TrueSkill's continued fraction for extreme values. Leave out what nothing uses: the draw margin of TrueSkill, correlations, fits.
 - `probabilities(ledger, settings) -> dict[str, float]`: team A's win probability before each doubles-family match, by match id. One pool per rating format. A category match is predicted from its own pool and then also updates the overall doubles pool. Singles are skipped, since no doubles rating depends on them. Every pool's rating periods start on the ledger's first doubles-family match date, as in the original.
 - Each grid is a tuple in tie order, so the first setting with the lowest Brier score wins.
-- `fit(history, grid, default) -> FittedBaseline(settings, a, tuned)`: section 6's rule, with `MIN_TUNING_MATCHES = 400`. The caller passes the matches dated on or before the lock date.
+- `fit(history, cfg, grid, default) -> FittedBaseline(settings, a, tuned)`: section 6's rule, with `MIN_TUNING_MATCHES = 400`. `cfg` is the locked release's, because `eligible` needs it to count the 400. The caller passes the matches dated on or before the lock date.
 - Calibration uses the engine's `calibrate_win_probability`.
 - `higher_rated(expected: float) -> float` and `COIN_FLIP = 0.5`.
 
