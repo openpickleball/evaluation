@@ -86,6 +86,11 @@ def test_a_symlink_loop_is_refused(checkout: Path, tmp_path: Path) -> None:
         private_path(tmp_path / "a" / "data")
 
 
+def test_a_path_with_a_nul_is_refused(checkout: Path) -> None:
+    with pytest.raises(PrivatePathError, match="cannot be resolved"):
+        private_path(Path("../a\0b"))
+
+
 def test_every_worktree_of_the_repository_is_refused(
     checkout: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

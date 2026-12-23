@@ -155,3 +155,8 @@ One change removes the cause: `output.py` replaces every unprintable character a
 - `withheld.csv`: a later bad row was named before a chain without a start.
 - `write_public_texts`: names that lead out of the folder were written there, or failed after the first file was written.
 - `private_path`: a folder in another checkout was accepted.
+
+A second review found two more. `uv run pytest -q` before the fixes: 4 failed, 475 passed.
+
+- A title that pypdf cannot decode, such as raw UTF-8, was read as UTF-16, so its term was missed and the file counted as checked.
+- A NUL in a path or a file name raised a plain `ValueError`.

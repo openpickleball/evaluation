@@ -136,7 +136,8 @@ def test_nothing_is_written_without_a_hash_list(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "name", ["../b.md", "x/../../b.md", "{tmp}/b.md", "link/b.md", "link.md", "loop/b.md", ".", ""]
+    "name",
+    ["../b.md", "x/../../b.md", "{tmp}/b.md", "link/b.md", "link.md", "loop/b.md", ".", "", "a\0b"],
 )
 def test_nothing_is_written_when_a_name_leads_out_of_the_folder(tmp_path: Path, name: str) -> None:
     out, elsewhere = tmp_path / "out", tmp_path / "elsewhere"

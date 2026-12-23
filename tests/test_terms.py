@@ -8,7 +8,7 @@ from pathlib import Path
 import pypdf
 import pytest
 import typst
-from pypdf.generic import DictionaryObject, NameObject, StreamObject
+from pypdf.generic import ByteStringObject, DictionaryObject, NameObject, StreamObject
 
 from conftest import git
 from open_evaluation.cli import main
@@ -476,6 +476,21 @@ def test_the_properties_of_a_pdf_are_checked(
     add("a.pdf", pdf_with(info={"/Creator": "fine", key: "Zebra crossing"}))
     add("fine.pdf", pdf_with(info={"/Creator": "zebra", key: "crossing"}))
     assert scan_repo(repo, HASHES).problems == ["a.pdf: forbidden term in the PDF properties"]
+
+
+@pytest.mark.parametrize("indirect", [False, True])
+def test_a_pdf_with_a_property_that_cannot_be_decoded_is_a_problem(
+    repo: Path, add: Callable[..., Path], indirect: bool
+) -> None:
+    writer = pypdf.PdfWriter(clone_from=io.BytesIO(pdf_with(info={"/Title": "fine"})))
+    # UTF-8 is not allowed here. pypdf reads an even number of such bytes as UTF-16.
+    title = ByteStringObject("Quokka en el pa\u00eds".encode())
+    assert len(title) % 2 == 0
+    writer._info[NameObject("/Title")] = writer._add_object(title) if indirect else title
+    out = io.BytesIO()
+    writer.write(out)
+    add("a.pdf", out.getvalue())
+    assert scan_repo(repo, HASHES).problems == ["a.pdf: this PDF could not be read"]
 
 
 def test_the_properties_of_a_pdf_with_no_text_are_checked(
