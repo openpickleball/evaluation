@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import math
+from collections.abc import Callable
 
 import pytest
 
@@ -10,8 +11,10 @@ from open_evaluation.metrics import (
     bins,
     brier,
     favourite_bias,
+    kendall_tau,
     log_loss,
     mean_of,
+    spearman,
     squared_error,
 )
 
@@ -78,3 +81,28 @@ def test_an_edge_value_goes_in_the_higher_bin() -> None:
 def test_a_value_outside_0_to_1_has_no_bin(outside: float) -> None:
     with pytest.raises(ValueError):
         bins([0.5, outside], [1, 0])
+
+
+def test_spearman_by_hand() -> None:
+    # One swapped pair of four: 1 - 6 * 2 / (4 * 15).
+    assert spearman([1, 2, 3, 4], [10, 30, 20, 400]) == pytest.approx(0.8)
+    assert spearman([1, 2, 3], [9, 5, 1]) == -1
+    # A tie takes the mean rank: 1.5, 1.5, 3 against 1, 2, 3.
+    assert spearman([7, 7, 8], [1, 2, 3]) == pytest.approx(math.sqrt(3) / 2)
+
+
+def test_kendall_by_hand() -> None:
+    # One pair of six is the wrong way round.
+    assert kendall_tau([1, 2, 3, 4], [10, 30, 20, 400]) == pytest.approx(4 / 6)
+    assert kendall_tau([1, 2, 3], [9, 5, 1]) == -1
+    # tau-b with one tied pair of three: 2 / sqrt(2 * 3).
+    assert kendall_tau([7, 7, 8], [1, 2, 3]) == pytest.approx(2 / math.sqrt(6))
+
+
+@pytest.mark.parametrize("correlation", [spearman, kendall_tau])
+@pytest.mark.parametrize(("x", "y"), [([1, 1], [1, 2]), ([1, 2], [1, 1]), ([1, 2], [1, 2, 3])])
+def test_a_correlation_needs_pairs_that_differ(
+    correlation: Callable[[list[float], list[float]], float], x: list[float], y: list[float]
+) -> None:
+    with pytest.raises(ValueError):
+        correlation(x, y)

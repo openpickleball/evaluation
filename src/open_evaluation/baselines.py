@@ -15,7 +15,7 @@ from .metrics import brier, mean_of
 MIN_TUNING_MATCHES = 400
 CALIBRATION_GRID = tuple(step / 20 for step in range(4, 61))  # 0.20 to 3.00
 COIN_FLIP = 0.5
-_ELO_START = 1500.0
+ELO_START = 1500.0
 
 
 class Pool(Protocol):
@@ -23,6 +23,10 @@ class Pool(Protocol):
 
     def predict_and_update(self, match: Match) -> float:
         """Team A's win probability before the match, which is then rated."""
+        ...
+
+    def ratings(self) -> dict[str, float]:
+        """The current rating of every player rated so far."""
         ...
 
 
@@ -56,7 +60,7 @@ class _EloPool:
 
     def __init__(self, k: float) -> None:
         self._k = k
-        self._ratings: defaultdict[str, float] = defaultdict(lambda: _ELO_START)
+        self._ratings: defaultdict[str, float] = defaultdict(lambda: ELO_START)
 
     def predict_and_update(self, match: Match) -> float:
         ratings = self._ratings
@@ -69,6 +73,9 @@ class _EloPool:
         for player in match.team_b:
             ratings[player] -= change
         return chance
+
+    def ratings(self) -> dict[str, float]:
+        return dict(self._ratings)
 
 
 # Every grid is in the order that settles a tie: the first of equal settings wins.

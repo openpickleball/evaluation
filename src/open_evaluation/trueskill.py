@@ -112,6 +112,9 @@ class _TrueSkillPool:
         self._skills.update(zip(players, new_a + new_b, strict=True))
         return win_probability(team_a, team_b, beta)
 
+    def ratings(self) -> dict[str, float]:
+        return {player: mu for player, (mu, _) in self._skills.items()}
+
     def _before(self, team: Sequence[str]) -> list[Skill]:
         """The team's skills with tau added, since a skill can change between matches."""
         tau = self._settings.tau

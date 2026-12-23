@@ -4,11 +4,16 @@
 Each one is a mean over matches, so each is a function of one match: what was
 predicted and what was observed, both from team A's side. The values of single
 matches also feed the intervals and the paired differences.
+
+The two rank correlations at the end serve the simulations, where the true order
+of the players is known.
 """
 
 import math
+import statistics
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from itertools import combinations
 
 PROBABILITY_CLIP = 0.000001
 _BINS = 10
@@ -75,6 +80,25 @@ def bins(predicted: Sequence[float], observed: Sequence[float]) -> tuple[Bin, ..
         )
         for index, pairs in sorted(members.items())
     )
+
+
+def spearman(x: Sequence[float], y: Sequence[float]) -> float:
+    """The correlation of the ranks, where equal values share their mean rank."""
+    return statistics.correlation(x, y, method="ranked")
+
+
+def kendall_tau(x: Sequence[float], y: Sequence[float]) -> float:
+    """Kendall's tau-b, which corrects for equal values in x or in y."""
+    agree = differ_x = differ_y = 0
+    for (x1, y1), (x2, y2) in combinations(zip(x, y, strict=True), 2):
+        order_x = (x1 > x2) - (x1 < x2)
+        order_y = (y1 > y2) - (y1 < y2)
+        agree += order_x * order_y
+        differ_x += order_x != 0
+        differ_y += order_y != 0
+    if not differ_x or not differ_y:
+        raise ValueError("a rank correlation needs values that differ")
+    return agree / math.sqrt(differ_x * differ_y)
 
 
 def _mean(values: Sequence[float]) -> float:

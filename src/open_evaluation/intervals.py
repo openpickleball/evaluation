@@ -110,10 +110,10 @@ def _change(rng: random.Random, sums: Iterable[float]) -> float:
 
 def _interval(estimate: float, means: list[float]) -> Interval:
     means.sort()
-    return Interval(estimate, _percentile(means, _TAIL), _percentile(means, 1 - _TAIL))
+    return Interval(estimate, percentile(means, _TAIL), percentile(means, 1 - _TAIL))
 
 
-def _percentile(ordered: Sequence[float], share: float) -> float:
+def percentile(ordered: Sequence[float], share: float) -> float:
     """A percentile, interpolated between the two values around it."""
     position = share * (len(ordered) - 1)
     below = int(position)

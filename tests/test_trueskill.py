@@ -3,7 +3,7 @@ import math
 
 import pytest
 
-from conftest import engine_match, match_id
+from conftest import DAY, engine_match, match_id, player
 from open_evaluation.baselines import probabilities
 from open_evaluation.trueskill import (
     BETA,
@@ -82,6 +82,18 @@ def test_tau_is_added_before_every_match(a_wins: bool) -> None:
     found = probabilities([first, engine_match(2, day=1)], settings)
     assert found[match_id(1)] == 0.5
     assert found[match_id(2)] == pytest.approx(expected if a_wins else 1 - expected)
+
+
+def test_the_ratings_of_a_pool_are_the_means() -> None:
+    pool = TrueSkillSettings(BETA, tau=0).start(DAY)
+    pool.predict_and_update(engine_match(1))
+    winners, losers = rate([NEW, NEW], [NEW, NEW], beta=BETA)
+    assert pool.ratings() == {
+        player(1): winners[0][0],
+        player(2): winners[1][0],
+        player(3): losers[0][0],
+        player(4): losers[1][0],
+    }
 
 
 def test_the_settings() -> None:

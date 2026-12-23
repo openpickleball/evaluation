@@ -159,3 +159,27 @@ def test_a_folder_reached_through_a_symlink_can_be_written(tmp_path: Path) -> No
     (tmp_path / "out").symlink_to(tmp_path / "real")
     write_public_texts(tmp_path / "out", {"x/a.md": "fine"}, codes=CODES, hashes=HASHES)
     assert (tmp_path / "real/x/a.md").read_text() == "fine"
+
+
+def test_an_existing_file_is_found_before_anything_is_written(tmp_path: Path) -> None:
+    (tmp_path / "b.md").write_text("mine")
+    texts = {"a.md": "fine", "b.md": "fine", "x/c.md": "fine"}
+    with pytest.raises(OpenEvalError, match="b.md"):
+        write_public_texts(tmp_path, texts, codes=CODES, hashes=HASHES)
+    assert [path.name for path in tmp_path.iterdir()] == ["b.md"]
+    assert (tmp_path / "b.md").read_text() == "mine"
+
+
+def test_a_file_that_appears_while_writing_is_kept(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    make = Path.mkdir
+
+    def make_and_write(folder: Path, *args: object, **options: object) -> None:
+        make(folder, *args, **options)
+        (folder / "a.md").write_text("mine")
+
+    monkeypatch.setattr(Path, "mkdir", make_and_write)
+    with pytest.raises((OpenEvalError, FileExistsError), match="a.md"):
+        write_public_texts(tmp_path / "out", {"a.md": "fine"}, codes=CODES, hashes=HASHES)
+    assert (tmp_path / "out/a.md").read_text() == "mine"

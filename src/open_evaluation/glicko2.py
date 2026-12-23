@@ -18,6 +18,7 @@ from . import OpenEvalError
 from .baselines import Pool, team_a_won
 
 SCALE = 173.7178  # rating points in one Glicko-2 unit
+START = 1500.0
 INITIAL_VOLATILITY = 0.06
 # The largest g * (mu - opponent's mu) this code was checked on, about 5,200 rating points.
 MAX_GAP = 30.0
@@ -165,6 +166,15 @@ class _Glicko2Pool:
         for player in match.team_b:
             self._games[player].append((*team_a, 1 - won))
         return win_probability(team_a, team_b)
+
+    def ratings(self) -> dict[str, float]:
+        """In rating points, with the games of the open period counted but not applied."""
+        tau = self._settings.tau
+        current = {
+            player: update(rating, self._games[player], tau) if player in self._games else rating
+            for player, rating in self._ratings.items()
+        }
+        return {player: START + SCALE * rating.mu for player, rating in current.items()}
 
     def _enter_period(self, player: str) -> None:
         """Give a player a first rating, or the uncertainty of the periods they sat out."""
