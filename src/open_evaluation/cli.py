@@ -9,7 +9,7 @@ import argparse
 import logging
 import sys
 
-from . import OpenEvalError, __version__, terms
+from . import OpenEvalError, __version__, terms, validate
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -19,6 +19,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--version", action="version", version=f"open-eval {__version__}")
     commands = parser.add_subparsers(title="commands", required=True, metavar="command")
     terms.register(commands)
+    validate.register(commands)
     args = parser.parse_args(argv)
     # The commands report a damaged PDF themselves.
     logging.getLogger("pypdf").setLevel(logging.CRITICAL)

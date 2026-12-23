@@ -71,8 +71,8 @@ Not touched: `LICENSE`, `METHOD.md`, `writeup.md`, `reports/`, `preregistration/
 - Submitter rules, from the table: an `app` has an `S-` code and no team; a `user` has a player code or an `S-` code; `submitter_team` is the side the submitter played on, and empty when they did not play.
 - Rows are checked in file order, so "first bad row" means the first in the file. Results are sorted with the engine's `ledger_order`. A repeated `match_id` is a bad row. A row whose `match_id` is itself missing or malformed is named by line number. Text that is not UTF-8, broken quoting and a wrong header are errors for the file. Reasons name the column and what is allowed, and do not repeat the cell.
 - A file with a header and no rows is valid and has zero matches.
-- `write_matches` writes canonical bytes: order of play, `\n` line ends, `confirmed_by` sorted, `played_at` as `isoformat()`.
-- `withheld.py`: the four columns and eight states of section 2. `match_id` is unique and not in `matches.csv`, every row of a chain has the same state, and each `chain_id` is one of the file's own `match_id`s.
+- `write_matches` writes canonical bytes: order of play, `\n` line ends, `confirmed_by` sorted, `played_at` as `isoformat()`. It parses the bytes before writing them, so a file that could not be read back is never written.
+- `withheld.py`: the four columns and eight states of section 2. `match_id` is unique and not in `matches.csv`, every row of a chain has the same state, and each `chain_id` is the `match_id` of a row in the file that starts its chain (its own `chain_id` is itself), since section 2 defines `chain_id` as the first match of the chain.
 - `validate.py`: `validate(data_dir) -> InputSummary` and the command. The version and the rows come from one read of the file, so they always describe the same bytes. It prints the number of matches, players, first and last date, matches by rating format and by match type, withheld matches and chains (or that there is no `withheld.csv`), and the data version. It prints no codes.
 
 ### 4. Privacy guards: `paths.py`, `publish.py`
