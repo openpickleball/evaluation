@@ -35,7 +35,7 @@ New, in the subpackage `src/open_evaluation/simulations/`:
 
 New tests: one file per module under `tests/simulations/`, plus the parity test there, `test_simulation_parity.py` (pytest cannot hold two files called `test_parity.py`), `small.py` with the small sizes, and `tests/parity/simulations-seed0.csv`.
 
-Edited: `cli.py` (registers `simulate`), `metrics.py` (`spearman`, `kendall_tau`), `baselines.py`, `glicko2.py`, `trueskill.py` (each pool gets `ratings()`), their tests, and `README.md` (the "Layout" rows and one line with the command). The README rewrite belongs to #11.
+Edited: `cli.py` (registers `simulate`), `metrics.py` (`spearman`, `kendall_tau`), `baselines.py`, `glicko2.py`, `trueskill.py` (each pool gets `ratings()`), `intervals.py` (its percentile becomes public, so that `summary.py` can use it), their tests, and `README.md` (the "Layout" rows and one line with the command). The README rewrite belongs to #11.
 
 Not touched: `reports/`, `preregistration/`, `writeup.md`, `METHOD.md`, `checks/`, the workflows, `pyproject.toml`, `uv.lock`.
 
@@ -45,7 +45,7 @@ Not touched: `reports/`, `preregistration/`, `writeup.md`, `METHOD.md`, `checks/
 
 In every scenario the matches never depend on the ratings. So each scenario has a function that makes its league or leagues from `(seed, replicate, sizes)`, and rating them is a separate step.
 
-`League(nights, skill, active)`: `nights` is a tuple of nights, each a tuple of engine `Match`es; `skill` is every player's true skill; `active` is the players in the pool on each night (it changes only in drift). Scenarios with arms return a dict of leagues keyed by the arm: the cross rate for isolation; fraction or fixed pair and truth model for carrying; the mode for sandbagging; and so on. Extra facts that a scenario needs (the newcomers, the colluding group) go in a small dataclass beside it.
+`League(nights, skill, active)`: `nights` is a tuple of nights, each a tuple of engine `Match`es; `skill` is every player's true skill; `active` is the players in the pool on each night (it changes in drift, and when the newcomers of convergence and the closed group join). Scenarios with arms return a dict of leagues keyed by the arm: the cross rate for isolation; fraction or fixed pair and truth model for carrying; the mode for sandbagging; and so on. Extra facts that a scenario needs (the newcomers, the colluding group) go in a small dataclass beside it.
 
 All randomness comes from `random.Random(f"{seed}-{scenario}-{replicate}")`, and the order of draws is the original's, call for call. That is what makes the numbers reproducible:
 

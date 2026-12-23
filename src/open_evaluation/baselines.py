@@ -25,6 +25,10 @@ class Pool(Protocol):
         """Team A's win probability before the match, which is then rated."""
         ...
 
+    def ratings(self) -> dict[str, float]:
+        """The current rating of every player rated so far."""
+        ...
+
 
 class Settings(Protocol):
     """The settings of a system."""
@@ -69,6 +73,9 @@ class _EloPool:
         for player in match.team_b:
             ratings[player] -= change
         return chance
+
+    def ratings(self) -> dict[str, float]:
+        return dict(self._ratings)
 
 
 # Every grid is in the order that settles a tie: the first of equal settings wins.

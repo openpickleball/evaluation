@@ -12,8 +12,9 @@ from importlib.metadata import version
 from pathlib import Path
 
 import pytest
-from open_evaluation.simulations import behavior, gaming
 from small import SMALL_BEHAVIOR, SMALL_GAMING
+
+from open_evaluation.simulations import behavior, gaming
 
 ENGINE = "1.0.0"
 GOLDENS = Path(__file__).parents[1] / "parity" / "simulations-seed0.csv"

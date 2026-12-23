@@ -5,7 +5,7 @@ from datetime import date
 import pytest
 from open_engine import Config, Match, RatingFormat
 
-from conftest import DAY, engine_match, match_id
+from conftest import DAY, engine_match, match_id, player
 from open_evaluation.baselines import (
     COIN_FLIP,
     DEFAULT_ELO,
@@ -38,6 +38,9 @@ class Fixed:
 
     def predict_and_update(self, match: Match) -> float:
         return self.chance
+
+    def ratings(self) -> dict[str, float]:
+        return {}
 
 
 def history(eligible: int, wins: int = 0, out_of: int = 1) -> list[Match]:
@@ -114,6 +117,13 @@ def test_a_short_history_keeps_the_defaults() -> None:
     short = fit(history(399, wins=1), CFG, ELO_GRID, DEFAULT_ELO)
     assert short == FittedBaseline(DEFAULT_ELO, a=1.0, tuned=False)
     assert fit(history(400, wins=1), CFG, ELO_GRID, DEFAULT_ELO).tuned
+
+
+def test_an_elo_pool_reads_the_rating_of_every_rated_player() -> None:
+    pool = DEFAULT_ELO.start(DAY)
+    pool.predict_and_update(engine_match(1))
+    # Even teams, so the winners take half of K = 32.
+    assert pool.ratings() == {player(1): 1516, player(2): 1516, player(3): 1484, player(4): 1484}
 
 
 def test_only_eligible_matches_count_toward_the_400() -> None:

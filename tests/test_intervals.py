@@ -12,7 +12,13 @@ from pathlib import Path
 
 import pytest
 
-from open_evaluation.intervals import Interval, IntervalError, date_interval, two_way_interval
+from open_evaluation.intervals import (
+    Interval,
+    IntervalError,
+    date_interval,
+    percentile,
+    two_way_interval,
+)
 
 type IntervalFunction = Callable[[Sequence[Played], Sequence[float]], Interval]
 
@@ -142,3 +148,9 @@ def test_every_match_needs_a_value(interval: IntervalFunction) -> None:
     matches, values = season()
     with pytest.raises(ValueError):
         interval(matches, values[1:])
+
+
+def test_a_percentile_lies_between_the_two_values_around_it() -> None:
+    assert percentile([1.0, 2.0, 4.0], 0.75) == 3.0
+    assert percentile([1.0, 2.0, 4.0], 1) == 4.0
+    assert percentile([5.0], 0.1) == 5.0

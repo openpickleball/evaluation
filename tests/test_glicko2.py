@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 
-from conftest import DAY, engine_match, match_id
+from conftest import DAY, engine_match, match_id, player
 from open_evaluation import OpenEvalError
 from open_evaluation.baselines import probabilities
 from open_evaluation.glicko2 import (
@@ -84,6 +84,19 @@ def test_the_periods_count_from_the_first_day() -> None:
     # Days 5 and 8 are in the first and the second week after DAY.
     assert pool.predict_and_update(engine_match(1, day=5)) == 0.5
     assert pool.predict_and_update(engine_match(2, day=8)) > 0.5
+
+
+def test_the_ratings_of_a_pool_count_the_games_of_an_open_period() -> None:
+    pool = DEFAULT_GLICKO2.start(DAY)
+    pool.predict_and_update(engine_match(1))
+    winner, loser = after_one_match()
+    points = {1500 + SCALE * winner.mu: (1, 2), 1500 + SCALE * loser.mu: (3, 4)}
+    expected = {player(one): rating for rating, team in points.items() for one in team}
+    assert pool.ratings() == pytest.approx(expected)
+    # Reading them ends no period: the next match still sees four new players.
+    assert pool.predict_and_update(engine_match(2)) == 0.5
+    pool.predict_and_update(engine_match(3, day=7))
+    assert pool.ratings().keys() == expected.keys()
 
 
 def test_a_player_who_sits_out_becomes_less_certain() -> None:
