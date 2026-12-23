@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from conftest import csv_bytes, git, match_row, withheld_row
+from open_evaluation import paths
 from open_evaluation.cli import main
 from open_evaluation.paths import PrivatePathError, private_path
 
@@ -175,3 +176,11 @@ def test_a_folder_in_any_other_checkout_is_refused(
     for path in (clone, clone / "data", clone / "data/deep/matches.csv", link):
         with pytest.raises(PrivatePathError, match="inside the checkout"):
             private_path(path)
+
+
+def test_git_takes_input_and_an_index_of_its_own(repo: Path, tmp_path: Path) -> None:
+    index = tmp_path / "index"
+    blob = paths.git(repo, "hash-object", "-w", "--stdin", stdin=b"text\n").decode().strip()
+    paths.git(repo, "update-index", "--add", "--cacheinfo", f"100644,{blob},a.md", index=index)
+    assert paths.git(repo, "ls-files", index=index) == b"a.md\n"
+    assert paths.git(repo, "ls-files") == b""

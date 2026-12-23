@@ -39,11 +39,11 @@ This pull request holds `count` and `lock`. The second holds `score`, the report
 
 ## Files that change
 
-New under `src/open_evaluation/`, with a test file for each: `clock.py`, `schedule.py`, `window.py`, `records.py`, `count.py`, `cycle_plan.py`, `candidate.py`, `lock_record.py`, `lock.py`, `check_cycles.py`. New: `cycles/README.md`, and `tests/lock_repo.py` with the throwaway repository.
+New under `src/open_evaluation/`, with a test file for each: `clock.py`, `schedule.py`, `source.py`, `window.py`, `records.py`, `count.py`, `cycle_plan.py`, `candidate.py`, `lock_record.py`, `lock.py`, `check_cycles.py`. New: `cycles/README.md`, and `tests/lock_repo.py` with the throwaway repository.
 
 Edited:
 
-- `dataset.py`: the parsing of the ten schedule columns moves to one function that `read_matches` and `schedule.py` share. No behavior changes.
+- `dataset.py`: the parsing of the ten schedule columns moves to one function that `read_matches` and `schedule.py` share. It accepts and refuses the same rows. A row with two faults can now name the other one first.
 - `release.py`: the digest formula of the installed engine files becomes a function that takes files and their bytes, so a wheel gives the same digest. `same_release` compares version, wheel sha256 and fingerprint (section 9).
 - `paths.py`: `git` takes optional `stdin` and `index` (the only `GIT_` variable it sets, `GIT_INDEX_FILE`).
 - `cli.py`: registers `count`, `lock` and `check-cycles`.
@@ -61,6 +61,8 @@ Not touched: `METHOD.md`, `release.json`, `checks/`, `reports/`, `preregistratio
 `schedule.parse_schedule(data) -> list[Match]`: engine matches in order of play, with `games=()`. Only the ten columns of section 8 are handed to the parser: `match_id`, `played_on`, `played_at`, `sequence`, `rating_format`, `scoring`, `points_to`, `best_of`, `team_a`, `team_b`. `win_by` is 2 and `cap` is empty in every valid file (section 2). Team sizes must fit the format and no player may appear twice, because `Match.validate` is not run. `eligible` and `ledger_order` accept such matches unchanged (see Proof).
 
 `schedule.codes_in(data) -> frozenset[str]`: the codes in every code column (`match_id`, `event`, `club`, `team_a`, `team_b`, `confirmed_by`, `submitter`), for the identifier check of `lock` only.
+
+`source.py` reads files from a commit with git plumbing, and gives the version and the source sha256 of the package at a commit and of the running package. `candidate.py`, `lock.py` and `check_cycles.py` share it.
 
 ### 2. `window.py` (pure functions)
 
@@ -171,7 +173,7 @@ Not done here: scoring, ship records, monitoring, relock, deleting old exports, 
 | 3 | `test_window.py`: a close by count, a close by time, 400 reached before, on and after D in a late run, 29 February, a later confirmation that would move the stop |
 | 5, 6, 10, 11 | `test_lock.py`, one test per refusal, each asserting that the remote's refs and the checkout are unchanged |
 | 7 | `test_cycle_plan.py`, `test_candidate.py`, `test_lock.py` for the three reasons |
-| 8, 13 | `test_lock_record.py`, `test_lock.py`: hashes recomputed with `git show` and `sha256`, a planted code and a planted term refused |
+| 8, 13 | `test_source.py`, `test_lock_record.py`, `test_lock.py`: hashes recomputed with `git show` and `sha256`, a planted code and a planted term refused |
 | 9 | `test_lock.py`: a clock hook that merges to the remote during the run; a real `git merge` that conflicts |
 | 12 | `test_lock.py`: a stop before the push, after the push, and a push with an unknown result |
 | 14 | `test_check_cycles.py`, and the pull request's CI run |

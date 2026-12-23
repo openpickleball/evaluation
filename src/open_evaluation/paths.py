@@ -16,16 +16,21 @@ class PrivatePathError(OpenEvalError):
     """A private path is inside a checkout, or it cannot be shown to be outside."""
 
 
-def git(folder: Path, *args: str) -> bytes:
+def git(folder: Path, *args: str, stdin: bytes | None = None, index: Path | None = None) -> bytes:
     """The output of a git command run in folder.
 
     Every GIT_ variable is removed, because one such as GIT_DIR would make git
-    answer for another repository.
+    answer for another repository. With index, git uses that file and leaves the
+    checkout's own index alone.
     """
     env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
     env["LC_ALL"] = "C"
+    if index is not None:
+        env["GIT_INDEX_FILE"] = str(index)
     try:
-        result = subprocess.run(["git", *args], cwd=folder, env=env, capture_output=True)
+        result = subprocess.run(
+            ["git", *args], cwd=folder, env=env, input=stdin, capture_output=True
+        )
     except OSError as error:
         raise GitError(f"git could not run in {folder}: {error.strerror}") from error
     if result.returncode != 0:

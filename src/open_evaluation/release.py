@@ -8,6 +8,7 @@ import base64
 import hashlib
 import json
 import tomllib
+from collections.abc import Mapping
 from dataclasses import dataclass, fields
 from importlib import metadata
 from pathlib import Path
@@ -59,6 +60,28 @@ def read_release(path: Path) -> Release:
     ):
         raise ReleaseFileError(f"{path} must hold exactly these texts: {', '.join(names)}")
     return Release(**found)
+
+
+def same_release(one: Release, other: Release) -> bool:
+    """Whether two releases are the same in the sense of METHOD.md section 9.
+
+    These three values together fix every prediction. The name of the parameter
+    set does not.
+    """
+    return (one.engine_version, one.wheel_sha256, one.parameter_fingerprint) == (
+        other.engine_version,
+        other.wheel_sha256,
+        other.parameter_fingerprint,
+    )
+
+
+def files_digest(files: Mapping[str, bytes]) -> str:
+    """The digest of an engine's files, given by their paths inside its package folder.
+
+    A wheel gives the same digest as the engine installed from it.
+    """
+    lines = sorted(f"{name},{hashlib.sha256(data).hexdigest()}\n" for name, data in files.items())
+    return hashlib.sha256("".join(lines).encode()).hexdigest()
 
 
 def check_engine(release: Release, uv_lock: Path) -> EngineRecord:
@@ -119,7 +142,7 @@ def _checked_files() -> str:
     """
     folder = Path(open_engine.__file__).parent
     found = {
-        path.relative_to(folder).as_posix(): hashlib.sha256(path.read_bytes())
+        path.relative_to(folder).as_posix(): path.read_bytes()
         for path in folder.rglob("*")
         if path.is_file() and "__pycache__" not in path.parts
     }
@@ -130,8 +153,8 @@ def _checked_files() -> str:
     }
     # RECORD holds base64 without its padding.
     actual = {
-        name: base64.urlsafe_b64encode(digest.digest()).decode().rstrip("=")
-        for name, digest in found.items()
+        name: base64.urlsafe_b64encode(hashlib.sha256(data).digest()).decode().rstrip("=")
+        for name, data in found.items()
     }
     differ = sorted(
         name for name in found.keys() | recorded.keys() if actual.get(name) != recorded.get(name)
@@ -139,5 +162,4 @@ def _checked_files() -> str:
     if differ:
         listed = ", ".join(f"{folder.name}/{name}" for name in differ)
         raise EngineMismatchError(f"the installed engine differs from its wheel in {listed}")
-    lines = sorted(f"{name},{digest.hexdigest()}\n" for name, digest in found.items())
-    return hashlib.sha256("".join(lines).encode()).hexdigest()
+    return files_digest(found)
