@@ -164,6 +164,18 @@ def test_a_file_that_is_no_engine_wheel_is_refused(tmp_path: Path) -> None:
             candidate_lock(engine_candidate(path), LOCKED, PACKAGE, path)
 
 
+@pytest.mark.parametrize("folder", ["csv/", "/", "../"])
+def test_the_description_of_a_wheel_is_at_its_top(folder: str, tmp_path: Path) -> None:
+    path = tmp_path / "engine.whl"
+    with zipfile.ZipFile(path, "w") as file:
+        file.writestr("open_engine/__init__.py", "")
+        file.writestr(
+            f"{folder}engine.dist-info/METADATA", "Name: openpickleball-engine\nVersion: 1.1.0\n"
+        )
+    with pytest.raises(CandidateError, match="not a wheel of the engine"):
+        candidate_lock(engine_candidate(path), LOCKED, PACKAGE, path)
+
+
 @pytest.mark.parametrize(
     "requirement",
     [
