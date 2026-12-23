@@ -15,8 +15,12 @@ class GitError(OpenEvalError):
     """Git could not answer."""
 
 
-# It runs to the last @ before a space, because a token can hold an @ or a slash.
-_ADDRESS_USER = re.compile(r"(?<=://)\S*@")
+# The user part runs to the last @ of the word, because a token can hold an @ or a
+# slash. In bytes, only ASCII white space ends a word, as in git. The rest of the
+# word is matched too, so that no word is read twice.
+_ADDRESS = re.compile(rb"(://)(?:\S*@)?(\S*)")
+# Ssh begins a line with the user and the host. The user can hold spaces.
+_SSH_USER = re.compile(rb"^.*@(?=[^\s@]+: Permission denied)", re.MULTILINE)
 
 
 class PrivatePathError(OpenEvalError):
@@ -38,8 +42,10 @@ def git(
     no terminal, so git and ssh cannot ask for a login there. A configured
     askpass program can still ask, within the same time.
 
-    A failure raises GitError with git's own words. They can repeat the address
-    of a remote, so its user part, which can be a token, is removed.
+    A failure raises GitError with the words of git and ssh. They can repeat the
+    user part of a remote's address, which can be a token. It is removed from
+    every address with :// and from ssh's refusal of a login. An address that git
+    cannot use can still show it or a piece of it.
     """
     env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
     env["LC_ALL"] = "C"
@@ -55,8 +61,8 @@ def git(
     except OSError as error:
         raise GitError(f"git could not run in {folder}: {error.strerror}") from error
     if result.returncode != 0:
-        message = _ADDRESS_USER.sub("", result.stderr.decode(errors="replace"))
-        raise GitError(" ".join(message.split()))
+        message = _SSH_USER.sub(b"", _ADDRESS.sub(rb"\1\2", result.stderr))
+        raise GitError(" ".join(message.decode(errors="replace").split()))
     return result.stdout
 
 
