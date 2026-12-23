@@ -1,14 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Compare the text files of a simulation with published ones.
 
-Text and whole numbers must be equal. A decimal number may be one unit off in its
-last printed place, because rounding can fall either way on another machine.
+Every line must be equal. A tolerance for rounding would also accept a changed label
+or setting, because a line does not say which of its numbers were measured.
 """
 
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
-from decimal import Decimal
 from pathlib import Path
 
 from .. import OpenEvalError
@@ -28,8 +27,7 @@ class PublishedError(OpenEvalError):
 
 @dataclass(frozen=True)
 class Comparison:
-    numbers: int  # how many were compared
-    rounded: int  # how many of them are one unit off in the last place
+    numbers: int  # how many the compared lines hold
     differences: tuple[str, ...]
 
 
@@ -51,7 +49,7 @@ def read_published(folder: Path) -> dict[str, str]:
 def compare(new: Mapping[str, str], published: Mapping[str, str]) -> Comparison:
     """Compare every published file, and in the report every simulated section."""
     found, expected = _parts(new), _parts(published)
-    numbers = rounded = 0
+    numbers = 0
     differences = [f"{part} is missing" for part in expected if part not in found]
     differences += [f"{part} was not published" for part in found if part not in expected]
     for part, text in expected.items():
@@ -62,13 +60,10 @@ def compare(new: Mapping[str, str], published: Mapping[str, str]) -> Comparison:
             differences.append(f"{part} has {len(lines)} lines instead of {len(expected_lines)}")
             continue
         for at, (line, expected_line) in enumerate(zip(lines, expected_lines, strict=True), 1):
-            counts = _compare_line(line, expected_line)
-            if counts is None:
+            numbers += len(_NUMBER.findall(expected_line))
+            if line != expected_line:
                 differences.append(f'{part}, line {at}: "{line}" instead of "{expected_line}"')
-            else:
-                numbers += counts[0]
-                rounded += counts[1]
-    return Comparison(numbers, rounded, tuple(differences))
+    return Comparison(numbers, tuple(differences))
 
 
 def _parts(texts: Mapping[str, str]) -> dict[str, str]:
@@ -81,18 +76,3 @@ def _parts(texts: Mapping[str, str]) -> dict[str, str]:
         if title != heading and title not in _REAL_DATA:
             parts[f'{REPORT_NAME}, "{title}"'] = body.rstrip()
     return parts
-
-
-def _compare_line(line: str, expected: str) -> tuple[int, int] | None:
-    """How many numbers were compared and how many are one unit off, or None for a difference."""
-    if _NUMBER.split(line) != _NUMBER.split(expected):
-        return None
-    pairs = list(zip(_NUMBER.findall(line), _NUMBER.findall(expected), strict=True))
-    unequal = [(number, other) for number, other in pairs if number != other]
-    for number, other in unequal:
-        places = len(number.partition(".")[2])
-        if not places or places != len(other.partition(".")[2]):
-            return None
-        if abs(Decimal(number) - Decimal(other)) > Decimal(1).scaleb(-places):
-            return None
-    return len(pairs), len(unequal)

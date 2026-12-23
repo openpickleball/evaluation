@@ -8,6 +8,7 @@ from pathlib import Path
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 
+from .. import OpenEvalError
 from .behavior import (
     ISOLATION_TOLERANCE,
     RECOVERY_BARS,
@@ -82,6 +83,13 @@ def _legend_below(
     if title:
         fig.suptitle(title, fontsize=10, color=_INK)
     fig.tight_layout(rect=(0, room, 1, 1))
+
+
+def _shades(colours: Sequence[str], count: int, what: str) -> Sequence[str]:
+    """The colours, when there is one for every series. A figure leaves none out."""
+    if count > len(colours):
+        raise OpenEvalError(f"a figure has room for {len(colours)} {what}, not for {count} {what}")
+    return colours
 
 
 def _shade(ax: Axes, x: Sequence[int], bands: Sequence[Band], **style: object) -> None:
@@ -193,8 +201,9 @@ def _isolation(isolation: Isolation) -> Figure:
         fontsize=7,
         color=_INK,
     )
-    colours = _ORDERED[-len(isolation.rates) :]
-    for rate, colour in zip(isolation.rates, colours, strict=False):
+    count = len(isolation.rates)
+    colours = _shades(_ORDERED, count, "cross-pool rates")[-count:]
+    for rate, colour in zip(isolation.rates, colours, strict=True):
         rows = [row for row in isolation.curve if row.cross == rate.cross]
         ax.plot(
             [row.night for row in rows],
@@ -216,9 +225,10 @@ def _isolation(isolation: Isolation) -> Figure:
 
 def _carrying(carrying: Carrying) -> Figure:
     fractions = sorted({row.fraction for row in carrying.curve})
+    colours = _shades(_ORDERED[::2], len(fractions), "carry fractions")
     fig, panels = _config_panels(list(dict.fromkeys(row.config for row in carrying.curve)))
     for config, ax in panels.items():
-        for fraction, colour in zip(fractions, _ORDERED[::2], strict=False):
+        for fraction, colour in zip(fractions, colours, strict=False):
             arm = (config, "mean", fraction)
             rows = [r for r in carrying.curve if (r.config, r.model, r.fraction) == arm]
             nights = [row.night for row in rows]
@@ -296,7 +306,10 @@ def _sandbagging(sandbagging: Sandbagging) -> Figure:
 
 
 def draw_figures(results: Results, folder: Path) -> list[str]:
-    """Write every figure to an existing folder, and return the file names."""
+    """Write every figure to an existing folder, and return the file names.
+
+    A file that is already there is never replaced.
+    """
     figures: dict[str, Callable[[], Figure]] = {
         "ranking-recovery.png": lambda: _recovery(results.recovery),
         "convergence.png": lambda: _convergence(results.convergence),
@@ -307,5 +320,7 @@ def draw_figures(results: Results, folder: Path) -> list[str]:
         "sandbagging.png": lambda: _sandbagging(results.sandbagging),
     }
     for name, draw in figures.items():
-        draw().savefig(folder / name, dpi=120)
+        figure = draw()
+        with (folder / name).open("xb") as file:
+            figure.savefig(file, dpi=120, format="png")
     return list(figures)

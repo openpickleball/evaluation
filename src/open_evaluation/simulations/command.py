@@ -3,10 +3,13 @@
 
 import argparse
 import os
+import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
+from .. import OpenEvalError
 from ..output import say
-from ..paths import require_empty
 from .compare import NOT_COMPARED, Comparison, compare, read_published
 from .report import REPORT_NAME, csv_files, markdown
 from .suite import Sizes, run
@@ -53,18 +56,37 @@ def register(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") ->
     parser.set_defaults(run=_run)
 
 
+@contextmanager
+def _writing_to(folder: Path) -> Iterator[None]:
+    try:
+        yield
+    except OSError as error:
+        raise OpenEvalError(f"cannot write to {folder}: {error}") from error
+
+
+def _claim(folder: Path) -> None:
+    """Make the output folder, or take an empty one, and show that it can be written to."""
+    with _writing_to(folder):
+        folder.mkdir(parents=True, exist_ok=True)
+        if any(folder.iterdir()):
+            raise OpenEvalError(f"{folder} is not empty. Choose a new folder.")
+        with tempfile.TemporaryFile(dir=folder) as file:
+            file.write(b"0")
+
+
 def _run(args: argparse.Namespace) -> int:
     # matplotlib is slow to load, and neither the other commands nor the processes need it.
     from .figures import draw_figures
 
-    require_empty(args.out)
     published = None if args.compare is None else read_published(args.compare)
+    _claim(args.out)
     results = run(args.seed, args.replicates, args.jobs, SIZES)
     texts = {REPORT_NAME: markdown(results), **csv_files(results)}
-    args.out.mkdir(parents=True, exist_ok=True)
-    for name, text in texts.items():
-        (args.out / name).write_text(text, encoding="utf-8", newline="\n")
-    figures = draw_figures(results, args.out)
+    with _writing_to(args.out):
+        for name, text in texts.items():
+            with (args.out / name).open("x", encoding="utf-8", newline="\n") as file:
+                file.write(text)
+        figures = draw_figures(results, args.out)
     say(f"wrote {len(texts) + len(figures)} files to {args.out}")
     if published is None:
         return 0
@@ -77,7 +99,6 @@ def _say_comparison(found: Comparison, folder: Path) -> int:
     if len(found.differences) > _SHOWN:
         say(f"and {len(found.differences) - _SHOWN} more differences")
     say(f"numbers compared with {folder}: {found.numbers}")
-    say(f"one unit apart in the last printed place: {found.rounded}")
     say(f"differences: {len(found.differences)}")
     say(f"not compared: {NOT_COMPARED}")
     return 1 if found.differences else 0

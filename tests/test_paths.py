@@ -5,7 +5,6 @@ from pathlib import Path
 import pytest
 
 from conftest import csv_bytes, git, match_row, withheld_row
-from open_evaluation import OpenEvalError
 from open_evaluation.cli import main
 from open_evaluation.paths import PrivatePathError, private_path
 

@@ -20,9 +20,10 @@ from pathlib import Path
 
 from open_engine import GameFormat, Match, MatchType, RatingFormat
 
+from . import OpenEvalError
 from .dataset import MATCHES_FILE, MatchRecord, SubmittedVia, write_matches
 from .output import say
-from .paths import private_path, require_empty
+from .paths import private_path
 from .validate import validate
 
 FIRST_NIGHT = date(2025, 8, 3)
@@ -280,7 +281,8 @@ def write_stand_in(out: Path, seed: int) -> None:
     """Write a stand-in's matches.csv to a new or empty folder outside every checkout."""
     # validate refuses a data folder inside a checkout, so none is written there.
     folder = private_path(out)
-    require_empty(folder)
+    if folder.exists() and any(folder.iterdir()):
+        raise OpenEvalError(f"{out} is not empty. Choose a new folder.")
     folder.mkdir(parents=True, exist_ok=True)
     write_matches(folder / MATCHES_FILE, generate(seed))
 
