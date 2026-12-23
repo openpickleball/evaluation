@@ -123,13 +123,16 @@ def _settled_after(distances: Sequence[float]) -> int | None:
 
 
 def weekly_ratings(ledger: Iterable[Match], cfg: Config) -> list[dict[str, Rated]]:
-    """The ratings of a replay every seven days, from the first match date to the last match."""
+    """The ratings of a replay every seven days, from the first match date.
+
+    As in the first evaluation, the last replay is at most a week after the last match.
+    """
     matches = sorted(ledger, key=ledger_order)
     weeks: list[dict[str, Rated]] = []
     if not matches:
         return weeks
     day = matches[0].played_on
-    while True:
+    while day <= matches[-1].played_on + _WEEK:
         engine = replay([one for one in matches if one.played_on <= day], cfg=cfg, as_of=day)
         weeks.append(
             {
@@ -138,9 +141,8 @@ def weekly_ratings(ledger: Iterable[Match], cfg: Config) -> list[dict[str, Rated
                 if (state := player.ratings.get(RatingFormat.DOUBLES)) is not None
             }
         )
-        if day >= matches[-1].played_on:
-            return weeks
         day += _WEEK
+    return weeks
 
 
 def stability_of(weeks: Iterable[Mapping[str, Rated]]) -> Stability:
@@ -158,11 +160,8 @@ def stability_of(weeks: Iterable[Mapping[str, Rated]]) -> Stability:
             if after[name].played > before[name].played:
                 changes.append(abs(after[name].rating - before[name].rating))
                 movers.add(name)
-        if len(known) >= MIN_MEMBERS:
-            correlations.append(
-                spearman(
-                    [before[name].rating for name in known],
-                    [after[name].rating for name in known],
-                )
-            )
+        ratings = [[week[name].rating for name in known] for week in (before, after)]
+        # There is no order to compare when all the ratings of a week are equal.
+        if len(known) >= MIN_MEMBERS and all(len(set(one)) > 1 for one in ratings):
+            correlations.append(spearman(*ratings))
     return Stability(quartiles(changes, members=len(movers)), quartiles(correlations))
