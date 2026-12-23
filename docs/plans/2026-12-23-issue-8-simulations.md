@@ -88,7 +88,7 @@ Left out because nothing uses it: the original's general league generator (the s
 
 ## Order of work
 
-1. **Goldens, then the parity test, red.** Run the script under "Proof" on the original code and commit its output with `test_parity.py`, which flattens the port's results the same way. See it fail because the package does not exist. Never edit the goldens.
+1. **Goldens, then the parity test, red.** Run the script under "Proof" on the original code and commit its output with `test_simulation_parity.py`, which flattens the port's results the same way. See it fail because the package does not exist. Never edit the goldens.
 2. **Shared pieces**: `ratings()`, the correlations, `league.py`, `rating.py`, `summary.py`. Hand-computed tests.
 3. **Scenarios**: `behavior.py`, then `gaming.py`. The parity test turns green here.
 4. **Suite, report, figures, compare, command.**
