@@ -1,0 +1,106 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The reported deviations of METHOD.md section 14, and the other runs of a cycle.
+
+They depart from the schedule or touch the data. The result stands with every one of them.
+"""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import date, datetime
+from typing import Literal
+
+from .cycle_plan import StandardReason
+from .lock_record import LockRecord
+from .window_counts import WindowCounts, missed_expiry_days
+
+RunKind = Literal["submitters", "locked", "deviation"]
+
+
+@dataclass(frozen=True)
+class LateLock:
+    """A lock taken in a later session than the count that ended the previous cycle."""
+
+    stop_set_on: date
+    lock_date: date
+    reason: str | None
+
+
+@dataclass(frozen=True)
+class LateExport:
+    due: datetime
+    exported_at: datetime
+
+
+@dataclass(frozen=True)
+class PreviousWindow:
+    """How the matches of the previous cycle's window changed since that window's export."""
+
+    cycle: int
+    no_longer_counted: int
+    newly_counted: int
+
+
+@dataclass(frozen=True)
+class OtherRun:
+    """Another run of this cycle in the private log. The reason is text from outside."""
+
+    number: int
+    started_at: datetime
+    kind: RunKind
+    reason: str | None
+
+
+@dataclass(frozen=True)
+class Deviations:
+    """Every deviation that the records and the data can show.
+
+    overdue_window_matches belongs to the missed expiry days. previous_window is None
+    when there was no earlier window to compare.
+    """
+
+    missed_mondays: tuple[date, ...]
+    late_lock: LateLock | None
+    standard_plan_reason: StandardReason | None
+    rows_after_lock_date: int
+    late_export: LateExport | None
+    missed_expiry_days: tuple[date, ...]
+    overdue_window_matches: int
+    history_added: int
+    history_removed: int
+    previous_window: PreviousWindow | None
+    other_runs: tuple[OtherRun, ...]
+
+
+def find_deviations(
+    *,
+    lock: LockRecord,
+    counts: WindowCounts,
+    export_due: datetime,
+    missed_mondays: Sequence[date],
+    history_added: int,
+    history_removed: int,
+    previous_window: PreviousWindow | None,
+    other_runs: Sequence[OtherRun],
+) -> Deviations:
+    """The deviations that the lock and the export's counts show, with those given."""
+    exported = counts.exported_at
+    late_export = exported.replace(second=0, microsecond=0) > export_due
+    return Deviations(
+        missed_mondays=tuple(missed_mondays),
+        late_lock=_late_lock(lock),
+        standard_plan_reason=lock.standard_plan_reason,
+        rows_after_lock_date=lock.rows_after_lock_date,
+        late_export=LateExport(export_due, exported) if late_export else None,
+        missed_expiry_days=tuple(missed_expiry_days(counts)),
+        overdue_window_matches=counts.overdue_window_matches,
+        history_added=history_added,
+        history_removed=history_removed,
+        previous_window=previous_window,
+        other_runs=tuple(other_runs),
+    )
+
+
+def _late_lock(lock: LockRecord) -> LateLock | None:
+    if lock.previous is None or lock.previous.set_on == lock.lock_date:
+        return None
+    return LateLock(lock.previous.set_on, lock.lock_date, lock.late_reason)
