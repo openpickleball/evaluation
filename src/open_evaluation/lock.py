@@ -11,6 +11,7 @@ import argparse
 import hashlib
 import re
 import tempfile
+import time
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, timedelta
@@ -20,7 +21,7 @@ from open_engine import Match
 
 from . import OpenEvalError
 from .candidate import candidate_lock, check_candidate_rule, is_stale, parity_holds, release_lock
-from .clock import CLOSING_HOUR, Clock, session_date, utc_now
+from .clock import CLOSING_HOUR, Clock, seconds_left, session_date, utc_now
 from .count import read_runs
 from .cycle_plan import (
     CyclePlanError,
@@ -197,11 +198,12 @@ def run_lock(
 
     store.keep_export(found.export)
     _check_unmoved(top, refs)
-    # Nothing that can take long comes between the clock and the push.
-    if session_date(clock()) != today:
+    # The push must end before the session does. Its time runs from this reading of the clock.
+    read_at, now = time.monotonic(), clock()
+    if session_date(now) != today:
         raise LockError(f"the lock began on {today}, and it is now another date")
     store.write_pending(cycle, tagged, encode(record), history)
-    _push(top, names, tagged)
+    _push(top, names, tagged, read_at + seconds_left(now))
     try:
         return _finish(top, store, names, tagged)
     except (OpenEvalError, OSError) as error:
@@ -450,12 +452,13 @@ def _check_unmoved(top: Path, refs: Mapping[str, str]) -> None:
         raise LockError("another lock reached origin while this one ran")
 
 
-def _push(top: Path, names: _Names, commit: str) -> None:
+def _push(top: Path, names: _Names, commit: str, deadline: float) -> None:
     """Push the branch and the tag together. This is the moment of the lock.
 
     When it fails, the private record stays, because the remote can still
-    complete a push that this machine gave up on. No hook runs, since a slow one
-    could carry the push past the end of the session.
+    complete a push that this machine gave up on. At the deadline, a value of
+    time.monotonic(), the push is stopped. No hook runs, since a slow one would
+    use up that time.
     """
     try:
         git(
@@ -467,6 +470,7 @@ def _push(top: Path, names: _Names, commit: str) -> None:
             "origin",
             f"{commit}:{names.branch}",
             f"{commit}:{names.tag}",
+            timeout=deadline - time.monotonic(),
         )
     except GitError as error:
         try:

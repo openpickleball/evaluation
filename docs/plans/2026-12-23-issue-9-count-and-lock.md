@@ -132,8 +132,8 @@ The package source sha256 is over sorted lines `<sha256>  <path>` of the files u
 6. Plan: merged, or the standard plan (missing if either file is missing; stale; parity failed).
 7. Commits are built with git plumbing (`hash-object`, a temporary index, `write-tree`, `commit-tree`), so the checkout, its index and its branches are never touched, and no commit is reachable until the push. First the standard plan if needed, then `lock.md`. Texts are written by `write_public_texts` to a temporary folder and hashed from there.
 8. The export is kept, and `ls-remote` is read again: main must not have moved, and no lock may have appeared.
-9. The session guard again, on the same date. This is the last thing that can refuse for time, so nothing slow follows it. Then the private record is written to the pending folder.
-10. `git push --atomic --no-verify` of the commit to `refs/heads/lock/cycle-NN` and `refs/tags/cycle-NN-lock`, never forced. Without hooks, none can carry the push past 10:00. This is the moment of the lock.
+9. The session guard again, on the same date. The same reading of the clock gives the push its deadline: the seconds left until 10:00 UTC. Then the private record is written to the pending folder.
+10. `git push --atomic --no-verify` of the commit to `refs/heads/lock/cycle-NN` and `refs/tags/cycle-NN-lock`, never forced. No hook runs. The push has its own session, so it has no terminal and a question for a login fails at once. At the deadline it is stopped with every process it started, and then it is handled as any failed push: `lock` asks `origin`, keeps the private record and says to run again. This is the moment of the lock.
 11. The tag is made locally, or refused if it is there at another commit, and the pending folder is renamed to its final name, in that order, so a run stopped between the two can still be finished. Other pending folders of the cycle are removed. A record that another run with the same commit already finished is accepted. It prints the command that opens the pull request, with a title and `Refs #9`, because there is no local branch to fill them from.
 
 If the push fails, the pending folder stays and the message says what `origin` shows: no lock, a lock at another commit, or no answer. A second `lock` run finishes the lock if its tag is there, and otherwise locks anew. Finishing is allowed at any time, because the tag already fixed the lock.
@@ -167,6 +167,9 @@ The format of `cycle.json`, the names of the branch and the tag, what `check-cyc
 - **The tag rule on GitHub.** The repository's ruleset lets only administrators create tags, so `lock` works only for one. For anyone else the atomic push fails and nothing is locked.
 - **A crash between the push and the private record.** The pending folder and a second run cover it, with a test that stops at each point.
 - **A wrong clock on the machine.** Not detected.
+- **A login that needs a person.** The push cannot ask on the terminal, so it needs an agent or a stored credential. Without one it fails and nothing is locked.
+- **A push that was cut off.** The remote can still complete it some seconds later, which can be after 10:00. The private record stays, so a second run finds and finishes it.
+- **A `lock` that is killed, or a machine that sleeps, during the push.** Nothing then stops the push at the deadline. Ctrl-C does stop it.
 - **An option or variable that skips a guard.** A test lists the options of both commands.
 
 Not done here: scoring, ship records, monitoring, relock, deleting old exports, the 28-day limit on a fitted value's export (it depends on the merge date, so the reviewer of the plan checks it).

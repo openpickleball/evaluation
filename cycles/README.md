@@ -8,7 +8,7 @@ Each cycle of [`METHOD.md`](../METHOD.md) has a folder here, named with its numb
 | `cycle.json` | The same rule in a form that the code reads | The same |
 | `lock.md` | What the lock fixed: hashes, dates and counts only | `open-eval lock` |
 
-`open-eval lock` pushes a branch `lock/cycle-NN` and a tag `cycle-NN-lock` together. The tag is the lock and never moves. The branch reaches main by a pull request.
+`open-eval lock` pushes a branch `lock/cycle-NN` and a tag `cycle-NN-lock` together. The tag is the lock and never moves. The branch reaches main by a pull request. The push cannot ask for a login or a passphrase, so git needs an SSH agent or a stored credential for `origin`.
 
 ## When a plan is used
 

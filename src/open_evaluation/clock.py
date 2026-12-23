@@ -39,3 +39,10 @@ def session_date(now: datetime) -> date:
             f"and it is now {utc:%A %Y-%m-%d %H:%M} UTC"
         )
     return utc.date()
+
+
+def seconds_left(now: datetime) -> float:
+    """The seconds from now until the closing time of its UTC date, negative after it."""
+    utc = now.astimezone(UTC)
+    closing = utc.replace(hour=CLOSING_HOUR, minute=0, second=0, microsecond=0)
+    return (closing - utc).total_seconds()

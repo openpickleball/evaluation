@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Where the checkouts are, and the guard that keeps private data out of them."""
 
+import contextlib
 import os
+import signal
 import subprocess
 from pathlib import Path
 
@@ -16,26 +18,68 @@ class PrivatePathError(OpenEvalError):
     """A private path is inside a checkout, or it cannot be shown to be outside."""
 
 
-def git(folder: Path, *args: str, stdin: bytes | None = None, index: Path | None = None) -> bytes:
+def git(
+    folder: Path,
+    *args: str,
+    stdin: bytes | None = None,
+    index: Path | None = None,
+    timeout: float | None = None,
+) -> bytes:
     """The output of a git command run in folder.
 
     Every GIT_ variable is removed, because one such as GIT_DIR would make git
     answer for another repository. With index, git uses that file and leaves the
-    checkout's own index alone.
+    checkout's own index alone. With timeout, git has that many seconds, and it
+    cannot ask for a login on the terminal.
     """
     env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
     env["LC_ALL"] = "C"
     if index is not None:
         env["GIT_INDEX_FILE"] = str(index)
     try:
-        result = subprocess.run(
-            ["git", *args], cwd=folder, env=env, input=stdin, capture_output=True
-        )
+        if timeout is None:
+            result = subprocess.run(
+                ["git", *args], cwd=folder, env=env, input=stdin, capture_output=True
+            )
+        else:
+            result = _run_for(timeout, ["git", *args], folder, env, stdin)
     except OSError as error:
         raise GitError(f"git could not run in {folder}: {error.strerror}") from error
     if result.returncode != 0:
         raise GitError(" ".join(result.stderr.decode(errors="replace").split()))
     return result.stdout
+
+
+def _run_for(
+    timeout: float, command: list[str], folder: Path, env: dict[str, str], stdin: bytes | None
+) -> subprocess.CompletedProcess[bytes]:
+    """Run a command that is over, with every process it started, after timeout seconds.
+
+    Its own session has no terminal, so a question to the user fails at once. It
+    is also a process group, so that the end reaches the ssh or the helper that
+    git started, which could otherwise go on without git.
+    """
+    late = GitError(f"git {command[1]} was stopped, because its time was up")
+    if timeout <= 0:
+        raise late
+    with subprocess.Popen(
+        command,
+        cwd=folder,
+        env=env,
+        stdin=subprocess.DEVNULL if stdin is None else subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        start_new_session=True,
+    ) as process:
+        try:
+            stdout, stderr = process.communicate(stdin, timeout=timeout)
+        except BaseException as error:
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(process.pid, signal.SIGKILL)
+            if isinstance(error, subprocess.TimeoutExpired):
+                raise late from error
+            raise
+    return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
 
 
 def checkout_top(folder: Path) -> Path:
