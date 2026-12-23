@@ -379,3 +379,16 @@ def test_command_ignores_git_variables_that_point_elsewhere(
     monkeypatch.setenv("GIT_DIR", str(other / ".git"))
     monkeypatch.setenv("GIT_WORK_TREE", str(other))
     assert main(["check-terms", "--repo", str(repo)]) == 1
+
+
+def test_a_path_cannot_give_github_a_workflow_command(
+    repo: Path, add: Callable[..., Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    write_list(repo)
+    add("a.md", "quokka")
+    add("::warning::b.md", "quokka")
+    add("::error::c.md", "quokka")
+    assert main(["check-terms", "--repo", str(repo)]) == 1
+    lines = "".join(capsys.readouterr()).splitlines()
+    assert len(lines) == 3
+    assert not any(line.startswith("::") for line in lines)
