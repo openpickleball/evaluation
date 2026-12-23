@@ -42,9 +42,10 @@ def resolve(path: Path) -> Path | None:
     """The absolute path with every symlink followed, or None when that is not possible."""
     try:
         resolved = path.resolve()
-        # Python 3.13 and later leave a symlink loop in the path; earlier ones raise.
+        # Some Python versions leave a symlink loop in the path, and others raise.
         looped = any(part.is_symlink() for part in (resolved, *resolved.parents))
-    except (OSError, RuntimeError):
+    # A ValueError means that the path holds a NUL.
+    except (OSError, RuntimeError, ValueError):
         return None
     return None if looped else resolved
 

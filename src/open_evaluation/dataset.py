@@ -57,7 +57,7 @@ _NUMBER = "(?:0|[1-9][0-9]{0,17})"
 _SEQUENCE = re.compile(_NUMBER)
 _GAMES = re.compile(f"{_NUMBER}-{_NUMBER}(?:;{_NUMBER}-{_NUMBER})*")
 _DATE = re.compile("[0-9]{4}-[0-9]{2}-[0-9]{2}")
-# Bounded here, because Python 3.13 and later accept hour 24 and earlier ones do not.
+# Bounded here, because Python versions differ on whether hour 24 is accepted.
 _HOUR_MINUTE = "(?:[01][0-9]|2[0-3]):[0-5][0-9]"
 _DATE_TIME = re.compile(
     f"{_DATE.pattern}T{_HOUR_MINUTE}(?::[0-5][0-9](?:[.][0-9]{{1,6}})?)?(?:Z|[+-]{_HOUR_MINUTE})"

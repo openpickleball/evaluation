@@ -72,7 +72,11 @@ def check_no_codes(text: str, codes: Collection[str], where: str) -> None:
 def write_public_texts(
     out: Path, texts: Mapping[str, str], *, codes: Collection[str], hashes: Collection[str]
 ) -> None:
-    """Write each text to its file name under out. If any text or name fails, write nothing."""
+    """Write each text to its file name under out.
+
+    If any text or name fails a check, nothing is written. A disk error while
+    writing, such as a name that is already a folder, can leave earlier files.
+    """
     folder = resolve(out)
     encoded: dict[Path, bytes] = {}
     for number, (name, text) in enumerate(texts.items(), start=1):

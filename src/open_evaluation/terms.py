@@ -253,13 +253,16 @@ def read_pdf(data: bytes) -> tuple[str, list[str]]:
             reader = pypdf.PdfReader(io.BytesIO(data))
             text = "\n".join(page.extract_text() for page in reader.pages)
             info = reader.metadata or {}
-            properties = [str(info[key]) for key in info]
+            # Reading by key follows an indirect reference to the value itself.
+            values = [info[key] for key in info]
+            properties = [str(value) for value in values]
         # A damaged file can make the parser raise anything, and whatever it
         # raises means that the file was not read.
         except Exception as error:
             raise UnreadablePdfError("this PDF could not be read") from error
     # pypdf only logs a page it cannot decompress, and gives no text for it.
-    if records:
+    # A value it cannot decode stays bytes, and str() would guess at the encoding.
+    if records or any(isinstance(value, bytes) for value in values):
         raise UnreadablePdfError("this PDF could not be read")
     return text, properties
 
