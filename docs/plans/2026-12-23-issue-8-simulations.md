@@ -42,6 +42,10 @@ Not touched: `reports/`, `preregistration/`, `writeup.md`, `METHOD.md`, `checks/
 
 ## Design
 
+### Sizes
+
+`BehaviorSizes` and `GamingSizes` check themselves once, when they are made, and a `ValueError` names the field: every count has a least value, no tuple is empty or repeats a value, and the players fill the courts wherever the report says so. The report's text is written for the published kinds of sizes and variants.
+
 ### Leagues, apart from ratings
 
 In every scenario the matches never depend on the ratings. So each scenario has a function that makes its league or leagues from `(seed, replicate, sizes)`, and rating them is a separate step.

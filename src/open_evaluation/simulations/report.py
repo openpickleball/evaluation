@@ -2,7 +2,9 @@
 """The Markdown report and the CSV files of the simulations.
 
 The sections on the scenarios keep the text of the first evaluation's report, so
-that a run at the published settings can be compared with it line by line.
+that a run at the published settings can be compared with it line by line. Their
+text is written for the published kinds of sizes and variants: under others the
+tables still hold, but a sentence that explains them may not.
 """
 
 import csv
@@ -732,7 +734,7 @@ def _collusion(results: Results) -> list[str]:
         f"The 10th percentile of T's count, before and after, is {lowest:g} or more in every "
         "row, so T's factor is 1 throughout: the fabricated matches cost T no reliability "
         "through variety."
-        if lowest >= target
+        if padding.lowest_variety >= target
         else f"T's count falls below the target of {target} in some replicates."
     )
     return [

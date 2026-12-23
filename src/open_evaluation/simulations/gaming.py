@@ -40,7 +40,7 @@ from .league import (
     team_skill,
 )
 from .rating import PUBLISHED, Variant, errors, from_truth_units, to_truth_units
-from .scenario import Scenario
+from .scenario import Scenario, check_sizes, require
 from .summary import Band, WithinSummary, band, bands, some_band, summarize_within
 
 ROUNDS = 3  # a night
@@ -95,8 +95,34 @@ class GamingSizes:
     closed_sizes: tuple[int, ...] = (4, 8)
 
     def __post_init__(self) -> None:
-        if not {0.0, 1.0} <= set(self.carry_fractions):
-            raise ValueError("carrying needs the fraction 0 to compare with, and 1 for the filter")
+        least = {
+            "carry_fractions": 0,
+            "lopsided_burn_in": 0,
+            "sandbag_background": 3,  # one court with the sandbagger
+            "farm_weak": 3,  # the farmer's partner and two opponents
+            "collusion_background": COLLUSION_GROUP + 4,
+        }
+        check_sizes(self, least)
+        ends = min(self.carry_fractions) == 0 and max(self.carry_fractions) == 1
+        rule = "run from 0, to compare with, to 1, for the filter"
+        require(ends, "carry_fractions", rule)
+        # The report says that these players fill the courts.
+        pair = len(CARRY_PAIR)
+        rule = f"be {pair} less than a multiple of 4"
+        require((self.carry_background + pair) % 4 == 0, "carry_background", rule)
+        for name in (
+            "lopsided_players",
+            "farm_background",
+            "collusion_background",
+            "closed_league",
+        ):
+            require(getattr(self, name) % 4 == 0, name, "be a multiple of 4")
+        whole = all(size % 4 == 0 for size in self.closed_sizes)
+        require(whole, "closed_sizes", "hold multiples of 4")
+        burned = self.lopsided_burn_in < self.lopsided_nights
+        require(burned, "lopsided_burn_in", "be below lopsided_nights")
+        enough = self.farm_weak <= self.farm_background
+        require(enough, "farm_weak", "be at most farm_background")
 
 
 def _two_seeds(rng: random.Random) -> tuple[int, int]:
@@ -829,6 +855,7 @@ class Padding:
     collusion_established: int
     closed_established: int
     closed_nights: int
+    lowest_variety: int  # the lowest count of T in any replicate, before or after
 
 
 @dataclass(frozen=True)
@@ -1108,6 +1135,12 @@ def summarize_padding(
         collusion_established=sizes.collusion_established,
         closed_established=sizes.closed_established,
         closed_nights=sizes.closed_nights,
+        lowest_variety=min(
+            min(run.variety_before, run.variety_after)
+            for runs in replicates
+            for by_variant in runs
+            for run in by_variant.collusion.values()
+        ),
     )
 
 

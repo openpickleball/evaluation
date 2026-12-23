@@ -1,8 +1,27 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What every scenario has in common: replicates that stand alone, and their summary."""
+"""What every scenario has in common: sizes that are checked, replicates, and their summary."""
 
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, fields
+
+
+def require(holds: bool, field: str, rule: str) -> None:
+    if not holds:
+        raise ValueError(f"{field} must {rule}")
+
+
+def check_sizes(sizes: object, least: Mapping[str, int]) -> None:
+    """Refuse a field below its least value, which is 1 unless given, and an empty tuple.
+
+    A tuple cannot repeat a value either, because the results are kept by its values.
+    """
+    for field in fields(sizes):
+        value = getattr(sizes, field.name)
+        values = value if isinstance(value, tuple) else (value,)
+        low = least.get(field.name, 1)
+        require(len(values) > 0, field.name, "hold at least one value")
+        require(len(set(values)) == len(values), field.name, "not repeat a value")
+        require(min(values) >= low, field.name, f"be at least {low}")
 
 
 @dataclass(frozen=True)

@@ -33,7 +33,7 @@ from .league import (
     slots,
 )
 from .rating import DEFAULTS, LiveEngine, Variant
-from .scenario import Scenario
+from .scenario import Scenario, check_sizes, require
 from .summary import Band, WithinSummary, band, bands, some_band, stays_within, summarize_within
 
 ROUNDS = 4  # a night, in ranking recovery and convergence
@@ -77,10 +77,14 @@ class BehaviorSizes:
     cross_rates: tuple[int, ...] = (0, 1, 2, 4, 8)
 
     def __post_init__(self) -> None:
-        if any(size % 4 for size in self.pool_sizes):
-            raise ValueError("a pool size must be a multiple of 4")
-        if self.settle_window >= self.newcomer_matches:
-            raise ValueError("the settle window must leave matches to judge")
+        # Drift compares the first and the last week.
+        check_sizes(self, {"pool_sizes": 4, "drift_nights": 2, "cross_rates": 0})
+        whole = all(size % 4 == 0 for size in self.pool_sizes)
+        require(whole, "pool_sizes", "hold multiples of 4")
+        most = ISOLATION_POOL // 2 * ISOLATION_ROUNDS  # two of each pool in a match
+        require(max(self.cross_rates) <= most, "cross_rates", f"be at most {most}")
+        rule = f"be below the {self.newcomer_matches} matches of a newcomer"
+        require(self.settle_window < self.newcomer_matches, "settle_window", rule)
 
     @property
     def newcomer_matches(self) -> int:
