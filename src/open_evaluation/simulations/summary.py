@@ -53,3 +53,8 @@ def summarize_within(
     found = [stays_within(values, target, tolerance) for values, target in runs]
     settled = [index + 1.0 for index in found if index is not None]
     return WithinSummary(tolerance, some_band(settled), never=len(found) - len(settled))
+
+
+def bands(runs: Sequence[object], *names: str) -> dict[str, Band]:
+    """The band of each named field over the runs."""
+    return {name: band([getattr(run, name) for run in runs]) for name in names}

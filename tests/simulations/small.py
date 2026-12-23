@@ -1,8 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The small scenario sizes that the goldens in tests/parity/simulations-seed0.csv have."""
+"""The small scenario sizes of tests/parity/simulations-seed0.csv, and how it names a number."""
+
+from collections.abc import Iterator
+from dataclasses import fields, is_dataclass
+
+from open_engine import Match
+from open_evaluation.simulations.gaming import GamingSizes
 
 from open_evaluation.simulations.behavior import BehaviorSizes
-from open_evaluation.simulations.gaming import GamingSizes
 
 SMALL_BEHAVIOR = BehaviorSizes(
     pool_sizes=(16, 32),
@@ -28,3 +33,19 @@ SMALL_GAMING = GamingSizes(
     closed_established=3,
     closed_nights=3,
 )
+
+
+def leaves(value: object, path: str) -> Iterator[tuple[str, object]]:
+    """Every value inside a result, named as in the goldens."""
+    if is_dataclass(value):
+        for field in fields(value):
+            yield from leaves(getattr(value, field.name), f"{path}.{field.name}")
+    elif isinstance(value, list | tuple):
+        for index, item in enumerate(value):
+            yield from leaves(item, f"{path}[{index}]")
+    else:
+        yield path, value
+
+
+def players(match: Match) -> tuple[str, ...]:
+    return match.team_a + match.team_b

@@ -27,6 +27,7 @@ New, in the subpackage `src/open_evaluation/simulations/`:
 - `league.py`: true skill, truth models, schedules, playing a match, `League`.
 - `rating.py`: `Variant`, `LiveEngine`, `Reading`, unit conversion, relative errors.
 - `summary.py`: `Band`, `band`, the "stays within" rule.
+- `scenario.py`: `Scenario`, the replicate and the summary of one scenario with its published sizes and variants.
 - `behavior.py`: ranking recovery, convergence, drift, isolation.
 - `gaming.py`: carrying, lopsided, sandbagging, farming, padding and closed groups.
 - `suite.py`: runs the scenarios over processes and collects `Results`.
@@ -67,7 +68,7 @@ All randomness comes from `random.Random(f"{seed}-{scenario}-{replicate}")`, and
 
 ### Results, suite and command
 
-- Each scenario is split into `replicate(...)`, which returns plain picklable values, and `summarize(...)`. `run_<scenario>(seed, replicates, ...)` joins them. The result dataclasses keep the original's names and field names, because the goldens are keyed by them.
+- Each scenario is split into `replicate(...)`, which returns plain picklable values, and `summarize(...)`. `run_<scenario>(seed, replicates, ...)` joins them: it is a `Scenario`, which can be called, and whose two steps the suite uses. A gaming replicate holds one entry for each variant, in their order, so two variants with one name stay apart. The result dataclasses keep the original's names and field names, because the goldens are keyed by them.
 - `suite.run(seed, replicates, jobs, sizes)` sends one task per scenario and replicate to a `ProcessPoolExecutor` and puts the results back in replicate order. Tasks are module-level functions, because Python 3.14 does not fork by default. With one job there is no pool.
 - `simulate` options: `--out` (required), `--seed` 0, `--replicates` 20 (at least 1), `--jobs` (at least 1, default the CPU count), `--compare DIR`. Check the options and both folders before simulating. Write only after every scenario has finished. Print through `output.py`.
 - `behavior.md` keeps the published section headings, tables and text for the simulated sections, taken from the published file rather than the original code where the two differ. The header is new: how to reproduce, the engine version and parameter fingerprints, and that the real-data parts are left out. No private issue number and no private path appears.

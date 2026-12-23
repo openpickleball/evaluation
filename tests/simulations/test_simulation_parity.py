@@ -6,13 +6,11 @@ port for issue #8 holds the script. The file is never edited to match this packa
 """
 
 import csv
-from collections.abc import Iterator
-from dataclasses import fields, is_dataclass
 from importlib.metadata import version
 from pathlib import Path
 
 import pytest
-from small import SMALL_BEHAVIOR, SMALL_GAMING
+from small import SMALL_BEHAVIOR, SMALL_GAMING, leaves
 
 from open_evaluation.simulations import behavior, gaming
 
@@ -37,18 +35,6 @@ pytestmark = pytest.mark.skipif(
     version("openpickleball-engine") != ENGINE,
     reason=f"the goldens hold the ratings of engine {ENGINE}",
 )
-
-
-def leaves(value: object, path: str) -> Iterator[tuple[str, object]]:
-    """Every value inside a result, named as in the goldens."""
-    if is_dataclass(value):
-        for field in fields(value):
-            yield from leaves(getattr(value, field.name), f"{path}.{field.name}")
-    elif isinstance(value, list | tuple):
-        for index, item in enumerate(value):
-            yield from leaves(item, f"{path}[{index}]")
-    else:
-        yield path, value
 
 
 def same(value: object, golden: str) -> bool:
