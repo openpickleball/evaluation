@@ -127,18 +127,18 @@ def _criteria(
             raise ValueError(f"there is no rule {rule}")
 
 
-def is_above(interval: Interval | None, bar: float) -> bool:
+def _is_above(interval: Interval | None, bar: float) -> bool:
     """Whether the lower bound clears the bar."""
     return interval is not None and interval.low > bar
 
 
 def _non_inferiority(brier: Interval | None) -> Criterion:
-    passed = is_above(brier, NON_INFERIORITY_BAR)
+    passed = _is_above(brier, NON_INFERIORITY_BAR)
     return Criterion("non_inferiority", passed, NOT_WORSE if passed else NOT_SHOWN_NOT_WORSE)
 
 
 def _gain(brier: Interval | None, log_loss: Interval | None) -> Criterion:
-    match (is_above(brier, GAIN_BAR), is_above(log_loss, GAIN_BAR)):
+    match (_is_above(brier, GAIN_BAR), _is_above(log_loss, GAIN_BAR)):
         case (True, True):
             return Criterion("gain", True, GAIN_ON_BOTH)
         case (True, False):
