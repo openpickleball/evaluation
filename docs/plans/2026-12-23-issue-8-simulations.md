@@ -59,7 +59,7 @@ All randomness comes from `random.Random(f"{seed}-{scenario}-{replicate}")`, and
 `Variant(name: str, cfg: Config, engine: type[LiveEngine] = LiveEngine)`. Every scenario takes variants and never builds a `Config` itself:
 
 - The behavior scenarios take one variant and default to `Config()`, as published. The gaming scenarios take a sequence and default to `v1` and `Config()`, in that order.
-- `LiveEngine(cfg)` wraps `RatingEngine` in live mode: `record(match) -> MatchResult`, `rating`, `played`, `state`, `reliability(player, as_of)`, `variety_count`. A subclass that overrides `record` is how #16 can weight bridge matches. The partner-gap filter arms are the same variant with a changed config, so they keep the subclass.
+- `LiveEngine(cfg)` wraps `RatingEngine` in live mode: `record(match) -> MatchResult`, `rating`, `played`, `state`, `reliability(player, as_of)`, `variety_count`. Reliability comes from the engine's `player_summary`, because only that applies `connectivity_reliability_cap`. A subclass that overrides `record` is how #16 can weight bridge matches. The partner-gap filter arms are the same variant with a changed config, so they keep the subclass.
 - Differences are reported in truth units: `difference * (2.9 / side-out scale)`. The factor is exactly 1 for `Config()`. The original's behavior scenarios assumed `Config()` and did not convert. Here they do, so that `v1` can run there too: an absolute rating is converted as its distance from the default rating. With `Config()` nothing changes, which parity shows.
 
 ### Reading reliability next to true skill

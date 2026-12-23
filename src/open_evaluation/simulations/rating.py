@@ -14,11 +14,11 @@ from open_engine import (
     Config,
     Match,
     MatchResult,
+    PlayerSummary,
     RatingEngine,
     RatingFormat,
     RatingState,
     ScoringType,
-    reliability,
 )
 
 from .league import TRUTH_SCALE, League, night_date
@@ -55,8 +55,10 @@ class LiveEngine:
         return 0 if state is None else state.matches_played
 
     def reliability(self, player: str, as_of: date) -> float:
-        state = self.state(player)
-        return 0.0 if state is None else reliability(state, self.cfg, as_of)
+        """What the engine shows, with the cap on players without outside contacts."""
+        if self.state(player) is None:
+            return 0.0
+        return self._summary(player, as_of).reliability
 
     def variety_count(self, player: str, as_of: date) -> int:
         """Different partners plus different opponents in the window that reliability uses."""
@@ -70,7 +72,10 @@ class LiveEngine:
     def established(self, player: str, as_of: date) -> bool:
         if self.state(player) is None:
             return False
-        return self._engine.player_summary(player, RatingFormat.DOUBLES, as_of=as_of).established
+        return self._summary(player, as_of).established
+
+    def _summary(self, player: str, as_of: date) -> PlayerSummary:
+        return self._engine.player_summary(player, RatingFormat.DOUBLES, as_of=as_of)
 
 
 @dataclass(frozen=True)
