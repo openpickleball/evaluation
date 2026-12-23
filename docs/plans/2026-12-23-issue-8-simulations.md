@@ -109,14 +109,14 @@ Not done here: any grid over engine settings, bridge weighting, connectivity, re
 | --- | --- |
 | 1 | `test_league.py`, `test_behavior.py`, `test_gaming.py`: schedules (who plays, cross-pool counts, tank window, farming trio, fabricated matches), truth models by hand; parity |
 | 2 | `test_suite.py` (1 job and 2 jobs give the same results), `test_report.py`, `test_command.py` |
-| 3 | `test_compare.py`: a changed number, a changed word, a missing row, one unit in the last place |
+| 3 | `test_compare.py`: a changed number, a changed word, a missing row; `test_compare_exact.py`: one unit in the last place, a changed label, a lost sign |
 | 4 | parity; the full run below |
 | 5 | `test_gaming.py`: another `win_weight` changes the sandbagging drop, no repeat limit raises the counted share of self-reported fabricated matches, another self-reported weight changes the target's gain. `test_behavior.py`: an engine subclass that ignores cross-pool matches changes the isolation offset |
 | 6 | `test_rating.py`, and readings from the drift, closed-group and sandbagging leagues |
-| 7 | `test_command.py`; `git diff --stat origin/main` over the published folders is empty |
+| 7 | `test_command.py`, `test_output_folder.py`; `git diff --stat origin/main` over the published folders is empty |
 | 8 | the gate and the pull request's CI run |
 
-The live drive runs the command in full with `--compare`, then the failures: a folder that is not empty, zero replicates or jobs, a compare folder that is missing or lacks a file, and a compare folder with one changed number.
+The live drive runs the command in full with `--compare`, then the failures: a folder that is not empty, zero replicates or jobs, a compare folder that is missing or lacks a file, a compare folder with one changed number or label, output folders that cannot be created or written to, and a killed process.
 
 Measured before the port, with the original code at commit `0a319b3` of its repository, exported to a scratch folder, and engine 1.0.0:
 
