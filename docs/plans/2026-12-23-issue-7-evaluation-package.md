@@ -158,5 +158,7 @@ One change removes the cause: `output.py` replaces every unprintable character a
 
 A second review found two more. `uv run pytest -q` before the fixes: 4 failed, 475 passed.
 
-- A title that pypdf cannot decode, such as raw UTF-8, was read as UTF-16, so its term was missed and the file counted as checked.
+- A title that pypdf cannot decode, such as raw UTF-8 with an `í`, was read as UTF-16, so its term was missed and the file counted as checked.
 - A NUL in a path or a file name raised a plain `ValueError`.
+
+A third review found that this covers only some titles in raw UTF-8. pypdf reads others, such as one with a curly quote beside the term, as wrong characters without a complaint, so the term is missed. This is accepted as a known limit and not fixed: such a title breaks the PDF standard, typst writes titles correctly, and section 15 asks for the text of a PDF, which is checked. The check of the properties is an addition to it.
