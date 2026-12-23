@@ -33,7 +33,7 @@ New, in the subpackage `src/open_evaluation/simulations/`:
 - `report.py`: the Markdown and the CSV files. `figures.py`: the seven plots.
 - `compare.py`: the comparison with published files. `command.py`: `open-eval simulate`.
 
-New tests: one file per module under `tests/simulations/`, plus `test_parity.py` there and `tests/parity/simulations-seed0.csv`. If pytest cannot hold two files called `test_parity.py`, name the new one `test_simulation_parity.py`.
+New tests: one file per module under `tests/simulations/`, plus the parity test there, `test_simulation_parity.py` (pytest cannot hold two files called `test_parity.py`), `small.py` with the small sizes, and `tests/parity/simulations-seed0.csv`.
 
 Edited: `cli.py` (registers `simulate`), `metrics.py` (`spearman`, `kendall_tau`), `baselines.py`, `glicko2.py`, `trueskill.py` (each pool gets `ratings()`), their tests, and `README.md` (the "Layout" rows and one line with the command). The README rewrite belongs to #11.
 
