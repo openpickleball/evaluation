@@ -30,7 +30,7 @@ Where issue #7 and `METHOD.md` differ, `METHOD.md` wins:
 New:
 
 - `pyproject.toml`, `uv.lock`, `.gitignore`, `LICENSE-CODE`
-- `src/open_evaluation/__init__.py`, `cli.py`, `terms.py`, `codes.py`, `dataset.py`, `withheld.py`, `validate.py`, `paths.py`, `publish.py`
+- `src/open_evaluation/__init__.py`, `cli.py`, `terms.py`, `codes.py`, `dataset.py`, `withheld.py`, `validate.py`, `paths.py`, `publish.py`, `output.py`
 - `tests/` with one test file per module, a `conftest.py`, and `test_licenses.py`
 - `checks/README.md`
 - `.github/workflows/ci.yml`
@@ -136,3 +136,10 @@ FAILED tests/test_terms.py::test_a_path_cannot_give_github_a_workflow_command
 It is proved there and not at the merge base, because the merge base has no package: a failure there would only be an import error.
 
 Setup correction to a frozen test: as first committed in `f8974fc`, the test failed in its setup, because `git add` reads a leading `:` as pathspec syntax. The `add` fixture now passes `--literal-pathspecs`. No assertion changed. The maintainer approved a setup-only correction on 2026-12-23, in answer to a question on issue #7.
+
+The same cause was then looked for in all output, with `tests/test_output.py`. The runner's source (`ActionCommand.cs`) shows a second form: `##[` is obeyed anywhere in a line, so a prefix does not stop it. `uv run pytest -q tests/test_output.py` before the fix: 39 failed, 72 passed, every failure at an assertion.
+
+- A line break in a path or name started a line with `::` in the warning that there is no hash list (stdout) and in argparse's errors for unknown arguments (stderr).
+- `##[error]x` in a path, name or argument was printed as it was by every message that shows one.
+
+One change removes the cause: `output.py` replaces every unprintable character and `##[` with `?`, and all messages are printed through it, argparse's errors included.
