@@ -89,7 +89,7 @@ Every metric is a mean over matches, so each is a function of one match, `(predi
 ### 7. Release: `release.json`, `release.py`, then parity
 
 - `Release(engine_version, wheel_sha256, parameter_set, parameter_fingerprint)`, `read_release(path)`: exactly these four fields, or an error.
-- `check_engine(release, uv_lock) -> EngineRecord`: the installed version, the wheel sha256 in `uv.lock`, the parameter set's fingerprint, and each installed engine file against the hash recorded by its wheel's `RECORD`. The last catches an install that was edited or built from elsewhere under the same version. `EngineRecord` adds the installed-files digest of section 4, for #9's locks. Failures raise `EngineMismatchError`, which names what differs.
+- `check_engine(release, uv_lock) -> EngineRecord`: the installed version, the wheel sha256 in `uv.lock`, the parameter set's fingerprint, and each installed engine file against the hash recorded by its wheel's `RECORD`. The last catches an install that was edited under the same version. A wheel built from elsewhere has a `RECORD` that fits its own files, so an install with a `direct_url.json`, which installers write for every source but the package index, is refused too. `EngineRecord` adds the installed-files digest of section 4, for #9's locks. Failures raise `EngineMismatchError`, which names what differs.
 - A test runs the check on the repository's own files, so CI fails when the pin and `release.json` disagree.
 - Parity must now pass. A failure is fixed in the port.
 
