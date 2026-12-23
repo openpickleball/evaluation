@@ -48,10 +48,15 @@ class EngineMismatchError(OpenEvalError):
 
 
 def read_release(path: Path) -> Release:
+    return parse_release(path.read_bytes(), str(path))
+
+
+def parse_release(data: bytes, where: str) -> Release:
+    """The release in a release.json with these bytes. where names it in a message."""
     try:
-        return decode(Release, path.read_bytes())
+        return decode(Release, data)
     except JsonError as error:
-        raise ReleaseFileError(f"{path}: {error}") from None
+        raise ReleaseFileError(f"{where}: {error}") from None
 
 
 def same_release(one: Release, other: Release) -> bool:
@@ -78,6 +83,11 @@ def files_digest(files: Mapping[str, bytes]) -> str:
 
 def check_engine(release: Release, uv_lock: Path) -> EngineRecord:
     """The record of the installed engine. Raises EngineMismatchError unless it is the release."""
+    return check_engine_against(release, uv_lock.read_bytes(), str(uv_lock))
+
+
+def check_engine_against(release: Release, uv_lock: bytes, where: str) -> EngineRecord:
+    """check_engine for a uv.lock with these bytes. where names it in a message."""
     installed = metadata.version(DISTRIBUTION)
     if installed != release.engine_version:
         raise EngineMismatchError(
@@ -86,10 +96,10 @@ def check_engine(release: Release, uv_lock: Path) -> EngineRecord:
     # Installers write this file for every source other than the package index.
     if metadata.distribution(DISTRIBUTION).read_text("direct_url.json") is not None:
         raise EngineMismatchError("the installed engine is not from the package index")
-    wheel = _locked_wheel(uv_lock, release.engine_version)
+    wheel = _locked_wheel(uv_lock, where, release.engine_version)
     if wheel != release.wheel_sha256:
         raise EngineMismatchError(
-            f"{uv_lock} has the engine wheel sha256 {wheel}, not {release.wheel_sha256}"
+            f"{where} has the engine wheel sha256 {wheel}, not {release.wheel_sha256}"
         )
     try:
         fingerprint = Config.published(release.parameter_set).parameter_fingerprint()
@@ -105,12 +115,12 @@ def check_engine(release: Release, uv_lock: Path) -> EngineRecord:
     return EngineRecord(release, _checked_files())
 
 
-def _locked_wheel(uv_lock: Path, version: str) -> str:
+def _locked_wheel(uv_lock: bytes, where: str, version: str) -> str:
     """The sha256 of the one engine wheel that uv.lock takes from the package index."""
     try:
-        packages = tomllib.loads(uv_lock.read_text(encoding="utf-8")).get("package", [])
+        packages = tomllib.loads(uv_lock.decode()).get("package", [])
     except ValueError:
-        raise EngineMismatchError(f"{uv_lock} is not a valid lock file") from None
+        raise EngineMismatchError(f"{where} is not a valid lock file") from None
     wheels = [
         wheel["hash"]
         for package in packages
@@ -121,7 +131,7 @@ def _locked_wheel(uv_lock: Path, version: str) -> str:
     ]
     if len(wheels) != 1:
         raise EngineMismatchError(
-            f"{uv_lock} must have one wheel of engine {version} from the package index"
+            f"{where} must have one wheel of engine {version} from the package index"
         )
     return wheels[0].removeprefix("sha256:")
 

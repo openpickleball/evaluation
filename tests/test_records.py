@@ -176,7 +176,9 @@ def test_the_records_and_the_export_are_apart(name: str, data: Path) -> None:
         open_records(data.parent / name, data)
 
 
-def test_an_unfinished_lock_can_be_written_again(records: Records) -> None:
+def test_a_lock_that_another_run_finished_can_be_finished_again(records: Records) -> None:
     records.write_pending(1, COMMIT, b"lock", b"history")
-    records.write_pending(1, COMMIT, b"again", b"history")
-    assert records.pending_lock(1, COMMIT) == b"again"
+    records.finish(1, COMMIT)
+    records.write_pending(1, COMMIT, b"lock", b"history")
+    records.finish(1, COMMIT)
+    assert (records.lock(1), records.pending(1)) == (b"lock", [])

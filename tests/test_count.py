@@ -228,4 +228,4 @@ def test_the_command_says_when_a_lock_is_unfinished(
 ) -> None:
     Records(folder).write_pending(2, COMMIT, encode(FIRST), b"history")
     assert main(command) == 0
-    assert "The lock of cycle 2 is unfinished." in capsys.readouterr().out
+    assert "A lock of cycle 2 was started and may be unfinished." in capsys.readouterr().out

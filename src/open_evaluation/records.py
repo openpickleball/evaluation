@@ -72,31 +72,35 @@ def open_records(records: Path, data: Path) -> "Records":
     root, exports = private_path(records), private_path(data)
     if root.is_relative_to(exports) or exports.is_relative_to(root):
         raise RecordsError(f"{records} and {data} must be separate folders")
-    return Records(root)
+    return Records(root, exports)
 
 
 @dataclass(frozen=True)
 class Records:
-    """A records folder. Its parts are made when something is first written."""
+    """A records folder. Its parts are made when something is first written.
+
+    data is the folder that the export is read from, which no record may reach.
+    """
 
     root: Path
+    data: Path | None = None
 
     def keep_export(self, export: Export) -> None:
         folder = self.root / "exports" / export.data_version
-        _keep(folder / MATCHES_FILE, export.matches)
+        self._keep(folder / MATCHES_FILE, export.matches)
         if export.withheld is not None:
             # Two exports can hold the same matches and different withheld ones.
             version = data_version(export.withheld)
-            _keep(folder / f"withheld-{version}.csv", export.withheld)
+            self._keep(folder / f"withheld-{version}.csv", export.withheld)
 
     def write_count(self, cycle: int, day: date, record: bytes) -> None:
-        _write_new(self._counts(cycle) / f"{day.isoformat()}.json", record)
+        _write_new(self._checked(self._counts(cycle)) / f"{day.isoformat()}.json", record)
 
     def counts(self, cycle: int) -> list[bytes]:
         """The count records of a cycle, by date."""
         return [
             path.read_bytes()
-            for path in _listed(self._counts(cycle))
+            for path in _listed(self._checked(self._counts(cycle)))
             if _COUNT.fullmatch(path.name)
         ]
 
@@ -114,13 +118,12 @@ class Records:
     def write_pending(self, cycle: int, commit: str, record: bytes, history: bytes) -> None:
         """Keep a lock that is not public yet, under the commit that its tag will name.
 
-        One that is already there never reached the remote, or that commit would
-        have its tag, so it is replaced.
+        The same record can be there already, in full or in part, from another run
+        with the same commit. Another record is refused.
         """
-        self.drop_pending(cycle, commit)
         folder = self._pending(cycle, commit)
-        _write_new(folder / HISTORY_FILE, history)
-        _write_new(folder / LOCK_FILE, record)
+        self._keep(folder / HISTORY_FILE, history)
+        self._keep(folder / LOCK_FILE, record)
 
     def pending(self, cycle: int) -> list[str]:
         """The commits of the unfinished locks of a cycle."""
@@ -135,16 +138,40 @@ class Records:
         return (self._pending(cycle, commit) / LOCK_FILE).read_bytes()
 
     def finish(self, cycle: int, commit: str) -> None:
-        """Make an unfinished lock the cycle's lock record."""
-        final = self._lock(cycle)
+        """Make an unfinished lock the cycle's lock record, unless another run just did."""
+        pending = self._checked(self._pending(cycle, commit))
+        final = self._checked(self._lock(cycle))
         if final.exists():
-            raise ExistingRecordError(f"{self.root} already has a lock record of cycle {cycle}")
-        self._pending(cycle, commit).rename(final)
+            if self.lock(cycle) != self.pending_lock(cycle, commit):
+                raise ExistingRecordError(f"{self.root} already has a lock record of cycle {cycle}")
+            self.drop_pending(cycle, commit)
+            return
+        pending.rename(final)
         _flush_folder(final.parent)
 
     def drop_pending(self, cycle: int, commit: str) -> None:
-        """Remove an unfinished lock that never became public."""
-        shutil.rmtree(self._pending(cycle, commit), ignore_errors=True)
+        """Remove an unfinished lock, once its cycle has a finished one."""
+        shutil.rmtree(self._checked(self._pending(cycle, commit)), ignore_errors=True)
+
+    def _checked(self, folder: Path) -> Path:
+        """The folder, once no link leads from it into a checkout or into the export.
+
+        Only the root is checked when the records are opened, and any part of it
+        can be a link.
+        """
+        resolved = private_path(folder)
+        if self.data is not None and resolved.is_relative_to(self.data):
+            raise RecordsError(f"{folder} and {self.data} must be separate folders")
+        return folder
+
+    def _keep(self, path: Path, data: bytes) -> None:
+        """Write the file, or check that the one already there is the same."""
+        self._checked(path.parent)
+        try:
+            _write_new(path, data)
+        except ExistingRecordError:
+            if path.read_bytes() != data:
+                raise RecordsError(f"{path} is already there as another file") from None
 
     def _counts(self, cycle: int) -> Path:
         return self.root / "counts" / f"cycle-{cycle_label(cycle)}"
@@ -158,15 +185,6 @@ class Records:
 
 def _listed(folder: Path) -> list[Path]:
     return sorted(folder.iterdir()) if folder.is_dir() else []
-
-
-def _keep(path: Path, data: bytes) -> None:
-    """Write the file, or check that the one already there is the same."""
-    try:
-        _write_new(path, data)
-    except ExistingRecordError:
-        if path.read_bytes() != data:
-            raise RecordsError(f"{path} is another file with the same data version") from None
 
 
 def _write_new(path: Path, data: bytes) -> None:

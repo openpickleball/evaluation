@@ -538,9 +538,12 @@ def stop(*args: object) -> None:
     raise Stopped
 
 
-def test_a_stop_before_the_push_leaves_nothing_public(place: Place) -> None:
-    with pytest.raises(Stopped):
-        place.lock(clock=FakeClock(at(FIRST_LOCK), on_call=3, action=stop))
+def test_a_stop_before_the_push_leaves_nothing_public(
+    place: Place, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with monkeypatch.context() as patch, pytest.raises(Stopped):
+        patch.setattr(lock, "_push", stop)
+        place.lock()
     assert remote_refs(place).keys() == {"refs/heads/main"}
     [left] = place.store.pending(1)
     # The next session locks anew, and removes what was left.
@@ -614,11 +617,16 @@ def test_a_push_that_worked_but_reported_a_failure_is_a_lock(
     assert place.store.locked_cycles() == [1]
 
 
-def test_a_push_that_failed_leaves_nothing(
-    place: Place, refused: Callable, monkeypatch: pytest.MonkeyPatch
+def test_a_push_that_failed_leaves_nothing_public(
+    place: Place, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    before = place.state()
     fail_after(place, monkeypatch, push=False, ask=True)
-    refused("nothing was locked")
+    with pytest.raises(LockError, match="origin does not show the lock"):
+        place.lock()
+    # Only the private record is left, in case the remote completes the push later.
+    [left] = place.store.pending(1)
+    assert place.state() == before | {"locks": f"cycle-01.pending-{left}"}
 
 
 @pytest.mark.parametrize("pushed", [True, False])
@@ -638,14 +646,14 @@ def test_a_push_with_an_unknown_result_is_settled_by_a_second_run(
     assert place.store.locked_cycles() == [1]
 
 
-def test_a_remote_that_refuses_the_tag_gets_no_branch_either(
-    place: Place, refused: Callable
-) -> None:
+def test_a_remote_that_refuses_the_tag_gets_no_branch_either(place: Place) -> None:
     hook = place.origin / "hooks/update"
     hook.parent.mkdir(exist_ok=True)
     hook.write_text('#!/bin/sh\ncase "$1" in refs/tags/*) exit 1;; esac\n')
     hook.chmod(0o755)
-    refused("nothing was locked")
+    with pytest.raises(LockError, match="origin does not show the lock"):
+        place.lock()
+    assert remote_refs(place).keys() == {"refs/heads/main"}
 
 
 # Guards on the guards.
@@ -700,7 +708,7 @@ def test_the_command_passes_its_options_and_says_what_comes_next(
     assert out[0] == "Cycle 1 is locked."
     assert f"tag: cycle-01-lock at {remote_refs(place)[TAG]}" in out
     assert "rows dated after the lock date, left out: 1" in out
-    assert "gh pr create --base main --head lock/cycle-01" in out[-1]
+    assert "gh pr create --base main --head lock/cycle-01 --title" in out[-1]
 
 
 def test_the_command_refuses_with_a_message(

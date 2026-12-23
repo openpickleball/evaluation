@@ -37,15 +37,16 @@ from .output import say
 from .paths import GitError, checkout_top, git
 from .publish import write_public_texts
 from .records import Export, Records, open_records, read_export
-from .release import EngineRecord, check_engine, read_release
+from .release import EngineRecord, check_engine_against, parse_release
 from .schedule import codes_in, parse_schedule, schedule_csv
 from .source import Package, files_at, package_at, running_package
-from .terms import HASH_LIST, load_hashes
+from .terms import HASH_LIST, MissingHashListError, parse_hashes
 from .typed_json import decode, encode
 from .window import Stop, twelve_month_date
 from .withheld import WITHHELD_FILE, parse_withheld
 
 MAIN = "refs/heads/main"
+_HASHES = HASH_LIST.as_posix()
 _LOCK_TAG = re.compile("refs/tags/cycle-([0-9]{2,})-lock")
 _SECTION_9 = re.compile(r"^## 9\. .*?(?=^## |\Z)", re.MULTILINE | re.DOTALL)
 _FLAG = "flagged for the owner to confirm"
@@ -146,6 +147,7 @@ def run_lock(
 
     today = session_date(clock())
     _check_clean(top)
+    _check_addresses(top)
     refs = _remote_refs(top)
     commit = _checked_commit(top, refs)
     _check_next(top, refs, store, names, commit)
@@ -194,13 +196,12 @@ def run_lock(
         )
 
     store.keep_export(found.export)
+    _check_unmoved(top, refs)
+    # Nothing that can take long comes between the clock and the push.
+    if session_date(clock()) != today:
+        raise LockError(f"the lock began on {today}, and it is now another date")
     store.write_pending(cycle, tagged, encode(record), history)
-    try:
-        _check_again(top, refs, today, clock)
-    except OpenEvalError:
-        store.drop_pending(cycle, tagged)
-        raise
-    _push(top, store, names, tagged)
+    _push(top, names, tagged)
     try:
         return _finish(top, store, names, tagged)
     except (OpenEvalError, OSError) as error:
@@ -220,6 +221,19 @@ def _sha256(data: bytes) -> str:
 def _check_clean(top: Path) -> None:
     if git(top, "status", "--porcelain", "--untracked-files=all"):
         raise LockError(f"{top} has uncommitted changes or new files")
+
+
+def _check_addresses(top: Path) -> None:
+    """Refuse a remote whose push would not go where the guards look.
+
+    No message shows an address, because one can hold a token.
+    """
+    fetched, pushed = (
+        git(top, "remote", "get-url", *push, "--all", "origin").splitlines()
+        for push in ((), ("--push",))
+    )
+    if len(fetched) != 1 or fetched != pushed:
+        raise LockError("origin must have one address, for both fetch and push. See git remote -v.")
 
 
 def _remote_refs(top: Path) -> dict[str, str]:
@@ -274,14 +288,21 @@ def _read_base(top: Path, commit: str) -> _Base:
     package = package_at(top, commit)
     if running_package() != package:
         raise LockError(f"the running package is not the one that is merged at {commit}")
-    hashes = load_hashes(top / HASH_LIST)
-    method = files_at(top, commit, "METHOD.md").get("METHOD.md", b"").decode()
-    section = _SECTION_9.search(method)
+    # Never from the checkout, where git can be told to ignore a change.
+    files = files_at(top, commit, "METHOD.md", _HASHES, "release.json", "uv.lock")
+    if _HASHES not in files:
+        raise MissingHashListError(f"there is no hash list at {_HASHES} in commit {commit}")
+    hashes = parse_hashes(files[_HASHES], _HASHES)
+    section = _SECTION_9.search(files.get("METHOD.md", b"").decode())
     if section is None:
         raise LockError("METHOD.md has no section 9, so its rules cannot be checked")
     if _FLAG in " ".join(section[0].split()).lower():
         raise LockError(f'a rule in section 9 of METHOD.md is still "{_FLAG}"')
-    engine = check_engine(read_release(top / "release.json"), top / "uv.lock")
+    for name in ("release.json", "uv.lock"):
+        if name not in files:
+            raise LockError(f"commit {commit} has no {name}")
+    release = parse_release(files["release.json"], "release.json")
+    engine = check_engine_against(release, files["uv.lock"], "uv.lock")
     return _Base(commit, package, engine, hashes)
 
 
@@ -418,10 +439,8 @@ def _file_hashes(top: Path, commit: str, names: _Names) -> dict[str, str]:
     return {field: _sha256(files[name]) for field, name in fixed.items()}
 
 
-def _check_again(top: Path, refs: Mapping[str, str], today: date, clock: Clock) -> None:
-    """The guards that time or a merge can have changed since the start."""
-    if session_date(clock()) != today:
-        raise LockError(f"the lock began on {today}, and it is now another date")
+def _check_unmoved(top: Path, refs: Mapping[str, str]) -> None:
+    """Refuse when a merge or another lock reached the remote since the start."""
     now = _remote_refs(top)
     if now.get(MAIN) != refs[MAIN]:
         raise LockError(
@@ -431,13 +450,19 @@ def _check_again(top: Path, refs: Mapping[str, str], today: date, clock: Clock) 
         raise LockError("another lock reached origin while this one ran")
 
 
-def _push(top: Path, store: Records, names: _Names, commit: str) -> None:
-    """Push the branch and the tag together. This is the moment of the lock."""
+def _push(top: Path, names: _Names, commit: str) -> None:
+    """Push the branch and the tag together. This is the moment of the lock.
+
+    When it fails, the private record stays, because the remote can still
+    complete a push that this machine gave up on. No hook runs, since a slow one
+    could carry the push past the end of the session.
+    """
     try:
         git(
             top,
             "push",
             "--atomic",
+            "--no-verify",
             "--no-follow-tags",
             "origin",
             f"{commit}:{names.branch}",
@@ -451,9 +476,15 @@ def _push(top: Path, store: Records, names: _Names, commit: str) -> None:
                 f"the push failed, and origin cannot say whether the lock reached it: {error}. "
                 "Run lock again."
             ) from error
+        if landed is None:
+            raise LockError(
+                f"the push failed, and origin does not show the lock: {error}. Run lock again."
+            ) from error
         if landed != commit:
-            store.drop_pending(names.cycle, commit)
-            raise LockError(f"the push failed, and nothing was locked: {error}") from error
+            raise LockError(
+                f"the push failed, because origin already has a lock of cycle {names.cycle} "
+                f"at {landed}: {error}"
+            ) from error
 
 
 # After the lock: what a second run can finish.
@@ -472,13 +503,23 @@ def _finish_interrupted(top: Path, store: Records, names: _Names) -> Locked | No
 
 
 def _finish(top: Path, store: Records, names: _Names, commit: str) -> Locked:
-    record = decode(LockRecord, store.pending_lock(names.cycle, commit))
+    """Make the private record of a public lock final, unless another run already did."""
+    unfinished = commit in store.pending(names.cycle)
+    data = store.pending_lock(names.cycle, commit) if unfinished else store.lock(names.cycle)
+    record = decode(LockRecord, data)
     if files_at(top, commit, names.lock) != {names.lock: render_lock(record).encode()}:
-        raise LockError(f"the unfinished record in {store.root} does not match {names.lock}")
-    if not git(top, "for-each-ref", names.tag):
+        raise LockError(f"the record in {store.root} does not match {names.lock} of the tag")
+    local = git(top, "for-each-ref", "--format=%(objectname)", names.tag).decode().strip()
+    if not local:
         git(top, "update-ref", names.tag, commit, "")
-    store.finish(names.cycle, commit)
-    # Any other one is from a run that never reached the remote.
+    elif local != commit:
+        raise LockError(
+            f"{top} has a tag {names.tag.removeprefix('refs/tags/')} at {local}, and on origin "
+            f"it is at {commit}. Delete the local one."
+        )
+    if unfinished:
+        store.finish(names.cycle, commit)
+    # The cycle has its one lock now, so no other record of it can become public.
     for other in store.pending(names.cycle):
         store.drop_pending(names.cycle, other)
     return Locked(record, commit)
@@ -532,5 +573,8 @@ def _run(args: argparse.Namespace) -> int:
     say(f"data_version: {record.data_version}")
     say(f"history matches: {record.history.matches}")
     say(f"rows dated after the lock date, left out: {record.rows_after_lock_date}")
-    say(f"Next, open the pull request: gh pr create --base main --head {branch} --fill")
+    say(
+        f"Next, open the pull request: gh pr create --base main --head {branch} "
+        f'--title "Lock cycle {record.cycle}" --body "Refs #9"'
+    )
     return 0
