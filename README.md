@@ -32,7 +32,7 @@ Start with [`writeup.md`](writeup.md). Its "Limitations first" section comes bef
 
 ## What is not here
 
-- **Match data.** The data are private and are not published, even with names removed. Every file here holds aggregates only. Every report was written through a player-name check.
+- **Match data.** The data are private and are not published, even with names removed. The published reports hold aggregates only, and each was written through a player-name check. The match data in `tests/` are invented.
 - **Evaluation code.** The reports were produced by code that reads the private data. It is not published here. That code is being ported into `src/open_evaluation/` for the next evaluation, without the parts that read that data. The private data and the private record of when each rule was fixed are being retired, so these reports will not be rerun on the original data.
 
 ## Challenging a result

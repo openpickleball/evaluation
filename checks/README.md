@@ -19,12 +19,20 @@ A term is one to three words. Its hash is the sha256 of its words in lowercase, 
 
 ## Making the list
 
-Keep the terms in a private file outside every checkout, one per line. From the top of this repository, run this with the path to that file:
+Keep the terms in a private file outside every checkout, one per line. In the command below, `~/private/terms.txt` and the folder `~/private` are examples: replace them with your own. Run it from the top of this repository:
 
 ```sh
-uv run python -c 'import sys; from open_evaluation.terms import term_hash; print("\n".join(sorted({term_hash(line) for line in sys.stdin if line.strip()})))' < ~/private/terms.txt > checks/forbidden-terms.sha256
+uv run python -c 'import sys; from open_evaluation.terms import term_hash; print("\n".join(sorted({term_hash(line) for line in sys.stdin if line.strip()})))' < ~/private/terms.txt > ~/private/forbidden-terms.sha256 && mv ~/private/forbidden-terms.sha256 checks/forbidden-terms.sha256
 ```
+
+The list is moved into place only when every term could be hashed. A term with more than three words stops the command.
 
 Use this command rather than `sha256sum`, which would hash the line break and the capitals too.
 
 The pull request that adds the list should also add `--require-list` to the `check-terms` line in `.github/workflows/ci.yml`, so that the check fails if the list ever goes missing.
+
+Then confirm that the list is read:
+
+```sh
+uv run open-eval check-terms --repo . --require-list
+```
