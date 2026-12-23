@@ -15,7 +15,7 @@ Never put a term in the list, a comment, an issue or a commit message.
 
 ## What is hashed
 
-A term is one to three words. Its hash is the sha256 of its words in lowercase, joined by single spaces, in UTF-8. Words are runs of letters and digits. Every other character separates words, including line breaks, hyphens, underscores and `|`, so `Zebra-Crossing` and a table row with `zebra` and `crossing` in neighbouring cells both match the term "zebra crossing". Plurals and other forms are separate terms.
+A term is one to three words. Its hash is the sha256 of its words in lowercase, joined by single spaces, in UTF-8. Words are runs of letters and digits. Every other character separates words, including line breaks, hyphens, underscores and `|`, so `Zebra-Crossing` and a table row with `zebra` and `crossing` in neighbouring cells both match the term "zebra crossing". Marks such as `™`, `¹` and `①` also separate words, although a word that includes one, such as `CO₂`, still matches the term "CO2". Plurals and other forms are separate terms.
 
 ## Making the list
 

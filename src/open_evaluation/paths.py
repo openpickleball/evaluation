@@ -38,27 +38,44 @@ def checkout_top(folder: Path) -> Path:
     return Path(os.fsdecode(git(folder, "rev-parse", "--show-toplevel").removesuffix(b"\n")))
 
 
+def resolve(path: Path) -> Path | None:
+    """The absolute path with every symlink followed, or None when that is not possible."""
+    try:
+        resolved = path.resolve()
+        # Python 3.13 and later leave a symlink loop in the path; earlier ones raise.
+        looped = any(part.is_symlink() for part in (resolved, *resolved.parents))
+    except (OSError, RuntimeError):
+        return None
+    return None if looped else resolved
+
+
 def private_path(path: Path) -> Path:
     """The path with its symlinks resolved. Raises PrivatePathError if it is inside a checkout.
 
     The checkouts are every worktree of the repositories that hold the current
-    folder and this package.
+    folder and this package, and any folder that holds a .git entry. The last is
+    stricter than METHOD.md, which only keeps the data out of this repository:
+    any checkout, another clone of this one included, can commit the data by
+    mistake.
     """
-    try:
-        resolved = path.resolve()
-        # Python 3.13 and later leave a symlink loop in the path; earlier ones raise.
-        unresolved = any(part.is_symlink() for part in (resolved, *resolved.parents))
-    except (OSError, RuntimeError):
-        unresolved = True
-    if unresolved:
+    resolved = resolve(path)
+    if resolved is None:
         raise PrivatePathError(f"{path} cannot be resolved")
     for start in (Path.cwd(), Path(__file__).parent):
         for root in _worktrees(start.resolve()):
             if resolved.is_relative_to(root):
-                raise PrivatePathError(
-                    f"{path} is inside the checkout at {root}. Private data stays outside it."
-                )
+                raise _inside(path, root)
+    for folder in (resolved, *resolved.parents):
+        # A broken symlink counts: it could lead to a repository again later.
+        if (folder / ".git").exists(follow_symlinks=False):
+            raise _inside(path, folder)
     return resolved
+
+
+def _inside(path: Path, checkout: Path) -> PrivatePathError:
+    return PrivatePathError(
+        f"{path} is inside the checkout at {checkout}. Private data stays outside it."
+    )
 
 
 def _worktrees(start: Path) -> list[Path]:

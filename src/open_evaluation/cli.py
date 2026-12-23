@@ -6,7 +6,6 @@ command could not be run as asked.
 """
 
 import argparse
-import logging
 from typing import NoReturn
 
 from . import OpenEvalError, __version__, terms, validate
@@ -25,8 +24,6 @@ def main(argv: list[str] | None = None) -> int:
     terms.register(commands)
     validate.register(commands)
     args = parser.parse_args(argv)
-    # The commands report a damaged PDF themselves.
-    logging.getLogger("pypdf").setLevel(logging.CRITICAL)
     try:
         return args.run(args)
     except OpenEvalError as error:

@@ -6,7 +6,8 @@ from pathlib import Path
 
 from . import OpenEvalError
 from .dataset import MatchRecord
-from .terms import check_text, words
+from .paths import resolve
+from .terms import check_text, readings, words
 from .withheld import WithheldMatch
 
 
@@ -14,6 +15,10 @@ class IdentifierError(OpenEvalError):
     """A text holds a code from the input."""
 
     exit_code = 1
+
+
+class OutsideFolderError(OpenEvalError):
+    """A file name leads out of the folder the texts are written to."""
 
 
 def input_codes(
@@ -43,16 +48,16 @@ def find_codes(text: str, codes: Collection[str]) -> frozenset[str]:
     """
     squashed = {_squash(code): code for code in codes}
     longest = max(map(len, squashed), default=0)
-    found = [word for word, _ in words(text)]
     matches: set[str] = set()
-    for start in range(len(found)):
-        run = ""
-        for word in found[start:]:
-            run += word
-            if len(run) > longest:
-                break
-            if run in squashed:
-                matches.add(squashed[run])
+    for found in readings(text):
+        for start in range(len(found)):
+            run = ""
+            for word, _ in found[start:]:
+                run += word
+                if len(run) > longest:
+                    break
+                if run in squashed:
+                    matches.add(squashed[run])
     return frozenset(matches)
 
 
@@ -68,12 +73,17 @@ def write_public_texts(
     out: Path, texts: Mapping[str, str], *, codes: Collection[str], hashes: Collection[str]
 ) -> None:
     """Write each text to its file name under out. If any text or name fails, write nothing."""
+    folder = resolve(out)
+    encoded: dict[Path, bytes] = {}
     for number, (name, text) in enumerate(texts.items(), start=1):
         # The name goes first: once it has passed, an error can show it.
         for checked, where in ((name, f"the name of file {number}"), (text, name)):
             check_no_codes(checked, codes, where)
             check_text(checked, where, hashes)
-    encoded = {out / name: text.encode() for name, text in texts.items()}
+        path = resolve(out / name)
+        if folder is None or path is None or folder not in path.parents:
+            raise OutsideFolderError(f"the name of file {number}: leads out of {out}")
+        encoded[path] = text.encode()
     for path, data in encoded.items():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)

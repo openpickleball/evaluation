@@ -8,15 +8,16 @@ hash, or a line of the hash list.
 import argparse
 import hashlib
 import io
+import logging
 import os
 import re
 import unicodedata
 from collections.abc import Collection, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import pypdf
-from pypdf.errors import DependencyError, PyPdfError
 
 from . import OpenEvalError
 from .output import complain, one_line, say
@@ -39,21 +40,16 @@ _BYTE_ORDER_MARKS = (
     (b"\xfe\xff", "utf-16"),
 )
 _SUBMODULE = b"160000"
-# What pypdf raises on a damaged file: its own errors, and plain ones from its parser.
-_PDF_ERRORS = (
-    PyPdfError,
-    DependencyError,
-    ArithmeticError,
-    AttributeError,
-    LookupError,
-    RuntimeError,
-    TypeError,
-    ValueError,
-)
 
 
 class ForbiddenTermError(OpenEvalError):
     """A text holds a forbidden term."""
+
+    exit_code = 1
+
+
+class UnreadablePdfError(OpenEvalError):
+    """A PDF could not be read in full."""
 
     exit_code = 1
 
@@ -84,6 +80,24 @@ def words(text: str) -> Iterator[tuple[str, int]]:
         line += text.count("\n", position, match.start())
         position = match.start()
         yield match.group(), line
+
+
+def readings(text: str) -> Iterator[list[tuple[str, int]]]:
+    """The words of the text, read in each way that a reader could.
+
+    A mark such as a trademark sign or a footnote number can be part of a word
+    (CO2 with a subscript) or only touch it, so it is read as letters or digits
+    first and then, when there is one, as a space.
+    """
+    yield list(words(text))
+    spaced = "".join(" " if _is_mark(char) else char for char in text)
+    if spaced != text:
+        yield list(words(spaced))
+
+
+def _is_mark(char: str) -> bool:
+    raised_or_lowered = unicodedata.decomposition(char).startswith(("<super>", "<sub>"))
+    return raised_or_lowered or unicodedata.category(char) in ("No", "So")
 
 
 def _hash_words(run: list[str]) -> str:
@@ -121,9 +135,9 @@ def find_forbidden(text: str, hashes: Collection[str]) -> list[int]:
     """The lines on which a forbidden term starts."""
     if not hashes:
         raise MissingHashListError("there are no hashes to check the text against")
-    found = list(words(text))
     lines = {
         line
+        for found in readings(text)
         for start, (_, line) in enumerate(found)
         for end in range(start + 1, min(start + MAX_WORDS, len(found)) + 1)
         if _hash_words([word for word, _ in found[start:end]]) in hashes
@@ -163,9 +177,13 @@ def _scan_file(path: Path, where: str, hashes: Collection[str], result: ScanResu
         data = os.fsencode(path.readlink())
     elif path.is_file():
         data = path.read_bytes()
-        if path.suffix.lower() == ".pdf" or data.startswith(b"%PDF-"):
-            _scan_pdf(data, where, hashes, result)
-            return
+        named_pdf = path.suffix.lower() == ".pdf"
+        if named_pdf or data.startswith(b"%PDF-"):
+            checked = _scan_pdf(data, where, hashes, result)
+            # Under another name, people can read the file itself as text.
+            if named_pdf or b"\0" in data:
+                result.checked += checked
+                return
     else:
         result.not_checked.append(f"{where}: not in the working tree")
         return
@@ -180,23 +198,70 @@ def _scan_file(path: Path, where: str, hashes: Collection[str], result: ScanResu
         result.problems.append(str(error))
 
 
-def _scan_pdf(data: bytes, where: str, hashes: Collection[str], result: ScanResult) -> None:
+def _scan_pdf(data: bytes, where: str, hashes: Collection[str], result: ScanResult) -> bool:
+    """Check a PDF, and say whether it had text to check."""
     try:
-        text = pdf_text(data)
-    except _PDF_ERRORS:
-        result.problems.append(f"{where}: this PDF could not be read")
-        return
+        text, properties = read_pdf(data)
+    except UnreadablePdfError as error:
+        result.problems.append(f"{where}: {error}")
+        return False
+    if any(find_forbidden(value, hashes) for value in properties):
+        result.problems.append(f"{where}: forbidden term in the PDF properties")
     if not text.strip():
         result.not_checked.append(f"{where}: a PDF with no text in it")
-        return
-    result.checked += 1
+        return False
     if find_forbidden(text, hashes) or find_forbidden(_LINE_END_HYPHEN.sub("", text), hashes):
         result.problems.append(f"{where}: forbidden term in the PDF text")
+    return True
 
 
-def pdf_text(data: bytes) -> str:
-    """The text of every page of a PDF."""
-    return "\n".join(page.extract_text() for page in pypdf.PdfReader(io.BytesIO(data)).pages)
+class _Records(logging.Handler):
+    """Keeps the log records it is given."""
+
+    def __init__(self) -> None:
+        super().__init__(logging.WARNING)
+        self.records: list[logging.LogRecord] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.records.append(record)
+
+
+@contextmanager
+def _pypdf_log() -> Iterator[list[logging.LogRecord]]:
+    """Collect what pypdf logs at WARNING or above, and keep it off the terminal."""
+    logger = logging.getLogger("pypdf")
+    handler = _Records()
+    level, propagate = logger.level, logger.propagate
+    logger.addHandler(handler)
+    logger.setLevel(logging.WARNING)
+    logger.propagate = False
+    try:
+        yield handler.records
+    finally:
+        logger.removeHandler(handler)
+        logger.setLevel(level)
+        logger.propagate = propagate
+
+
+def read_pdf(data: bytes) -> tuple[str, list[str]]:
+    """The text of every page of a PDF, and the values of its properties, such as the title.
+
+    Raises UnreadablePdfError unless pypdf reads all of it without a complaint.
+    """
+    with _pypdf_log() as records:
+        try:
+            reader = pypdf.PdfReader(io.BytesIO(data))
+            text = "\n".join(page.extract_text() for page in reader.pages)
+            info = reader.metadata or {}
+            properties = [str(info[key]) for key in info]
+        # A damaged file can make the parser raise anything, and whatever it
+        # raises means that the file was not read.
+        except Exception as error:
+            raise UnreadablePdfError("this PDF could not be read") from error
+    # pypdf only logs a page it cannot decompress, and gives no text for it.
+    if records:
+        raise UnreadablePdfError("this PDF could not be read")
+    return text, properties
 
 
 def _decode(data: bytes) -> str | None:

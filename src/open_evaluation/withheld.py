@@ -1,13 +1,15 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Read withheld.csv: the matches of chains that were once confirmed and do not count."""
 
+import csv
+import io
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
 
 from .codes import is_match
-from .dataset import CellError, InputError, choose, members, parse_date, parse_rows
+from .dataset import CellError, choose, members, parse_date, parse_rows
 
 WITHHELD_FILE = "withheld.csv"
 COLUMNS = ("match_id", "played_on", "chain_id", "status_at_export")
@@ -41,6 +43,7 @@ def parse_withheld(data: bytes, counted: Collection[str]) -> list[WithheldMatch]
 
     counted holds the match_ids of matches.csv, which cannot also be withheld.
     """
+    starts = _chain_starts(data)
     states: dict[str, ChainState] = {}
 
     def parse_row(row: Mapping[str, str]) -> WithheldMatch:
@@ -48,6 +51,10 @@ def parse_withheld(data: bytes, counted: Collection[str]) -> list[WithheldMatch]
             raise CellError("match_id is also in matches.csv")
         if not is_match(row["chain_id"]):
             raise CellError("chain_id must be a match code")
+        if starts is not None and row["chain_id"] not in starts:
+            raise CellError(
+                "chain_id must be the match_id of the first match of a chain in this file"
+            )
         match = WithheldMatch(
             match_id=row["match_id"],
             played_on=parse_date("played_on", row["played_on"]),
@@ -60,10 +67,21 @@ def parse_withheld(data: bytes, counted: Collection[str]) -> list[WithheldMatch]
             raise CellError("status_at_export must be the same on every row of a chain")
         return match
 
-    rows = parse_rows(data, WITHHELD_FILE, COLUMNS, parse_row)
-    first_matches = {row.match_id for row in rows if row.match_id == row.chain_id}
-    for row in rows:
-        if row.chain_id not in first_matches:
-            reason = "chain_id must be the match_id of the first match of a chain in this file"
-            raise InputError(row.match_id, reason, file=WITHHELD_FILE)
-    return rows
+    return parse_rows(data, WITHHELD_FILE, COLUMNS, parse_row)
+
+
+def _chain_starts(data: bytes) -> set[str] | None:
+    """The match_ids that start a chain, so that each row can be checked in file order.
+
+    None when the file cannot be read to its end: the start of a chain may come
+    after the fault, and parse_rows reports the fault. A row with the wrong
+    number of cells may be a start, so that it is named and not the rows of its
+    chain.
+    """
+    try:
+        rows = list(csv.reader(io.StringIO(data.decode(), newline=""), strict=True))
+    except (UnicodeDecodeError, csv.Error):
+        return None
+    return {
+        cells[0] for cells in rows if cells and (len(cells) != len(COLUMNS) or cells[0] == cells[2])
+    }
