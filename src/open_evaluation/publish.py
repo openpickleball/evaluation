@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Write public texts, after the identifier and wording checks of METHOD.md section 15."""
+
+from collections.abc import Collection, Iterable, Mapping
+from pathlib import Path
+
+from . import OpenEvalError
+from .dataset import MatchRecord
+from .paths import resolve
+from .terms import check_text, readings, words
+from .withheld import WithheldMatch
+
+
+class IdentifierError(OpenEvalError):
+    """A text holds a code from the input."""
+
+    exit_code = 1
+
+
+class OutsideFolderError(OpenEvalError):
+    """A file name leads out of the folder the texts are written to."""
+
+
+def input_codes(
+    records: Iterable[MatchRecord], withheld: Iterable[WithheldMatch] | None
+) -> frozenset[str]:
+    """Every player, match, event, club and submitter code of the input."""
+    codes: set[str | None] = set()
+    for record in records:
+        match = record.match
+        codes.update(match.team_a, match.team_b, match.confirmed_by)
+        codes.update((match.match_id, record.event, record.club, record.submitter))
+    for row in withheld or ():
+        codes.update((row.match_id, row.chain_id))
+    return frozenset(code for code in codes if code is not None)
+
+
+def _squash(text: str) -> str:
+    return "".join(word for word, _ in words(text))
+
+
+def find_codes(text: str, codes: Collection[str]) -> frozenset[str]:
+    """The codes that occur in the text as whole words.
+
+    A run of words is compared with its separators left out, so a code is found
+    in any case and however it is broken up. Every code starts with its type
+    letter, so a bare number never matches.
+    """
+    squashed = {_squash(code): code for code in codes}
+    longest = max(map(len, squashed), default=0)
+    matches: set[str] = set()
+    for found in readings(text):
+        for start in range(len(found)):
+            run = ""
+            for word, _ in found[start:]:
+                run += word
+                if len(run) > longest:
+                    break
+                if run in squashed:
+                    matches.add(squashed[run])
+    return frozenset(matches)
+
+
+def check_no_codes(text: str, codes: Collection[str], where: str) -> None:
+    """Raise IdentifierError if the text holds a code from the input."""
+    count = len(find_codes(text, codes))
+    if count:
+        noun = "code" if count == 1 else "codes"
+        raise IdentifierError(f"{where}: holds {count} {noun} from the input")
+
+
+def write_public_texts(
+    out: Path, texts: Mapping[str, str], *, codes: Collection[str], hashes: Collection[str]
+) -> None:
+    """Write each text to its file name under out.
+
+    If any text or name fails a check, nothing is written. A disk error while
+    writing, such as a name that is already a folder, can leave earlier files.
+    """
+    folder = resolve(out)
+    encoded: dict[Path, bytes] = {}
+    for number, (name, text) in enumerate(texts.items(), start=1):
+        # The name goes first: once it has passed, an error can show it.
+        for checked, where in ((name, f"the name of file {number}"), (text, name)):
+            check_no_codes(checked, codes, where)
+            check_text(checked, where, hashes)
+        path = resolve(out / name)
+        if folder is None or path is None or folder not in path.parents:
+            raise OutsideFolderError(f"the name of file {number}: leads out of {out}")
+        encoded[path] = text.encode()
+    for path, data in encoded.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
