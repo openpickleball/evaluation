@@ -115,19 +115,24 @@ def term_hash(term: str) -> str:
 def load_hashes(path: Path) -> frozenset[str]:
     """Read a hash list: one sha256 per line, with blank lines and # comments."""
     try:
-        lines = path.read_bytes().splitlines()
+        data = path.read_bytes()
     except FileNotFoundError:
         raise MissingHashListError(f"there is no hash list at {path}") from None
+    return parse_hashes(data, str(path))
+
+
+def parse_hashes(data: bytes, where: str) -> frozenset[str]:
+    """The hashes in a hash list with these bytes. where names it in a message."""
     hashes = set()
-    for number, line in enumerate(lines, start=1):
+    for number, line in enumerate(data.splitlines(), start=1):
         line = line.strip().lower()
         if not line or line.startswith(b"#"):
             continue
         if not _HASH.fullmatch(line):
-            raise HashListError(f"{path}: line {number} is not a sha256 hash")
+            raise HashListError(f"{where}: line {number} is not a sha256 hash")
         hashes.add(line.decode())
     if not hashes:
-        raise MissingHashListError(f"the hash list at {path} is empty")
+        raise MissingHashListError(f"the hash list at {where} is empty")
     return frozenset(hashes)
 
 

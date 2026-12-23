@@ -2,9 +2,13 @@
 import subprocess
 from datetime import date, timedelta
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from open_engine import Match, MatchType, RatingFormat
+
+if TYPE_CHECKING:
+    from lock_repo import Place
 
 
 def git(folder: Path, *args: str) -> str:
@@ -101,3 +105,20 @@ def engine_match(
         rating_format=rating_format,
         **fields,
     )
+
+
+# lock_repo imports this file, so its functions are only imported when they are used.
+@pytest.fixture(scope="session")
+def lock_template(tmp_path_factory: pytest.TempPathFactory) -> "Place":
+    """The throwaway repository that place copies."""
+    from lock_repo import build_template
+
+    return build_template(tmp_path_factory.mktemp("template"))
+
+
+@pytest.fixture
+def place(lock_template: "Place", tmp_path: Path) -> "Place":
+    """A throwaway repository of the test's own, with a local folder as its remote."""
+    from lock_repo import copy_place
+
+    return copy_place(lock_template, tmp_path)

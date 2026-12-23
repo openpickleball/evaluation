@@ -12,7 +12,9 @@ from open_evaluation.release import (
     Release,
     ReleaseFileError,
     check_engine,
+    files_digest,
     read_release,
+    same_release,
 )
 
 ROOT = Path(__file__).parent.parent
@@ -130,3 +132,28 @@ def test_a_release_file_needs_exactly_its_four_fields(content: str, tmp_path: Pa
     path.write_text(content)
     with pytest.raises(ReleaseFileError, match=r"release\.json"):
         read_release(path)
+
+
+def test_the_digest_can_be_made_from_files_and_their_bytes() -> None:
+    folder = Path(open_engine.__file__).parent
+    files = {
+        path.relative_to(folder).as_posix(): path.read_bytes()
+        for path in folder.rglob("*")
+        if path.is_file() and "__pycache__" not in path.parts
+    }
+    assert files_digest(files) == FILES_SHA256
+
+
+@pytest.mark.parametrize(
+    ("change", "same"),
+    [
+        ({}, True),
+        # The set's name fixes no prediction, and its fingerprint does.
+        ({"parameter_set": "v2"}, True),
+        ({"engine_version": "1.0.1"}, False),
+        ({"wheel_sha256": "0" * 64}, False),
+        ({"parameter_fingerprint": "0" * 16}, False),
+    ],
+)
+def test_the_same_release_is_three_values(change: dict[str, str], same: bool) -> None:
+    assert same_release(RELEASE, replace(RELEASE, **change)) is same

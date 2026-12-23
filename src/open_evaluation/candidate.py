@@ -1,0 +1,238 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The candidate of a cycle, as its lock records and checks it (METHOD.md section 9)."""
+
+import email
+import hashlib
+import io
+import json
+import subprocess
+import sys
+import tempfile
+import zipfile
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, replace
+from pathlib import Path
+from typing import Any
+
+import open_engine
+from open_engine import Config, Match, PrequentialPrediction
+
+from . import OpenEvalError
+from .cycle_plan import (
+    Candidate,
+    EngineCandidate,
+    InRepositoryCandidate,
+    ParametersCandidate,
+    Rule,
+    check_rule,
+)
+from .lock_record import EngineLock
+from .predict import predict
+from .release import DISTRIBUTION, EngineRecord, Release, files_digest, same_release
+from .source import Package
+from .standin import generate
+
+_ENGINE_FOLDER = "open_engine/"
+_LABELS = ("version", "params_version")  # they name a Config and change no rating
+_PARITY_SEED = 1
+# Runs with the engine in the folder that is its first argument.
+_FINGERPRINT_SCRIPT = """\
+import json, sys
+sys.path.insert(0, sys.argv[1])
+from open_engine import Config
+cfg = Config.published(sys.argv[2])
+changes = json.loads(sys.argv[3])
+if changes:
+    cfg = Config.from_dict({**cfg.to_dict(), "params_version": None, **changes})
+print(cfg.parameter_fingerprint())
+"""
+
+
+class CandidateError(OpenEvalError):
+    """A candidate is not what its cycle.json says."""
+
+
+@dataclass(frozen=True)
+class InRepository:
+    """A candidate built in this package.
+
+    no_change is the setting that repeats the release. changes_parameter says
+    whether its setting is a parameter value, such as a team weight, which decides
+    the rule of its cycle (METHOD.md section 9).
+    """
+
+    predict: Callable[[Sequence[Match], Config, Mapping[str, Any]], Sequence[PrequentialPrediction]]
+    no_change: Mapping[str, Any]
+    changes_parameter: bool
+
+
+# The candidates by the name that a cycle.json gives them.
+IN_REPOSITORY: dict[str, InRepository] = {}
+
+
+def is_stale(candidate: Candidate, release: Release) -> bool:
+    """Whether the candidate was built on, or compared with, another release than this one."""
+    return not same_release(candidate.built_on, release)
+
+
+def release_lock(locked: EngineRecord) -> EngineLock:
+    """The record of the locked release."""
+    release = locked.release
+    return EngineLock(
+        kind="release",
+        version=release.engine_version,
+        wheel_sha256=release.wheel_sha256,
+        package_sha256=None,
+        installed_files_sha256=locked.installed_files_sha256,
+        parameter_set=release.parameter_set,
+        parameter_fingerprint=release.parameter_fingerprint,
+    )
+
+
+def check_candidate_rule(candidate: Candidate, rule: Rule) -> None:
+    """Raise CyclePlanError when a candidate in this package has the wrong rule.
+
+    cycle.json says enough about the other kinds, so its reader checks theirs.
+    """
+    if isinstance(candidate, InRepositoryCandidate):
+        check_rule(rule, _registered(candidate).changes_parameter)
+
+
+def candidate_lock(
+    candidate: Candidate, locked: EngineRecord, package: Package, wheel: Path | None
+) -> EngineLock:
+    """The record of a candidate. Raises CandidateError where it differs from its cycle.json."""
+    match candidate:
+        case EngineCandidate():
+            return _engine_lock(candidate, wheel)
+        case ParametersCandidate():
+            # The installed engine is the locked release, which the caller has checked.
+            folder = Path(open_engine.__file__).parent.parent
+            return replace(
+                release_lock(locked),
+                kind="parameters",
+                parameter_set=candidate.parameter_set,
+                parameter_fingerprint=_checked_fingerprint(candidate, folder),
+            )
+        case InRepositoryCandidate():
+            _check_package(candidate, package)
+            _registered(candidate)
+            return replace(
+                release_lock(locked),
+                kind="in_repository",
+                version=package.version,
+                wheel_sha256=None,
+                package_sha256=package.sha256,
+            )
+
+
+def _check_package(candidate: InRepositoryCandidate, package: Package) -> None:
+    """Raise CandidateError unless the package is the one that the plan names."""
+    if (candidate.package_version, candidate.package_sha256) != (package.version, package.sha256):
+        raise CandidateError(
+            f"the plan names package version {candidate.package_version} with the source sha256 "
+            f"{candidate.package_sha256}, and the package is version {package.version} with "
+            f"{package.sha256}"
+        )
+
+
+def parity_holds(candidate: InRepositoryCandidate, release: Release) -> bool:
+    """Whether the candidate repeats the release exactly at its no-change setting.
+
+    It runs on the synthetic stand-in, so it reads no outcome of any window.
+    """
+    entry = _registered(candidate)
+    ledger = [record.match for record in generate(_PARITY_SEED)]
+    cfg = Config.published(release.parameter_set)
+    expected = predict(ledger, cfg)
+    try:
+        return list(entry.predict(ledger, cfg, entry.no_change)) == expected
+    # Whatever a candidate raises, it did not repeat the release.
+    except Exception:
+        return False
+
+
+def _registered(candidate: InRepositoryCandidate) -> InRepository:
+    if candidate.name not in IN_REPOSITORY:
+        raise CandidateError(f"this package has no candidate named {candidate.name}")
+    return IN_REPOSITORY[candidate.name]
+
+
+def _engine_lock(candidate: EngineCandidate, wheel: Path | None) -> EngineLock:
+    if wheel is None:
+        raise CandidateError("the plan's candidate is an engine, so --candidate-wheel is needed")
+    data = wheel.read_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    if digest != candidate.wheel_sha256:
+        raise CandidateError(
+            f"{wheel} has the wheel sha256 {digest}, not {candidate.wheel_sha256} as in the plan"
+        )
+    with tempfile.TemporaryDirectory() as name:
+        version, files = _unpack(data, wheel, Path(name))
+        if version != candidate.engine_version:
+            raise CandidateError(
+                f"{wheel} is version {version}, not {candidate.engine_version} as in the plan"
+            )
+        fingerprint = _checked_fingerprint(candidate, Path(name))
+    return EngineLock(
+        kind="engine",
+        version=version,
+        wheel_sha256=digest,
+        package_sha256=None,
+        installed_files_sha256=files_digest(files),
+        parameter_set=candidate.parameter_set,
+        parameter_fingerprint=fingerprint,
+    )
+
+
+def _unpack(data: bytes, wheel: Path, folder: Path) -> tuple[str, dict[str, bytes]]:
+    """Unpack an engine wheel. Returns its version, and the files of its package folder."""
+    refusal = CandidateError(f"{wheel} is not a wheel of the engine")
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            contents = {
+                info.filename: archive.read(info)
+                for info in archive.infolist()
+                if not info.is_dir()
+            }
+            archive.extractall(folder)
+    except zipfile.BadZipFile:
+        raise refusal from None
+    described = [name for name in contents if name.endswith(".dist-info/METADATA")]
+    # Without its own open_engine, the script below would read the installed one.
+    if len(described) != 1 or f"{_ENGINE_FOLDER}__init__.py" not in contents:
+        raise refusal
+    metadata = email.message_from_bytes(contents[described[0]])
+    if metadata["Name"] != DISTRIBUTION or not metadata["Version"]:
+        raise refusal
+    files = {
+        name.removeprefix(_ENGINE_FOLDER): content
+        for name, content in contents.items()
+        if name.startswith(_ENGINE_FOLDER)
+    }
+    return metadata["Version"], files
+
+
+def _checked_fingerprint(candidate: EngineCandidate | ParametersCandidate, folder: Path) -> str:
+    """The fingerprint of the candidate's settings, from the engine in folder.
+
+    A process of its own reads it, so that two engines never mix in this one.
+    """
+    changes = candidate.parameters or {}
+    labels = [label for label in _LABELS if label in changes]
+    if labels:
+        raise CandidateError(f"candidate.parameters must not hold {', '.join(labels)}")
+    # -I keeps the current folder and the environment out, and -B writes nothing.
+    command = [sys.executable, "-I", "-B", "-c", _FINGERPRINT_SCRIPT]
+    arguments = [str(folder), candidate.parameter_set, json.dumps(changes)]
+    result = subprocess.run([*command, *arguments], capture_output=True, text=True)
+    if result.returncode != 0:
+        last = (result.stderr.strip().splitlines() or ["no message"])[-1]
+        raise CandidateError(f"the engine does not accept the plan's parameters: {last}")
+    found = result.stdout.strip()
+    if found != candidate.parameter_fingerprint:
+        raise CandidateError(
+            f"the plan's parameters have the fingerprint {found}, "
+            f"not {candidate.parameter_fingerprint}"
+        )
+    return found

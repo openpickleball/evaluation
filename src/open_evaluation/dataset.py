@@ -9,7 +9,7 @@ import hashlib
 import io
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 from enum import StrEnum
 from pathlib import Path
@@ -238,27 +238,40 @@ def _check_submitter(record: MatchRecord) -> None:
         )
 
 
-def _parse_match(row: Mapping[str, str]) -> MatchRecord:
-    if row["cap"]:
-        raise CellError("cap must be empty")
-    if row["submitter_team"] not in ("", "A", "B"):
-        raise CellError("submitter_team must be A, B or empty")
-    match = Match(
+def parse_schedule_cells(row: Mapping[str, str]) -> Match:
+    """The match that the ten schedule columns describe, without its scores.
+
+    The other fields keep the engine's defaults. win_by is 2 and cap is empty in
+    every valid file, so neither is needed here.
+    """
+    return Match(
         match_id=row["match_id"],
         played_on=parse_date("played_on", row["played_on"]),
         played_at=_parse_played_at(row["played_at"]),
         sequence=_parse_sequence(row["sequence"]),
         rating_format=choose("rating_format", row["rating_format"], members(RatingFormat)),
-        match_type=choose("match_type", row["match_type"], members(MatchType)),
         game_format=GameFormat(
             scoring=choose("scoring", row["scoring"], members(ScoringType)),
             points_to=choose("points_to", row["points_to"], {"11": 11, "15": 15, "21": 21}),
-            win_by=choose("win_by", row["win_by"], {"2": 2}),
+            win_by=2,
             cap=None,
         ),
         best_of=choose("best_of", row["best_of"], {"1": 1, "3": 3, "5": 5}),
         team_a=_parse_team("team_a", row["team_a"]),
         team_b=_parse_team("team_b", row["team_b"]),
+        games=(),
+    )
+
+
+def _parse_match(row: Mapping[str, str]) -> MatchRecord:
+    if row["cap"]:
+        raise CellError("cap must be empty")
+    if row["submitter_team"] not in ("", "A", "B"):
+        raise CellError("submitter_team must be A, B or empty")
+    choose("win_by", row["win_by"], {"2": 2})
+    match = replace(
+        parse_schedule_cells(row),
+        match_type=choose("match_type", row["match_type"], members(MatchType)),
         games=_parse_games(row["games"]),
         confirmed_by=_parse_confirmed_by(row["confirmed_by"]),
     )
