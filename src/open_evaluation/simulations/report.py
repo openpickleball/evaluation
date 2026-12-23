@@ -162,6 +162,8 @@ def _header(results: Results) -> list[str]:
         f"`expected_point_share(team A skill, team B skill, {TRUTH_SCALE:g})`, team skill the "
         "mean of its two players unless a scenario says otherwise.\n"
         "- Processing: live (`RatingEngine.record`, no `as_of`).\n"
+        "- Rank correlations: Spearman and Kendall count as 0 when a system rates every player "
+        "the same, because such ratings say nothing about the order.\n"
         "- Left out: the two parts of the first evaluation's report "
         "(`reports/behavior-2026-11/`) that need real league data, which are the drift of real "
         "ratings and the lopsided teams on real matches.",

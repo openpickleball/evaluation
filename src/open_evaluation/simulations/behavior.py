@@ -12,7 +12,7 @@ Each runs under one variant of the engine.
 
 import random
 import statistics
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
 from open_engine import Match
@@ -78,8 +78,8 @@ class BehaviorSizes:
 
     def __post_init__(self) -> None:
         least = {
-            # On one court all four ratings can be equal after a night, and then
-            # there is no rank correlation.
+            # On one court the same four players meet in every round, so equal
+            # ratings are common and the ranking says little.
             "pool_sizes": 8,
             "drift_nights": 2,  # the first and the last week are compared
             "cross_rates": 0,
@@ -150,6 +150,21 @@ def recovery_league(seed: int, replicate: int, sizes: BehaviorSizes, players: in
     return League(nights, skill, active=(tuple(pool),) * len(nights))
 
 
+def _rank_correlation(
+    correlation: Callable[[Sequence[float], Sequence[float]], float],
+    ratings: Sequence[float],
+    truth: Sequence[float],
+) -> float:
+    """A rank correlation of ratings with true skill, which is 0 when all ratings are equal.
+
+    Such ratings say nothing about the order, and the correlation itself is undefined. An
+    equal true skill is an error, because then there is no order to find.
+    """
+    if len(set(truth)) == 1:
+        raise ValueError("a rank correlation needs players whose true skills differ")
+    return 0.0 if len(set(ratings)) == 1 else correlation(ratings, truth)
+
+
 def replicate_recovery(
     seed: int, replicate: int, sizes: BehaviorSizes, variant: Variant
 ) -> _Ranking:
@@ -174,7 +189,10 @@ def replicate_recovery(
             for system, by_player in ratings.items():
                 values = [by_player[player] for player in league.skill]
                 key = (size, system, ROUNDS * number)
-                found[key] = spearman(values, truth), kendall_tau(values, truth)
+                found[key] = (
+                    _rank_correlation(spearman, values, truth),
+                    _rank_correlation(kendall_tau, values, truth),
+                )
     return found
 
 
@@ -568,7 +586,8 @@ def replicate_isolation(
             _, gap_b = _means(live, league.skill, leagues.pool_b)
             offsets.append(gap_b - gap_a)
             if len(offsets) in (sizes.isolation_nights, len(league.nights)):
-                correlations.append(spearman([live.rating(p) for p in league.skill], truth))
+                values = [live.rating(player) for player in league.skill]
+                correlations.append(_rank_correlation(spearman, values, truth))
         phase1, end = correlations
         mean_a, mean_b = (
             statistics.fmean(league.skill[player] for player in pool)
