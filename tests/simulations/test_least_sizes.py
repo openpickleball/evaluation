@@ -10,7 +10,7 @@ from open_evaluation.simulations.suite import Sizes, run
 
 LEAST = Sizes(
     BehaviorSizes(
-        pool_sizes=(4,),
+        pool_sizes=(8,),
         recovery_nights=1,
         established_nights=1,
         newcomer_nights=1,

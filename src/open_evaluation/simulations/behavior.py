@@ -77,8 +77,14 @@ class BehaviorSizes:
     cross_rates: tuple[int, ...] = (0, 1, 2, 4, 8)
 
     def __post_init__(self) -> None:
-        # Drift compares the first and the last week.
-        check_sizes(self, {"pool_sizes": 4, "drift_nights": 2, "cross_rates": 0})
+        least = {
+            # On one court all four ratings can be equal after a night, and then
+            # there is no rank correlation.
+            "pool_sizes": 8,
+            "drift_nights": 2,  # the first and the last week are compared
+            "cross_rates": 0,
+        }
+        check_sizes(self, least)
         whole = all(size % 4 == 0 for size in self.pool_sizes)
         require(whole, "pool_sizes", "hold multiples of 4")
         most = ISOLATION_POOL // 2 * ISOLATION_ROUNDS  # two of each pool in a match
