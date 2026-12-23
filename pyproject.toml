@@ -1,0 +1,48 @@
+[build-system]
+requires = ["hatchling>=1.33.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "open-evaluation"
+dynamic = ["version"]
+description = "Evaluation of the OPEN reference rating engine"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE-CODE"]
+authors = [{ name = "OPEN contributors" }]
+dependencies = [
+    "matplotlib",
+    "openpickleball-engine==1.0.0",
+    "pypdf",
+    "typst",
+]
+
+[project.scripts]
+open-eval = "open_evaluation.cli:main"
+
+[project.urls]
+Source = "https://github.com/openpickleball/evaluation"
+
+[dependency-groups]
+dev = ["pytest", "ruff"]
+
+[tool.hatch.version]
+path = "src/open_evaluation/__init__.py"
+
+[tool.hatch.build.targets.sdist]
+only-include = ["src", "tests", "LICENSE-CODE", "README.md", "pyproject.toml"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/open_evaluation"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
