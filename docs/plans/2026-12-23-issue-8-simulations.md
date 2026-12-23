@@ -44,7 +44,7 @@ Not touched: `reports/`, `preregistration/`, `writeup.md`, `METHOD.md`, `checks/
 
 ### Sizes
 
-`BehaviorSizes` and `GamingSizes` check themselves once, when they are made, and a `ValueError` names the field: every count has a least value, no tuple is empty or repeats a value, and the players fill the courts wherever the report says so. The report's text is written for the published kinds of sizes and variants.
+`BehaviorSizes` and `GamingSizes` check themselves once, when they are made, and a `ValueError` names the field: every count has a least value (8 for a pool in ranking recovery, because the four ratings of a single court can all be equal, which leaves Spearman undefined), no tuple is empty or repeats a value, and the players fill the courts wherever the report says so. The report's text is written for the published kinds of sizes and variants.
 
 ### Leagues, apart from ratings
 
@@ -80,7 +80,7 @@ All randomness comes from `random.Random(f"{seed}-{scenario}-{replicate}")`, and
 - The published introduction of "Doubles and gaming" names config fingerprints of a build from before 1.0.0 and a check on real data, so the report has its own introduction there, and `compare` leaves it out like the header. The paragraphs on units and truth models keep the published text.
 - `compare` works line by line. Every line must be equal, and every difference is reported. An earlier version accepted one unit in the last printed place, because rounding can fall either way on another machine. That also accepted a changed label, key column or setting (a carry fraction of 0.6 for 0.5) and a lost sign, and no machine has needed it: the published numbers come out equal on Python 3.12 and 3.14. The header, that introduction, the two real-data sections and the figures are not compared, and the command says so. When a file or section has another number of lines, that is one difference and its lines are not listed.
 
-- The command does not run the wording check of `METHOD.md` section 15 on the report. The report is fixed text and simulated numbers with no input data, so its words are the same for every run. A test renders the report and the CSV files and checks them against the committed hash list, and CI runs it.
+- The command does not run the wording check of `METHOD.md` section 15 on the report. The report has no input data: every word in it is written in `report.py` or is a label from the scenario modules, and CI's wording check reads those files as source. Some sentences depend on the results, and the source check can miss a term that is split over two string literals. So a test also renders the report with each of those sentences, asserts that the sentence is there, and checks the text and the CSV files against the committed hash list.
 
 Left out because nothing uses it: the original's general league generator (the stand-in replaced it), `pearson`, the JSON record, the name check (the names are invented) and the "matplotlib is missing" path (it is a dependency).
 
