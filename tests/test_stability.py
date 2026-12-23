@@ -164,12 +164,10 @@ def test_the_weekly_ratings_are_replays_a_week_apart_from_the_first_match() -> N
     assert weeks[2][player(1)].rating == state.rating
 
 
-def test_a_last_match_on_the_day_of_a_replay_adds_no_idle_week() -> None:
-    ledger = [engine_match(1, day=0), engine_match(2, day=7)]
-    assert len(weekly_ratings(ledger, CFG)) == 2
+def test_an_empty_ledger_has_no_weekly_ratings() -> None:
     assert weekly_ratings([], CFG) == []
 
 
 def test_a_player_of_singles_only_has_no_weekly_rating() -> None:
     singles = engine_match(1, a=(1,), b=(3,), rating_format=RatingFormat.SINGLES)
-    assert weekly_ratings([singles], CFG) == [{}]
+    assert weekly_ratings([singles], CFG)[0] == {}

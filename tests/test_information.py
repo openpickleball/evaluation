@@ -77,11 +77,11 @@ def close(count: int, value: float) -> tuple[int, object]:
 
 
 def test_the_match_types_by_hand() -> None:
-    # Team A loses 4 of the 20 league matches, and the 19 tournament matches are one too few.
+    # Team A loses 4 of the 20 league matches and none of the 20 tournament matches.
     ledger = [
         engine_match(number, day=11 + number % 5, games=((5, 11),) if number < 4 else ((11, 5),))
         for number in range(20)
-    ] + [engine_match(20 + n, day=30, match_type=MatchType.TOURNAMENT) for n in range(19)]
+    ] + [engine_match(20 + n, day=30, match_type=MatchType.TOURNAMENT) for n in range(20)]
     data = cycle_with(ledger, scored=tuple(ledger))
     found = informed(data)
     side = "Locked release"
@@ -96,7 +96,7 @@ def test_the_match_types_by_hand() -> None:
         "accuracy",
         "favourite_bias",
     }
-    assert table["tournament", side, "brier"] == (19, None)
+    assert table["tournament", side, "brier"] == close(20, 0.04)
     assert table["self_reported", side, "accuracy"] == (0, None)
     assert {group for group, _, _ in table} == {kind.value for kind in MatchType}
 
@@ -262,7 +262,7 @@ def test_the_months_by_hand() -> None:
     # The lock date is 11 March, and the window starts on the 12th.
     ledger = [engine_match(number, day=-28 + number // 5) for number in range(30)]
     ledger += [engine_match(30 + number, day=10 + number // 15) for number in range(30)]
-    ledger += [engine_match(60 + number, day=35) for number in range(19)]
+    ledger += [engine_match(60 + number, day=35) for number in range(20)]
     ledger[10] = replace(ledger[10], games=((5, 11),))
     found = informed(cycle_with(ledger))
     table = values(found, "month")
@@ -271,7 +271,7 @@ def test_the_months_by_hand() -> None:
     assert table["2027-02", side, "brier"] == close(25, (24 * 0.04 + 0.64) / 25)
     assert table["2027-02", side, "accuracy"] == close(25, 24 / 25)
     assert table["2027-03", side, "brier"] == close(30, 0.04)
-    assert table["2027-04", side, "brier"] == (19, None)
+    assert table["2027-04", side, "brier"] == close(20, 0.04)
     assert found.months == {"2027-02": "history", "2027-03": "both", "2027-04": "window"}
     assert list(found.months) == sorted(found.months)
     assert len(table) == 6
