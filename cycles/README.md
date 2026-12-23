@@ -1,6 +1,6 @@
 # Cycles
 
-Each cycle of [`METHOD.md`](../METHOD.md) has a folder here, named with its number: `01`, `02` and so on. No cycle has locked yet.
+Each cycle of [`METHOD.md`](../METHOD.md) has a folder here, named with its number: `01`, `02` and so on.
 
 | File | What it holds | Written by |
 | --- | --- | --- |
