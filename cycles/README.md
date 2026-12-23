@@ -12,16 +12,16 @@ Each cycle of [`METHOD.md`](../METHOD.md) has a folder here, named with its numb
 
 While `open-eval lock` runs, do not suspend it with Ctrl-Z, kill it, close its terminal, lose the connection to its machine or let the machine sleep. Its push could then land after 10:00 UTC. If one of these happens:
 
-1. Check `origin` for the tag.
-2. If the tag is there, see in the repository's activity on GitHub when the branch `lock/cycle-NN` was created. The two are pushed together. The tag, its commit and `lock.md` do not show when the push landed: the "Lock time" in `lock.md` is read before the push.
-3. If the branch was created at or after 10:00 UTC, ask the maintainer before you open the pull request: `METHOD.md` does not say what a late push means for the lock.
-4. Run the same command again. If the tag is there, this finishes the record of the lock that landed, on any day. If it is not, the command starts a new lock, which works only on a Monday before 10:00 UTC.
+1. If the command is suspended, resume it with `fg` and let it end. After a sleep, let it end too. If it was killed, make sure that no `git push` is still running: it can outlive the command.
+2. If the command did not print that the cycle is locked, run it again. If the tag is on `origin`, this finishes the record of the lock that landed, on any day. If it is not, this tries a new lock, which needs a Monday before 10:00 UTC. From cycle 2 on, a later Monday also needs that day's count and `--late-reason`.
+3. If the tag is on `origin`, see in the repository's activity on GitHub when the branch `lock/cycle-NN` was created, before you open the pull request. The two are pushed together. The tag, its commit and `lock.md` do not show when the push landed: the "Lock time" in `lock.md` is read before the push.
+4. If the branch was created at or after 10:00 UTC, ask the maintainer before you open the pull request: `METHOD.md` does not say what a late push means for the lock.
 
 ## When a plan is used
 
 A plan is used only when both of its files are on main when the cycle locks. Otherwise the cycle locks with the standard plan of `METHOD.md`, Appendix A. It also does when the plan is stale (its candidate was built on another release than the one in `release.json`), or when a candidate in this repository fails its parity test. A `cycle.json` that is not valid stops the lock.
 
-A plan for a cycle that has locked is never merged. Its candidate can go into a later cycle's plan.
+A plan for a cycle that has locked is never merged as that cycle's plan. Its candidate can go into a later cycle's plan.
 
 ## The format of `cycle.json`
 
@@ -32,7 +32,7 @@ The file holds exactly these fields. None can be left out.
 | `cycle` | The cycle's number, for example `2` in the folder `02` |
 | `rule` | `none`, `feature` or `parameter-set` (`METHOD.md`, section 9) |
 | `candidate` | An object as described below, or `null`. It is `null` exactly when the rule is `none` |
-| `fitted_value` | `null`, or an object with `name`, `value` (a number), `data_version` (of the export it was fitted on) and `cutoff` (that export's date) |
+| `fitted_value` | `null`, or an object with `name`, `value` (a number), `data_version` (of the export it was fitted on) and `cutoff` (that export's date). It is `null` when `candidate` is |
 | `standard_plan` | `false`. Only `open-eval lock` writes `true` |
 | `standard_plan_reason` | `null` |
 | `reason` | Why the change is made. Needed for the rule `feature`, otherwise text or `null` |
@@ -111,7 +111,7 @@ CI runs `open-eval check-cycles` on each pull request. It fails when:
 
 - a folder has one of the two plan files without the other, or a file is outside `README.md` and the numbered folders
 - a `cycle.json` is not valid, or has another number than its folder
-- the plan of a cycle that has not locked names a package source, a candidate or a fingerprint that this repository does not have, unless the plan is stale
+- the plan of a cycle that has not locked names a package source, a candidate or a fingerprint that this repository does not have, unless the plan is stale. The wheel, version and fingerprint of an `engine` candidate are checked only at the lock, because CI does not have the wheel
 - `plan.md`, `cycle.json` or `lock.md` of a locked cycle is not the file that the cycle's tag holds
 - there is a `lock.md` for a cycle with no tag
 

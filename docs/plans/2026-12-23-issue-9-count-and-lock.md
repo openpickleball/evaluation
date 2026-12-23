@@ -45,7 +45,8 @@ Edited:
 
 - `dataset.py`: the parsing of the ten schedule columns moves to one function that `read_matches` and `schedule.py` share. It accepts and refuses the same rows. A row with two faults can now name the other one first.
 - `release.py`: the digest formula of the installed engine files becomes a function that takes files and their bytes, so a wheel gives the same digest. `same_release` compares version, wheel sha256 and fingerprint (section 9).
-- `paths.py`: `git` takes optional `stdin` and `index` (the only `GIT_` variable it sets, `GIT_INDEX_FILE`).
+- `paths.py`: `git` takes optional `stdin` and `index` (the only `GIT_` variable it sets, `GIT_INDEX_FILE`), and a `timeout`.
+- `terms.py`: the reading of a hash list's bytes becomes a function, so that `lock` can read the list from the commit.
 - `cli.py`: registers `count`, `lock` and `check-cycles`.
 - `.github/workflows/ci.yml`: a `cycles` job.
 - `README.md`: the "Layout" rows. The runbook belongs to #11.
@@ -125,7 +126,7 @@ The package source sha256 is over sorted lines `<sha256>  <path>` of the files u
 ### 8. `lock.py`: `open-eval lock --repo DIR --data DIR --records DIR --cycle N [--candidate-wheel PATH] [--late-reason TEXT]`
 
 1. Session guard. Clean checkout, untracked files included.
-2. `origin` must have one address, the same for fetch and push, so that the push goes where the guards looked. No message shows an address, because it can hold a token. Then `git ls-remote origin` for main, lock tags and lock branches. HEAD must be main's commit there. Nothing is fetched, because a checkout at that commit already has it, and `ls-remote` cannot be out of date. The running package's files must have the sha256 of the package at that commit.
+2. `origin` must have one address, the same for fetch and push, so that the push goes where the guards looked. The refusal shows no address, because one can hold a token. When a later git command fails, git's own words can name the remote. Git 2.43 leaves the user and the token of an https address out of them. Then `git ls-remote origin` for main, lock tags and lock branches. HEAD must be main's commit there. Nothing is fetched, because a checkout at that commit already has it, and `ls-remote` cannot be out of date. The running package's files must have the sha256 of the package at that commit.
 3. If the cycle's tag exists, refuse. (An unfinished lock whose pending folder names the tagged commit is looked for before step 1, because finishing needs no session.) Otherwise the lock tags must be exactly cycles 1 to N-1.
 4. The conditions of section 8, with the hash list, `release.json` and `uv.lock` read from the commit and not the checkout, where git can be told to ignore a change: hash list, section 9's flags (the phrase "flagged for the owner to confirm" anywhere in section 9, whatever its line breaks; a `METHOD.md` with no section 9 is refused), the installed release with `check_engine`, a complete export with history.
 5. From cycle 2: the previous stop, and today's count run on the same data version. A stop set on an earlier date makes this a late lock, which needs `--late-reason`. The reason stays in the private record; `lock.md` shows the two dates. Giving it for a lock that is not late is refused.
