@@ -37,8 +37,12 @@ class Interval:
     high: float
 
 
-def two_way_interval(matches: Sequence[PlayedMatch], values: Sequence[float]) -> Interval:
+def two_way_interval(
+    matches: Sequence[PlayedMatch], values: Sequence[float], resamples: int = RESAMPLES
+) -> Interval:
     """The decision interval: dates and players resampled independently.
+
+    Only a test gives another number of resamples than the method's.
 
     A match's weight changes by the times its date was drawn, minus 1, and the same
     for each of its players. These changes add up, so every resampled mean comes
@@ -64,12 +68,14 @@ def two_way_interval(matches: Sequence[PlayedMatch], values: Sequence[float]) ->
     rng = random.Random(SEED)
     means = [
         estimate + (_change(rng, dates.values()) + _change(rng, players.values())) / len(pairs)
-        for _ in range(RESAMPLES)
+        for _ in range(resamples)
     ]
     return _interval(estimate, means)
 
 
-def date_interval(matches: Sequence[PlayedMatch], values: Sequence[float]) -> Interval:
+def date_interval(
+    matches: Sequence[PlayedMatch], values: Sequence[float], resamples: int = RESAMPLES
+) -> Interval:
     """Only the dates resampled. Too narrow, because players recur across dates."""
     dates: dict[date, list[float]] = {}
     for match, value in _in_order(matches, values):
@@ -77,7 +83,7 @@ def date_interval(matches: Sequence[PlayedMatch], values: Sequence[float]) -> In
     days = [(math.fsum(day), len(day)) for day in dates.values()]
     rng = random.Random(SEED)
     means = []
-    for _ in range(RESAMPLES):
+    for _ in range(resamples):
         drawn = [days[rng.randrange(len(days))] for _ in days]
         means.append(math.fsum(total for total, _ in drawn) / sum(count for _, count in drawn))
     return _interval(_mean(values), means)

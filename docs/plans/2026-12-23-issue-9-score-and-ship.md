@@ -43,7 +43,7 @@ This pull request holds `score`, the cycle report, the ship record, the engine-r
 
 New under `src/open_evaluation/`, with a test file for each: `window_counts.py`, `commits.py`, `export_day.py`, `criteria.py`, `releases.py`, `package_index.py`, `engine_run.py`, `rows.py`, `information.py`, `play_checks.py`, `game_share.py`, `candidate_sections.py`, `report_text.py`, `cycle_report.py`, `cycle_figures.py`, `score_record.py`, `score.py`, `engine_release.py`, `held_exports.py`. A module can be split or joined with another where the code is clearer for it; then this list is edited.
 
-Edited: `lock.py` (its commit builder and its checks of the checkout and the remote move to `commits.py`; behavior unchanged, except the help of `--late-reason`), `records.py`, `check_cycles.py`, `cli.py`, `cycles/README.md`, `README.md` ("Layout" rows), `tests/lock_repo.py` only if it needs an addition.
+Edited: `lock.py` (its commit builder and its checks of the checkout and the remote move to `commits.py`; behavior unchanged, except the help of `--late-reason`), `records.py`, `intervals.py` (the number of resamples can be given, for tests), `check_cycles.py`, `cli.py`, `cycles/README.md`, `README.md` ("Layout" rows), `tests/lock_repo.py` only if it needs an addition.
 
 Not touched: `METHOD.md`, `release.json`, `checks/`, `reports/`, `preregistration/`, `writeup.md`, `pyproject.toml`, `uv.lock`, the CI workflow. No `cycles/NN/` folder is made. The frozen tests of the first pull request (`test_bad_input.py`, `test_plan_rules.py`, `test_records_links.py`, `test_lock_sources.py`, `test_lock_retry.py`, `test_count_unfinished.py`, `test_push_deadline.py`, `test_git_addresses.py`, `test_ssh_addresses.py`, `test_file_errors.py`) are not edited.
 
