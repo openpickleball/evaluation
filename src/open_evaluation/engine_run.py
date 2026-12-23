@@ -19,7 +19,7 @@ from typing import Protocol
 from open_engine import Config, ConfigError, Match, ScoringType
 
 from . import OpenEvalError
-from .candidate import ENGINE_SCRIPT, registered, unpack_engine
+from .candidate import ENGINE_SCRIPT, check_labels, registered, unpack_engine
 from .codes import hide_codes
 from .cycle_plan import (
     Candidate,
@@ -78,13 +78,17 @@ def by_id(predictions: Iterable[Predicted]) -> dict[str, Prediction]:
     for one in predictions:
         if one.match_id in found:
             raise PredictionError("a match was predicted twice")
-        # A NaN is in no range either.
-        if not (0 <= one.expected <= 1 and 0 <= one.win_probability <= 1):
+        if not (_is_share(one.expected) and _is_share(one.win_probability)):
             raise PredictionError("every predicted share and probability must be from 0 to 1")
         found[one.match_id] = Prediction(
             one.match_id, float(one.expected), float(one.win_probability)
         )
     return found
+
+
+def _is_share(value: object) -> bool:
+    # A bool is an int to isinstance. A NaN is in no range.
+    return type(value) in (int, float) and 0 <= value <= 1
 
 
 def predictions_csv(predictions: Mapping[str, Prediction]) -> bytes:
@@ -147,6 +151,7 @@ def predict_candidate(
 
 def parameters_config(candidate: ParametersCandidate) -> Config:
     """The settings of a candidate that runs on the installed engine."""
+    check_labels(candidate.parameters or {})
     try:
         cfg = Config.published(candidate.parameter_set)
         if candidate.parameters:

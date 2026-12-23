@@ -34,6 +34,7 @@ from .source import Package
 from .standin import generate
 
 _ENGINE_FOLDER = "open_engine/"
+_METADATA = re.compile(r"[^/]+\.dist-info/METADATA")
 _LABELS = ("version", "params_version")  # they name a Config and change no rating
 _PARITY_SEED = 1
 # A Requires-Dist that no installer follows unless an extra is asked for: one or more
@@ -217,10 +218,9 @@ def _unpack(data: bytes, wheel: Path, folder: Path) -> tuple[str, dict[str, byte
                 for info in archive.infolist()
                 if not info.is_dir()
             }
-            archive.extractall(folder)
     except zipfile.BadZipFile:
         raise refusal from None
-    described = [name for name in contents if name.endswith(".dist-info/METADATA")]
+    described = [name for name in contents if _METADATA.fullmatch(name)]
     # Without its own open_engine, the script below would read the installed one.
     if len(described) != 1 or f"{_ENGINE_FOLDER}__init__.py" not in contents:
         raise refusal
@@ -232,12 +232,26 @@ def _unpack(data: bytes, wheel: Path, folder: Path) -> tuple[str, dict[str, byte
         raise CandidateError(
             f"{wheel} needs another package outside an extra, and a candidate must run alone"
         )
+    # The folder is first on the path, so any other file could replace this package's
+    # code or a module of Python itself.
+    allowed = (_ENGINE_FOLDER, described[0].removesuffix("METADATA"))
+    if not all(name.startswith(allowed) and ".." not in name.split("/") for name in contents):
+        raise CandidateError(f"{wheel} holds files outside open_engine and its .dist-info folder")
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        archive.extractall(folder)
     files = {
         name.removeprefix(_ENGINE_FOLDER): content
         for name, content in contents.items()
         if name.startswith(_ENGINE_FOLDER)
     }
     return metadata["Version"], files
+
+
+def check_labels(parameters: Mapping[str, Any]) -> None:
+    """Raise CandidateError when the parameters hold a label, which no fingerprint shows."""
+    labels = [label for label in _LABELS if label in parameters]
+    if labels:
+        raise CandidateError(f"candidate.parameters must not hold {', '.join(labels)}")
 
 
 def _only_for_an_extra(requirement: str) -> bool:
@@ -255,9 +269,7 @@ def _checked_fingerprint(candidate: EngineCandidate | ParametersCandidate, folde
     A process of its own reads it, so that two engines never mix in this one.
     """
     changes = candidate.parameters or {}
-    labels = [label for label in _LABELS if label in changes]
-    if labels:
-        raise CandidateError(f"candidate.parameters must not hold {', '.join(labels)}")
+    check_labels(changes)
     # -I keeps the current folder and the environment out, and -B writes nothing.
     command = [sys.executable, "-I", "-B", "-c", _FINGERPRINT_SCRIPT]
     arguments = [str(folder), candidate.parameter_set, json.dumps(changes)]

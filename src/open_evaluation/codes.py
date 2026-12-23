@@ -13,7 +13,7 @@ _EVENT = re.compile(f"E{_GROUP * 2}")
 _CLUB = re.compile(f"C{_GROUP * 2}")
 _MATCH = re.compile(f"M{_GROUP * 3}")
 _SUBMITTER = re.compile("S-(?:[-_]*[0-9A-Za-z]){8,}[-_]*")
-_ANY_CODE = re.compile(rf"\b(?:[PECM](?:{_GROUP}){{2,3}}|S-[-_0-9A-Za-z]{{8,}})")
+_ANY_CODE = re.compile(f"[PECM](?:{_GROUP}){{2,3}}|S-[-_0-9A-Za-z]{{8,}}")
 
 
 def is_player(text: str) -> bool:
