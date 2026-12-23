@@ -39,7 +39,7 @@ This pull request holds `count` and `lock`. The second holds `score`, the report
 
 ## Files that change
 
-New under `src/open_evaluation/`, with a test file for each: `clock.py`, `schedule.py`, `source.py`, `window.py`, `records.py`, `count.py`, `cycle_plan.py`, `candidate.py`, `lock_record.py`, `lock.py`, `check_cycles.py`. New: `cycles/README.md`, and `tests/lock_repo.py` with the throwaway repository.
+New under `src/open_evaluation/`, with a test file for each: `clock.py`, `schedule.py`, `source.py`, `typed_json.py`, `window.py`, `records.py`, `count.py`, `cycle_plan.py`, `candidate.py`, `lock_record.py`, `lock.py`, `check_cycles.py`. New: `cycles/README.md`, and `tests/lock_repo.py` with the throwaway repository.
 
 Edited:
 
@@ -76,19 +76,21 @@ Not touched: `METHOD.md`, `release.json`, `checks/`, `reports/`, `preregistratio
 `--records DIR` is outside every checkout (`private_path`) and separate from `--data`, the export's folder. Layout:
 
 ```
-exports/<data version>/matches.csv, withheld.csv
+exports/<data version>/matches.csv, withheld-<its own version>.csv
 counts/cycle-NN/YYYY-MM-DD.json
 locks/cycle-NN/lock.json, history.csv
 locks/cycle-NN.pending-<commit>/      an unfinished lock
 ```
 
 - Folders are made with mode 0700. A file is written to a temporary name, then linked into place, so it is complete or absent and is never replaced. A count record that is already there means that the run of that Monday stands.
+- The name of the withheld file holds its own version, because in a quiet week an export can have the same matches and other withheld ones. A fixed name would then stop the count.
 - An export that is already kept must have the same full sha256, or the command stops (the version is only 12 digits).
-- Each count and lock record names the export it holds and its full sha256. That is the record of which exports are held and why (section 14, "Retention"). Nothing is deleted.
+- Each count and lock record names the export it holds and its full sha256. That is the record of which exports are held and why (section 14, "Retention"). Nothing is deleted, except an unfinished lock that never became public.
+- `typed_json.py` writes these records and reads them back with every field and type checked. It reads `cycle.json` too, so a missing, extra or repeated field is refused in both.
 
 ### 4. `count.py`: `open-eval count --data DIR --records DIR`
 
-`run_count(data, records, clock) -> CountRun(cycle, run_at, data_version, matches_sha256, rows_after_run_date, eligible_in_window, missed_mondays, stop)`. The open cycle is the last one with a lock record. It refuses before any lock, on the lock date itself (the window has not started), and a second run on one Monday. Eligibility uses the parameter set that the cycle locked. Once a stop is set, later runs carry it unchanged and count the window up to it. If an unfinished lock is present, it says so and still counts. It prints counts and dates only.
+`run_count(data, records, clock) -> CountRun(cycle, run_at, data_version, matches_sha256, withheld_sha256, rows_after_run_date, eligible_in_window, missed_mondays, stop)`. The open cycle is the last one with a lock record. It refuses before any lock, on the lock date itself (the window has not started), and a second run on one Monday, and a run dated before an earlier one. Eligibility uses the parameter set that the cycle locked. Once a stop is set, later runs carry it unchanged and count the window up to it. If an unfinished lock is present, it says so and still counts. It prints counts and dates only.
 
 ### 5. `cycle_plan.py`: `cycle.json` and the standard plan
 
@@ -100,6 +102,7 @@ locks/cycle-NN.pending-<commit>/      an unfinished lock
   - `engine`: `source` (release, tag or commit), `engine_version`, `wheel_sha256`, `parameter_set`, `parameters`, `parameter_fingerprint`, `built_on`.
   - `parameters`, rule `parameter-set` only: `parameter_set`, `parameters`, `parameter_fingerprint`, `built_on`.
   - `in_repository`: `name`, `setting`, `package_version`, `package_sha256`, `built_on`.
+- A candidate that changes a parameter value needs the rule `parameter-set` (section 9). That is one of kind `parameters`, one with `parameters`, and one whose `parameter_set` is not the one in `built_on`.
 - `parameters` is null for a published set, or the engine settings that differ from it. `built_on` holds the four fields of `release.json`: the release it was built on, or its parity shown against.
 
 `standard_plan(cycle, reason) -> (plan text, cycle.json text)`. A test compares both with Appendix A of the repository's `METHOD.md`, so neither can change alone. A merged `cycle.json` that says `standard_plan: true` for a cycle that is not locked is refused: only `lock` writes it.
@@ -113,7 +116,7 @@ locks/cycle-NN.pending-<commit>/      an unfinished lock
 
 ### 7. `lock_record.py`
 
-Frozen dataclasses `EngineLock` and `LockRecord`, `to_json`, `from_json`, `render_lock(record) -> str`. Fields: cycle, rule, standard plan reason, commit, `locked_at`, L, window start, D, the sha256 of `METHOD.md`, `plan.md`, `cycle.json`, `release.json` and the package source, the locked release, the candidate, the data version, the history's count, first and last date and sha256, the rows after L, and from cycle 2 the previous stop with the run that set it. `lock.md` is rendered from the record alone, so `score` can check the private record against the public file by rendering it again. A later correction is a new record with its own rendering.
+Frozen dataclasses `EngineLock` and `LockRecord`, `render_lock(record) -> str`. Fields: cycle, rule, standard plan reason, commit, `locked_at`, L, window start, D, the sha256 of `METHOD.md`, `plan.md`, `cycle.json`, `release.json` and the package source, the locked release, the candidate, the data version, the history's count, first and last date and sha256, the rows after L, and from cycle 2 the previous stop with the run that set it. `lock.md` is rendered from the record alone, so `score` can check the private record against the public file by rendering it again. A later correction is a new record with its own rendering.
 
 The package source sha256 is over sorted lines `<sha256>  <path>` of the files under `src/open_evaluation` at the commit. The history's sha256 is over `history.csv`: the ten schedule columns of each history row in order of play. The backend never edits a match in place, so the match codes also find later additions and removals.
 
