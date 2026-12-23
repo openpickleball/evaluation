@@ -15,7 +15,7 @@ from .metrics import brier, mean_of
 MIN_TUNING_MATCHES = 400
 CALIBRATION_GRID = tuple(step / 20 for step in range(4, 61))  # 0.20 to 3.00
 COIN_FLIP = 0.5
-_ELO_START = 1500.0
+ELO_START = 1500.0
 
 
 class Pool(Protocol):
@@ -60,7 +60,7 @@ class _EloPool:
 
     def __init__(self, k: float) -> None:
         self._k = k
-        self._ratings: defaultdict[str, float] = defaultdict(lambda: _ELO_START)
+        self._ratings: defaultdict[str, float] = defaultdict(lambda: ELO_START)
 
     def predict_and_update(self, match: Match) -> float:
         ratings = self._ratings

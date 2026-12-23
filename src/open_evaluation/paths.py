@@ -73,6 +73,12 @@ def private_path(path: Path) -> Path:
     return resolved
 
 
+def require_empty(folder: Path) -> None:
+    """Refuse an output folder that holds anything. It does not have to exist."""
+    if folder.exists() and any(folder.iterdir()):
+        raise OpenEvalError(f"{folder} is not empty. Choose a new folder.")
+
+
 def _inside(path: Path, checkout: Path) -> PrivatePathError:
     return PrivatePathError(
         f"{path} is inside the checkout at {checkout}. Private data stays outside it."

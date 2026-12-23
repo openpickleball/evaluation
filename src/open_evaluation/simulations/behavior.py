@@ -37,7 +37,12 @@ from .scenario import Scenario
 from .summary import Band, WithinSummary, band, bands, some_band, stays_within, summarize_within
 
 ROUNDS = 4  # a night, in ranking recovery and convergence
-SYSTEMS = ("engine", "elo", "glicko2", "trueskill")
+SYSTEMS = {
+    "engine": "OPEN engine",
+    "elo": "Elo",
+    "glicko2": "Glicko-2",
+    "trueskill": "TrueSkill",
+}
 RECOVERY_BARS = (0.8, 0.9)
 ESTABLISHED_PLAYERS = 33
 NEWCOMERS = {"low": 3.0, "middle": 3.8, "high": 4.6}

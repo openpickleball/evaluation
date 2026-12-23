@@ -3,11 +3,13 @@
 
 from collections.abc import Iterator
 from dataclasses import fields, is_dataclass
+from functools import cache
 
 from open_engine import Match
-from open_evaluation.simulations.gaming import GamingSizes
+from open_evaluation.simulations.suite import Results, Sizes, run
 
 from open_evaluation.simulations.behavior import BehaviorSizes
+from open_evaluation.simulations.gaming import GamingSizes
 
 SMALL_BEHAVIOR = BehaviorSizes(
     pool_sizes=(16, 32),
@@ -49,3 +51,12 @@ def leaves(value: object, path: str) -> Iterator[tuple[str, object]]:
 
 def players(match: Match) -> tuple[str, ...]:
     return match.team_a + match.team_b
+
+
+SMALL_SIZES = Sizes(SMALL_BEHAVIOR, SMALL_GAMING)
+
+
+@cache
+def small_results() -> Results:
+    """Every scenario at seed 0 with 2 replicates, in this process."""
+    return run(0, 2, 1, SMALL_SIZES)

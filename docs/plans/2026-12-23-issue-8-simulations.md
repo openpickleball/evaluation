@@ -36,7 +36,7 @@ New, in the subpackage `src/open_evaluation/simulations/`:
 
 New tests: one file per module under `tests/simulations/`, plus the parity test there, `test_simulation_parity.py` (pytest cannot hold two files called `test_parity.py`), `small.py` with the small sizes, and `tests/parity/simulations-seed0.csv`.
 
-Edited: `cli.py` (registers `simulate`), `metrics.py` (`spearman`, `kendall_tau`), `baselines.py`, `glicko2.py`, `trueskill.py` (each pool gets `ratings()`), `intervals.py` (its percentile becomes public, so that `summary.py` can use it), their tests, and `README.md` (the "Layout" rows and one line with the command). The README rewrite belongs to #11.
+Edited: `cli.py` (registers `simulate`), `metrics.py` (`spearman`, `kendall_tau`), `baselines.py`, `glicko2.py`, `trueskill.py` (each pool gets `ratings()`), `intervals.py` (its percentile becomes public, so that `summary.py` can use it), their tests, `paths.py` and `standin.py` (one check that an output folder is empty, for both commands), and `README.md` (the "Layout" rows and one line with the command). The README rewrite belongs to #11.
 
 Not touched: `reports/`, `preregistration/`, `writeup.md`, `METHOD.md`, `checks/`, the workflows, `pyproject.toml`, `uv.lock`.
 
@@ -72,7 +72,8 @@ All randomness comes from `random.Random(f"{seed}-{scenario}-{replicate}")`, and
 - `suite.run(seed, replicates, jobs, sizes)` sends one task per scenario and replicate to a `ProcessPoolExecutor` and puts the results back in replicate order. Tasks are module-level functions, because Python 3.14 does not fork by default. With one job there is no pool.
 - `simulate` options: `--out` (required), `--seed` 0, `--replicates` 20 (at least 1), `--jobs` (at least 1, default the CPU count), `--compare DIR`. Check the options and both folders before simulating. Write only after every scenario has finished. Print through `output.py`.
 - `behavior.md` keeps the published section headings, tables and text for the simulated sections, taken from the published file rather than the original code where the two differ. The header is new: how to reproduce, the engine version and parameter fingerprints, and that the real-data parts are left out. No private issue number and no private path appears.
-- `compare` reads both texts as fixed text and numbers. Text and whole numbers must be equal. A decimal number may differ by one unit in its last printed place, because rounding can fall either way on another machine; every such number is counted and reported. The header and the two real-data sections are not compared.
+- The published introduction of "Doubles and gaming" names config fingerprints of a build from before 1.0.0 and a check on real data, so the report has its own introduction there, and `compare` leaves it out like the header. The paragraphs on units and truth models keep the published text.
+- `compare` reads both texts as fixed text and numbers. Text and whole numbers must be equal. A decimal number may differ by one unit in its last printed place, because rounding can fall either way on another machine; every such number is counted and reported. The header, that introduction, the two real-data sections and the figures are not compared, and the command says so. When a file or section has another number of lines, that is one difference and its lines are not listed.
 
 Left out because nothing uses it: the original's general league generator (the stand-in replaced it), `pearson`, the JSON record, the name check (the names are invented) and the "matplotlib is missing" path (it is a dependency).
 
