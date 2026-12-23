@@ -457,8 +457,8 @@ def _push(top: Path, names: _Names, commit: str, deadline: float) -> None:
 
     When it fails, the private record stays, because the remote can still
     complete a push that this machine gave up on. At the deadline, a value of
-    time.monotonic(), the push is stopped. No hook runs, since a slow one would
-    use up that time.
+    time.monotonic(), the push is stopped while this process runs. No hook runs,
+    since a slow one would use up that time.
     """
     try:
         git(

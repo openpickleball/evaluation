@@ -54,7 +54,7 @@ def git(
 def _run_for(
     timeout: float, command: list[str], folder: Path, env: dict[str, str], stdin: bytes | None
 ) -> subprocess.CompletedProcess[bytes]:
-    """Run a command, and stop it with every process it started after timeout seconds.
+    """Run a command, and after timeout seconds stop it and every process it started.
 
     Its own session has no terminal, so git and ssh cannot ask the user there. A
     configured askpass program can still ask, but the timeout ends that too. The
