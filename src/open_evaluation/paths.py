@@ -29,8 +29,9 @@ def git(
 
     Every GIT_ variable is removed, because one such as GIT_DIR would make git
     answer for another repository. With index, git uses that file and leaves the
-    checkout's own index alone. With timeout, git has that many seconds, and it
-    cannot ask for a login on the terminal.
+    checkout's own index alone. With timeout, git has that many seconds and
+    no terminal, so git and ssh cannot ask for a login there. A configured
+    askpass program can still ask, within the same time.
     """
     env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
     env["LC_ALL"] = "C"
@@ -53,11 +54,14 @@ def git(
 def _run_for(
     timeout: float, command: list[str], folder: Path, env: dict[str, str], stdin: bytes | None
 ) -> subprocess.CompletedProcess[bytes]:
-    """Run a command that is over, with every process it started, after timeout seconds.
+    """Run a command, and stop it with every process it started after timeout seconds.
 
-    Its own session has no terminal, so a question to the user fails at once. It
-    is also a process group, so that the end reaches the ssh or the helper that
-    git started, which could otherwise go on without git.
+    Its own session has no terminal, so git and ssh cannot ask the user there. A
+    configured askpass program can still ask, but the timeout ends that too. The
+    session is also a process group, so that the end reaches the ssh or the
+    helper that git started, which could otherwise go on without git. Only this
+    process keeps the timeout: while it is suspended, or once it is killed,
+    nothing stops the command.
     """
     late = GitError(f"git {command[1]} was stopped, because its time was up")
     if timeout <= 0:

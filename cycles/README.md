@@ -8,7 +8,9 @@ Each cycle of [`METHOD.md`](../METHOD.md) has a folder here, named with its numb
 | `cycle.json` | The same rule in a form that the code reads | The same |
 | `lock.md` | What the lock fixed: hashes, dates and counts only | `open-eval lock` |
 
-`open-eval lock` pushes a branch `lock/cycle-NN` and a tag `cycle-NN-lock` together. The tag is the lock and never moves. The branch reaches main by a pull request. The push cannot ask for a login or a passphrase, so git needs an SSH agent or a stored credential for `origin`.
+`open-eval lock` pushes a branch `lock/cycle-NN` and a tag `cycle-NN-lock` together. The tag is the lock and never moves. The branch reaches main by a pull request. The push has no terminal, so git and ssh cannot ask for a login or a passphrase there. A configured askpass program can still ask, but the push is stopped at 10:00 UTC either way, as long as `open-eval lock` itself is running. Use an SSH agent or a stored credential for `origin`.
+
+Do not suspend `open-eval lock` with Ctrl-Z, kill it or let the machine sleep while it runs: its push could then land after 10:00 UTC. If that happens, check `origin` for the tag, and see in the repository's activity on GitHub when the branch `lock/cycle-NN` was created. The two are pushed together, and the tag itself does not show the time. Then run the same command again. If the tag is there, this finishes the record of the lock that landed, on any day. If it is not, the command starts a new lock, which works only on a Monday before 10:00 UTC.
 
 ## When a plan is used
 
