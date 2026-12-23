@@ -36,7 +36,7 @@ New, in the subpackage `src/open_evaluation/simulations/`:
 
 New tests: one file per module under `tests/simulations/`, plus the parity test there, `test_simulation_parity.py` (pytest cannot hold two files called `test_parity.py`), `small.py` with the small sizes, and `tests/parity/simulations-seed0.csv`.
 
-Edited: `cli.py` (registers `simulate`), `metrics.py` (`spearman`, `kendall_tau`), `baselines.py`, `glicko2.py`, `trueskill.py` (each pool gets `ratings()`), `intervals.py` (its percentile becomes public, so that `summary.py` can use it), their tests, and `README.md` (the "Layout" rows and one line with the command). The README rewrite belongs to #11.
+Edited: `cli.py` (registers `simulate`), `metrics.py` (`spearman`, `kendall_tau`), `baselines.py`, `glicko2.py`, `trueskill.py` (each pool gets `ratings()`), `intervals.py` (its percentile becomes public, so that `summary.py` can use it), their tests, and `README.md` (the "Layout" rows, one line with the command, and a sentence under "What is not here", which said that no report can be rerun). The README rewrite belongs to #11.
 
 Not touched: `reports/`, `preregistration/`, `writeup.md`, `METHOD.md`, `checks/`, the workflows, `pyproject.toml`, `uv.lock`.
 
