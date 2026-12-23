@@ -1,0 +1,488 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The report's calibration, bias, information-only and self-submitted play sections.
+
+METHOD.md sections 5, 11 and 13. None of it is a criterion.
+"""
+
+from collections.abc import Iterable, Mapping, Sequence
+
+from .cycle_figures import DIFFERENCES_SVG, RELIABILITY_SVG
+from .cycle_result import CycleResult
+from .information import (
+    ALL,
+    DEFAULTS,
+    LOCKED,
+    BinTable,
+    Measure,
+)
+from .quartiles import MIN_MEMBERS, Quartiles
+from .report_numbers import (
+    FEW_MATCHES,
+    METRICS,
+    SIGNED_METRICS,
+    by_date,
+    interval,
+    measure,
+    number,
+    percent,
+    two_way,
+)
+from .report_text import bullets, heading, image, paragraph, table
+from .rows import Estimate
+from .stability import (
+    SETTLE_LAST,
+    SETTLE_MIN_MATCHES,
+    SETTLE_WITHIN,
+    STABLE_MIN_MATCHES,
+    Settling,
+    Stability,
+)
+
+MATCH_TYPES = {
+    "tournament": "Tournament",
+    "league": "League",
+    "rec_verified": "Club or other verified play",
+    "self_reported": "Self-reported",
+}
+_STATES = {
+    "held_duplicate": "Held as a possible duplicate",
+    "pending": "Pending",
+    "disputed": "Disputed",
+    "duplicate_voided": "Voided as a duplicate",
+    "dispute_expired": "Voided because a dispute expired",
+    "moderator_voided": "Voided by a moderator",
+    "organizer_voided": "Voided by an organizer or partner app",
+    "voided_other": "Voided for another cause",
+}
+
+
+def calibration(result: CycleResult) -> list[str]:
+    chances, shares, *baselines = result.information.reliability
+    blocks = [
+        heading(2, "Calibration"),
+        paragraph(
+            "When the engine gives a team a 70% chance, that team should win about 70 times in "
+            "100. Each table below puts the matches into bins by the predicted value and "
+            "compares the mean prediction with what happened. Everything is seen from team A, "
+            "the team that is listed first. The intervals resample the match dates, and they are "
+            "too narrow, because players recur across dates. A bin with few matches says little."
+        ),
+        image(_reliability_alt(chances), RELIABILITY_SVG),
+        heading(3, "Win probability of the locked release"),
+        _bin_table(chances, "share won"),
+        heading(3, "Point share of the locked release"),
+        paragraph("The same for the share of all the points of a match."),
+        _bin_table(shares, "share of the points"),
+    ]
+    for one in baselines:
+        blocks += [heading(3, f"Win probability of {one.side}"), _bin_table(one, "share won")]
+    blocks += [
+        heading(3, "All rows at a glance"),
+        paragraph(
+            "This figure shows the Brier score differences of the baseline table, with their "
+            "two-way intervals."
+        ),
+        image(_differences_alt(result), DIFFERENCES_SVG),
+    ]
+    return blocks
+
+
+def _bin_table(found: BinTable, observed: str) -> str:
+    if not found.bins:
+        return paragraph("There is no match to show.")
+    return table(
+        ("Predicted", "Matches", "Mean predicted", f"Observed {observed}", "Date interval"),
+        [
+            (
+                f"{row.bin.lower:.1f} to {row.bin.lower + 0.1:.1f}",
+                str(row.bin.count),
+                number(row.bin.predicted),
+                number(row.bin.observed),
+                interval(row.interval),
+            )
+            for row in found.bins
+        ],
+    )
+
+
+def _reliability_alt(found: BinTable) -> str:
+    start = "Reliability of the locked release's win probabilities"
+    if not found.bins:
+        return f"{start}: an empty plot, because no match was scored."
+    known = [(row.bin.predicted, row.interval) for row in found.bins if row.interval is not None]
+    held = sum(one.low <= predicted <= one.high for predicted, one in known)
+    return (
+        f"{start}: predicted chance against the observed share of wins, with the matches of each "
+        f"bin and a dashed diagonal where both are equal. Of the {len(found.bins)} bins with "
+        f"matches, {len(known)} have an interval, and {held} of these intervals reach the mean "
+        "predicted chance."
+    )
+
+
+def _differences_alt(result: CycleResult) -> str:
+    start = "Paired Brier score difference of each row against the locked release"
+    found = [row.differences["brier"] for row in result.table.rows if row.differences]
+    known = [one.two_way for one in found if one.two_way is not None]
+    if not known:
+        return f"{start}. There is no interval for any row."
+    better = sum(one.low > 0 for one in known)
+    worse = sum(one.high < 0 for one in known)
+    return (
+        f"{start}, with two-way intervals around a line at zero. The locked release did better, "
+        f"with the whole interval above zero, against {better} of {len(known)} rows, and worse, "
+        f"with the whole interval below zero, against {worse}."
+    )
+
+
+def bias(result: CycleResult) -> list[str]:
+    locked, defaults = (
+        next(row for row in result.table.rows if row.name == name).metrics["favourite_bias"]
+        for name in (LOCKED, DEFAULTS)
+    )
+    exact = next(one for one in result.information.measures if one.table == "exact_share")
+    rows = (
+        ("Locked release, against its expected share", locked),
+        ("Locked release, against the exact share", exact.estimate),
+        ("Engine defaults, against their expected share", defaults),
+    )
+    return [
+        heading(2, "Favourite-side bias"),
+        paragraph(
+            "This is the share of the points that the predicted favourite won, minus the share "
+            "that was predicted. Below zero, favourites did worse than predicted and the "
+            "engine was overconfident. Above zero, it was underconfident."
+        ),
+        _estimates("Prediction", rows),
+        paragraph(
+            "The second row is a diagnostic. It takes the expected share as the chance to win "
+            "each point and works out the exact share that the rules of the game then lead to, "
+            "because a game stops when a team has won it."
+        ),
+    ]
+
+
+def _estimates(first: str, rows: Iterable[tuple[str, Estimate]]) -> str:
+    return table(
+        (first, "Matches", "Bias, two-way interval", "Date interval"),
+        [
+            (name, str(one.matches), two_way(one, signed=True), by_date(one, signed=True))
+            for name, one in rows
+        ],
+    )
+
+
+def information_only(result: CycleResult) -> list[str]:
+    found = result.information
+    blocks = [
+        heading(2, "For information only"),
+        paragraph(
+            "None of these results decides anything. The method fixed the list before the cycle, "
+            "so that nothing here was chosen after the fact. The intervals are the conservative "
+            "two-way ones. The date intervals are in `information.csv`."
+        ),
+        paragraph(
+            f"A group with 1 to {MIN_MEMBERS - 1} matches shows its count and no result, because "
+            "the score of one match can point to that match. Where a table says that a larger "
+            "group is withheld, its result is left out so that a smaller group cannot be worked "
+            "out from the total."
+        ),
+        heading(3, "By match type"),
+        paragraph("The locked release on the scored matches."),
+        _by_group(
+            _of(result, "match_type"),
+            "Match type",
+            ("brier", "log_loss", "accuracy", "favourite_bias"),
+            MATCH_TYPES,
+        ),
+        heading(3, "By experience"),
+        paragraph(
+            "These are the matches of the window with no minimum of earlier matches, grouped by "
+            "the fewest earlier matches among the four players."
+        ),
+        *_experience(result),
+        heading(3, "Live against frozen on tournament days"),
+        paragraph(
+            "Live ratings learn from each match of a day. Frozen ratings stay as they were on "
+            "the day before. The table gives the Brier score of live minus frozen, so a positive "
+            "number means that learning within the day predicted worse. The tournament matches "
+            f"are from {found.tournament_days} "
+            f"{'date' if found.tournament_days == 1 else 'dates'}."
+        ),
+        _by_group(
+            _of(result, "live_frozen"),
+            "Fewest earlier matches",
+            ("brier",),
+            {ALL: "All tournament matches"},
+            signed=True,
+        ),
+        heading(3, "By month"),
+        paragraph(
+            "The locked release on every eligible match. Months of the history came before the "
+            "window and are not part of the cycle's result."
+        ),
+        _months(result),
+    ]
+    no_burn_in = _of(result, "no_burn_in")
+    if no_burn_in:
+        blocks += [
+            heading(3, "The candidate with no minimum of earlier matches"),
+            paragraph(
+                "The comparison of the candidate on every match of the window that both "
+                "predicted, also of players with fewer than 5 earlier matches. A positive "
+                "difference favours the candidate."
+            ),
+            _sides(no_burn_in, ("brier", "log_loss"), signed="Locked release minus candidate"),
+        ]
+    return [*blocks, *_settling(found.settling), *_stability(found.stability)]
+
+
+def _of(result: CycleResult, name: str) -> list[Measure]:
+    return [one for one in result.information.measures if one.table == name]
+
+
+def _lines(found: Iterable[Measure]) -> dict[tuple[str, str], dict[str, Measure]]:
+    """The measures of each group and side, in their order."""
+    lines: dict[tuple[str, str], dict[str, Measure]] = {}
+    for one in found:
+        lines.setdefault((one.group, one.side), {})[one.measure] = one
+    return lines
+
+
+def _matches(line: Mapping[str, Measure]) -> str:
+    return str(next(iter(line.values())).estimate.matches)
+
+
+def _by_group(
+    found: Iterable[Measure],
+    first: str,
+    metrics: Sequence[str],
+    names: Mapping[str, str],
+    *,
+    signed: bool = False,
+) -> str:
+    return table(
+        (first, "Matches", *(METRICS[name] for name in metrics)),
+        [
+            (
+                names.get(group, group),
+                _matches(line),
+                *(measure(line[name], signed=signed or name in SIGNED_METRICS) for name in metrics),
+            )
+            for (group, _), line in _lines(found).items()
+        ],
+    )
+
+
+def _experience(result: CycleResult) -> list[str]:
+    lines = _lines(_of(result, "experience"))
+    first = ("Fewest earlier matches", "Matches")
+    return [
+        table(
+            (*first, "Side", "Brier score", "Accuracy"),
+            [
+                (group, _matches(line), side, measure(line["brier"]), measure(line["accuracy"]))
+                for (group, side), line in lines.items()
+                if "accuracy" in line
+            ],
+        ),
+        paragraph("The paired differences. A positive one favours the locked release."),
+        table(
+            (*first, "Difference", "Brier score"),
+            [
+                (group, _matches(line), side, measure(line["brier"], signed=True))
+                for (group, side), line in lines.items()
+                if "accuracy" not in line
+            ],
+        ),
+    ]
+
+
+def _sides(found: Iterable[Measure], metrics: Sequence[str], *, signed: str) -> str:
+    return table(
+        ("Side", "Matches", *(METRICS[name] for name in metrics)),
+        [
+            (
+                side,
+                _matches(line),
+                *(measure(line[name], signed=side == signed) for name in metrics),
+            )
+            for (_, side), line in _lines(found).items()
+        ],
+    )
+
+
+def _months(result: CycleResult) -> str:
+    lines = _lines(_of(result, "month"))
+    if not lines:
+        return paragraph("There is no eligible match.")
+    return table(
+        ("Month", "Part", "Matches", "Brier score", "Accuracy"),
+        [
+            (
+                # The month of the lock date is there twice, once for each part.
+                group.partition(",")[0],
+                result.information.months[group],
+                _matches(line),
+                measure(line["brier"]),
+                measure(line["accuracy"]),
+            )
+            for (group, _), line in lines.items()
+        ],
+    )
+
+
+def _spread(found: Quartiles, *, whole: bool = False) -> tuple[str, str]:
+    """The median and the quartiles, as two cells."""
+    if whole:
+        return f"{found.median:g}", f"{found.q1:g} to {found.q3:g}"
+    return number(found.median), f"{number(found.q1)} to {number(found.q3)}"
+
+
+def _settling(found: Settling | None) -> list[str]:
+    blocks = [
+        heading(3, "How fast ratings settle"),
+        paragraph(
+            f"For players with at least {SETTLE_MIN_MATCHES} matches in overall doubles, this is "
+            "how far a rating is from its later level, which is the mean over the player's last "
+            f"{SETTLE_LAST} matches."
+        ),
+    ]
+    if found is None:
+        return [*blocks, paragraph(f"There are fewer than {MIN_MEMBERS} players to show.")]
+    blocks.append(
+        table(
+            ("After match", "Median distance", "Quartiles", f"Players within {SETTLE_WITHIN}"),
+            [
+                (str(one.after), *_spread(one.distance), percent(one.within))
+                for one in found.checkpoints
+            ],
+        )
+    )
+    if found.matches_to_settle is None:
+        settled = f"The ratings of fewer than {MIN_MEMBERS} players settled."
+    else:
+        median, quarters = _spread(found.matches_to_settle, whole=True)
+        settled = (
+            f"The match from which on a rating stayed within {SETTLE_WITHIN} of its later level: "
+            f"median {median}, quartiles {quarters}. For {found.never_settled} of the players it "
+            f"never did before their last {SETTLE_LAST} matches."
+        )
+    return [*blocks, paragraph(f"The table covers {found.players} players.", settled)]
+
+
+def _stability(found: Stability) -> list[str]:
+    rows = []
+    for name, group, spread in (
+        ("Change of a rating in a week", "players", found.weekly_change),
+        ("Rank correlation with the week before", "weeks", found.rank_correlation),
+    ):
+        few = f"fewer than {MIN_MEMBERS} {group}"
+        cells = (few, few, few) if spread is None else (str(spread.members), *_spread(spread))
+        rows.append((name, *cells))
+    return [
+        heading(3, "How much ratings move"),
+        paragraph(
+            f"For players with at least {STABLE_MIN_MATCHES} matches before the week: how much a "
+            "rating changed in a week in which the player played, and how alike the order of the "
+            "players was from one week to the next (1 is the same order)."
+        ),
+        table(("Measure", "Players or weeks", "Median", "Quartiles"), rows),
+    ]
+
+
+def self_submitted(result: CycleResult) -> list[str]:
+    checks, counts = result.checks, result.counts
+    team, groups = checks.submitting_team, checks.connectivity
+    unusual = (
+        "something unusual. What it is stays private, because it would describe one submitter"
+        if result.submitter_check == "found"
+        else "nothing unusual"
+    )
+    share = FEW_MATCHES if team.share_won is None else percent(team.share_won)
+    blocks = [
+        heading(2, "Self-submitted play"),
+        paragraph(
+            "Players, organizers and partner apps choose which matches they submit. These totals "
+            "can show that the data look unusual. They cannot show that a match was played as it "
+            "was reported, and none of them is about a single person, event or club."
+        ),
+        heading(3, "Who submits, and what"),
+        table(
+            ("Match type", "Matches in the window, of any format"),
+            [(MATCH_TYPES[kind], str(many)) for kind, many in checks.match_types.items()],
+        ),
+        bullets(
+            (
+                f"Matches submitted by a user who played in them: {team.matches}. Share won by "
+                f"the submitting team: {share}. Well above one half means that winners submit "
+                "more often than losers.",
+                _submitters(result),
+                "The maintainer looked at the private list of matches per submitter and found "
+                f"{unusual}.",
+                f"Players in all the matches so far: {groups.players}. Groups that no match "
+                f"connects with each other: {groups.groups}. Players outside the largest group: "
+                f"{groups.outside_largest}.",
+            )
+        ),
+        heading(3, "Matches that do not count"),
+        paragraph(
+            "A match and all its corrections are counted once here, as one chain. A chain is "
+            "withheld when it was confirmed at some point and does not count at the export."
+        ),
+        table(
+            ("Withheld chains, by state", "Chains"),
+            [(_STATES[state], str(many)) for state, many in checks.withheld_chains.items()],
+        ),
+    ]
+    if counts.unconfirmed_window_matches:
+        blocks += [
+            paragraph("These chains were never confirmed."),
+            table(
+                ("Never confirmed, by state", "Submitted by", "Event", "Chains"),
+                [
+                    (
+                        _STATES[row.state],
+                        "a user" if row.submitted_via == "user" else "a partner app",
+                        "yes" if row.has_event else "no",
+                        str(row.chains),
+                    )
+                    for row in counts.unconfirmed_window_matches
+                ],
+            ),
+        ]
+    else:
+        blocks.append(paragraph("No chain of the window was left unconfirmed."))
+    if counts.disputed_window_chains:
+        blocks += [
+            paragraph(
+                "These chains had a dispute and do not count. They are also in one of the two "
+                "tables above. A losing team can dispute a match, so this is how often a result "
+                "could have kept a match out. An honest dispute looks the same."
+            ),
+            table(
+                ("Disputed, by state", "Chains"),
+                [(_STATES[one.state], str(one.chains)) for one in counts.disputed_window_chains],
+            ),
+        ]
+    else:
+        blocks.append(paragraph("No chain with a dispute was left out of the count."))
+    blocks.append(
+        paragraph(
+            "Chains that were corrected at least once and do count: "
+            f"{counts.corrected_window_chains}."
+        )
+    )
+    return blocks
+
+
+def _submitters(result: CycleResult) -> str:
+    spread = result.checks.submitters
+    if spread is None:
+        return f"Matches per submitter: fewer than {MIN_MEMBERS} submitters."
+    median, quarters = _spread(spread.matches, whole=True)
+    share = spread.share
+    return (
+        f"Matches per submitter, over {spread.matches.members} submitters: median {median}, "
+        f"quartiles {quarters}. As a share of all matches: median {percent(share.median)}, "
+        f"quartiles {percent(share.q1)} to {percent(share.q3)}."
+    )
