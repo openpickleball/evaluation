@@ -18,6 +18,7 @@ from .baselines import team_a_won
 from .cycle_data import CycleData
 from .dataset import MatchRecord, SubmittedVia
 from .information import MIN_MATCHES
+from .published_sets import publishes
 from .quartiles import Quartiles, quartiles
 from .window_counts import WindowCounts
 from .withheld import ChainState, WithheldMatch, chains_between
@@ -111,6 +112,8 @@ def _submitting_team(window: Iterable[MatchRecord], scored: Iterable[Match]) -> 
     ]
     if len(found) < MIN_MATCHES:
         return SubmittingTeam(len(found), None)
+    # Their number is public too, so they are named even when the share is withheld.
+    publishes(record.match for record in found)
     if len({record.submitter for record in found}) < MIN_MATCHES:
         return SubmittingTeam(len(found), None, "submitters")
     apart = {record.match.match_id for record in found} ^ {match.match_id for match in scored}

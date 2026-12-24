@@ -45,6 +45,7 @@ from .metrics import (
     log_loss,
     squared_error,
 )
+from .published_sets import publishes
 from .trueskill import DEFAULT_TRUESKILL, TRUESKILL_GRID, TrueSkillSettings
 
 WIN_METRICS: Mapping[str, Metric] = {"brier": brier, "log_loss": log_loss, "accuracy": accuracy}
@@ -137,6 +138,7 @@ def estimate(
     """The mean of one value for each match, with both intervals of section 7."""
     if not matches:
         return Estimate(0, None, None, None)
+    publishes(matches)
     played = _played(matches)
     return Estimate(
         matches=len(matches),
@@ -150,6 +152,7 @@ def by_date(
     matches: Sequence[Match], values: Sequence[float], resamples: int = RESAMPLES
 ) -> Interval | None:
     """The date interval alone, for a bin of a reliability table."""
+    publishes(matches)
     return _or_none(date_interval, _played(matches), values, resamples)
 
 
@@ -249,6 +252,8 @@ def compare_candidate(data: CycleData, resamples: int = RESAMPLES) -> Comparison
     if data.candidate is None:
         raise ValueError("the cycle has no candidate")
     common = tuple(match for match in data.scored if match.match_id in data.candidate)
+    # The counts of declined matches are of all that the candidate predicts.
+    publishes(match for match in data.window if match.match_id in data.candidate)
     locked = engine_values(common, data.locked)
     candidate = engine_values(common, data.candidate)
     decisive = {key: locked[key] for key in ("brier", "log_loss")}

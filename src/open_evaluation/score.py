@@ -31,6 +31,7 @@ from .commits import (
     fetch,
     remote_refs,
 )
+from .compared_reports import SETS_FILE, compare_with_earlier, read_sets, sets_file
 from .criteria import Criterion, Decision, decide
 from .cycle_data import build_cycle_data
 from .cycle_report import REPORT_FILE, render
@@ -45,6 +46,7 @@ from .package_index import PackageIndex, ask_pypi
 from .paths import GitError, PrivatePathError, checkout_top, git, private_path
 from .play_checks import SUBMITTERS_FILE, build_play_checks, submitters_csv
 from .publish import check_no_codes, check_reason, write_public_texts
+from .published_sets import Compared, MatchSets, recorded_sets
 from .records import RUN_FILE, Records, open_records
 from .release import Release, same_release
 from .releases import (
@@ -112,7 +114,8 @@ class Scored:
 
     record is the public record of a locked run, and None for a deviation. criteria are
     empty for a deviation, and for a run that an earlier one had left unfinished. tagged
-    is the commit that the score tag names.
+    is the commit that the score tag names. compared says whether the report can be read
+    side by side with the cycle's other ones.
     """
 
     cycle: int
@@ -125,6 +128,7 @@ class Scored:
     tagged: str | None
     criteria: tuple[Criterion, ...] = ()
     outcome_sentence: str | None = None
+    compared: Compared = Compared()
 
 
 @dataclass(frozen=True)
@@ -498,8 +502,8 @@ def _compute(
     *,
     deviation: int | None = None,
     ship: Release | None = None,
-) -> CycleResult:
-    """Everything that the report says. A deviation has no decision."""
+) -> tuple[CycleResult, MatchSets]:
+    """Everything that the report says, and the matches behind it. A deviation has no decision."""
     resamples = run.resamples
     lock, plan, release = run.locks.lock, run.base.plan, run.base.engine.release
     data = build_cycle_data(
@@ -510,11 +514,14 @@ def _compute(
         plan=plan,
         wheel=run.wheel,
     )
-    table = build_table(data, resamples)
-    comparison = None if plan.candidate is None else compare_candidate(data, resamples)
-    sections = build_sections(data)
+    with recorded_sets() as sets:
+        table = build_table(data, resamples)
+        comparison = None if plan.candidate is None else compare_candidate(data, resamples)
+        sections = build_sections(data)
+        information = build_information(data, table, resamples)
+        checks = build_play_checks(data, run.found.withheld, run.counts)
     added, removed = history_changes(run.earlier, run.found.records, lock.lock_date)
-    return CycleResult(
+    result = CycleResult(
         kind="locked" if deviation is None else "deviation",
         deviation_number=deviation,
         deviation_reason=run.reason,
@@ -530,8 +537,8 @@ def _compute(
         decision=None if run.is_deviation else _decide(run, comparison, sections, ship),
         sections=sections,
         missing=missing(plan.rule),
-        information=build_information(data, table, resamples),
-        checks=build_play_checks(data, run.found.withheld, run.counts),
+        information=information,
+        checks=checks,
         submitter_check=submitter_check,
         stopped=run.locks.stopped,
         export_due=run.locks.export_due,
@@ -548,7 +555,21 @@ def _compute(
         ),
         run_date=run.started_at.date(),
         previous_corrected=run.locks.previous_corrected,
+        compared=_compare_reports(run, sets),
     )
+    return result, sets
+
+
+def _compare_reports(run: _Run, sets: MatchSets) -> Compared:
+    """Compare with every other report of the cycle. One of another machine cannot be."""
+    names, refs = run.names, run.remote.refs
+    found = compare_with_earlier(run.store, names.cycle, run.log, sets, f"{_REPORT}/{REPORT_FILE}")
+    logged = {one.deviation_number for one in run.log.values()}
+    elsewhere = bool(deviation_numbers(run.top, refs, run.remote.main_files, names) - logged)
+    result = run.remote.scored.get(names.cycle)
+    if result is not None:
+        elsewhere |= find_public_run(run.top, run.store, names, result.commit) is None
+    return replace(found, unknown=found.unknown or elsewhere)
 
 
 def _deciding_intervals(comparison: Comparison | None) -> tuple[Interval | None, Interval | None]:
@@ -575,10 +596,10 @@ def _decide(
 
 
 def _write_files(
-    run: _Run, number: int, result: CycleResult
+    run: _Run, number: int, result: CycleResult, sets: MatchSets
 ) -> tuple[dict[str, str], dict[str, bytes]]:
     """Write the files of the run to its private folder. Gives the public and the private ones."""
-    private = _private_files(result)
+    private = _private_files(result) | {SETS_FILE: sets_file(sets, result.compared)}
     texts = render(result)
     # An engine of its own process reads this package from the disk while the run goes on.
     if running_package() != run.base.package:
@@ -601,7 +622,14 @@ def _private_files(result: CycleResult) -> dict[str, bytes]:
     if data.candidate is not None:
         files[CANDIDATE_PREDICTIONS] = predictions_csv(data.candidate)
     # Some disks take two names that differ only in case for the same file.
-    reserved = {RUN_FILE, SUBMITTERS_FILE, _LOCKED_PREDICTIONS, CANDIDATE_PREDICTIONS, _REPORT}
+    reserved = {
+        RUN_FILE,
+        SUBMITTERS_FILE,
+        SETS_FILE,
+        _LOCKED_PREDICTIONS,
+        CANDIDATE_PREDICTIONS,
+        _REPORT,
+    }
     taken: set[str] = set()
     for section in result.sections:
         for name, content in section.private.items():
@@ -627,8 +655,8 @@ def _score_locked(
     clock: Clock,
 ) -> Scored:
     number, _ = _start(run, "locked", submitter_check)
-    result = _compute(run, submitter_check, ship=ship)
-    texts, private = _write_files(run, number, result)
+    result, sets = _compute(run, submitter_check, ship=ship)
+    texts, private = _write_files(run, number, result, sets)
     decision = result.decision
     assert decision is not None
 
@@ -784,7 +812,16 @@ def _commit_report(
         folder=store.run_folder(names.cycle, number),
         record=record,
         tagged=tagged,
+        compared=_compared_then(store, names.cycle, number),
     )
+
+
+def _compared_then(store: Records, cycle: int, number: int) -> Compared:
+    """What the run found when it was computed, which its report says too."""
+    try:
+        return read_sets(store, cycle, number).compared
+    except OpenEvalError:
+        return Compared(unknown=True)
 
 
 def _commit_to_branch(
@@ -874,8 +911,8 @@ def _is_public(
 
 def _score_deviation(run: _Run, submitter_check: SubmitterCheck) -> Scored:
     number, deviation = _start(run, "deviation", submitter_check)
-    result = _compute(run, submitter_check, deviation=deviation)
-    texts, _ = _write_files(run, number, result)
+    result, sets = _compute(run, submitter_check, deviation=deviation)
+    texts, _ = _write_files(run, number, result, sets)
     names = run.names
     # The report says whether there is a locked result.
     if remote_refs(run.top, *_REFS).get(names.score_tag) != run.remote.refs.get(names.score_tag):
@@ -902,6 +939,7 @@ def _score_deviation(run: _Run, submitter_check: SubmitterCheck) -> Scored:
         folder=run.store.run_folder(names.cycle, number),
         record=None,
         tagged=None,
+        compared=result.compared,
     )
 
 
@@ -952,6 +990,8 @@ def _run(args: argparse.Namespace) -> int:
     for line in lines:
         say(line)
     if isinstance(done, Scored):
+        for line in _privacy_warning(done.compared):
+            say(line)
         for line in _next_commands(done, args.repo):
             say(line)
     return 0
@@ -988,6 +1028,22 @@ def _say_deviation(scored: Scored) -> Iterator[str]:
     yield (
         f"This run of cycle {scored.cycle} is a deviation, so it is evidence only. It decides "
         "nothing, and nothing was pushed."
+    )
+
+
+def _privacy_warning(compared: Compared) -> Iterator[str]:
+    if not (compared.differs or compared.unknown):
+        return
+    found = []
+    if compared.differs:
+        found.append(
+            "An earlier report of this cycle is not built on the same matches as this one."
+        )
+    if compared.unknown:
+        found.append("Another report of this cycle could not be compared with this one.")
+    yield (
+        f"WARNING: do not publish this report before the maintainer agrees. {' '.join(found)} A "
+        "reader who has both reports could work out the results of some matches."
     )
 
 
