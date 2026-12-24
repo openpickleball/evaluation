@@ -1,0 +1,134 @@
+# Plan: Monitor the open window and correct a lock record (issue #9, last of three)
+
+Risk tier: High. A corrected lock decides what a cycle is scored with, the alarm is a fixed rule of the method, and both write records that the code of other cycles reads for good.
+
+Approval: this run is autonomous. The maintainer has not separately approved this plan.
+
+Domain skills: `superpowers:test-driven-development` and `superpowers:subagent-driven-development`: invoke. Django, Celery, allauth, API, React, Expo, email, web design, dataviz: not applicable, because this is a command-line Python package and nothing new is drawn.
+
+This pull request holds `monitor`, `relock`, `note` and three corrections of the report. It says "Closes #9". Not in it: #31, #15, #10, #28 and #30.
+
+## Where the sources differ, and strict readings
+
+`METHOD.md` wins over issue #9 and its comments. Each strict reading is listed in the pull request.
+
+| Point | Built here |
+| --- | --- |
+| #9: `monitor` refuses while cycle 1 is open | It runs from cycle 1 (section 12) |
+| #9, `score` item 2: run from the latest lock tag, a correction's included | `score` runs at `cycle-NN-lock` always and reads the corrected record. A correction's commit adds one text file, so the two hold the same method, plan, code and engines. The commits in the log and in `score.json` keep one meaning |
+| "The next report notes the alarm" (section 12) | The report of the alarm's own cycle. A report that comes out while the window is open would publish an interim result, which the same section forbids |
+| What the note may show | The checkpoint, the date of the count and the finding. No estimate, no interval and no metric: the first 300 matches less a scored set of 305 would give 5 matches |
+| Runs after the stopping date is set | The run that sets the stop is monitored, up to the stop. Later counts of the same cycle are not, because its window is closed |
+| "Outside +/-0.03", "excludes 0" | Both strict: an estimate of exactly 0.03, or an interval that touches 0, raises no alarm. The unrounded numbers are compared |
+| A checkpoint whose matches give no interval (one date only) | The look counts, there is no alarm, and the record and the terminal say that no interval exists |
+| Who can correct a lock | Only the code of that lock, at its tag. `score` checks the record with that same code, so it can always use a correction that this code made |
+
+## Acceptance criteria
+
+### Monitor
+
+1. `open-eval monitor --records DIR` handles every count of the newest locked cycle that has no monitoring record yet, in order, from cycle 1 on. It reads the export that the count kept, so nobody chooses the data, and a monitoring run that was forgotten can be made up with the same result. It has no clock guard, because the count had it.
+2. It scores the locked release only: the installed engine has the version, the installed-files digest and the parameter fingerprint of the lock record in force, or it refuses. It never predicts with a candidate or with `Config()`.
+3. The scored set so far is what `score` would call scored, with the ledger cut at the earlier of the count's date and the stop. No later match affects anything.
+4. Each run records privately: every metric of section 5 with its two-way interval, and the reliability and point-share tables.
+5. Checkpoint k (100, 200, 300) is computed once, at the first count whose scored set has at least k matches, on the first k scored matches in the engine's order of play. Several in one run are separate looks. A set that shrinks and grows again gives no second look.
+6. The alarm needs both conditions, on the two-way interval of `favourite_bias`.
+7. Output goes to the records folder only. The terminal shows the counts done, the checkpoints looked at, whether an alarm went off, and the path. It shows no metric.
+8. An alarm changes nothing: no stop, no ship, no rule.
+9. An export that is not kept any more gives a record that says so, and the next count goes on. One that this version cannot read stops the command with nothing recorded for it, so newer code can do it later.
+
+### Relock
+
+10. `open-eval relock --repo DIR --records DIR --cycle N --reason TEXT --release-wheel PATH [--candidate-wheel PATH]` works at the tag `cycle-NN-lock`, in a clean checkout, at any time of any day. It never takes a value from the operator. It works out every value from the tag's files, the commit before the tag, and the two wheels.
+11. Only these fields can change: `commit`, `rule`, `standard_plan_reason`, the four file hashes, `package_sha256`, `locked_release` and `candidate`. Every other field of `LockRecord` is fixed. A test goes through all fields of the class, so a new one must be put on one side.
+12. When nothing differs, it refuses. When the private record is not the public one, it refuses.
+13. The commit adds `cycles/NN/lock-r<k>.md` to the latest tag of the lock (the original or the last correction). One atomic push makes the branch `lock/cycle-NN-r<k>` and the tag `cycle-NN-lock-r<k>`. No earlier file or tag changes.
+14. The public file has the reason, every changed value before and after, whether the first locked score run came before it, and the full corrected record. It goes through `write_public_texts`, and its reason through `check_reason` with the hash lists of the lock and of main.
+15. An interrupted relock can be finished by running it again, as for a lock.
+16. The branch reaches main by an ordinary pull request that adds the one file. If the lock's own pull request is still open, that one merges first. The tag stays on its commit whatever way the pull request is merged.
+17. `check-cycles` accepts `lock-r<k>.md` only with the tag of that name, only when it is the tag's file, and never lets it change or go away.
+18. `score` of N reads the last correction of N and N+1. `count` and `monitor` read the last one of the open cycle. `check-engine-release` works with corrected locks. So a correction of N-1 or of N, before or after N-1 is scored, blocks neither.
+19. A correction is used only when the whole chain is right: numbers 1 to k with no gap, each commit's parent the one before and only its own file added, the private record giving the public file again byte for byte, and every fixed field equal to the original. Otherwise the score of N is refused when it is a lock of N or N+1, with the words of today. For the previous cycle the report compares with the original record and says so, as today.
+20. A correction after the first locked score run gives no new result: a score without `--deviation` is refused or finishes the old one, as today. A locked run that was never published can still be repeated.
+21. Each report lists every correction of its own cycle's lock and of all earlier ones, with its date and reason and what it changed, as a reported deviation: the result stands. A reason that a later hash list refuses is replaced by the name of the file.
+
+### Notes and the report
+
+22. `open-eval note --records DIR --repo DIR --cycle N --about missed-monday|late-export|missed-expiry|alarm --text TEXT` keeps a reason or a finding privately. `missed-monday` needs one or more `--date`, each a missed Monday of the cycle. `alarm` needs `--checkpoint`, one whose alarm went off. The text passes `check_reason`. A later note on the same thing counts instead of the earlier one, and all are kept.
+23. The report gives the recorded reason for each missed Monday, the late export and the missed expiry runs. Without one it says "No reason is recorded", as today, and `score` names the missing ones with the command that records them, already at the look at the submitters.
+24. The report has a part on monitoring: which counts were monitored, which checkpoints were looked at, each alarm with its finding, or that none went off, and any count that was not monitored. `score` with `--submitter-check` is refused while an alarm has no finding.
+25. The list of other runs says of a locked run that it failed, with the kind of the error, or that it has no report and no recorded error.
+26. For an earlier window whose cycle has no locked result, the report does not say that its result stays. It says that the cycle has no locked result and that the report of its deviation stays as it was.
+27. Just before the push, `score` reads the log, the notes and the monitoring records again, and pushes nothing when any of them changed.
+
+### General
+
+28. No test on main changes: no assertion, no case, no setup.
+29. Nothing real is monitored, relocked or scored. No `cycle-*` tag, no `lock/*` or `score/*` branch outside throwaway repositories. `METHOD.md`, `release.json`, `reports/`, `writeup.md` and `preregistration/` stay as they are.
+30. Every file that the code of another cycle reads (the correction's record and its public file, the monitoring record, the note) has its exact text in a test, and `cycles/README.md` says that it is fixed from the first lock on.
+
+## Files that change
+
+New in `src/open_evaluation/`, each with its test file:
+
+- `lock_correction.py`: `LockCorrection(cycle, number, corrects, corrected_at, reason, after_first_score, lock)`, the set of fields that can change, `render_correction(correction, before)`, `read_corrections(store, cycle)` and `lock_in_force(store, cycle)`.
+- `relock.py`: the command.
+- `monitor.py`: `MonitorRun` with its `Checkpoint`s, `read_monitoring(store, cycle)`, `run_monitor` and the command.
+- `notes.py`: `Note`, `read_notes(store, cycle)`, `add_note` and the command.
+- `monitoring_report.py`: the words of criterion 24.
+
+Edited:
+
+- `records.py`: `corrections/cycle-NN/`, `monitoring/cycle-NN/` and `notes/cycle-NN/`, with the same rules as the other records (private, checked against links, written once, a pending correction under its commit).
+- `lock_record.py`: the sections of the text after its first lines become a function of their own, for the correction's file. No byte of `lock.md` changes.
+- `score_sources.py`: `CycleLocks` gets the corrections. `_check_uncorrected` goes away for the reading of the chain. The refusal keeps the words "which this version cannot read".
+- `score.py`: criteria 18 to 27.
+- `deviations.py`: new fields with defaults: `PreviousWindow.has_result`, `OtherRun.ended`, and on `Deviations` the corrections and the reasons.
+- `cycle_result.py`, `cycle_report.py`: the same in words. The part on monitoring is a heading of level 3 inside "Deviations", before "Other runs of this cycle", with no list items when nothing happened. The list of `##` headings is fixed by a test on main.
+- `score_export.py`: `PreviousWindow.has_result`.
+- `count.py`: the lock in force. Its output can only gain the hint to run `monitor` if no test on main fixes the output. Otherwise the README says it.
+- `release.py`: a check of the installed engine against an `EngineLock`.
+- `check_cycles.py`: criterion 17.
+- `cli.py`, `cycles/README.md`, `README.md` (layout rows).
+
+Not touched: `METHOD.md`, `release.json`, `checks/`, `reports/`, `preregistration/`, `writeup.md`, `pyproject.toml`, `uv.lock`, the workflows, and every existing file in `tests/`, helpers included. New helpers go into new files.
+
+## Order of work
+
+1. `records.py`, `lock_correction.py`, and the split in `lock_record.py`. The tests of the fixed forms stay green.
+2. `relock.py`. The base is `read_base` of `score_sources.py`, so a corrected record is right by the check that `score` makes (`differences`). The release's wheel must have the sha256 of `release.json` at the tag, its files the digest of the installed engine, and its published set the locked fingerprint, read in a process of its own as `candidate.py` does. `after_first_score` is true when origin has the score tag or the log has a locked run. The refs are read again just before the push.
+3. `score_sources.py`, `count.py`, `score.py`, `check_cycles.py`: reading corrections.
+4. `monitor.py`. It uses `parse_matches`, `eligible`, `predict`, `metrics` and `two_way_interval` as they are, so that #31 and later changes of the reader reach it with no work here. It does not call `build_cycle_data`, which predicts the candidate.
+5. `notes.py`.
+6. The report: criteria 21 and 23 to 27.
+7. Fixed forms, `cycles/README.md`, `README.md`.
+
+## Risks
+
+- **A correction as a way to change what was tested.** No option takes a value, and `score` checks the fixed fields again.
+- **A correction that blocks its cycle.** It is made and checked by the code that scores. The code of cycle N-1 also reads a correction of N, so its form is fixed from the first lock on.
+- **Subtraction.** The report gets no number from monitoring. The private folder holds them all.
+- **Order of runs.** One rule for all: a score is made from what the log, the notes, the monitoring records and origin's refs held at its start, and is not pushed when any of them changed. Between that last look and the end of the push a change can still go unseen. That window is known, and it exists for the log today.
+- **#31.** It will change the reader, the retention and the fields of `LockRecord`. The correction holds a whole `LockRecord` and lists the fields that can change, so a nullable `withheld_sha256` needs nothing here. A deleted export is already a case of `monitor`.
+
+## Proof
+
+New test files, named by subject. Beside the plain cases:
+
+| Criterion | Test |
+| --- | --- |
+| 1, 5 | Counts that go 90, 130, 95, 310 matches: looks at 100 in the second, 200 and 300 in the fourth, none twice. Made up late, the records are the same bytes but for their time |
+| 3 | Changing the result of every match after the cut changes nothing |
+| 5 | The first k in order of play with times within one day and rows in another order in the file |
+| 6 | A table of estimates and intervals on and next to both edges, both signs |
+| 2, 7 | A candidate in the plan is never called. No number of the record is in the output |
+| 11 | All fields of `LockRecord`: each fixed one, when changed in a correction, is refused by `score` |
+| 10 to 15 | Locks made wrong on purpose (by a patched hash, digest, commit or rule) in throwaway repositories. Without relock the locked score is refused, with it the numbers equal those of a right lock |
+| 18 | Whole cycles: N corrected before and after its count, N-1 corrected before it is scored, N+1 corrected before N is scored, each up to the result of both |
+| 19 | A gap, a foreign parent, a second changed file, a private record that differs |
+| 21, 24 | Text of the report. No figure of a monitoring record in any public file of a run |
+| 27 | A note or a monitoring record that arrives while the score computes: nothing is pushed |
+
+The live drive: simulated data, throwaway repositories, through the real commands: two cycles with weekly counts and monitoring, an alarm that the simulated data cause, its finding, a missed Monday with its reason, a wrong lock with its correction and pull-request check, both results.
+
+Measured on main (b9b2874): `score_sources._check_uncorrected` refuses any tag `cycle-NN-lock-*` of N or N+1, so a corrected lock blocks both N-1 and N today (`tests/test_score_guards.py::test_a_corrected_lock_is_refused`, and that test's tags hold no correction, so its refusal stays). `cycle_report._window_changes` says "That cycle's result stays as it was" for every cycle: `PreviousWindow` has no field that could tell. The baseline is 2524 passed.
