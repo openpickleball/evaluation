@@ -73,7 +73,7 @@ In `src/open_evaluation/`:
 - `dataset.py`: columns, `confirmed_teams`, `win_by`, `cap`, `played_at`, two rating formats, `_cells`, and the docstrings.
 - `schedule.py`: `win_by` and `cap` join `SCHEDULE_COLUMNS` in the order of the file, so there are twelve. `confirmed_by` leaves `_CODE_COLUMNS`, and `confirmed_teams` holds no code.
 - `game_share.py`: the final scores for win by 1 or 2, with or without a cap. The search stops when a level score is less likely than `_NO_CHANCE`, so a large cap costs nothing. A cap ends a game at the cap, whatever the margin.
-- `standin.py`: the tournament's `sequence` starts at 0.
+- `standin.py`: no change. Its `sequence` already starts at 0 on each day, so only the header of its file changes.
 - `withheld.py`: deleted. `window_counts.py`: the states, a reader that needs no window for `validate`, the null hash, the required field, `check_disputed` from the counts alone. `check_withheld` goes.
 - `records.py`, `lock_record.py`, `run_record.py`, `count.py`, `lock.py`, `score.py`, `score_export.py`, `play_checks.py`, `publish.py`, `validate.py`, `held_exports.py`: without the second file.
 - `records.py`: `deletions/`, one file for each deletion, and the difference between deleted and away. `delete_export` lives here, because no other module removes a record.

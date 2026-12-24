@@ -16,20 +16,20 @@ _NO_CHANCE = 1e-17  # a level score this unlikely is not played on
 def expected_match_share(p_point: float, match: Match) -> float:
     """The mean of A / (A + B) when team A wins each point of the match with this chance."""
     rules = match.game_format
-    if rules.win_by != 2 or rules.cap is not None:
-        raise ValueError("the share is only known for games with win by 2 and no cap")
-    return _share(p_point, rules.points_to, match.best_of)
+    if rules.win_by not in (1, 2):
+        raise ValueError("the share is only known for games with win by 1 or 2")
+    return _share(p_point, rules.points_to, rules.win_by, rules.cap, match.best_of)
 
 
 @lru_cache(maxsize=4096)
-def _share(p: float, points_to: int, best_of: int) -> float:
+def _share(p: float, points_to: int, win_by: int, cap: int | None, best_of: int) -> float:
     """Play the series game by game.
 
     Matches with the same games won and the same number of points so far are kept
     together: their chance, and their chance times team A's mean points. That is
     enough, because the share is team A's points over a total that they have in common.
     """
-    games = _final_scores(p, points_to)
+    games = _final_scores(p, points_to, win_by, cap)
     need = best_of // 2 + 1
     share = 0.0
     live = {(0, 0, 0): (1.0, 0.0)}
@@ -52,19 +52,31 @@ def _share(p: float, points_to: int, best_of: int) -> float:
     return share
 
 
-def _final_scores(p: float, points_to: int) -> list[tuple[int, int, float]]:
-    """Every final score of a game to points_to, win by 2, with its chance."""
+def _final_scores(
+    p: float, points_to: int, win_by: int, cap: int | None
+) -> list[tuple[int, int, float]]:
+    """Every final score of a game to points_to, win by 1 or 2, with its chance.
+
+    A cap is above points_to, so with win by 1 no game reaches it.
+    """
     q = 1 - p
     found = []
     # The winner takes the last point, so the loser's points fall anywhere before it.
-    for loser in range(points_to - 1):
+    for loser in range(points_to - win_by + 1):
         orders = comb(points_to - 1 + loser, loser)
         found.append((points_to, loser, orders * p**points_to * q**loser))
         found.append((loser, points_to, orders * q**points_to * p**loser))
+    if win_by == 1:
+        return found
     # From one point each short of the target, a team must win two points in a row.
     level = points_to - 1
     chance = comb(2 * level, level) * (p * q) ** level
     while chance > _NO_CHANCE:
+        if cap == level + 1:
+            # The cap ends the game, whatever the margin.
+            found.append((cap, level, chance * p))
+            found.append((level, cap, chance * q))
+            break
         found.append((level + 2, level, chance * p * p))
         found.append((level, level + 2, chance * q * q))
         chance *= 2 * p * q
