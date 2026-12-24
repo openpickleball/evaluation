@@ -7,6 +7,11 @@ Each cycle of [`METHOD.md`](../METHOD.md) has a folder here, named with its numb
 | `plan.md` | The cycle's rule and its reasons, in words | A pull request that merges before the lock, or `open-eval lock` |
 | `cycle.json` | The same rule in a form that the code reads | The same |
 | `lock.md` | What the lock fixed: hashes, dates and counts only | `open-eval lock` |
+| `score.json` | The one result of the cycle: its criteria, its outcome and the hashes of its report | `open-eval score` |
+| `report.md` | The report, for readers. Its figures are `reliability.svg` and `differences.svg` | The same |
+| `rows.csv`, `differences.csv`, `reliability.csv`, `point-share.csv`, `information.csv`, `chains.csv` | The numbers of the report, unrounded | The same |
+| `deviation-1/`, `deviation-2/` and so on | The report of a run that is not the locked one. It is evidence only and decides nothing | `open-eval score --deviation` |
+| `engine-release.json` | That a published engine release repeats the candidate that this cycle tested | `open-eval check-engine-release` |
 
 `open-eval lock` pushes a branch `lock/cycle-NN` and a tag `cycle-NN-lock` together. The tag is the lock and never moves. The branch reaches main by a pull request. The push has no terminal, so git and ssh cannot ask for a login or a passphrase there. A configured askpass program can still ask, but the push is stopped at 10:00 UTC either way, as long as `open-eval lock` itself is running. Use an SSH agent or a stored credential for `origin`.
 
@@ -105,6 +110,85 @@ A candidate that changes a parameter value, or adds a parameter, needs the rule 
 }
 ```
 
+## Scoring a cycle
+
+A cycle is scored once, from exactly what its lock fixed. This needs the lock of the next cycle, because that lock fixes the stopping date. It can start at 12:00 UTC on the export day (`METHOD.md`, section 2, "When a match is final").
+
+1. Get the export: `matches.csv`, `withheld.csv` and `window_counts.json`, in a folder outside every checkout.
+2. Make a checkout of the lock, for example for cycle 1: `git fetch --tags && git worktree add ../score-01 cycle-01-lock`. Go to that folder and run `uv sync --locked`.
+3. Run `uv run open-eval score --repo . --data DIR --records DIR --cycle 1`. An `engine` candidate also needs `--candidate-wheel`. This computes no result. It writes the matches per submitter to the private records folder and says where.
+4. Look at that list (`METHOD.md`, section 13). Then run the same command with `--submitter-check nothing-found` or `--submitter-check found`.
+5. The command computes everything, then pushes a branch `score/cycle-NN` and a tag `cycle-NN-score` together, with `score.json` only. **From that moment the result counts**, a ship included, and it cannot be taken back.
+6. The report is on the local branch `score/cycle-NN`. Read it through. The command prints how to read it, push it and open its pull request, with `Refs #9` in the description. Only the words of `report.md` can still change. The other files must keep the hashes that `score.json` names.
+
+After a ship, move the pin and `release.json` to it in a pull request of its own. No cycle is scored until that pull request is merged.
+
+### When something goes wrong
+
+- **The push failed, or its end is not known.** Run the same command again. If the result did not reach `origin`, it computes the same numbers from the same export and tries again. If it did, it only finishes the report branch.
+- **The command stopped after the push.** Run it again on the same machine. It computes nothing and finishes the report branch.
+- **"Cycle N already has its result."** Another machine published it. A further run needs `--deviation`.
+- **The export changed.** A locked run needs the export of the cycle's first logged run. The records folder keeps that export, and the message names its files. Put them in a folder under their first names.
+
+### A run that is not the locked one
+
+`--deviation "the reason"` runs the cycle on something else than its lock fixed, or runs it again after its result. The reason is public. It cannot hold a code or a forbidden term. Such a run is refused when nothing differs from the lock and the cycle has no result yet. Its report is on a local branch `score/cycle-NN-deviation-K`, nothing is pushed, and its first lines say what differs.
+
+### The format of `score.json`
+
+| Field | What it holds |
+| --- | --- |
+| `format`, `cycle` | `1`, and the cycle's number |
+| `lock_commit` | The commit of the tag `cycle-NN-lock` |
+| `decided_at` | When the result was made, in UTC, just before its push |
+| `data_version`, `matches_sha256` | The export that was scored |
+| `scored_matches` | How many matches were scored |
+| `criteria` | One entry for each criterion of the cycle's rule, in the order of the report: `name`, `passed`, and the `brier` and `log_loss` intervals that it was decided on, with `bar`, `estimate`, `low` and `high`. Differences are the locked release minus the candidate. `passed` is `null` when no change caps applied. Empty for the rule `none` |
+| `outcome` | `no_candidate`, `does_not_ship`, `superseded`, `evidence` or `ships` |
+| `locked_release` | The four fields of `release.json` at the lock |
+| `ship` | The same four fields of the release that ships, or `null` |
+| `candidate_predictions_sha256` | The hash of the private file with the candidate's predictions, or `null` without a candidate |
+| `files` | The sha256 of each file of the report, as the command wrote it |
+
+### The format of `window_counts.json`
+
+The export writes this file with `matches.csv` and `withheld.csv`. It holds counts only.
+
+| Field | What it holds |
+| --- | --- |
+| `format` | `1` |
+| `exported_at` | When the export was made, in UTC |
+| `matches_sha256`, `withheld_sha256` | The hashes of the two files beside it |
+| `window_start`, `stopping_date` | The window that the counts are for |
+| `unconfirmed_window_matches` | Chains that nobody ever confirmed: `state`, `submitted_via` (`user` or `app`), `has_event`, `chains` |
+| `corrected_window_chains` | Chains that were corrected at least once and do count |
+| `disputed_window_chains` | Chains that had a dispute and do not count: `state`, `chains` |
+| `expiry_runs` | The times of the daily expiry job's runs in the 48 hours before the export |
+| `overdue_window_matches` | Matches of the window that a run of that job would have settled |
+
+### What a report is written in
+
+`report.md` uses a small part of Markdown, so that other tools can read it: headings from `#` to `###`, paragraphs, lists with `- `, tables with `|`, images on a line of their own, and bold and code inside a line. Text from a plan or from a deviation's reason is put on one line and escaped, so it can only be text. An address in it is broken with a space, and `@` becomes `(at)`.
+
+### The parts for a candidate
+
+A cycle with a candidate also needs a summary of the rating shifts and results by match type, club and rating band. A parameter set needs the check of the change caps too. This package cannot make these parts yet. Until it can, CI refuses a plan with a candidate, and a locked cycle that has one gets no locked result. Each part is a function that takes the cycle's data and gives a `Section`, registered in `BUILDERS` of `src/open_evaluation/candidate_sections.py`.
+
+## An engine release after evidence
+
+When the outcome is `evidence`, a published engine release that repeats the candidate's predictions can ship without a new cycle.
+
+1. Open a pull request that moves the pin, `uv.lock` and `release.json` to the release. The report of the cycle has to be on main before it, or in the same pull request.
+2. In a clean checkout of it, run `uv sync --locked` and `uv run open-eval check-engine-release --repo . --records DIR --cycle N`, on the machine with the records of the locked run.
+3. If every expected share and win probability agrees within 1e-12, the command writes `cycles/NN/engine-release.json`. Commit it in the same pull request. If not, it writes nothing and exits with 1, and the release can only be the candidate of a later cycle.
+4. Run the `cycles` job again just before the merge. A ship that was decided since its last run stops this pull request, and a new tag does not start the job by itself.
+
+`engine-release.json` holds `format` (`1`), `cycle`, `release` (the four fields of `release.json`), `score_commit` (the commit of the tag `cycle-NN-score`), `data_version`, `matches` (how many matches both sides predicted) and `largest_difference`.
+
+## The exports that are kept
+
+`open-eval exports --records DIR --repo .` lists each export in the private records folder, with every count, lock, score run and fitted value that names it. It deletes nothing, and it does not say that an export can be deleted (`METHOD.md`, section 14).
+
 ## The check of a pull request
 
 CI runs `open-eval check-cycles` on each pull request. It fails when:
@@ -114,5 +198,12 @@ CI runs `open-eval check-cycles` on each pull request. It fails when:
 - the plan of a cycle that has not locked names a package source, a candidate or a fingerprint that this repository does not have, unless the plan is stale. The wheel, version and fingerprint of an `engine` candidate are checked only at the lock, because CI does not have the wheel
 - `plan.md`, `cycle.json` or `lock.md` of a locked cycle is not the file that the cycle's tag holds
 - there is a `lock.md` for a cycle with no tag
+- the plan of a cycle that has not locked has a candidate whose report this package cannot make yet
+- a folder has files of a report without the tag `cycle-NN-score`, a `score.json` that is not the tag's, or a file that is missing, is not named in `score.json`, or has another hash than it names
+- a published file of a report changes or goes away
+- `release.json` changes after the first lock, unless it moves to a decided ship that is not merged yet, or comes with a new `engine-release.json`
+- a file in `cycles/`, or `release.json`, is a symbolic link or a submodule
+
+The check needs the tags. Before you run it on your own machine, run `git fetch --tags`.
 
 The check runs when a pull request changes. One that was checked before a lock and not since keeps its old result, so it has to be closed by hand.
