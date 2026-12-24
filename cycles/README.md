@@ -123,11 +123,11 @@ Run `uv run open-eval monitor --records DIR` after each weekly count. On a Monda
 - Everything it finds stays in the private records folder. The command shows only the counts, the checkpoints (100, 200 and 300 scored matches), whether an alarm went off, and the path of the record. Do not share the numbers in the record while the window is open. The report never shows them either.
 - An alarm means "investigate". It stops nothing and decides nothing. Write what you found with `open-eval note` (see below). Until then `open-eval score` refuses to score the cycle.
 - Monitor every count of a cycle before you score it. Once a run has written its report, monitoring leaves that cycle alone, and the report names each count that was not monitored.
-- An export that was deleted cannot be monitored any more, and the record says so. When the folder of the exports is only away, for example on a disk that is not connected, the command stops and records nothing. The same goes for an empty folder when no deletion was recorded by `open-eval delete-exports`. A damaged `matches.csv` of a count that still waits for monitoring stops the command. Any kept file that is damaged stops `open-eval note` and `open-eval relock` for its cycle, and for the next cycle too when a score run used it. Put the right file back. If there is none, delete the damaged one: it then counts as deleted.
+- An export that was deleted cannot be monitored any more, and the record says so. When the folder `records/exports` is only away, for example because it was moved or not restored yet, the command stops and records nothing. The same goes for a folder `records/exports` that holds no folder of any export, when no deletion was recorded by `open-eval delete-exports`. A damaged `matches.csv` of a count that still waits for monitoring stops the command. Any kept file that is damaged stops `open-eval note` and `open-eval relock` for its cycle, and for the next cycle too when a score run used it. Put the right file back. If there is none, delete the damaged file and leave its folder: the file then counts as deleted, also when it was the only export.
 - When this version cannot read the export of a count, the command stops at that count and records nothing for it, because the count can have had the first look at a checkpoint. Newer code may read it later. If the export itself is wrong, so that no newer code will read it, there is one way on:
-  1. Move the folder that the message names out of `records/exports`, and keep it.
+  1. Move the folder that the message names out of `records/exports`, and keep it. Leave an empty folder with the same name there. It shows that the exports are not away.
   2. Run `monitor`. It records that the export of this count was not kept, and goes on with the later counts. That record is final.
-  3. Move the folder back right after that, before any `note`, `relock`, `lock` or `score`. A lock or a score can need it, and while it is out, `note` and `relock` do not know the codes that only it holds.
+  3. Move the folder back in place of the empty one right after that, before any `note`, `relock`, `lock` or `score`. A lock or a score can need it, and while it is out, `note` and `relock` do not know the codes that only it holds.
 - When the installed engine is not the one that a cycle locked, the command says so and does the other cycles. For that cycle, run it from a checkout of its tag `cycle-NN-lock` after `uv sync --locked`. If it refuses there too, the lock record is wrong. Correct it as described below.
 
 ## Recording a reason or a finding
@@ -141,7 +141,7 @@ uv run open-eval note --records DIR --repo . --cycle 1 --about missed-expiry --t
 uv run open-eval note --records DIR --repo . --cycle 1 --about alarm --checkpoint 100 --text "One league played with another scoring."
 ```
 
-`--date` can be given more than once. The text is one line of printable ASCII, and **a report shows it to the public**. It cannot hold a code or a forbidden term, but no check knows a person's or a club's name, so leave those out. A code is known from the exports that are kept, so connect the disk that holds them first. When it is away the command refuses. A finding must not repeat any figure of the monitoring record, because interim numbers stay private. The command refuses a decimal number, the usual forms of an exponent (4e-2), the sign % and every word for a percentage (percent, per cent, percentage, pct), with a number or without. It cannot see every figure ("4 in 100", "4.e-2" and "4 x 10^-2" pass), so say what you found in words. Nothing changes or removes a note. A later note on the same thing counts instead of the earlier one, for a missed Monday date by date. The reason of a missed Monday, a late export or a missed expiry run must not repeat such a figure either, and nothing checks it for one. Write the notes before the run of the score with `--submitter-check`: a reason that is missing by then is reported with "No reason is recorded", and a missing finding on an alarm stops the score.
+`--date` can be given more than once. The text is one line of printable ASCII, and **a report shows it to the public**. It cannot hold a code or a forbidden term, but no check knows a person's or a club's name, so leave those out. A code is known from the exports that are kept, so `records/exports` has to be there. When it is missing, or holds no export, the command refuses, unless a deletion was recorded. A finding must not repeat any figure of the monitoring record, because interim numbers stay private. The command refuses a decimal number, the usual forms of an exponent (4e-2), the sign % and every word for a percentage (percent, per cent, percentage, pct), with a number or without. It cannot see every figure ("4 in 100", "4.e-2" and "4 x 10^-2" pass), so say what you found in words. Nothing changes or removes a note. A later note on the same thing counts instead of the earlier one, for a missed Monday date by date. The reason of a missed Monday, a late export or a missed expiry run must not repeat such a figure either, and nothing checks it for one. Write the notes before the run of the score with `--submitter-check`: a reason that is missing by then is reported with "No reason is recorded", and a missing finding on an alarm stops the score.
 
 ## Correcting a lock record
 
@@ -149,7 +149,7 @@ A lock never changes. But its record can be wrong from the start, for example wi
 
 1. Make a clean checkout of the lock: `git fetch --tags && git worktree add ../relock-01 cycle-01-lock`. Go to that folder and run `uv sync --locked`. Only the code of a lock can correct it.
 2. Get the wheel of the locked release: the file whose sha256 is in `release.json` there. A lock with an `engine` candidate needs the candidate's wheel too.
-3. Run `uv run open-eval relock --repo . --records DIR --cycle 1 --reason "TEXT" --release-wheel PATH`, and `--candidate-wheel PATH` if it is needed. The reason is one line of printable ASCII. It becomes public at once and cannot be changed later. It must hold no figure of the monitoring, and nothing checks for one. Connect the disk with the exports first: a code that is only in an export is not known without it. When the disk is away the command refuses.
+3. Run `uv run open-eval relock --repo . --records DIR --cycle 1 --reason "TEXT" --release-wheel PATH`, and `--candidate-wheel PATH` if it is needed. The reason is one line of printable ASCII. It becomes public at once and cannot be changed later. It must hold no figure of the monitoring, and nothing checks for one. `records/exports` has to be there: a code that is only in an export is not known without it. When it is missing, or holds no export, the command refuses, unless a deletion was recorded.
 4. Open the pull request that the command names. It adds one file, `lock-r1.md`. Merge the one of the lock itself first, and later corrections in the order of their numbers.
 
 You give no value: the command works each one out from the locked files and engines, and says which ones it corrected. When nothing is wrong it refuses. It can correct the commit, the rule, the reason of a standard plan, the hashes of files and package, the locked release and the candidate. The dates, the window, the counts and the export of a lock cannot be corrected.
@@ -184,14 +184,12 @@ After a ship, move the pin and `release.json` to it in a pull request of its own
 
 ### A run that is not the locked one
 
-`--deviation "the reason"` runs the cycle on something else than its lock fixed, or runs it again after its result. The reason is public. It cannot hold a code or a forbidden term. Before the cycle has a result, such a run is only possible when a run of the locked code has failed on the same three files of the export, with a known cause (`METHOD.md`, section 14). So run the locked code first on that export, at the tag `cycle-NN-lock` and without `--deviation`. These count, when they are in the private log of the same machine:
+`--deviation "the reason"` runs the cycle on something else than its lock fixed, or runs it again after its result. The reason is public. It cannot hold a code or a forbidden term. Before the cycle has a result, such a run is only possible when a run of the locked code has failed on the same two files of the export, with a known cause (`METHOD.md`, section 14). So run the locked code first on that export, at the tag `cycle-NN-lock` and without `--deviation`. These count, when they are in the private log of the same machine:
 
 - a locked run that started, and that an error ended before its report. Its folder has a `failure.txt` with the kind of the error
 - a locked run that was refused because the locked code cannot read the export, or cannot make every part of the candidate's report. It is logged with the kind `refused` and the cause in `refusal`
 
 A run that wrote its report and failed later, for example at the push, does not count: repeat it. Repeat a run too that you stopped, or that ended without a `failure.txt` because the system killed it. A mistake that you can correct does not count either, such as a missing wheel, a wrong option, a cut-off `window_counts.json`, or files that do not belong together or are for another window or time. The report says which run failed and why.
-
-A match with a `win_by` other than 2, or with a `cap`, is such an export that cannot be read. `count` and `lock` take the match without a message, and `score` then refuses the whole export and logs it. A later pull request settles the rule for these matches.
 
 Two more rules keep the numbers of a deviation from choosing the export of the result:
 
@@ -266,14 +264,14 @@ When the outcome is `evidence`, a published engine release that repeats the cand
 
 1. Open a pull request that moves the pin, `uv.lock` and `release.json` to the release. The report of the cycle has to be on main before it, or in the same pull request.
 2. In a clean checkout of it, run `uv sync --locked` and `uv run open-eval check-engine-release --repo . --records DIR --cycle N`, on the machine with the records of the locked run.
-3. If every expected share and win probability agrees within 1e-12, the command writes `cycles/NN/engine-release.json`. Commit it in the same pull request. If not, it writes nothing and exits with 1, and the release can only be the candidate of a later cycle. The check is made within 90 days of the day on which the last report of the cycle came onto main. After that the command refuses, and the release can only be such a candidate too.
+3. If every expected share and win probability agrees within 1e-12, the command writes `cycles/NN/engine-release.json`. Commit it in the same pull request. If not, it writes nothing and exits with 1, and the release can only be the candidate of a later cycle. The check is made within 90 days of the day on which the last report of the cycle came onto main, or of the last run on that export when that was later. After that the command refuses, and the release can only be such a candidate too.
 4. Run the `cycles` job again just before the merge. A ship that was decided since its last run stops this pull request, and a new tag does not start the job by itself.
 
 `engine-release.json` holds `format` (`1`), `cycle`, `release` (the four fields of `release.json`), `score_commit` (the commit of the tag `cycle-NN-score`), `data_version`, `matches` (how many matches both sides predicted) and `largest_difference`.
 
 ## The exports that are kept
 
-`open-eval exports --records DIR --repo .` lists each export in the private records folder, with every count, lock, score run and fitted value that names it. An export that a count names is also needed while `open-eval monitor` still has to handle that count. It handles none after the one that set the stopping date, and none of a cycle whose report is written. `open-eval exports` deletes nothing, and it does not say that an export can be deleted. `open-eval delete-exports` does (see below). Two kinds are needed to finish a cycle: the export that it locked on, and every export that a logged run of `score` for it has read. Without one of them `score` stops. `check-engine-release` needs the scoring export of its cycle. The report of a cycle also says how many matches of every earlier window no longer count, and how many count only now, since the previous cycle's scoring export. When that export is gone, or this version cannot read it, the report can only say that nothing was compared. The same goes for a window whose lock record is gone.
+`open-eval exports --records DIR --repo .` lists each export in the private records folder, with every count, lock, score run and fitted value that names it. An export that a count names is also needed while `open-eval monitor` still has to handle that count. It handles none after the one that set the stopping date, and none of a cycle whose report is written. `open-eval exports` deletes nothing, and it does not say that an export can be deleted. `open-eval delete-exports` does (see below). Two kinds are needed to finish a cycle: the export that it locked on, and every export that a logged run of `score` for it has read. When one of them is missing, `score` stops. One exception is the export of the lock when its deletion at 18 months was recorded: the report then says that the changes to the history were not counted. `check-engine-release` needs the scoring export of its cycle. The report of a cycle also says how many matches of every earlier window no longer count, and how many count only now, since the previous cycle's scoring export. When that export is gone, or this version cannot read it, the report can only say that nothing was compared. The same goes for a window whose lock record is gone.
 
 `records/exports` is an ordinary folder inside the records folder. `delete-exports` refuses a link in its place.
 
@@ -285,17 +283,19 @@ When the outcome is `evidence`, a published engine release that repeats the cand
 uv run open-eval delete-exports --records DIR --repo .
 ```
 
-It changes nothing. It lists each export that is due with the rule and its files, and each one that stays with the reason. Read the list, and then run it again with `--delete`. **A deletion is final.**
+It changes nothing. It first prints the UTC date that it goes by. Check it, because a clock that is ahead makes exports due too early. Then it lists each export that is due with the rule and its files, and each one that stays with the reason. Read the list, and then run it again with `--delete`. **A deletion is final.** Do not run another `open-eval` command meanwhile. The command reads the records again before each deletion, and stops when they changed, but it cannot see one that starts at that very moment.
 
 - `next-count`: a weekly export that nothing else uses goes at the next count.
-- `after-report`: any other goes from the 91st day after the last report of each cycle that used it, counted from the day on which that report came onto main.
+- `after-report`: any other goes from the 91st day after the last report of each cycle that used it, counted from the day on which that report came onto main, or from the last run of the cycle on that export when that was later.
 - `eighteen-months`: none is kept longer than 18 months, even when a rule could still use it. An export that would pass that limit before the next weekly session goes in this one. Nothing holds it, `--keep` included.
 
 With the export goes all that was made from it and holds a code: the `history.csv` of its lock, and the files of its score runs, except `run.json`, `failure.txt` and the report. Each deletion is written to `records/deletions/` first. If the command stops halfway, run it again.
 
 - Add `--keep DATA_VERSION` for a weekly export that you are fitting a value on, until the plan that names it is on main. It can be given more than once.
 - When only `monitor` still needs an export, the command keeps it, names it and ends with an error, and the others are still handled. Run `monitor`, and then this again.
-- It refuses, and deletes nothing, when it cannot be sure: `origin` cannot be reached, the checkout lacks a lock tag (`git fetch --tags`) or is a shallow one, a record or a plan cannot be read, or a part of the records folder may be away.
+- It also ends with an error, after it has handled the others, when it finds files that no record can date: the history of a lock that stopped at once, or a folder of an export without its `matches.csv`. It names the folder. Run the lock again, or look at the folder and delete it by hand.
+- A scoring export whose `window_counts.json` no logged run names stays until 18 months, because the record of a run may be missing.
+- It refuses, and deletes nothing, when it cannot be sure: `origin` cannot be reached or is another repository than the one of these records, the checkout lacks a lock tag (`git fetch --tags`) or is a shallow one, a record or a plan cannot be read, or a part of the records folder may be away.
 - **Delete the same exports by hand** in the folders that they came in and in the encrypted backup. The command names them, and it cannot reach those copies.
 
 ## The check of a pull request
@@ -304,6 +304,7 @@ CI runs `open-eval check-cycles` on each pull request. It fails when:
 
 - a folder has one of the two plan files without the other, or a file is outside `README.md` and the numbered folders
 - a `cycle.json` is not valid, or has another number than its folder
+- the plan of a cycle that has not locked has a `reason` with text in the form of a code. Reword it: `lock` refuses it too
 - the plan of a cycle that has not locked names a package source, a candidate or a fingerprint that this repository does not have, unless the plan is stale. The wheel, version and fingerprint of an `engine` candidate are checked only at the lock, because CI does not have the wheel
 - `plan.md`, `cycle.json` or `lock.md` of a locked cycle is not the file that the cycle's tag holds
 - there is a `lock.md` for a cycle with no tag

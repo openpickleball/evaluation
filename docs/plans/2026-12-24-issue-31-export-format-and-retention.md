@@ -6,7 +6,7 @@ Approval: this run is autonomous. The maintainer has not separately approved thi
 
 Domain skills: `superpowers:test-driven-development` and `superpowers:subagent-driven-development`: invoke. Django, Celery, allauth, API, React, Expo, email, web design, dataviz: not applicable, because this is a command-line Python package and nothing new is drawn.
 
-This pull request says "Refs #31". It holds the eight export answers, the game rules, the chain counts, the records, the time limits, and their text in `METHOD.md`. The second pull request ("Closes #31") holds the four scoring rules and the approved exceptions to the change caps, and gets a plan of its own. Not in either: #10, #11, #15, #28, #30, #34, the two rules of section 9 that are flagged for the owner to confirm, and a rule for a lock that is pushed late.
+This pull request says "Refs #31". It holds the eight export answers, the game rules, the chain counts, the records, the time limits, and their text in `METHOD.md`. The second pull request ("Closes #31") holds the four scoring rules and the approved exceptions to the change caps, and gets a plan of its own. The two flagged rules of section 9 and the rule for a lock that is pushed late are now decided by Brad, and belong to that second pull request too. Not in either: #10, #11, #15, #28, #30, #34.
 
 ## Choices and strict readings
 
@@ -33,7 +33,7 @@ Each one is listed in the pull request. None is approved by the maintainer yet, 
 | Deleting is final | `open-eval delete-exports` only lists what is due. With `--delete` it deletes |
 | What goes with an export | `history.csv` of its lock, and every private file of a run on it except `run.json`, `failure.txt` and the `report` folder, which hold no code |
 | What the command cannot reach | The folder that the export came in, and the encrypted backup. The command names the exports to delete there too |
-| An export that is not there and has no record of a deletion | Taken for deleted by hand, as today, unless `records/exports` holds no export at all. Then its disk may be away, and the command refuses |
+| An export that is not there and has no record of a deletion | Taken for deleted by hand, as today, unless `records/exports` has no folder of any export. Then its disk may be away, and the command refuses |
 | A match removed because a player was under 13 | The file does not say why a match is gone. The report's counts of matches that no longer count include it, and say so |
 
 ### Added while building
@@ -49,7 +49,7 @@ None of these is approved by the maintainer, except where it says so. Each one d
 | A hash for `withheld.csv` | A plain refusal of the export. It opens no way to a deviation |
 | A file in the folder of an export that the deletion does not name | `delete_export` refuses. `delete-exports` names every file that is there, so a half-written one goes too |
 | When a file counts as deleted by a rule | Only when a deletion record lists that very file |
-| No export at all in `records/exports` | `note`, `relock`, `score`, `monitor`, `exports` and `delete-exports` refuse, unless a deletion is recorded of the export that they need |
+| No folder of any export in `records/exports` | `note`, `relock`, `score`, `monitor`, `exports` and `delete-exports` refuse, unless a deletion is recorded of the export that they need |
 | A cycle whose first scored export was deleted | `score` on another export is refused as before, and the message names the deletion |
 | The lock tags | Each lock tag of origin must be in the checkout with the same commit, and each lock of the records must be on origin, and the reverse. A lock that stopped after its push is the one exception |
 | Records of which a part may be away | Refused: no count of a cycle whose successor locked, no score run of a cycle with a report or a result, or no lock of a cycle with counts or runs |
@@ -62,6 +62,14 @@ None of these is approved by the maintainer, except where it says so. Each one d
 | A kept `matches.csv` that is not the recorded one | The whole command is refused, and nothing is deleted |
 | What was made from an export that went by hand | It is due by the same rules, so a `history.csv` does not stay behind |
 | The sentence on players under 13 | One paragraph after the list of deviations, when a match of the history or of an earlier window no longer counts. The items of the list keep their words, which tests of main hold |
+| Another repository with the same cycle numbers | Refused. `lock.md` at each lock tag of origin must be the one that the private record gives, on the commit that it names (as last corrected). A lock that stopped after its push is checked in the same way. The run of each result on origin must be in the log |
+| A record written while `delete-exports` runs | Everything is read again before each deletion. When the export is not due any more with the same files, the command stops with an error. A record written at that very moment is not seen, so the guide says to run no other command |
+| The day of an export after a recorded deletion | Only what was read or written after the deletion counts. When nothing was, the files are the rest of a deletion that stopped, and the day of its record stays. So the record holds the time, not only the day |
+| Files that no record can date | A history in the folder of a lock without its `lock.json`, and a folder of an export without `matches.csv` that nothing names and that would be due. They are named with what to do, the others are handled, and the command ends with an error |
+| A scoring export whose counts no logged run names | Kept until 18 months, and the list says why |
+| The date that the command goes by | Printed above the list, in UTC |
+| When a file that is missing counts as deleted by hand | Also when no export has files, as long as `records/exports` has the folder of an export. Without any such folder the disk may be away |
+| A reason in a plan with text in the form of a code | `lock` refuses it, and `check-cycles` for a cycle that is not locked. **Approved by Brad** on 2026-12-24 for `lock`. The check of the pull request was asked for by the coordinator |
 | `check-engine-release` before the report is on main | Allowed as before, because the report can come in the same pull request |
 
 ## Acceptance criteria
@@ -86,7 +94,7 @@ None of these is approved by the maintainer, except where it says so. Each one d
 13. A recorded deletion is told from an export that is away by `score`, `check-engine-release`, `relock`, `note`, `monitor` and `exports`. An empty `records/exports` without such records is refused as a disk that may be away.
 14. `score` works when the export of the lock and its history were deleted at 18 months: the report says that the changes to the history were not counted, and why.
 15. When the export of the cycle's own runs was deleted, `score` and `check-engine-release` say so and name the rule.
-16. `check-engine-release` refuses more than 90 days after the report of the cycle came onto main.
+16. `check-engine-release` refuses more than 90 days after the later of the last report and the last run on the export. It uses the same rule as `delete-exports`.
 
 ### Everything
 
@@ -108,7 +116,8 @@ In `src/open_evaluation/`:
 - `retention.py`, new: which exports are due and why, and the command `delete-exports` with `--records`, `--repo`, `--keep` (more than once) and `--delete`.
 - `score_export.py`: `Earlier.history` can be `None`. The codes of a deleted export are left out, only for a recorded deletion.
 - `deviations.py`, `cycle_report.py`: a history that was not compared, and the sentence on players under 13.
-- `engine_release.py`: the 90 days, and the message for a deleted export.
+- `engine_release.py`: the 90 days, by the rule of `retention.py`, and the message for a deleted export.
+- `score_sources.py`: `read_public_lock`, which compares a lock on origin with a private record. `lock.py` and `check_cycles.py`: a reason in the form of a code.
 - `held_exports.py`: deleted exports apart from missing ones, and a pointer to `delete-exports`.
 - `cli.py`: the command.
 
@@ -116,18 +125,19 @@ Also `METHOD.md`, `README.md`, `cycles/README.md`, and the tests.
 
 ### The rule of `retention.py`
 
-For each data version that is kept or named by a record: `first_day` is its earliest day; `limit` is that day 18 calendar months later, or the last day of that month.
+For each data version that is kept or named by a record: `first_day` is its earliest day, or its earliest one after its last recorded deletion; `limit` is that day 18 calendar months later, or the last day of that month.
 
 1. Due by the limit when `limit < today + 7 days`. Nothing below holds it.
 2. Held when an unfinished lock names it, or `--keep` does.
-3. Held when a cycle that uses it has no report on main, or `today <= last report + 90 days`.
+3. Held when a cycle that uses it has no report on main, or `today` is at most 90 days after the later of its last report and its last run on the export.
 4. Held when a count names it and no later count of any cycle is recorded.
 5. Held, with the error of the table above, when a count that names it waits for `monitor`.
-6. Otherwise due, by the weekly rule when only counts name it, and else by the 90 days.
+6. Held when it has a `window_counts-*.json` that no logged run names.
+7. Otherwise due, by the weekly rule when only counts name it, and else by the 90 days.
 
 A kept export that no record names is due once a count was recorded after its files were written.
 
-A deletion record is `deletions/<data_version>-<date>.json` with `data_version`, `matches_sha256`, `first_day`, `deleted_on`, `rule` (`next-count`, `after-report`, `eighteen-months`) and `files` (their places in the records folder). The files made from the export go first, and `matches.csv` last. So an export whose `matches.csv` is there is still found by the next run. When the same export is read again later, for example after a week in which nothing changed, its files count and not the old record.
+A deletion record is `deletions/<data_version>-<date>.json` with `data_version`, `matches_sha256`, `first_day`, `deleted_at` (UTC), `rule` (`next-count`, `after-report`, `eighteen-months`) and `files` (their places in the records folder). The files made from the export go first, and `matches.csv` last. So an export whose `matches.csv` is there is still found by the next run. When the same export is read again later, for example after a week in which nothing changed, its files count and not the old record.
 
 ## Text of `METHOD.md`
 
@@ -140,6 +150,11 @@ The wording is that of "Suggested METHOD.md text" in the backend's privacy revie
 - "Limitations first": the order within a day "comes from the place in the day that the export gives, which rests on the times and sequences submitted".
 - Section 3: "Matches with `win_by` 1 or 2, with or without a cap, all have one" beside the rule on the win model, and that a match in another format stays in the history. The rule for the 5 earlier matches says "in the match's own format, singles or doubles".
 - Section 3, after the sentence on matches that the engine declines (added by the maintainer on #31): "The same goes for a self-reported match that OPEN counts because an organizer sent the same match, when no player of one of the teams confirmed it: it counts as an earlier match and toward the 400 of section 8, and it is never scored."
+- Four clauses for the same case, approved by Brad on 2026-12-24. They change no rule:
+  - "Limitations first": "A match a player submits counts once one player on each team confirms it, or once an organizer or approved app sends the same match."
+  - Section 2, after "the submitter's own confirmation counts for their team.": "A self-reported match is also confirmed when a verified organizer or an approved app, out of its trial, sends the same match (section 3)."
+  - Section 2, on v3: "scores them like any other, apart from the case that section 3 names."
+  - Section 13, "Fabricated or colluding player submissions": the brackets become "(a trial match can also be released by a moderator, and a self-reported match is also confirmed when a verified organizer or an approved app, out of its trial, sends the same match)".
 - Section 8, "The weekly count": `win_by` and `cap` join the format fields that `count` reads.
 - Section 11, the game-points diagnostic: "under the match's own game rules".
 - Section 14, "Retention": the suggested text, then: "A cycle uses the export of its lock, every export that a run of its score read, the export that its fitted value was made on, and the export that the cycle before it was scored on. Its report is the last one that it published, a deviation's included. Each deletion is recorded privately, so that a deleted export is not taken for a missing one. When a limit takes an export that a report would compare with, the report says what was not compared. The offline backup follows the same limits." The reason for keeping them ("every published number and every later check can be reproduced") gets "until then".
@@ -178,17 +193,17 @@ Which test covers which criterion:
 | 8 | `test_parity.py`, `test_export_format.py` |
 | 9 | `test_retention.py`: `test_each_export_is_due_by_the_rule_that_holds_it`, `test_everything_made_from_a_scored_export_goes_with_it`, `test_without_delete_the_command_only_lists`, `test_with_delete_what_is_due_goes_and_nothing_else` |
 | 10 | `test_retention.py`: the tests from `test_the_export_of_the_last_count_stays` to `test_an_export_that_nothing_names_stays_until_a_count_after_it`, and `test_no_reason_holds_an_export_past_18_months` |
-| 11 | `test_retention.py`: the tests from `test_records_of_which_a_part_is_away_are_refused` to `test_a_clock_without_a_zone_is_refused` |
+| 11 | `test_retention.py`: the tests from `test_records_of_which_a_part_is_away_are_refused` to `test_a_clock_without_a_zone_is_refused`. `test_retention_doubts.py`, `test_retention_of_corrections.py` |
 | 12 | `test_deletions.py`: `test_the_record_comes_first_and_the_matches_go_last`, `test_a_deletion_that_stopped_is_finished_by_the_next`. `test_retention.py`: `test_a_deletion_that_stopped_is_finished_by_the_next` |
-| 13 | `test_deletions.py`, `test_deleted_exports.py`, `test_exports_away.py`, `test_note.py`, `test_reason_rules.py`, `test_exports_for_monitoring.py` |
+| 13 | `test_deletions.py`, `test_deleted_exports.py`, `test_exports_away.py`, `test_note.py`, `test_reason_rules.py`, `test_exports_for_monitoring.py`, `test_monitor_deletions.py`, `test_deleted_by_hand.py` |
 | 14 | `test_deleted_exports.py`: `test_a_score_says_that_the_history_was_not_compared` |
 | 15 | `test_deleted_exports.py`: `test_a_score_whose_first_export_was_deleted_names_the_rule`, `test_a_release_whose_export_was_deleted_is_told_so` |
-| 16 | `test_deleted_exports.py`: `test_a_release_is_checked_through_the_90th_day` |
+| 16 | `test_deleted_exports.py`: `test_a_release_is_checked_through_the_90th_day`. `test_release_after_a_late_run.py` |
 | 17 | `git diff` of `METHOD.md` against the text above |
 | 18 | `test_whole_cycle.py`: `test_two_cycles_with_a_deletion_between_their_scores` |
 | 19 | The whole suite, and the table below |
 
-The other additions: `test_under_13.py` and `test_one_sided_confirmation.py`.
+The other additions: `test_reason_forms.py`, `test_refused_counts.py`, `test_under_13.py` and `test_one_sided_confirmation.py`.
 
 A live drive must show, on simulated data in throwaway folders: `validate` on the new format and its refusals; `count` and `lock` refusing a bad `win_by` and `cap`; a full cycle; `delete-exports` listing, keeping, deleting, and refusing with the disk away; `score` after a deletion.
 
@@ -245,24 +260,28 @@ The tests of main that changed, against 8bcc619. Brad approved the seven groups:
 | `test_validate.py`: `test_command_says_when_there_is_no_withheld_file`, `test_a_broken_withheld_link_is_not_taken_for_no_file` | 5 | The same two about `window_counts.json` | |
 | `test_validate.py`: `test_a_withheld_match_cannot_also_count` | 5 | Removed. No file lists withheld matches | |
 | `test_withheld.py`, all 9 tests | 5 | Removed with the file | |
-| `test_withheld_counts.py` | 5 | The chains are required, of every state, and a hash is refused. `test_chains_that_do_not_agree_have_to_be_exported_again` is removed | |
+| `test_withheld_counts.py` | 5 | The chains are required, of every state, and a hash is refused. Removed: `test_a_file_that_does_not_give_them_says_nothing`, `test_chains_that_agree_with_the_withheld_file_leave_the_report_to_it`, `test_chains_that_do_not_agree_have_to_be_exported_again`. `test_counts_without_a_withheld_file_are_refused_for_now` and `test_null_is_refused_too_when_there_is_no_file_beside_it` go too, because `null` is now the only right value | |
 | `test_window_counts.py`: the types, the refusals, the states | 5 | The same with the new form. The states are those of `METHOD.md` | |
 | `test_disputed_chains.py` | 5 | The same, against the withheld chains of the counts | |
 | `test_play_checks.py`: the withheld chains | 5 | `test_the_withheld_chains_of_every_state_come_from_the_counts` | |
 | `test_play_checks.py`: `test_no_code_is_in_the_result` | 5 | The codes of the matches | Submitter codes in the result: 2 fail |
-| `test_records.py`: the two of a missing or another second file | 5 | One removed, one now about other counts | |
+| `test_records.py`: the two of a missing or another second file | 5 | `test_an_export_can_lack_its_second_file` is removed, and `test_the_same_matches_can_come_with_other_withheld_ones` is now about other counts | |
+| `test_records.py`: `test_an_export_is_read_with_its_versions`, `test_an_export_is_kept_once_under_its_version` | 5 | The same, without the hash and the kept file of the withheld matches | |
+| `test_score_deviation.py` | 5 | The asserted sentence "The withheld matches or the counts differ" is now "The counts differ" | |
+| `test_run_record.py` | 5 | The case of another `withheld` is gone | |
 | `test_scoring_export.py` | 5 | The same with two files. `test_a_scoring_export_without_its_counts_is_refused` | A kept file with another hash: 10 fail, in three files |
 | `test_paths.py`, `test_exports_away.py` (`link_of_withheld`) | 5 | `window_counts.json` as the second file, or no such case | |
-| `test_publish.py` | 5 | The codes of the matches alone | The check of codes: 4 fail |
+| `test_publish.py` | 5 | The codes of the matches alone. `test_codes_can_come_from_matches_alone` is removed, because there is nothing else | The check of codes: 4 fail |
 | `test_lock.py`: the record, the refused code; `test_no_withheld_file_is_refused` | 5 | A code of the matches. The last is removed | Only the history's codes: 3 fail |
 | `test_plan_reason.py`, `BAD` | 5 | A code of the matches | The same guard |
+| `test_plan_reason.py`: `test_a_reason_that_only_looks_like_a_code_does_not_stop_a_lock` | Approved by Brad on its own, 2026-12-24 | Now `test_a_reason_that_only_looks_like_a_code_stops_a_lock`: "See M-ABCD-0000-0101." is refused | |
 | `test_reason_codes.py` | 5 | `test_a_code_that_only_the_export_of_the_lock_holds_is_refused`, and other codes in two more | The codes of the lock's export: 3 fail. Of the other runs: 3 fail |
-| `test_reason_rules.py` | 5, 6 | A club's code as the example, and recorded deletions. The two tests of a missing or single second file are removed | The codes of the named exports: 23 fail. By form: 1 fails |
+| `test_reason_rules.py` | 5, 6 | A club's code as the example, and recorded deletions. The `withheld-*` cases of a kept file with other bytes are gone. `test_a_count_without_withheld_matches_gives_its_codes` and `test_the_file_that_is_left_of_an_export_is_read` are removed | The codes of the named exports: 23 fail. By form: 1 fails |
 | `test_note.py` | 5, 6 | The same | The same guard |
 | `test_relock_guards.py`, `test_relock.py` | 5 | The same example | The same guard |
 | `test_score_guards.py` | 5 | The same example, and no case of the second file | Another export accepted: 2 fail |
 | `test_score.py`: `SCORED`, the private files, the code of the previous export | 2, 5 | 24 scored matches for 23, because match 201 is now one. A match after the stop has the code | The codes of the previous export: 3 fail |
-| `test_previous_result.py`, `test_unreadable_previous.py` | 5 | A match after the stop has the code | The same guard |
+| `test_previous_result.py`, `test_unreadable_previous.py` | 5 | A match after the stop has the code. The second one no longer asks for match 779, which was only in `withheld.csv` | The same guard |
 | `test_engine_release.py` | 5 | A club's code as the example, and no case of the second file | No codes: 1 fails |
 | `test_held_exports.py`: `test_a_named_export_that_is_gone_is_missing`, `test_the_command_names_the_plans_that_it_could_not_read` | 6 | The same, with another export kept, because none at all now means that the disk may be away | That refusal: 1 fails, in `test_deleted_exports.py` |
 | `test_held_exports.py`: `test_an_export_without_one_of_its_files_is_not_whole` | 5 | Two files | |
