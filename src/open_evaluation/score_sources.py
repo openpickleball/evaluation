@@ -113,6 +113,35 @@ class Base:
     hashes: frozenset[str]
 
 
+@dataclass(frozen=True)
+class Running:
+    """The package and the engine that run, once they are the ones that a commit holds."""
+
+    package: Package
+    engine: EngineRecord
+    hashes: frozenset[str]
+
+
+def read_running(top: Path, commit: str) -> Running:
+    """What runs, and the hash list of the commit. Raises when the commit holds something else."""
+    # Never from the checkout, where git can be told to ignore a change.
+    files = files_at(top, commit, _RELEASE_FILE, _UV_LOCK, _HASHES)
+    package = package_at(top, commit)
+    if running_package() != package:
+        raise ScoreError(
+            f"the running package is not the one at {commit}. Run open-eval from this checkout, "
+            "after uv sync"
+        )
+    if _HASHES not in files:
+        raise MissingHashListError(f"there is no hash list at {_HASHES} in commit {commit}")
+    for name in (_RELEASE_FILE, _UV_LOCK):
+        if name not in files:
+            raise ScoreError(f"commit {commit} has no {name}")
+    release = parse_release(files[_RELEASE_FILE], _RELEASE_FILE)
+    engine = check_engine_against(release, files[_UV_LOCK], _UV_LOCK)
+    return Running(package, engine, parse_hashes(files[_HASHES], _HASHES))
+
+
 def read_locks(top: Path, refs: Mapping[str, str], store: Records, cycle: int) -> CycleLocks:
     """The locks of a cycle that has ended. Raises ScoreError when it cannot be scored yet."""
     names = CycleNames(cycle)
@@ -172,27 +201,15 @@ def read_base(top: Path, names: CycleNames, wheel: Path | None) -> Base:
     commit = git(top, "rev-parse", "HEAD").decode().strip()
     plan_file, cycle_json = (f"{names.folder}/{name}" for name in ("plan.md", "cycle.json"))
     fixed = (METHOD_FILE, plan_file, cycle_json, _RELEASE_FILE)
-    # Never from the checkout, where git can be told to ignore a change.
-    files = files_at(top, commit, *fixed, _UV_LOCK, _HASHES)
+    files = files_at(top, commit, *fixed)
     for name in (plan_file, cycle_json):
         if name not in files:
             raise ScoreError(
                 f"the commit that is checked out has no {name}. Check out the tag "
                 f"cycle-{names.label}-lock, or for a deviation a commit that has the cycle's plan"
             )
-    package = package_at(top, commit)
-    if running_package() != package:
-        raise ScoreError(
-            f"the running package is not the one at {commit}. Run open-eval from this checkout, "
-            "after uv sync"
-        )
-    if _HASHES not in files:
-        raise MissingHashListError(f"there is no hash list at {_HASHES} in commit {commit}")
-    for name in (_RELEASE_FILE, _UV_LOCK):
-        if name not in files:
-            raise ScoreError(f"commit {commit} has no {name}")
-    release = parse_release(files[_RELEASE_FILE], _RELEASE_FILE)
-    engine = check_engine_against(release, files[_UV_LOCK], _UV_LOCK)
+    running = read_running(top, commit)
+    package, engine = running.package, running.engine
     try:
         plan = parse_cycle_plan(files[cycle_json], names.cycle)
         if plan.candidate is not None:
@@ -208,7 +225,7 @@ def read_base(top: Path, names: CycleNames, wheel: Path | None) -> Base:
         plan=plan,
         candidate=_candidate_record(plan.candidate, engine, package, wheel),
         files={name: _sha256(files.get(name)) for name in fixed},
-        hashes=parse_hashes(files[_HASHES], _HASHES),
+        hashes=running.hashes,
     )
 
 

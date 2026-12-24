@@ -93,9 +93,15 @@ def _is_there(path: Path) -> bool:
     return path.exists() or path.is_symlink()
 
 
-def open_records(records: Path, data: Path) -> "Records":
-    """The records folder, which is outside every checkout and apart from the data folder."""
-    root, exports = private_path(records), private_path(data)
+def open_records(records: Path, data: Path | None = None) -> "Records":
+    """The records folder, which is outside every checkout and apart from the data folder.
+
+    A command that reads no data folder gives none.
+    """
+    root = private_path(records)
+    if data is None:
+        return Records(root)
+    exports = private_path(data)
     if root.is_relative_to(exports) or exports.is_relative_to(root):
         raise RecordsError(f"{records} and {data} must be separate folders")
     return Records(root, exports)

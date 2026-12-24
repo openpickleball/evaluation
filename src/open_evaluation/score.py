@@ -94,7 +94,7 @@ from .window_counts import WindowCounts
 
 _REPORT = "report"  # the folder of the public files, inside the folder of a run
 _LOCKED_PREDICTIONS = "predictions-locked.csv"
-_CANDIDATE_PREDICTIONS = "predictions-candidate.csv"
+CANDIDATE_PREDICTIONS = "predictions-candidate.csv"
 _REFS = (MAIN, "refs/tags/cycle-*", "refs/heads/score/*")
 
 
@@ -566,9 +566,9 @@ def _private_files(result: CycleResult) -> dict[str, bytes]:
     locked = {match_id: one for match_id, one in data.locked.items() if match_id in window}
     files = {_LOCKED_PREDICTIONS: predictions_csv(locked)}
     if data.candidate is not None:
-        files[_CANDIDATE_PREDICTIONS] = predictions_csv(data.candidate)
+        files[CANDIDATE_PREDICTIONS] = predictions_csv(data.candidate)
     # Some disks take two names that differ only in case for the same file.
-    reserved = {RUN_FILE, SUBMITTERS_FILE, _LOCKED_PREDICTIONS, _CANDIDATE_PREDICTIONS, _REPORT}
+    reserved = {RUN_FILE, SUBMITTERS_FILE, _LOCKED_PREDICTIONS, CANDIDATE_PREDICTIONS, _REPORT}
     taken: set[str] = set()
     for section in result.sections:
         for name, content in section.private.items():
@@ -790,24 +790,34 @@ def _finish_earlier(
     cycle, tagged = names.cycle, refs[names.score_tag]
     exists = f"cycle {cycle} already has its result, at the tag cycle-{names.label}-score"
     fetch(top, names.score_tag)
-    name = f"{names.folder}/{SCORE_FILE}"
-    public = files_at(top, tagged, name).get(name)
-    log = read_run_records(store, cycle)
-    number = next((one for one in log if _is_public(store, cycle, one, log[one], public)), None)
-    if number is None:
+    found = find_public_run(top, store, names, tagged)
+    if found is None:
         raise ScoreError(f"{exists}. Another run of it is a deviation and needs --deviation")
     if MAIN in refs:
         fetch(top, MAIN)
         report = f"{names.folder}/{REPORT_FILE}"
         if files_at(top, refs[MAIN], report):
             raise ScoreError(f"{exists}, and its report is on main. Another run needs --deviation")
-    run = log[number]
+    number, run = found
     # The run stood at the lock, whose objects this repository may not have.
     fetch(top, names.lock_tag)
     listed = files_at(top, run.commit, HASH_LIST.as_posix())
     hashes = parse_hashes(listed.get(HASH_LIST.as_posix(), b""), HASH_LIST.as_posix())
     codes = parse_export(run.kept_export(store)).codes | read_earlier(store, cycle).codes
     return _finish(top, store, names, tagged, number, codes, hashes)
+
+
+def find_public_run(
+    top: Path, store: Records, names: CycleNames, tagged: str
+) -> tuple[int, RunRecord] | None:
+    """The logged run whose result the score tag holds, or None when this machine has no such run.
+
+    The commit that the tag names must be in this repository, so the tag is fetched before.
+    """
+    name = f"{names.folder}/{SCORE_FILE}"
+    public = files_at(top, tagged, name).get(name)
+    log = read_run_records(store, names.cycle).items()
+    return next((one for one in log if _is_public(store, names.cycle, *one, public)), None)
 
 
 def _is_public(
