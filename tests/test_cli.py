@@ -18,6 +18,16 @@ OPTIONS = {
     "count": {"--data", "--records"},
     "exports": {"--repo", "--records"},
     "lock": {"--repo", "--data", "--records", "--cycle", "--candidate-wheel", "--late-reason"},
+    "monitor": {"--records"},
+    "note": {"--records", "--repo", "--cycle", "--about", "--date", "--checkpoint", "--text"},
+    "relock": {
+        "--repo",
+        "--records",
+        "--cycle",
+        "--reason",
+        "--release-wheel",
+        "--candidate-wheel",
+    },
     "score": {
         "--repo",
         "--data",

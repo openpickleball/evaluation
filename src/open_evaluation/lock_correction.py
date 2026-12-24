@@ -124,9 +124,14 @@ def _values(record: LockRecord) -> dict[str, str | None]:
     return values
 
 
+def is_plain_line(text: str) -> bool:
+    """Whether this is one line of printable ASCII, and not blank."""
+    return bool(text.strip() and _REASON.fullmatch(text))
+
+
 def check_reason_form(reason: str) -> None:
     """Refuse a reason that another version of Python could write in another way."""
-    if not (reason.strip() and _REASON.fullmatch(reason)):
+    if not is_plain_line(reason):
         raise CorrectionError(
             "the reason of a correction must be one line of printable ASCII, and not empty"
         )

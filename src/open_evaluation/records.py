@@ -31,6 +31,7 @@ _LOCKED = re.compile("cycle-([0-9]{2,})")
 _CYCLE = re.compile(r"cycle-([0-9]{2,})(\.pending-.+)?")
 _RUN = re.compile("run-([1-9][0-9]*)")
 _CORRECTION = re.compile(r"r([1-9][0-9]*)\.json")
+_NOTE = re.compile(r"note-([1-9][0-9]*)\.json")
 _PENDING_CORRECTION = re.compile(r"r([1-9][0-9]*)\.pending-([0-9a-f]+)\.json")
 
 
@@ -229,6 +230,7 @@ class Records:
     def write_monitoring(self, cycle: int, day: date, record: bytes) -> Path:
         """Keep what monitoring found at the count of a day, and give the file's path."""
         folder = self._checked(self._monitoring(cycle))
+        _check_folder(folder)
         path = folder / f"{day.isoformat()}.json"
         _write_new(path, record)
         self._flush_names(folder)
@@ -245,6 +247,37 @@ class Records:
                     raise RecordsError(f"{path} is not named after a date") from None
                 found[day] = path.read_bytes()
         return found
+
+    def add_note(self, cycle: int, record: bytes) -> int:
+        """Keep one more note on a cycle, and give its number, from 1.
+
+        No earlier note is changed, whatever is behind its name.
+        """
+        folder = self._checked(self._notes(cycle))
+        number = max(self._note_numbers(cycle), default=0) + 1
+        try:
+            _write_new(self.note_file(cycle, number), record)
+        except ExistingRecordError:
+            raise ExistingRecordError(
+                f"another process wrote a note on cycle {cycle} just now. Run note again."
+            ) from None
+        self._flush_names(folder)
+        return number
+
+    def notes(self, cycle: int) -> dict[int, bytes]:
+        """The notes on a cycle, by number and in order. Each file can be a link, as any part."""
+        self._checked(self._notes(cycle))
+        return {
+            number: self._checked(self.note_file(cycle, number)).read_bytes()
+            for number in self._note_numbers(cycle)
+        }
+
+    def note_file(self, cycle: int, number: int) -> Path:
+        return self._notes(cycle) / f"note-{number}.json"
+
+    def _note_numbers(self, cycle: int) -> list[int]:
+        names = (_NOTE.fullmatch(path.name) for path in _listed(self._notes(cycle)))
+        return sorted(int(match[1]) for match in names if match)
 
     def locked_cycles(self) -> list[int]:
         """The cycles with a finished lock."""
@@ -466,6 +499,9 @@ class Records:
     def _monitoring(self, cycle: int) -> Path:
         return self.root / "monitoring" / f"cycle-{cycle_label(cycle)}"
 
+    def _notes(self, cycle: int) -> Path:
+        return self.root / "notes" / f"cycle-{cycle_label(cycle)}"
+
     def _scores(self, cycle: int) -> Path:
         return self.root / "scores" / f"cycle-{cycle_label(cycle)}"
 
@@ -483,7 +519,19 @@ class Records:
 
 
 def _listed(folder: Path) -> list[Path]:
+    """What a folder holds, or nothing when it was never made."""
+    _check_folder(folder)
     return sorted(folder.iterdir()) if folder.is_dir() else []
+
+
+def _check_folder(folder: Path) -> None:
+    """Refuse a name that is there and leads to no folder, as when its disk is away.
+
+    Its records would else be taken for ones that were never written.
+    """
+    for part in (folder.parent, folder):
+        if _is_there(part) and not part.is_dir():
+            raise RecordsError(f"{part} cannot be read as a folder. Is its disk there?")
 
 
 def _kept(path: Path, sha256: str) -> bytes:

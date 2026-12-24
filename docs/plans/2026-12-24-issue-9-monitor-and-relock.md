@@ -81,7 +81,7 @@ This pull request holds `monitor`, `relock`, `note` and three corrections of the
 
 ### General
 
-28. No test on main changes: no assertion, no case, no setup.
+28. No test on main changes (no assertion, no case, no setup) but for three entries in `OPTIONS` of `tests/test_cli.py`: the options of `monitor`, `note` and `relock`. The maintainer approved them on 2026-12-24, before they were made.
 29. Nothing real is monitored, relocked or scored. No `cycle-*` tag, no `lock/*` or `score/*` branch outside throwaway repositories. `METHOD.md`, `release.json`, `reports/`, `writeup.md` and `preregistration/` stay as they are.
 30. Every file that the code of another cycle reads (the correction's record and its public file, the monitoring record, the note) has its exact text in a test, and `cycles/README.md` says that it is fixed from the first lock on.
 
@@ -94,7 +94,8 @@ New in `src/open_evaluation/`, each with its test file:
 - `reason_rules.py`: the known codes and the joined hash lists that a reason or a note is checked with, for `relock` and `note`.
 - `monitor_record.py`: `MonitorRun` with its `Checkpoint`s, the rule of the alarm, `counts_to_monitor(store, cycle)` and `read_monitoring(store, cycle)`. It is apart from `monitor.py` so that the report can read it without an import cycle.
 - `monitor.py`: `run_monitor` and the command.
-- `notes.py`: `Note`, `read_notes(store, cycle)`, `add_note` and the command.
+- `notes.py`: `Note`, `read_notes(store, cycle)` and the reason or the finding in force for each thing. It is apart from `note.py` so that the report can read it without an import cycle.
+- `note.py`: `add_note` and the command.
 - `monitoring_report.py`: the words of criterion 24.
 
 Edited:
@@ -114,7 +115,7 @@ Edited:
 - `check_cycles.py`: criterion 17.
 - `cli.py`, `cycles/README.md`, `README.md` (layout rows).
 
-Not touched: `METHOD.md`, `release.json`, `checks/`, `reports/`, `preregistration/`, `writeup.md`, `pyproject.toml`, `uv.lock`, the workflows, and every existing file in `tests/`, helpers included. New helpers go into new files.
+Not touched: `METHOD.md`, `release.json`, `checks/`, `reports/`, `preregistration/`, `writeup.md`, `pyproject.toml`, `uv.lock`, the workflows, and every existing file in `tests/`, helpers included, but for the three entries of criterion 28. New helpers go into new files.
 
 ## Order of work
 
@@ -122,7 +123,7 @@ Not touched: `METHOD.md`, `release.json`, `checks/`, `reports/`, `preregistratio
 2. `relock.py`. The base is `read_base` of `score_sources.py`, so a corrected record is right by the check that `score` makes (`differences`). The release's wheel must have the sha256 of `release.json` at the tag, its files the digest of the installed engine, and its published set the locked fingerprint, read in a process of its own as `candidate.py` does. `first_score` is `public` when origin has the score tag, else `started` when the log has a locked run, else `not_started`. Only `public` says that the published result stands. The refs are read again just before the push.
 3. `score_sources.py`, `count.py`, `score.py`, `check_cycles.py`: reading corrections.
 4. `monitor.py`. It uses `parse_matches`, `eligible`, `predict`, `metrics` and `two_way_interval` as they are, so that #31 and later changes of the reader reach it with no work here. It does not call `build_cycle_data`, which predicts the candidate.
-5. `notes.py`.
+5. `notes.py`, `note.py`.
 6. The report: criteria 21 and 23 to 27.
 7. Fixed forms, `cycles/README.md`, `README.md`.
 
