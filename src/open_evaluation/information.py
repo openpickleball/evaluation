@@ -140,7 +140,7 @@ def build_information(data: CycleData, table: Table, resamples: int = RESAMPLES)
             *_live_against_frozen(data, tournament, fewest, resamples),
             *_months(data, by_month, resamples),
             *_exact_share(data, resamples),
-            *_no_burn_in(data, in_window, resamples),
+            *_no_burn_in(data, in_window, fewest, resamples),
         ),
         tournament_days=len({match.played_on for match in tournament}),
         months={month: _part(matches[0], data) for month, matches in by_month.items()},
@@ -171,7 +171,7 @@ def _group_measures(
     matches: Sequence[Match],
     values: Values,
     resamples: int,
-    withheld: str | None,
+    withheld: str | None = None,
 ) -> Iterator[Measure]:
     """The estimates of a group, or its count alone when it is small or the withheld one."""
     hidden = len(matches) < MIN_MATCHES or group == withheld
@@ -239,9 +239,8 @@ def _experience(
     common = [
         match for match in in_window if match.match_id in data.default and match.match_id in elo
     ]
-    groups = _by_experience(common, fewest)
-    withheld = _withheld_group(_sizes(groups))
-    for group, matches in groups.items():
+    # No total of these matches is published, so a small group hides no other one.
+    for group, matches in _by_experience(common, fewest).items():
         sides = {
             side: _only(values, "brier", "accuracy")
             for side, values in (
@@ -251,15 +250,11 @@ def _experience(
             )
         }
         for side, values in sides.items():
-            yield from _group_measures(
-                "experience", group, side, matches, values, resamples, withheld
-            )
+            yield from _group_measures("experience", group, side, matches, values, resamples)
         for side in (DEFAULTS, TUNED_ELO):
             difference = minus(_only(sides[side], "brier"), sides[LOCKED])
             name = f"{side} minus locked release"
-            yield from _group_measures(
-                "experience", group, name, matches, difference, resamples, withheld
-            )
+            yield from _group_measures("experience", group, name, matches, difference, resamples)
 
 
 def frozen_chances(
@@ -345,12 +340,20 @@ def _exact_share(data: CycleData, resamples: int) -> Iterator[Measure]:
     yield Measure("exact_share", ALL, LOCKED, "favourite_bias", found)
 
 
-def _no_burn_in(data: CycleData, in_window: Iterable[Match], resamples: int) -> Iterator[Measure]:
-    """A parameter set's comparison on the window with no burn-in."""
+def _no_burn_in(
+    data: CycleData, in_window: Iterable[Match], fewest: Mapping[str, int], resamples: int
+) -> Iterator[Measure]:
+    """A parameter set's comparison on the window with no burn-in.
+
+    It is a total of the experience groups, and the scored set is public. So with a small
+    group of newer players only the count is given: that group would follow from the rest.
+    """
     candidate = data.candidate
     if data.plan.rule != "parameter-set" or candidate is None:
         return
     common = [match for match in in_window if match.match_id in candidate]
+    newer = list(_by_experience(common, fewest).values())[:-1]
+    withheld = any(0 < len(group) < MIN_MATCHES for group in newer)
     locked = _only(engine_values(common, data.locked), "brier", "log_loss")
     other = _only(engine_values(common, candidate), "brier", "log_loss")
     for side, values in (
@@ -359,7 +362,12 @@ def _no_burn_in(data: CycleData, in_window: Iterable[Match], resamples: int) -> 
         ("Locked release minus candidate", minus(locked, other)),
     ):
         for name, one in values.items():
-            yield Measure("no_burn_in", ALL, side, name, estimate(common, one, resamples))
+            found = (
+                Estimate(len(common), None, None, None)
+                if withheld
+                else estimate(common, one, resamples)
+            )
+            yield Measure("no_burn_in", ALL, side, name, found, withheld)
 
 
 def _reliability(data: CycleData, table: Table, resamples: int) -> Iterator[BinTable]:
