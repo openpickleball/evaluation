@@ -14,6 +14,7 @@ from .information import (
     LOCKED,
     MIN_MATCHES,
     BinTable,
+    Declined,
     Measure,
 )
 from .play_checks import SubmittingTeam
@@ -235,7 +236,20 @@ def information_only(result: CycleResult) -> list[str]:
             ),
             _sides(no_burn_in, ("brier", "log_loss"), signed="Locked release minus candidate"),
         ]
+    if no_burn_in and found.no_burn_in_declined is not None:
+        blocks.append(_declined(found.no_burn_in_declined))
     return [*blocks, *_settling(found.settling), *_stability(found.stability)]
+
+
+def _declined(found: Declined) -> str:
+    return bullets(
+        (
+            "Matches of the window, with no minimum of earlier matches, that the locked release "
+            f"predicted and that the candidate declined: {found.candidate}",
+            "Matches of the same kind that the candidate predicted and the locked release "
+            f"declined: {found.locked}",
+        )
+    )
 
 
 def _of(result: CycleResult, name: str) -> list[Measure]:

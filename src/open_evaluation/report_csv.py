@@ -110,6 +110,10 @@ def _information(result: CycleResult) -> Iterator[Cells]:
             hidden = WITHHELD if measure.withheld else FEW
         name = (measure.table, measure.group, measure.side, measure.measure)
         yield (*name, *_estimate(one), None, None, None, hidden)
+    declined = result.information.no_burn_in_declined
+    if declined is not None:
+        yield _count("no_burn_in", "candidate_declined", declined.candidate)
+        yield _count("no_burn_in", "locked_declined", declined.locked)
     yield from _ratings(result)
     yield from _play(result)
 

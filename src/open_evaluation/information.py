@@ -105,12 +105,25 @@ class BinTable:
 
 
 @dataclass(frozen=True)
+class Declined:
+    """The two counts of METHOD.md section 7, for the comparison with no burn-in.
+
+    candidate counts matches that only the candidate declined, and locked those that
+    only the locked release declined.
+    """
+
+    candidate: int
+    locked: int
+
+
+@dataclass(frozen=True)
 class Information:
     """Every result for information only, but for the play checks of section 13.
 
     The tables of measures are match_type, experience, live_frozen, month,
     exact_share and no_burn_in. months says which part of the ledger each group of the
     month table is from. settling is None when fewer than 20 players have enough matches.
+    no_burn_in_declined belongs to the table no_burn_in and is None without it.
     """
 
     window: WindowPlay
@@ -120,15 +133,17 @@ class Information:
     reliability: tuple[BinTable, ...]
     settling: Settling | None
     stability: Stability
+    no_burn_in_declined: Declined | None = None
 
 
 def build_information(data: CycleData, table: Table, resamples: int = RESAMPLES) -> Information:
     """Every analysis of the cycle. table is the baselines' and gives their tuned settings."""
-    in_window = [
+    every = [
         match
         for match in eligible(data.ledger, data.cfg, burn_in=0)
-        if match.played_on >= data.window_start and match.match_id in data.locked
+        if match.played_on >= data.window_start
     ]
+    in_window = [match for match in every if match.match_id in data.locked]
     tournament = [match for match in in_window if match.match_type is MatchType.TOURNAMENT]
     fewest = {match.match_id: count for match, count in with_fewest_earlier(data.ledger, data.cfg)}
     by_month = _by_month(data)
@@ -147,6 +162,7 @@ def build_information(data: CycleData, table: Table, resamples: int = RESAMPLES)
         reliability=tuple(_reliability(data, table, resamples)),
         settling=settling_of(trajectories(data.ledger, data.cfg)),
         stability=stability_of(weekly_ratings(data.ledger, data.cfg)),
+        no_burn_in_declined=_declined(data, every),
     )
 
 
@@ -338,6 +354,15 @@ def _exact_share(data: CycleData, resamples: int) -> Iterator[Measure]:
         values.append(bias if chance >= 0.5 else -bias)
     found = estimate(data.scored, values, resamples)
     yield Measure("exact_share", ALL, LOCKED, "favourite_bias", found)
+
+
+def _declined(data: CycleData, every: Iterable[Match]) -> Declined | None:
+    """What one side declined and the other predicted, of the window with no burn-in."""
+    candidate = data.candidate
+    if data.plan.rule != "parameter-set" or candidate is None:
+        return None
+    sides = [(match.match_id in data.locked, match.match_id in candidate) for match in every]
+    return Declined(candidate=sides.count((True, False)), locked=sides.count((False, True)))
 
 
 def _no_burn_in(
