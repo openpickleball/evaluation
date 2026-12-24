@@ -9,10 +9,10 @@ from pathlib import Path
 
 from open_engine import Match
 
-from .dataset import MatchRecord, parse_matches, parse_rows, parse_schedule_cells
+from .dataset import InputError, MatchRecord, parse_matches, parse_rows, parse_schedule_cells
 from .deviations import PreviousWindow
 from .lock_record import LockRecord
-from .publish import input_codes
+from .publish import codes_of_any_file, input_codes
 from .records import HISTORY_FILE, Export, MissingExportError, Records, read_scoring_export
 from .run_record import RunRecord, first_scoring_run, read_run_records
 from .schedule import SCHEDULE_COLUMNS, codes_in, parse_schedule
@@ -49,13 +49,15 @@ class Earlier:
     """What was read from earlier exports.
 
     scored is the one that the previous cycle was scored on, or None when this machine
-    does not have it. codes are those of every export that the records name for the
-    cycle, because a person can have any of them in mind when writing a reason.
+    does not have it, or has it and cannot read it, which is unreadable.
+    codes are those of every export that the records name for the cycle, because a person
+    can have any of them in mind when writing a reason.
     """
 
     history: tuple[Match, ...]
     scored: ScoringExport | None
     codes: frozenset[str]
+    unreadable: bool = False
 
 
 def parse_export(export: Export) -> ScoringExport:
@@ -116,27 +118,44 @@ def read_earlier(store: Records, cycle: int, result: ScoreRecord | None) -> Earl
         if result is None or run.matches_sha256 == result.matches_sha256
     }
     before = first_scoring_run(of_result)
-    scored = _still_kept(store, before)
+    kept = _still_kept(store, before)
+    scored = None if kept is None else _read_if_possible(kept)
     # A run that does not stand for the result still read codes.
-    other = _still_kept(store, first_scoring_run(runs)) if scored is None else None
+    read = kept or _still_kept(store, first_scoring_run(runs))
     codes = {match.match_id for match in history}.union(
         *(match.team_a + match.team_b for match in history),
         _lock_codes(store, lock),
         _run_codes(store, read_run_records(store, cycle).values()),
-        scored.codes if scored is not None else (),
-        other.codes if other is not None else (),
+        _codes_of(read) if read is not None else (),
     )
-    return Earlier(tuple(history), scored, frozenset(codes))
+    unreadable = kept is not None and scored is None
+    return Earlier(tuple(history), scored, frozenset(codes), unreadable)
 
 
-def _still_kept(store: Records, run: RunRecord | None) -> ScoringExport | None:
+def _still_kept(store: Records, run: RunRecord | None) -> Export | None:
     """The export of a run of an earlier cycle. METHOD.md section 14 lets one be deleted."""
     if run is None:
         return None
     try:
-        return parse_export(run.kept_export(store))
+        return run.kept_export(store)
     except MissingExportError:
         return None
+
+
+def _read_if_possible(export: Export) -> ScoringExport | None:
+    """The rows, or None when another version made a run of an export that this one cannot read."""
+    try:
+        return parse_export(export)
+    except InputError:
+        return None
+
+
+def _codes_of(export: Export) -> frozenset[str]:
+    """The codes of an export, and all that have the form of one when it cannot be read."""
+    found = _read_if_possible(export)
+    if found is not None:
+        return found.codes
+    return codes_of_any_file(export.matches) | codes_of_any_file(export.withheld or b"")
 
 
 def _lock_codes(store: Records, lock: LockRecord) -> frozenset[str]:
@@ -151,9 +170,7 @@ def _lock_codes(store: Records, lock: LockRecord) -> frozenset[str]:
 def _run_codes(store: Records, runs: Iterable[RunRecord]) -> frozenset[str]:
     """The codes of every export that these runs read, each read once."""
     exports = {(run.matches_sha256, run.withheld_sha256): run for run in runs}
-    return frozenset().union(
-        *(parse_export(run.kept_export(store)).codes for run in exports.values())
-    )
+    return frozenset().union(*(_codes_of(run.kept_export(store)) for run in exports.values()))
 
 
 def history_changes(

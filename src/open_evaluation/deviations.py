@@ -56,7 +56,9 @@ class Deviations:
 
     overdue_window_matches belongs to the missed expiry days. previous_window is None
     when there was no earlier window to compare. older_windows are those before it, in
-    order, and are empty when there is none or none was compared.
+    order, and are empty when there is none or none was compared. previous_unreadable says
+    that the previous cycle's export is there and this version cannot read it, and
+    windows_left_out are the cycles of older windows whose days no lock record gives.
     """
 
     missed_mondays: tuple[date, ...]
@@ -71,6 +73,8 @@ class Deviations:
     previous_window: PreviousWindow | None
     other_runs: tuple[OtherRun, ...]
     older_windows: tuple[PreviousWindow, ...] = ()
+    previous_unreadable: bool = False
+    windows_left_out: tuple[int, ...] = ()
 
 
 def find_deviations(
@@ -84,6 +88,8 @@ def find_deviations(
     previous_window: PreviousWindow | None,
     other_runs: Sequence[OtherRun],
     older_windows: Sequence[PreviousWindow] = (),
+    previous_unreadable: bool = False,
+    windows_left_out: Sequence[int] = (),
 ) -> Deviations:
     """The deviations that the lock and the export's counts show, with those given."""
     exported = counts.exported_at
@@ -101,6 +107,8 @@ def find_deviations(
         previous_window=previous_window,
         other_runs=tuple(other_runs),
         older_windows=tuple(older_windows),
+        previous_unreadable=previous_unreadable,
+        windows_left_out=tuple(windows_left_out),
     )
 
 

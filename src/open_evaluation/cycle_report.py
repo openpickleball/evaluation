@@ -48,6 +48,9 @@ _TAKEN = (SCORE_FILE, "plan.md", "cycle.json", "lock.md", "report.pdf", "engine-
 _CANDIDATE_METRICS = ("brier", "log_loss", "accuracy")
 # METHOD.md section 14 asks for a reason, and no record has a place for these ones.
 _NO_REASON = "No reason is recorded"
+_CAN_BE_MISSING = (
+    "So matches of a scored window that were voided or corrected later can be missing here."
+)
 _RUNS: Mapping[RunKind, str] = {
     "submitters": "a look at the private list of matches per submitter, which computes no result",
     "locked": "a run on what the lock fixed",
@@ -647,6 +650,8 @@ def _deviations(result: CycleResult) -> list[str]:
         blocks.append(paragraph(f"{none} Looked for: {absent}."))
     if result.deviations.previous_window is None:
         blocks.append(paragraph(_not_compared(result)))
+    elif left_out := result.deviations.windows_left_out:
+        blocks.append(paragraph(_windows_left_out(left_out)))
     runs = result.deviations.other_runs
     blocks.append(heading(3, "Other runs of this cycle"))
     if not runs:
@@ -666,10 +671,28 @@ def _not_compared(result: CycleResult) -> str:
     if before is None:
         return "There is no earlier window to look back at."
     older = ", and neither were the older ones" if before.cycle > 1 else ""
+    why = (
+        "this version cannot read the export that it was scored on"
+        if result.deviations.previous_unreadable
+        else "no export that it was scored on is there"
+    )
     return (
-        f"The window of the previous cycle was not compared{older}, because no export that it was "
-        "scored on is there. So matches of a scored window that were voided or corrected later "
-        "can be missing here."
+        f"The window of the previous cycle was not compared{older}, because {why}. "
+        f"{_CAN_BE_MISSING}"
+    )
+
+
+def _windows_left_out(cycles: tuple[int, ...]) -> str:
+    """Which older windows have no days to compare."""
+    labels = " and ".join(map(cycle_label, cycles))
+    subject = (
+        f"The window of cycle {labels} was"
+        if len(cycles) == 1
+        else f"The windows of cycles {labels} were"
+    )
+    return (
+        f"{subject} not compared, because a lock record that gives its days is missing or cannot "
+        f"be used. {_CAN_BE_MISSING}"
     )
 
 

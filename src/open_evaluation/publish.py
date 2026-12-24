@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Write public texts, after the identifier and wording checks of METHOD.md section 15."""
 
+import re
 from collections.abc import Collection, Iterable, Mapping
 from pathlib import Path
 
 from . import OpenEvalError
-from .codes import looks_like_code
+from .codes import is_club, is_event, is_match, is_player, is_submitter, looks_like_code
 from .dataset import MatchRecord
 from .paths import resolve
 from .terms import check_text, readings, words
@@ -38,6 +39,13 @@ def input_codes(
     for row in withheld or ():
         codes.update((row.match_id, row.chain_id))
     return frozenset(code for code in codes if code is not None)
+
+
+def codes_of_any_file(data: bytes) -> frozenset[str]:
+    """Every code in a file whose rows cannot be read, by the form of the codes alone."""
+    tokens = set(re.findall(r"[-\w]+", data.decode(errors="replace")))
+    kinds = (is_player, is_match, is_event, is_club, is_submitter)
+    return frozenset(token for token in tokens if any(is_code(token) for is_code in kinds))
 
 
 def _squash(text: str) -> str:
