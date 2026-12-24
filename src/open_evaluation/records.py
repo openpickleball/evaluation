@@ -25,8 +25,10 @@ from .withheld import WITHHELD_FILE
 LOCK_FILE = "lock.json"
 HISTORY_FILE = "history.csv"
 RUN_FILE = "run.json"
+_DATA_VERSION = re.compile("[0-9a-f]{12}")
 _COUNT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}\.json")
 _LOCKED = re.compile("cycle-([0-9]{2,})")
+_CYCLE = re.compile(r"cycle-([0-9]{2,})(\.pending-.+)?")
 _RUN = re.compile("run-([1-9][0-9]*)")
 
 
@@ -93,6 +95,15 @@ def _is_there(path: Path) -> bool:
     return path.exists() or path.is_symlink()
 
 
+def withheld_file(sha256: str) -> str:
+    """What the withheld matches with this hash are called beside their export."""
+    return f"withheld-{sha256[:12]}.csv"
+
+
+def counts_file(sha256: str) -> str:
+    return f"window_counts-{sha256[:12]}.json"
+
+
 def open_records(records: Path, data: Path | None = None) -> "Records":
     """The records folder, which is outside every checkout and apart from the data folder.
 
@@ -122,11 +133,26 @@ class Records:
         self._keep(folder / MATCHES_FILE, export.matches)
         if export.withheld is not None:
             # Two exports can hold the same matches and different withheld ones.
-            version = data_version(export.withheld)
-            self._keep(folder / f"withheld-{version}.csv", export.withheld)
+            self._keep(folder / withheld_file(export.withheld_sha256), export.withheld)
         if export.counts is not None:
-            version = data_version(export.counts)
-            self._keep(folder / f"window_counts-{version}.json", export.counts)
+            self._keep(folder / counts_file(export.counts_sha256), export.counts)
+
+    def exports(self) -> dict[str, frozenset[str]]:
+        """The file names of each kept export, by data version."""
+        return {
+            folder.name: frozenset(path.name for path in _listed(self._checked(folder)))
+            for folder in _listed(self._checked(self.root / "exports"))
+            if _DATA_VERSION.fullmatch(folder.name)
+        }
+
+    def cycles(self) -> list[int]:
+        """Every cycle that has a count, a lock, an unfinished lock or a run."""
+        names = (
+            path.name
+            for part in ("counts", "locks", "scores")
+            for path in _listed(self._checked(self.root / part))
+        )
+        return sorted({int(found[1]) for name in names if (found := _CYCLE.fullmatch(name))})
 
     def kept_export(
         self, data_version: str, matches_sha256: str, withheld_sha256: str, counts_sha256: str
@@ -135,8 +161,8 @@ class Records:
         folder = self._checked(self.root / "exports" / data_version)
         export = Export(
             _kept(folder / MATCHES_FILE, matches_sha256),
-            _kept(folder / f"withheld-{withheld_sha256[:12]}.csv", withheld_sha256),
-            _kept(folder / f"window_counts-{counts_sha256[:12]}.json", counts_sha256),
+            _kept(folder / withheld_file(withheld_sha256), withheld_sha256),
+            _kept(folder / counts_file(counts_sha256), counts_sha256),
         )
         if export.data_version != data_version:
             raise RecordsError(f"{folder} holds data version {export.data_version}")
