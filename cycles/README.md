@@ -119,7 +119,7 @@ A cycle is scored once, from exactly what its lock fixed. This needs the lock of
 3. Run `uv run open-eval score --repo . --data DIR --records DIR --cycle 1`. An `engine` candidate also needs `--candidate-wheel`. This computes no result. It writes the matches per submitter to the private records folder and says where.
 4. Look at that list (`METHOD.md`, section 13). Then run the same command with `--submitter-check nothing-found` or `--submitter-check found`.
 5. The command computes everything, then pushes a branch `score/cycle-NN` and a tag `cycle-NN-score` together, with `score.json` only. **From that moment the result counts**, a ship included, and it cannot be taken back.
-6. The report is on the local branch `score/cycle-NN`. Read it through. The command prints how to read it, push it and open its pull request, with `Refs #9` in the description. Only the words of `report.md` can still change. The other files must keep the hashes that `score.json` names.
+6. The report is on the local branch `score/cycle-NN`. Read it through. The command prints how to read it, push it and open its pull request, with `Refs #9` in the description. The other files must keep the hashes that `score.json` names, but the words of `report.md` can still change. To change them, run `git switch score/cycle-NN`, edit `report.md` and run `git commit -s` on it before you push. No command checks the edited text for codes of players, matches, events, clubs or submitters again, and CI checks it for forbidden terms only. So make sure yourself that it holds no code.
 
 After a ship, move the pin and `release.json` to it in a pull request of its own. No cycle is scored until that pull request is merged.
 
@@ -157,7 +157,7 @@ The export writes this file with `matches.csv` and `withheld.csv`. It holds coun
 | Field | What it holds |
 | --- | --- |
 | `format` | `1` |
-| `exported_at` | When the export was made, in UTC |
+| `exported_at` | When the export was made, with its UTC offset |
 | `matches_sha256`, `withheld_sha256` | The hashes of the two files beside it |
 | `window_start`, `stopping_date` | The window that the counts are for |
 | `unconfirmed_window_matches` | Chains that nobody ever confirmed: `state`, `submitted_via` (`user` or `app`), `has_event`, `chains` |
@@ -173,6 +173,18 @@ The export writes this file with `matches.csv` and `withheld.csv`. It holds coun
 ### The parts for a candidate
 
 A cycle with a candidate also needs a summary of the rating shifts and results by match type, club and rating band. A parameter set needs the check of the change caps too. This package cannot make these parts yet. Until it can, CI refuses a plan with a candidate, and a locked cycle that has one gets no locked result. Each part is a function that takes the cycle's data and gives a `Section`, registered in `BUILDERS` of `src/open_evaluation/candidate_sections.py`.
+
+## What later code must keep
+
+A cycle is scored by the code of its own lock. That code also reads files that newer code writes, and a field or a word that it does not know stops it. So once a cycle has locked, these can never change:
+
+- the text of `lock.md` and the fields of the private `lock.json`, because a cycle is scored with the lock of the next one
+- the fields of the private count records, because newer code can write the last counts of a window that is still open
+- the fields of the private `run.json` of a score run, because a later deviation on newer code reads the runs of the locked code, and the locked code reads those of a deviation
+
+`tests/test_fixed_forms.py` holds the exact text of each.
+
+The locked code also refuses a cycle that has a corrected lock (a tag `cycle-NN-lock-r1` and so on). Support for corrected locks has to be merged before the first cycle locks, because a cycle that locks without it can get no locked result once its lock, or that of the next cycle, is corrected.
 
 ## An engine release after evidence
 

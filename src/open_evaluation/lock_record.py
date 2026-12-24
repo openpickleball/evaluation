@@ -46,7 +46,8 @@ class LockRecord:
 
     matches_sha256 and withheld_sha256 name the export that was read, and
     late_reason says why a lock is late. The public file shows none of the three. The
-    cycle's report shows the reason.
+    cycle's report shows the reason. The fields can never change once a cycle has locked,
+    because the locked code of the cycle before reads this record.
     """
 
     cycle: int
@@ -82,7 +83,11 @@ _KINDS = {
 
 
 def render_lock(record: LockRecord) -> str:
-    """The text of lock.md: hashes, dates and counts only."""
+    """The text of lock.md: hashes, dates and counts only.
+
+    No byte of it can change once a cycle has locked, because the locked code of the cycle
+    before renders this text again and compares it.
+    """
     label = cycle_label(record.cycle)
     parts = [
         f"# Lock of cycle {label}",

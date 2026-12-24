@@ -186,6 +186,7 @@ From the count records: missed Mondays. From the lock record: a late lock with i
 
 ## Proof
 
+- `tests/test_fixed_forms.py` pins the exact text of `lock.md` and of the private lock, count and run records, because the code of a locked cycle reads what newer code writes.
 - `tests/score_repo.py` builds on `lock_repo.py`: a throwaway repository with two locked cycles, count records and a small invented export with every match type, two clubs, mixed formats, withheld chains and a `window_counts.json`. Remotes are local folders and git allows no other protocol.
 - Each acceptance criterion has a test, and every refusal has one that also shows that nothing changed on the remote, in the checkout's refs or in the records (except the run log).
 - End to end on the stand-in: lock, weekly counts to a close by count and one by time, the next lock, scoring, a refused second score, a deviation, and a changed `METHOD.md` refused.

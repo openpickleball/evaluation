@@ -26,7 +26,11 @@ class CountError(OpenEvalError):
 
 @dataclass(frozen=True)
 class CountRun:
-    """One weekly run. The hashes name the export that the run read."""
+    """One weekly run. The hashes name the export that the run read.
+
+    The fields can never change once a cycle has locked, because its locked code reads the
+    counts that newer code wrote.
+    """
 
     cycle: int
     run_at: datetime

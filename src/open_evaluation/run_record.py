@@ -20,7 +20,8 @@ class RunRecord:
     """One run. deviation_number is null for every other kind of run.
 
     commit and the package are what ran, and the hashes name the export's three files.
-    resamples is null for a run that only listed the submitters.
+    resamples is null for a run that only listed the submitters. The fields can never change
+    once a cycle has locked, because its locked code and newer code read each other's runs.
     """
 
     kind: RunKind
