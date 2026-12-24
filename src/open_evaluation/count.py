@@ -115,8 +115,9 @@ def _locked_config(store: Records, lock: LockRecord) -> Config:
     """The parameter set that the cycle locked, which a later engine can lack or give anew."""
     name = lock.locked_release.parameter_set
     advice = (
-        f"Count from a checkout of the tag cycle-{cycle_label(lock.cycle)}-lock."
-        f"{unfinished_hint(store, lock.cycle)}"
+        f"Count from a checkout of the tag cycle-{cycle_label(lock.cycle)}-lock. "
+        "If the count is refused there too, the lock record is wrong, and open-eval relock "
+        f"corrects it.{unfinished_hint(store, lock.cycle)}"
     )
     try:
         cfg = Config.published(name)

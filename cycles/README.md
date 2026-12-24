@@ -123,7 +123,7 @@ Run `uv run open-eval monitor --records DIR` after each weekly count. On a Monda
 - Everything it finds stays in the private records folder. The command shows only the counts, the checkpoints (100, 200 and 300 scored matches), whether an alarm went off, and the path of the record. Do not share the numbers in the record while the window is open. The report never shows them either.
 - An alarm means "investigate". It stops nothing and decides nothing. Write what you found with `open-eval note` (see below). Until then `open-eval score` refuses to score the cycle.
 - Monitor every count of a cycle before you score it. Once a run has written its report, monitoring leaves that cycle alone, and the report names each count that was not monitored.
-- An export that was deleted cannot be monitored any more, and the record says so. When the folder of the exports is only away, for example on a disk that is not connected, the command stops and records nothing. An empty folder in its place still looks like deleted exports, so connect the disk first.
+- An export that was deleted cannot be monitored any more, and the record says so. When the folder of the exports is only away, for example on a disk that is not connected, the command stops and records nothing. An empty folder in its place still looks like deleted exports, so connect the disk first. A kept file that is damaged stops the command, and `open-eval note` for its cycle too. Put the right file back. If there is none, delete the damaged one: it then counts as deleted.
 - When the installed engine is not the one that a cycle locked, the command says so and does the other cycles. For that cycle, run it from a checkout of its tag `cycle-NN-lock` after `uv sync --locked`. If it refuses there too, the lock record is wrong. Correct it as described below.
 
 ## Recording a reason or a finding
@@ -137,11 +137,11 @@ uv run open-eval note --records DIR --repo . --cycle 1 --about missed-expiry --t
 uv run open-eval note --records DIR --repo . --cycle 1 --about alarm --checkpoint 100 --text "One league played with another scoring."
 ```
 
-`--date` can be given more than once. The text is one line of printable ASCII, and **a report shows it to the public**. It cannot hold a code or a forbidden term, but no check knows a person's or a club's name, so leave those out. Nothing changes or removes a note. A later note on the same thing counts instead of the earlier one, for a missed Monday date by date. Write the notes before the last step of the score: what is missing by then is reported with "No reason is recorded".
+`--date` can be given more than once. The text is one line of printable ASCII, and **a report shows it to the public**. It cannot hold a code or a forbidden term, but no check knows a person's or a club's name, so leave those out. A finding must not repeat any figure of the monitoring record, because interim numbers stay private. The command refuses a decimal number or a percentage in it. It cannot see every figure, so say what you found in words. Nothing changes or removes a note. A later note on the same thing counts instead of the earlier one, for a missed Monday date by date. Write the notes before the last step of the score: what is missing by then is reported with "No reason is recorded".
 
 ## Correcting a lock record
 
-A lock never changes. But its record can be wrong from the start, for example with the hash of another file (`METHOD.md`, section 14). `open-eval score` compares the record with the files and the engine that were locked, and refuses a wrong one. `open-eval relock` then corrects the record. It works on any day.
+A lock never changes. But its record can be wrong from the start, for example with the hash of another file (`METHOD.md`, section 14). `open-eval score` compares the record with the files and the engine that were locked, and refuses a wrong one. `open-eval relock` then corrects the record. It works on any day. A count that says that the installed engine is not the one of the lock, also at the tag of the lock, shows a wrong record too, and it is only possible until 10:00 UTC. Do not correct a lock while a lock or a score runs: that run stops with nothing pushed and has to be run again.
 
 1. Make a clean checkout of the lock: `git fetch --tags && git worktree add ../relock-01 cycle-01-lock`. Go to that folder and run `uv sync --locked`. Only the code of a lock can correct it.
 2. Get the wheel of the locked release: the file whose sha256 is in `release.json` there. A lock with an `engine` candidate needs the candidate's wheel too.
@@ -171,9 +171,9 @@ After a ship, move the pin and `release.json` to it in a pull request of its own
 
 - **The push failed, or its end is not known.** Run the same command again. If the result did not reach `origin`, it computes the same numbers from the same export and tries again. If it did, it only finishes the report branch.
 - **The command stopped after the push.** Run it again on the same machine. It computes nothing and finishes the report branch.
-- **"Another run of cycle N was logged."** Another run started on this machine meanwhile, in another checkout for example. Nothing was pushed. Run the same command again: the new report names that run.
+- **"Another run of cycle N was logged", or "ended".** Another run started or ended on this machine meanwhile, in another checkout for example. Nothing was pushed. Run the same command again: the new report names that run.
 - **A note or a monitoring record was written while the command ran.** Nothing was pushed. Run the same command again: the new report has it.
-- **"Main, a lock or a result moved on origin", or "it is now another day in UTC".** Something merged while the command ran, or it ran past midnight UTC. Nothing was pushed. Run the same command again.
+- **"Main, a cycle's tag or a score branch moved on origin", or "it is now another day in UTC".** Something merged while the command ran, or it ran past midnight UTC. Nothing was pushed. Run the same command again.
 - **"There is a branch score/cycle-NN"**, and the cycle has no result. See what is on that branch, then delete it.
 - **"Cycle N already has its result."** Another machine published it, or this one did and its report is on main. A further run needs `--deviation`.
 - **The export changed.** A locked run needs the export of the cycle's first logged run. A refused run and a look for a deviation do not count as that run, so after a refusal a corrected export is still possible, until a deviation has run. The records folder keeps that export, and the message names its files. Put them in a folder under their first names.
@@ -247,7 +247,7 @@ A cycle is scored by the code of its own lock. That code also reads files that n
 - the text of `lock-r1.md` and so on and the fields of its private record, because the locked code reads the corrections of the cycles around its own
 - the fields of the private count records, because newer code can write the last counts of a window that is still open
 - the fields of `release.json`, `score.json` and `window_counts.json`, and the columns and allowed values of `matches.csv` and `withheld.csv`, because the locked code reads the release on main, the results of other cycles and the newest export
-- the fields of the private `run.json` of a score run, because a later deviation on newer code reads the runs of the locked code, and the locked code reads those of a deviation
+- the fields of the private `run.json` of a score run, because a later deviation on newer code reads the runs of the locked code, and the locked code reads those of a deviation. The names `failure.txt`, `report/report.md` and `published-sets.json` in its folder stay too, because other versions go by them
 - the fields of the private monitoring records and notes, because newer code can write those of a cycle that is locked but not scored yet
 
 `tests/test_fixed_forms.py` holds the exact text of `lock.md` and of the private records. `tests/test_fixed_corrections.py`, `tests/test_fixed_monitoring.py` and `tests/test_fixed_notes.py` hold those of a correction, a monitoring record and a note.

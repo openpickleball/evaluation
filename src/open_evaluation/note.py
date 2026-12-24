@@ -6,6 +6,7 @@ earlier one stays.
 """
 
 import argparse
+import re
 from collections.abc import Sequence
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -25,6 +26,9 @@ from .reason_rules import read_reason_rules
 from .records import Records, open_records
 from .score_sources import MAIN, CycleNames
 from .typed_json import encode
+
+# The bias, its interval and every share have one of these forms.
+_FIGURE = re.compile(r"[.,][0-9]|[0-9]\s*(?:%|percent)")
 
 
 class NoteError(OpenEvalError):
@@ -60,6 +64,11 @@ def add_note(
         raise NoteError("--checkpoint is only for a note about an alarm")
     if not is_plain_line(text):
         raise NoteError("--text must be one line of printable ASCII, and not empty")
+    if about == "alarm" and _FIGURE.search(text):
+        raise NoteError(
+            "--text of a finding cannot hold a decimal number or a percentage, because the "
+            "figures of monitoring stay private (METHOD.md, section 12). Say it in words"
+        )
     # A note after one that cannot be read could not be read either.
     read_notes(store, cycle)
     top = checkout_top(repo)
@@ -155,7 +164,8 @@ def register(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") ->
     parser.add_argument(
         "--text",
         required=True,
-        help="the reason or the finding, as one line of printable ASCII (it becomes public)",
+        help="the reason or the finding, as one line of printable ASCII (it becomes public). A "
+        "finding repeats no figure of the monitoring record",
     )
     parser.set_defaults(run=_run)
 

@@ -1346,6 +1346,11 @@ def _run(args: argparse.Namespace) -> int:
                 "that is made after a note can give one: "
                 f"{_note_command(subject, args.repo, args.records, done.cycle)}"
             )
+        if done.record is not None and done.missing_notes:
+            say(
+                "To give a reason in this report, edit report.md before you push it "
+                "(cycles/README.md, step 6 of the scoring)."
+            )
         for line in _next_commands(done, args.repo):
             say(line)
     return 0
