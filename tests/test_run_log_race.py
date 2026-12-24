@@ -6,7 +6,7 @@ from collections.abc import Callable
 import pytest
 
 from open_evaluation import OpenEvalError, score
-from open_evaluation.records import Records
+from open_evaluation.records import Records, read_export
 from score_repo import HISTORY, WINDOW, ScorePlace
 from test_score_deviation import change_method
 
@@ -31,11 +31,14 @@ def test_a_run_on_another_export_after_the_checks_stops_the_locked_run(
         scoring.score(submitter_check=None)
 
     before = scoring.remote()
+    checked = read_export(scoring.data).data_version
     monkeypatch.setattr(score, "changes_between", once(other, score.changes_between))
     with pytest.raises(OpenEvalError, match="Run score again"):
         scoring.score()
     assert [run.kind for run in scoring.runs().values()] == ["submitters"]
     assert scoring.remote() == before
+    # The log is read before the export is kept, so nothing is left of the refused run.
+    assert checked not in scoring.store.exports()
 
 
 def test_two_deviations_never_get_one_number(

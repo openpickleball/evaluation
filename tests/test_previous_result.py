@@ -5,8 +5,9 @@ import shutil
 
 import pytest
 
-from conftest import git
+from conftest import git, match_id, withheld_row
 from lock_repo import FakeClock
+from open_evaluation.score_export import read_earlier
 from score_repo import BRANCH, HISTORY, LATER, WINDOW, ScorePlace, add_third_lock
 
 
@@ -18,7 +19,7 @@ def test_a_run_on_another_export_does_not_stand_for_the_previous_result(
     git(scoring.repo, "push", "-q", "origin", BRANCH)
     # The result is another machine's. This one only has deviations.
     shutil.rmtree(scoring.records / "scores")
-    scoring.write_export((*HISTORY, *WINDOW[2:]))
+    scoring.write_export((*HISTORY, *WINDOW[2:]), withheld=[withheld_row(9100, 9100)])
     scoring.score(deviation="Another export.")
     if has_the_result:
         scoring.write_export()
@@ -28,3 +29,8 @@ def test_a_run_on_another_export_does_not_stand_for_the_previous_result(
     same = "1 of its matches no longer count and 1 count only now"
     none = "The window of the previous cycle was not compared"
     assert (none in text, same in text) == (not has_the_result, has_the_result)
+    if not has_the_result:
+        # Its codes are looked for in every text all the same.
+        earlier = read_earlier(scoring.store, 2, scoring.public_record())
+        assert earlier.scored is None
+        assert match_id(9100) in earlier.codes
