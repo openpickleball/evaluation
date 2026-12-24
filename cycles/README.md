@@ -144,6 +144,11 @@ After a ship, move the pin and `release.json` to it in a pull request of its own
 
 A run that wrote its report and failed later, for example at the push, does not count: repeat it. Repeat a run too that you stopped, or that ended without a `failure.txt` because the system killed it. A mistake that you can correct does not count either, such as a missing wheel, a wrong option, a cut-off `window_counts.json`, or files that do not belong together or are for another window or time. The report says which run failed and why.
 
+Two more rules keep the numbers of a deviation from choosing the export of the result:
+
+- once the locked code has listed the submitters or has started on one export, no deviation runs on another export before the result
+- after a deviation, a locked run is possible on the same export only. It is the result, and its report names the deviation, its reason, and that it came before the result
+
 Its report is on a local branch `score/cycle-NN-deviation-K`, nothing is pushed, and its first lines say what differs.
 
 `METHOD.md`, section 14, has both results of such a cycle published. When the two are not built on exactly the same matches, a reader who has both can work out the results of a few matches, or even of one. So the command compares the matches behind every result with those of the cycle's earlier reports. When any of them differ, or when a report cannot be compared, for example because another machine made it, the command prints a warning and the report has it at its top. **Then ask the maintainer before you publish the second report.** The warning does not hide anything: both reports still show all their results. The lists that are compared are in the private `published-sets.json` of each run and never leave the records folder.

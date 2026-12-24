@@ -675,12 +675,18 @@ def _deviations(result: CycleResult) -> list[str]:
     blocks.append(heading(3, "Other runs of this cycle"))
     if not runs:
         return [*blocks, paragraph("The private log holds no other run of this cycle.")]
+    # The log has only runs that started before this one.
+    before = [] if result.is_deviation else [one for one in runs if one.kind == "deviation"]
     return [
         *blocks,
         bullets(
             f"Run {one.number}, {_time(one.started_at)}: {_RUNS[one.kind]}"
             + ("" if one.reason is None else f". Reason: {escape_outside(one.reason)}")
             for one in runs
+        ),
+        *(
+            paragraph(f"Run {one.number} was a deviation that came before this result.")
+            for one in before
         ),
     ]
 
