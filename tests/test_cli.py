@@ -16,6 +16,7 @@ OPTIONS = {
     "check-engine-release": {"--repo", "--records", "--cycle"},
     "check-terms": {"--repo", "--hashes", "--text-env", "--require-list"},
     "count": {"--data", "--records"},
+    "delete-exports": {"--records", "--repo", "--keep", "--delete"},
     "exports": {"--repo", "--records"},
     "lock": {"--repo", "--data", "--records", "--cycle", "--candidate-wheel", "--late-reason"},
     "monitor": {"--records"},

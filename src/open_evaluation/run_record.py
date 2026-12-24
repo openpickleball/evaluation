@@ -72,6 +72,17 @@ def first_run(runs: Mapping[int, RunRecord]) -> tuple[int, RunRecord] | None:
     return next((one for one in counted if not one[1].is_deviation_look), None)
 
 
+def run_of_result(runs: Mapping[int, RunRecord], matches_sha256: str | None) -> RunRecord | None:
+    """The run whose export stands for the public result with this hash, or for any without one."""
+    return first_scoring_run(
+        {
+            number: run
+            for number, run in runs.items()
+            if matches_sha256 is None or run.matches_sha256 == matches_sha256
+        }
+    )
+
+
 def first_scoring_run(runs: Mapping[int, RunRecord]) -> RunRecord | None:
     """The run whose export stands for the cycle: the first locked one, or else the first."""
     locked = next((run for run in runs.values() if run.kind == "locked"), None)

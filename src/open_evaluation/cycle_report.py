@@ -36,6 +36,7 @@ from .information_report import bias, calibration, information_only, self_submit
 from .lock_correction import FirstScore, correction_file, correction_tag, is_correction_file
 from .monitoring_report import monitoring_blocks
 from .published_sets import Compared
+from .records import RULES
 from .report_csv import csv_files
 from .report_numbers import METRICS, by_date, count, interval, percent, two_way, value
 from .report_text import (
@@ -60,6 +61,11 @@ _CANDIDATE_METRICS = ("brier", "log_loss", "accuracy")
 _NO_REASON = "No reason is recorded"
 _CAN_BE_MISSING = (
     "So matches of a scored window that were voided or corrected later can be missing here."
+)
+# The export does not say why a match is gone, so this is said of all of them.
+_UNDER_13 = (
+    "The matches that no longer count or were removed include any that was left out because a "
+    "player in it was removed for being under 13."
 )
 _RUNS: Mapping[RunKind, str] = {
     "submitters": "a look at the private list of matches per submitter, which computes no result",
@@ -692,6 +698,8 @@ def _deviations(result: CycleResult) -> list[str]:
     blocks = [heading(2, "Deviations"), paragraph(about)]
     if present:
         blocks.append(bullets(present))
+        if _some_are_gone(result.deviations):
+            blocks.append(paragraph(_UNDER_13))
         if absent:
             blocks.append(paragraph(f"Looked for and not found: {absent}."))
     else:
@@ -821,6 +829,11 @@ def _windows_left_out(cycles: tuple[int, ...]) -> str:
     )
 
 
+def _some_are_gone(found: Deviations) -> bool:
+    windows = [found.previous_window, *found.older_windows]
+    return bool(found.history_removed) or any(one and one.no_longer_counted for one in windows)
+
+
 def _found_deviations(found: Deviations) -> dict[str, str | None]:
     """What to say of each kind of deviation, by its name. None when there was none."""
     texts: dict[str, str | None] = {
@@ -869,7 +882,13 @@ def _found_deviations(found: Deviations) -> dict[str, str | None]:
             f"Matches of the window that it would have settled: {found.overdue_window_matches}. "
             f"{_with_reason(found.reasons.missed_expiry)}"
         )
-    if found.history_added or found.history_removed:
+    if found.history_deleted is not None:
+        texts["history matches added or removed since the lock"] = (
+            "The history matches added or removed since the lock were not counted, because the "
+            "export of the lock and the history made from it were deleted: "
+            f"{RULES[found.history_deleted]} (`METHOD.md`, section 14)"
+        )
+    elif found.history_added or found.history_removed:
         texts["history matches added or removed since the lock"] = (
             f"History matches since the lock: {found.history_added} added and "
             f"{found.history_removed} removed. Ratings and tuned baselines use the history of the "

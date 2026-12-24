@@ -403,7 +403,7 @@ def _prepare(
             "that was stopped does not count, so run it again"
         )
     if run.is_deviation and not run.result_exists:
-        _check_no_other_export(names, log, locks.commit, export)
+        _check_no_other_export(store, names, log, locks.commit, export)
     return run
 
 
@@ -561,7 +561,7 @@ def _missing_parts(cycle: int, parts: Sequence[str]) -> str:
 
 
 def _check_no_other_export(
-    names: CycleNames, log: Mapping[int, RunRecord], locked: str, export: Export
+    store: Records, names: CycleNames, log: Mapping[int, RunRecord], locked: str, export: Export
 ) -> None:
     """Refuse a deviation whose numbers would show what comes of another export than the result's.
 
@@ -570,10 +570,12 @@ def _check_no_other_export(
     for number, run in log.items():
         read = run.kind in ("submitters", "locked") and not run.is_deviation_look
         if read and run.commit == locked and not run.is_of(export):
+            gone = store.deleted(run.data_version)
             raise ScoreError(
                 f"run {number} of the locked code read another export, and cycle {names.cycle} "
                 "has no locked result. That export gives the result, so before it no deviation "
                 f"runs on this one. The other export has the data version {run.data_version}"
+                f"{'' if gone is None else f'. But {gone}'}"
             )
 
 
@@ -772,7 +774,9 @@ def _not_monitored(
 
 def _find_deviations(run: _Run) -> Deviations:
     locks, scored = run.locks, run.remote.scored
-    added, removed = history_changes(run.earlier, run.found.records, locks.lock.lock_date)
+    changes = history_changes(run.earlier, run.found.records, locks.lock.lock_date)
+    added, removed = (None, None) if changes is None else changes
+    deleted = run.earlier.history_deleted
     return find_deviations(
         lock=locks.lock,
         counts=run.counts,
@@ -780,6 +784,7 @@ def _find_deviations(run: _Run) -> Deviations:
         missed_mondays=locks.missed_mondays,
         history_added=added,
         history_removed=removed,
+        history_deleted=None if deleted is None else deleted.rule,
         previous_window=previous_window(run.earlier, run.found, locks, scored),
         other_runs=run.kept.other_runs,
         older_windows=older_windows(run.earlier, run.found, locks, scored),

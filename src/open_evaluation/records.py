@@ -287,6 +287,32 @@ class Records:
             folder.rmdir()
             _flush(folder.parent)
 
+    def check_exports_folder(self) -> None:
+        """Refuse to delete through a link, whose files are of another place."""
+        exports = self.root / "exports"
+        if exports.is_symlink():
+            raise RecordsError(
+                f"{exports} is a link, so nothing is deleted. Make it an ordinary folder inside "
+                "the records folder, with the exports in it, and run this again"
+            )
+
+    def check_deletion(self, deletion: Deletion) -> None:
+        """Refuse a deletion that delete_export would refuse, before anything changes."""
+        self._deletable(deletion)
+
+    def made_from(self, folder: Path) -> list[Path]:
+        """What a lock or a run has in its folder that can hold a code of its export."""
+        return [
+            path
+            for path in sorted(folder.rglob("*"))
+            if (path.is_symlink() or not path.is_dir())
+            and _DERIVED.fullmatch(path.relative_to(self.root).as_posix())
+        ]
+
+    def lock_folder(self, cycle: int, commit: str | None = None) -> Path:
+        """The folder of a cycle's lock, or of the unfinished one with this commit."""
+        return self._checked(self._lock(cycle) if commit is None else self._pending(cycle, commit))
+
     def _deletion_file(self, deletion: Deletion) -> Path:
         name = f"{deletion.data_version}-{deletion.deleted_on.isoformat()}.json"
         return self.root / "deletions" / name
@@ -298,6 +324,7 @@ class Records:
             raise RecordsError(f"{version} is not the data version of the export to delete")
         folder = self.export_folder(version)
         self._checked(folder)
+        self.check_exports_folder()
         paths = []
         for name in deletion.files:
             path = self.root / name
@@ -351,15 +378,37 @@ class Records:
         found = [one for one in self.deletions(path.parent.name) if name in one.files]
         return found[-1] if found else None
 
+    def deleted(self, data_version: str) -> str | None:
+        """When and why the matches of an export were deleted, if they are gone and recorded."""
+        path = self._checked(self.root / "exports" / data_version) / MATCHES_FILE
+        deletion = None if is_there(path) else self._deletion_of(path)
+        if deletion is None:
+            return None
+        _check_deleted(path)
+        return _told(deletion)
+
+    def deleted_history(self, cycle: int, data_version: str) -> Deletion | None:
+        """The deletion that took the history of a cycle's lock, or None while that is there.
+
+        The history can have gone while its lock was unfinished, under that name.
+        """
+        path = self._checked(self._lock(cycle)) / HISTORY_FILE
+        if is_there(path):
+            return None
+        of_lock = re.compile(
+            rf"locks/{re.escape(path.parent.name)}(\.pending-[0-9a-f]+)?/{re.escape(HISTORY_FILE)}"
+        )
+        found = [
+            one for one in self.deletions(data_version) if any(map(of_lock.fullmatch, one.files))
+        ]
+        return found[-1] if found else None
+
     def _refuse_deleted(self, path: Path) -> None:
         """Say when and why this file of an export was deleted, if that is recorded."""
         deletion = self._deletion_of(path)
         if deletion is not None:
             _check_deleted(path)
-            raise DeletedExportError(
-                f"export {deletion.data_version} was deleted on {deletion.deleted_on}: "
-                f"{RULES[deletion.rule]} (METHOD.md, section 14)"
-            )
+            raise DeletedExportError(_told(deletion))
 
     def write_count(self, cycle: int, day: date, record: bytes) -> None:
         _write_new(self._checked(self._counts(cycle)) / f"{day.isoformat()}.json", record)
@@ -677,6 +726,13 @@ class Records:
 
     def _pending(self, cycle: int, commit: str) -> Path:
         return self.root / "locks" / f"cycle-{cycle_label(cycle)}.pending-{commit}"
+
+
+def _told(deletion: Deletion) -> str:
+    return (
+        f"export {deletion.data_version} was deleted on {deletion.deleted_on}: "
+        f"{RULES[deletion.rule]} (METHOD.md, section 14)"
+    )
 
 
 def _listed(folder: Path) -> list[Path]:

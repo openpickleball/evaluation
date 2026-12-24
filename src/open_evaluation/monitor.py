@@ -93,7 +93,7 @@ def run_monitor(
     refusals: list[str] = []
     kind: type[OpenEvalError] = EngineMismatchError
     for cycle in cycles:
-        if _has_report(store, cycle):
+        if has_report(store, cycle):
             # That report has said which counts were monitored, so none is added now.
             if len(store.monitoring(cycle)) < len(counts_to_monitor(store, cycle)):
                 yield LeftAlone(cycle)
@@ -124,7 +124,7 @@ def run_monitor(
                 kind = UnreadableExportError
                 break
             # A score can have written its report in the meantime.
-            if _has_report(store, cycle):
+            if has_report(store, cycle):
                 yield LeftAlone(cycle)
                 break
             try:
@@ -140,7 +140,7 @@ def run_monitor(
         raise kind(" ".join(f"{one.rstrip('.')}." for one in refusals))
 
 
-def _has_report(store: Records, cycle: int) -> bool:
+def has_report(store: Records, cycle: int) -> bool:
     """Whether a run of the score wrote its report. One that failed before that does not count."""
     return any(
         run.kind in ("locked", "deviation") and (store.run_folder(cycle, number) / _REPORT).exists()

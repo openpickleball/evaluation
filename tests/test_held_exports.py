@@ -139,6 +139,8 @@ def test_every_unfinished_lock_counts(records: Records) -> None:
 
 
 def test_a_named_export_that_is_gone_is_missing(records: Records) -> None:
+    # Without any export, the disk of the folder could be away.
+    records.keep_export(FIT)
     add_count(records, WEEKLY)
     assert read_held(records).missing == (
         f"export {WEEKLY.data_version} is named by the count of cycle 1 on 2027-03-08, and it is "
@@ -215,6 +217,7 @@ def test_the_command_names_the_plans_that_it_could_not_read(
     records: Records, repo: Path, out: Out
 ) -> None:
     tag_plan(repo, 2, FIT.data_version)
+    records.keep_export(WEEKLY)
     add_lock(records, WEEKLY)
     records.finish(1, "4" * 40)
     code, lines = out("--repo", str(repo))
