@@ -14,8 +14,8 @@ from pathlib import Path
 import pytest
 from open_engine import Config, Match
 
-from conftest import git
-from lock_repo import Place
+from conftest import git, match_id, player
+from lock_repo import TERM, Place
 from open_evaluation import engine_release, score_sources
 from open_evaluation.candidate_sections import BUILDERS
 from open_evaluation.cli import main
@@ -33,6 +33,7 @@ from open_evaluation.records import RecordsError
 from open_evaluation.release import EngineMismatchError, EngineRecord, Release, parse_release
 from open_evaluation.score_record import score_record_bytes
 from open_evaluation.score_sources import ScoreError
+from open_evaluation.terms import term_hash
 from proposal import release_text
 from score_repo import SCORE_TAG, ScorePlace, copy_scoring
 from test_score_candidate import engine_template, section, wheel_of
@@ -179,6 +180,20 @@ def test_the_new_engine_predicts_the_window_from_the_ledger_through_the_stop(
     assert (str(min(days)), str(max(days))) == ("2027-02-15", "2027-03-12")
     assert str(seen["score_from"]) == "2027-03-02"
     assert seen["cfg"] == Config.published("v1")
+
+
+@pytest.mark.usefixtures("installed")
+def test_the_record_is_checked_for_every_code_of_the_export(
+    evidence: ScorePlace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    given = {}
+    monkeypatch.setattr(
+        engine_release, "write_public_texts", lambda out, texts, **checks: given.update(checks)
+    )
+    check(evidence)
+    # A match and a player of the window, a match after the stop, and a withheld one.
+    assert {match_id(101), player(1), match_id(301), match_id(9001)} <= given["codes"]
+    assert given["hashes"] == {term_hash(TERM)}
 
 
 # A release that does not.

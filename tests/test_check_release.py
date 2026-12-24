@@ -61,6 +61,12 @@ def test_no_field_of_the_release_changes_after_a_lock(field: str, locked: Propos
     assert problem.startswith(f"{RELEASE}: a cycle is locked")
 
 
+def test_the_lock_of_any_cycle_fixes_the_release(proposals: Proposals) -> None:
+    proposals.lock(3)
+    [problem] = proposals.problems({RELEASE: release_text(OTHER)})
+    assert problem.startswith(f"{RELEASE}: a cycle is locked")
+
+
 def test_another_layout_of_the_same_release_passes(locked: Proposals) -> None:
     fields = dict(reversed(asdict(LOCKED).items()))
     assert locked.problems({RELEASE: json.dumps(fields)}) == []
