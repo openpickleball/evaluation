@@ -22,7 +22,9 @@ SIGNED_METRICS = frozenset({"favourite_bias"})
 
 
 def number(value: float, *, signed: bool = False) -> str:
-    return f"{value:+.4f}" if signed else f"{value:.4f}"
+    """Four decimals. A number that rounds to zero has no sign."""
+    text = f"{value:+.4f}" if signed else f"{value:.4f}"
+    return text if float(text) else "0.0000"
 
 
 def percent(share: float) -> str:

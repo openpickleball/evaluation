@@ -13,6 +13,7 @@ from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 
 from .information import BinTable
+from .report_numbers import interval, number
 from .rows import Estimate, Row
 
 RELIABILITY_SVG = "reliability.svg"
@@ -37,18 +38,23 @@ _STYLE = {
 }
 
 
-def draw_figures(reliability: BinTable, rows: Sequence[Row]) -> dict[str, str]:
-    """Both figures by file name. reliability has the locked release's win probabilities."""
+def draw_figures(
+    reliability: BinTable, rows: Sequence[Row], status: str | None = None
+) -> dict[str, str]:
+    """Both figures by file name. reliability has the locked release's win probabilities.
+
+    status is a line below each title, for a run that is not the cycle's locked one.
+    """
     # A settings file on this machine must not change what is published.
     with matplotlib.rc_context():
         matplotlib.rcdefaults()
         matplotlib.rcParams.update(_STYLE)
         return {
             RELIABILITY_SVG: _svg(
-                reliability_figure(reliability), "Predicted and observed win rate"
+                reliability_figure(reliability, status), "Predicted and observed win rate"
             ),
             DIFFERENCES_SVG: _svg(
-                differences_figure(rows), "Brier score of each row minus the locked release"
+                differences_figure(rows, status), "Brier score of each row minus the locked release"
             ),
         }
 
@@ -73,9 +79,10 @@ def _axes(
     return figure, ax
 
 
-def reliability_figure(found: BinTable) -> Figure:
+def reliability_figure(found: BinTable, status: str | None = None) -> Figure:
     """Each bin's mean prediction against what happened, and its number of matches above."""
-    figure, ax = _axes((6.4, 6.2), (0.12, 0.1, 0.84, 0.74))
+    height = 6.2 + _status_room(status)
+    figure, ax = _axes((6.4, height), (0.12, 0.62 / height, 0.84, 4.59 / height))
     ax.grid(True, color=_GRID, linewidth=0.75)
     ax.plot([0, 1], [0, 1], color=_SOFT_INK, linewidth=1.5, dashes=(6, 4))
     for row in found.bins:
@@ -104,15 +111,17 @@ def reliability_figure(found: BinTable) -> Figure:
         figure,
         "Did the predicted chances come true?",
         "Dots on the dashed line are exactly right. Bars: 95% date intervals (too narrow).",
+        status,
     )
     return figure
 
 
-def differences_figure(rows: Sequence[Row]) -> Figure:
+def differences_figure(rows: Sequence[Row], status: str | None = None) -> Figure:
     """Each row's paired Brier difference with its two-way interval, around a line at zero."""
     shown = [(row.name, row.differences["brier"]) for row in rows if "brier" in row.differences]
-    height = 1.7 + 0.34 * len(shown)
-    figure, ax = _axes((7.6, height), (0.29, 0.85 / height, 0.67, 1 - 1.6 / height))
+    plot = 0.1 + 0.34 * len(shown)
+    height = 1.6 + _status_room(status) + plot
+    figure, ax = _axes((7.6, height), (0.29, 0.85 / height, 0.67, plot / height))
     ax.grid(True, axis="x", color=_GRID, linewidth=0.75)
     ax.axvline(0, color=_SOFT_INK, linewidth=1.5, dashes=(6, 4))
     low, high = _scale([one for _, one in shown])
@@ -127,12 +136,13 @@ def differences_figure(rows: Sequence[Row]) -> Figure:
         (0, "left", "Row predicted better"),
         (1, "right", "Locked release predicted better"),
     ):
-        ax.text(x, -0.5 / (height - 1.6), text, transform=ax.transAxes, ha=side, color=_SOFT_INK)
+        ax.text(x, -0.5 / plot, text, transform=ax.transAxes, ha=side, color=_SOFT_INK)
     _title(
         figure,
         "Brier score of each row minus the locked release",
         "Right of the dashed line at zero, the locked release did better. "
         "Bars: 95% two-way intervals.",
+        status,
     )
     return figure
 
@@ -149,9 +159,9 @@ def _difference(ax: Axes, place: int, one: Estimate, low: float, high: float) ->
         ax.plot(
             edge, place, ">" if outward else "<", color=_SERIES, markersize=_MARKER, clip_on=False
         )
-        text = f"{one.value:+.4f}"
+        text = number(one.value, signed=True)
         if one.two_way is not None:
-            text += f" [{left:+.4f}, {right:+.4f}]"
+            text += f" {interval(one.two_way, signed=True)}"
         _beside(ax, edge, place, f"{text}, off the scale", before=outward)
         return
     if one.two_way is None:
@@ -214,8 +224,15 @@ def _scale(found: Sequence[Estimate]) -> tuple[float, float]:
     return low - room, high + room
 
 
-def _title(figure: Figure, title: str, below: str) -> None:
-    """Two lines at the top left, at a fixed distance from the edge."""
+def _status_room(status: str | None) -> float:
+    """The inches that a figure grows by for its status line."""
+    return 0.0 if status is None else 0.2
+
+
+def _title(figure: Figure, title: str, below: str, status: str | None) -> None:
+    """Two or three lines at the top left, at a fixed distance from the edge."""
     height = figure.get_figheight()
     figure.text(0.02, 1 - 0.27 / height, title, fontsize=11, weight="bold", color=_INK)
-    figure.text(0.02, 1 - 0.47 / height, below, color=_SOFT_INK)
+    if status is not None:
+        figure.text(0.02, 1 - 0.47 / height, status, weight="bold", color=_INK)
+    figure.text(0.02, 1 - (0.47 + _status_room(status)) / height, below, color=_SOFT_INK)

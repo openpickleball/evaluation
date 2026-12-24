@@ -45,6 +45,8 @@ REPORT_FILE = "report.md"
 # The other files that can be in a cycle's folder.
 _TAKEN = (SCORE_FILE, "plan.md", "cycle.json", "lock.md", "report.pdf", "engine-release.json")
 _CANDIDATE_METRICS = ("brier", "log_loss", "accuracy")
+# METHOD.md section 14 asks for a reason, and no record has a place for these ones.
+_NO_REASON = "No reason is recorded"
 _RUNS: Mapping[RunKind, str] = {
     "submitters": "a look at the private list of matches per submitter, which computes no result",
     "locked": "a run on what the lock fixed",
@@ -59,10 +61,13 @@ class ReportError(OpenEvalError):
 def render(result: CycleResult) -> dict[str, str]:
     """Every file of the report by name. None is checked or written here."""
     chances = result.information.reliability[0]
+    status = (
+        f"Deviation run {result.deviation_number}, evidence only" if result.is_deviation else None
+    )
     files = {
         REPORT_FILE: document(_blocks(result)),
         **csv_files(result),
-        **draw_figures(chances, result.table.rows),
+        **draw_figures(chances, result.table.rows, status),
     }
     # Some disks take two names that differ only in case for the same file.
     taken = {name.casefold() for name in (*files, *_TAKEN)}
@@ -308,12 +313,20 @@ def _criteria(result: CycleResult) -> list[str]:
             ("Better, in log loss", "log_loss", GAIN_BAR),
             *tests,
         ]
+    if result.is_deviation:
+        bar = (
+            "In a locked run the lower end would have to be above the bar, and an end exactly at "
+            "the bar would not be enough."
+        )
+        gain = "would be enough for the gain criterion, and the third row would have to pass too."
+    else:
+        bar = "The lower end must be above the bar. An end exactly at the bar is not enough."
+        gain = "is enough for the gain criterion, and the third row must pass too."
     blocks += [
         paragraph(
             "The numbers are the locked release minus the candidate, with the two-way 95% "
-            "interval. The lower end must be above the bar. An end exactly at the bar is not "
-            "enough, and every digit counts, not only the ones shown."
-            + (" One of the first two rows is enough." if len(tests) > 1 else "")
+            f"interval. {bar} The unrounded numbers count, not the ones shown.",
+            *([f"One of the first two rows {gain}"] if len(tests) > 1 else []),
         ),
         table(
             ("Test", "Difference", "Two-way interval", "Bar for the lower end"),
@@ -340,12 +353,12 @@ def _plain_facts(result: CycleResult) -> list[str]:
         return [paragraph(f"The reason in the plan: {escape_outside(plan.reason or '')}")]
     caps = next((one.caps for one in result.sections if one.caps is not None), None)
     texts = {
-        "within": "The check of the change caps found every change within them.",
-        "broken": "The check of the change caps found a change beyond them.",
-        "none": "There were no change caps at the lock.",
-        None: "The change caps could not be checked.",
+        "within": "within",
+        "broken": "broken",
+        "none": "none, because there were no caps at the lock",
+        None: "none, because this code cannot make that check yet",
     }
-    return [paragraph(texts[caps])]
+    return [paragraph(f"Result of the change-cap check: {texts[caps]}.")]
 
 
 def _candidate(result: CycleResult) -> list[str]:
@@ -367,8 +380,8 @@ def _candidate(result: CycleResult) -> list[str]:
         paragraph(
             "Both sides are compared on the same matches, match by match. The difference is the "
             "locked release minus the candidate, so a positive difference favours the candidate. "
-            "The two-way interval decides and is conservative. The date interval is too narrow, "
-            "because players recur across dates."
+            f"The two-way interval {'is' if result.is_deviation else 'decides and is'} "
+            "conservative. The date interval is too narrow, because players recur across dates."
         ),
         table(
             ("Measure", "Locked release", "Candidate"),
@@ -464,6 +477,17 @@ def _baselines(result: CycleResult) -> list[str]:
             "conservative, so it is more often too wide than too narrow. The date interval "
             "resamples dates only. It is too narrow, because players recur across dates. A coin "
             "flip scores the same on every match, so its own intervals have no width."
+        ),
+        paragraph(
+            "The numbers in the tables are rounded. Where this report says ahead, behind or no "
+            "clear difference, it goes by the unrounded ones, which are in "
+            f"{code('differences.csv')}."
+        ),
+        paragraph(
+            "The settings are the values that a method ran with. Tuned means that they were "
+            "chosen because they predicted the cycle's history best, and calibrated means that "
+            "the predicted chances were then made bolder or more careful, by the factor a, to fit "
+            "that history. The note says so when the history was too small for either."
         ),
         table(
             ("Row", "Settings", "Note"),
@@ -574,19 +598,25 @@ def _deviations(result: CycleResult) -> list[str]:
     found = _found_deviations(result.deviations)
     present = [text for text in found.values() if text is not None]
     absent = ", ".join(name for name, text in found.items() if text is None)
-    blocks = [
-        heading(2, "Deviations"),
-        paragraph(
+    if result.is_deviation:
+        about = (
+            "These are the departures from the schedule and changes in the data. What differs "
+            "from the lock is listed at the top. This run is evidence only."
+        )
+        none = "No other deviation was found."
+    else:
+        about = (
             "These depart from the schedule or touch the data. They leave what the lock fixed as "
             "it was, so the result stands with them."
-        ),
-    ]
+        )
+        none = "No deviation was found."
+    blocks = [heading(2, "Deviations"), paragraph(about)]
     if present:
         blocks.append(bullets(present))
         if absent:
             blocks.append(paragraph(f"Looked for and not found: {absent}."))
     else:
-        blocks.append(paragraph(f"No deviation was found. Looked for: {absent}."))
+        blocks.append(paragraph(f"{none} Looked for: {absent}."))
     if result.deviations.previous_window is None:
         blocks.append(
             paragraph(
@@ -625,7 +655,7 @@ def _found_deviations(found: Deviations) -> dict[str, str | None]:
         days = ", ".join(map(str, found.missed_mondays))
         texts["missed Monday counts"] = (
             f"Missed Monday counts: {len(found.missed_mondays)} ({days}). The next scheduled "
-            "count applied"
+            f"count applied. {_NO_REASON}"
         )
     if found.late_lock is not None:
         late = found.late_lock
@@ -648,13 +678,15 @@ def _found_deviations(found: Deviations) -> dict[str, str | None]:
     if found.late_export is not None:
         late = found.late_export
         texts["a late export"] = (
-            f"Late export: it was due at {_time(late.due)} and made at {_time(late.exported_at)}"
+            f"Late export: it was due at {_time(late.due)} and made at "
+            f"{_time(late.exported_at)}. {_NO_REASON}"
         )
     if found.missed_expiry_days:
         days = ", ".join(map(str, found.missed_expiry_days))
         texts["missed runs of the daily expiry job"] = (
             f"The daily job that ends old disputes and duplicate holds did not run on {days}. "
-            f"Matches of the window that it would have settled: {found.overdue_window_matches}"
+            f"Matches of the window that it would have settled: {found.overdue_window_matches}. "
+            f"{_NO_REASON}"
         )
     if found.history_added or found.history_removed:
         texts["history matches added or removed since the lock"] = (

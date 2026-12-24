@@ -73,3 +73,8 @@ class CycleResult:
     @property
     def is_deviation(self) -> bool:
         return self.kind == "deviation"
+
+    @property
+    def run_name(self) -> str:
+        """What the CSV files and the figures call this run."""
+        return f"deviation {self.deviation_number}" if self.is_deviation else "locked"

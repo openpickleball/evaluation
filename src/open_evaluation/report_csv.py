@@ -36,26 +36,32 @@ type Cells = tuple[str | int | float | None, ...]
 
 
 def csv_files(result: CycleResult) -> dict[str, str]:
-    """Every CSV file by name. A cell with no value is empty."""
+    """Every CSV file by name. A cell with no value is empty.
+
+    Every row names the run, so that a file that is passed on alone still says when it
+    is not from the locked one.
+    """
+    run = result.run_name
     tables = result.information.reliability
     texts = (
-        _csv(_ROWS, _rows(result)),
-        _csv(_DIFFERENCES, _differences(result)),
-        _csv(_BINS, _bins(one for one in tables if one.predicts == "win_probability")),
-        _csv(_BINS, _bins(one for one in tables if one.predicts == "point_share")),
-        _csv(_INFORMATION, _information(result)),
-        _csv(_CHAINS, _chains(result)),
+        _csv(run, _ROWS, _rows(result)),
+        _csv(run, _DIFFERENCES, _differences(result)),
+        _csv(run, _BINS, _bins(one for one in tables if one.predicts == "win_probability")),
+        _csv(run, _BINS, _bins(one for one in tables if one.predicts == "point_share")),
+        _csv(run, _INFORMATION, _information(result)),
+        _csv(run, _CHAINS, _chains(result)),
     )
     return dict(zip(CSV_FILES, texts, strict=True))
 
 
-def _csv(header: tuple[str, ...], rows: Iterable[Cells]) -> str:
+def _csv(run: str, header: tuple[str, ...], rows: Iterable[Cells]) -> str:
     out = io.StringIO()
     writer = csv.writer(out, lineterminator="\n")
-    writer.writerow(header)
+    writer.writerow(("run", *header))
     for row in rows:
         # repr of a float reads back as the same number.
-        writer.writerow([repr(float(cell)) if isinstance(cell, float) else cell for cell in row])
+        cells = [repr(float(cell)) if isinstance(cell, float) else cell for cell in row]
+        writer.writerow((run, *cells))
     return out.getvalue()
 
 

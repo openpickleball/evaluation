@@ -113,9 +113,9 @@ def _reliability_alt(found: BinTable) -> str:
     held = sum(one.low <= predicted <= one.high for predicted, one in known)
     return (
         f"{start}: predicted chance against the observed share of wins, with the matches of each "
-        f"bin and a dashed diagonal where both are equal. Of the {len(found.bins)} bins with "
-        f"matches, {len(known)} have an interval, and {held} of these intervals reach the mean "
-        "predicted chance."
+        "bin and a dashed diagonal where both are equal. "
+        f"Bins with matches: {len(found.bins)}. Bins with an interval: {len(known)}. Intervals "
+        f"that reach the mean predicted chance: {held}."
     )
 
 
@@ -182,9 +182,9 @@ def information_only(result: CycleResult) -> list[str]:
         ),
         paragraph(
             f"A group with 1 to {MIN_MEMBERS - 1} matches shows its count and no result, because "
-            "the score of one match can point to that match. Where a table says that a larger "
-            "group is withheld, its result is left out so that a smaller group cannot be worked "
-            "out from the total."
+            "the score of one match can point to that match. Where a table says that a "
+            "result is withheld, it is left out so that a smaller group cannot be worked out from "
+            "it."
         ),
         heading(3, "By match type"),
         paragraph("The locked release on the scored matches."),
@@ -218,7 +218,7 @@ def information_only(result: CycleResult) -> list[str]:
         heading(3, "By month"),
         paragraph(
             "The locked release on every eligible match. Months of the history came before the "
-            "window and are not part of the cycle's result."
+            "window and are not among the scored matches."
         ),
         _months(result),
     ]
@@ -453,10 +453,12 @@ def self_submitted(result: CycleResult) -> list[str]:
     else:
         blocks.append(paragraph("No chain of the window was left unconfirmed."))
     if counts.disputed_window_chains:
+        both = bool(counts.unconfirmed_window_matches)
+        tables = "one of the two tables" if both else "the table"
         blocks += [
             paragraph(
-                "These chains had a dispute and do not count. They are also in one of the two "
-                "tables above. A losing team can dispute a match, so this is how often a result "
+                f"These chains had a dispute and do not count. They are also in {tables} "
+                "above. A losing team can dispute a match, so this is how often a result "
                 "could have kept a match out. An honest dispute looks the same."
             ),
             table(

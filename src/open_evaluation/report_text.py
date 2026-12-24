@@ -13,7 +13,7 @@ from collections.abc import Iterable, Sequence
 
 _MARKUP = re.compile(r"[\\`*_\[\]<>#!|~&${}]")
 _LINE_START = re.compile(r"(\d*)([-+=.)])")
-_WWW = re.compile(r"(www\.)(?=\S)", re.IGNORECASE)
+_WWW = re.compile(r"(www)\. ?", re.IGNORECASE)
 _OTHER_BLOCK = re.compile(r"#|[-+*>|=] ?|!\[|\d+[.)]")
 _BARE_PIPE = re.compile(r"(?<!\\)(?:\\\\)*\|")
 _FILE_NAME = re.compile(r"[0-9A-Za-z][0-9A-Za-z._-]*")
@@ -85,8 +85,10 @@ def escape_outside(text: str) -> str:
     line = " ".join(seen.split())
     if not line:
         return "(no readable text)"
-    line = _WWW.sub(r"\1 ", line.replace("://", ": //")).replace("@", "(at)")
+    line = line.replace("://", ": //").replace("@", "(at)")
     line = _MARKUP.sub(r"\\\g<0>", line)
+    # A space alone is not enough here: "www. example.org" can still become a link.
+    line = _WWW.sub(r"\1\\. ", line).rstrip()
     # A list, a rule or an underline is one only at the start.
     return _LINE_START.sub(r"\1\\\2", line, count=1) if _LINE_START.match(line) else line
 
