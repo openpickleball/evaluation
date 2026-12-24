@@ -76,6 +76,8 @@ def by_id(predictions: Iterable[Predicted]) -> dict[str, Prediction]:
     """The predictions by match id, in the order given."""
     found: dict[str, Prediction] = {}
     for one in predictions:
+        if not isinstance(one.match_id, str):
+            raise PredictionError("every predicted match id must be text")
         if one.match_id in found:
             raise PredictionError("a match was predicted twice")
         if not (_is_share(one.expected) and _is_share(one.win_probability)):
@@ -204,9 +206,9 @@ def _run_wheel(
         last = (result.stderr.strip().splitlines() or ["no message"])[-1]
         raise PredictionError(f"the candidate's engine failed: {hide_codes(last)}")
     try:
-        rows = json.loads(result.stdout)
-    except ValueError:
+        rows = [Prediction(*row) for row in json.loads(result.stdout)]
+    except (ValueError, TypeError, RecursionError):
         raise PredictionError(
             "the candidate's engine printed something other than its predictions"
         ) from None
-    return by_id(Prediction(*row) for row in rows)
+    return by_id(rows)
