@@ -36,7 +36,7 @@ This pull request holds `score`, the cycle report, the ship record, the engine-r
 14. Every deviation of section 14 that the data and records can show is in the report with its count and reason.
 15. Every public text goes through `write_public_texts`, with every code of every export that was read, and the hash list of the commit that is run.
 16. `open-eval exports` lists each export that is held and every record that still names it. Nothing deletes an export.
-17. No option or environment variable changes the clock, the package index or a guard. No test reaches the network or a remote that is not a local folder. No test writes into this repository's `cycles/`, `reports/` or `release.json`.
+17. No option or environment variable changes the clock, the package index or a guard. No test reaches the network or a remote that is not a local folder. The question to PyPI uses no proxy, and trusts only the certificates at the paths that OpenSSL was built with, whatever the environment names. Without them it is refused. No test writes into this repository's `cycles/`, `reports/` or `release.json`.
 18. `score` changes nothing in `release.json`, `pyproject.toml`, `uv.lock` or the engine's repository, and tags no release.
 
 ## Files that change
