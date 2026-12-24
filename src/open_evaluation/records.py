@@ -3,7 +3,8 @@
 
 METHOD.md section 14 keeps an export while any rule can still use it. Each record
 names the export that its command read, so the records say why one is held.
-Nothing here is ever replaced, and only an unfinished lock or correction is ever removed.
+Nothing here is ever replaced. Only an unfinished lock or correction is ever removed, and an
+export with what was made from it, which leaves a record in deletions/.
 """
 
 import contextlib
@@ -14,14 +15,16 @@ import re
 import shutil
 import tempfile
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path, PurePosixPath
+from typing import Literal
 
 from . import OpenEvalError
 from .cycle_plan import cycle_label
 from .dataset import MATCHES_FILE, data_version
 from .paths import private_path
+from .typed_json import JsonError, decode, encode
 from .window_counts import COUNTS_FILE
 
 LOCK_FILE = "lock.json"
@@ -35,6 +38,18 @@ _RUN = re.compile("run-([1-9][0-9]*)")
 _CORRECTION = re.compile(r"r([1-9][0-9]*)\.json")
 _NOTE = re.compile(r"note-([1-9][0-9]*)\.json")
 _PENDING_CORRECTION = re.compile(r"r([1-9][0-9]*)\.pending-([0-9a-f]+)\.json")
+# What can hold a code and is made from an export. The rest of a run is its record and report.
+_DERIVED = re.compile(
+    r"locks/cycle-[0-9]{2,}(\.pending-[0-9a-f]+)?/(history\.csv|\.new-[^/]+)"
+    r"|scores/cycle-[0-9]{2,}/run-[1-9][0-9]*/(?!(run\.json|failure\.txt|report)(/|$)).+"
+)
+
+Rule = Literal["next-count", "after-report", "eighteen-months"]
+RULES: dict[Rule, str] = {
+    "next-count": "a weekly export goes at the next weekly count",
+    "after-report": "an export goes 90 days after the report of its cycle",
+    "eighteen-months": "no export is kept more than 18 months",
+}
 
 
 class RecordsError(OpenEvalError):
@@ -43,6 +58,10 @@ class RecordsError(OpenEvalError):
 
 class MissingExportError(RecordsError):
     """A record names an export that is not kept any more."""
+
+
+class DeletedExportError(MissingExportError):
+    """The export was deleted under a rule of METHOD.md, section 14, and that is recorded."""
 
 
 class ExistingRecordError(RecordsError):
@@ -70,6 +89,20 @@ class Export:
     @property
     def data_version(self) -> str:
         return data_version(self.matches)
+
+
+@dataclass(frozen=True)
+class Deletion:
+    """An export that a rule had deleted. files are the places in the records folder of all
+    that went, in the order in which they went, with the matches last.
+    """
+
+    data_version: str
+    matches_sha256: str
+    first_day: date
+    deleted_on: date
+    rule: Rule
+    files: tuple[str, ...]
 
 
 def read_export(data: Path) -> Export:
@@ -159,10 +192,10 @@ class Records:
         """The export with these hashes, as it was kept. That of a lock has no counts."""
         folder = self._checked(self.root / "exports" / data_version)
         export = Export(
-            _kept(folder / MATCHES_FILE, matches_sha256),
+            self._kept(folder / MATCHES_FILE, matches_sha256),
             None
             if counts_sha256 is None
-            else _kept(folder / counts_file(counts_sha256), counts_sha256),
+            else self._kept(folder / counts_file(counts_sha256), counts_sha256),
         )
         if export.data_version != data_version:
             raise RecordsError(f"{folder} holds data version {export.data_version}")
@@ -184,20 +217,149 @@ class Records:
         hash, the counts too.
         """
         folder = self._checked(self.root / "exports" / data_version)
-        matches = _kept_if_there(folder / MATCHES_FILE, matches_sha256)
+        matches = self._kept_if_there(folder / MATCHES_FILE, matches_sha256)
         if counts_sha256 is not None:
-            _kept_if_there(folder / counts_file(counts_sha256), counts_sha256)
+            self._kept_if_there(folder / counts_file(counts_sha256), counts_sha256)
         return matches
 
     def kept_matches(self, data_version: str, matches_sha256: str) -> bytes:
-        """The matches of a kept export. Raises MissingExportError when they were deleted."""
+        """The matches of a kept export. Raises MissingExportError when they were deleted.
+
+        That is a DeletedExportError when a rule had them deleted.
+        """
         folder = self._checked(self.root / "exports" / data_version)
-        matches = _kept_if_there(folder / MATCHES_FILE, matches_sha256)
+        matches = self._kept_if_there(folder / MATCHES_FILE, matches_sha256)
         if matches is None:
+            self._refuse_deleted(folder / MATCHES_FILE)
             raise MissingExportError(f"{folder / MATCHES_FILE} was deleted")
         if matches_sha256[:12] != data_version:
             raise RecordsError(f"{folder} holds another data version")
         return matches
+
+    def deletions(self, data_version: str) -> list[Deletion]:
+        """The recorded deletions of an export, the latest last."""
+        found = []
+        for path in _listed(self._checked(self.root / "deletions")):
+            if not path.name.startswith(f"{data_version}-"):
+                continue
+            with _refusal_named(path):
+                data = path.read_bytes()
+            try:
+                one = decode(Deletion, data)
+            except JsonError as error:
+                raise RecordsError(f"{path}: {error}") from None
+            if self._deletion_file(one) != path or one.matches_sha256[:12] != data_version:
+                raise RecordsError(f"{path} is not named after what it holds")
+            found.append(one)
+        return found
+
+    def delete_export(self, deletion: Deletion) -> None:
+        """Record a deletion, and then remove its files for good, those of the export last.
+
+        All is checked before anything changes. A deletion that stopped halfway is finished by
+        another one of what is left.
+        """
+        paths = self._deletable(deletion)
+        record = self._deletion_file(deletion)
+        self._checked(record.parent)
+        try:
+            _write_new(record, encode(deletion))
+        except ExistingRecordError:
+            [there] = [
+                one
+                for one in self.deletions(deletion.data_version)
+                if one.deleted_on == deletion.deleted_on
+            ]
+            same = replace(there, files=deletion.files) == deletion
+            if not same or not set(deletion.files) <= set(there.files):
+                raise ExistingRecordError(
+                    f"{record} already has a record of another deletion on this day"
+                ) from None
+        self._flush_names(record.parent)
+        folder = self.export_folder(deletion.data_version)
+        for made_from_it in (True, False):
+            for path in paths:
+                if (path.parent != folder) == made_from_it:
+                    path.unlink(missing_ok=True)
+                    # The disk has to lose the name before a later step can.
+                    _flush(path.parent)
+        if folder.is_dir():
+            folder.rmdir()
+            _flush(folder.parent)
+
+    def _deletion_file(self, deletion: Deletion) -> Path:
+        name = f"{deletion.data_version}-{deletion.deleted_on.isoformat()}.json"
+        return self.root / "deletions" / name
+
+    def _deletable(self, deletion: Deletion) -> list[Path]:
+        """The paths of the files of a deletion, once each is one that it may take."""
+        version = deletion.data_version
+        if not _DATA_VERSION.fullmatch(version) or deletion.matches_sha256[:12] != version:
+            raise RecordsError(f"{version} is not the data version of the export to delete")
+        folder = self.export_folder(version)
+        self._checked(folder)
+        paths = []
+        for name in deletion.files:
+            path = self.root / name
+            inside = PurePosixPath(name)
+            of_export = inside.parent == PurePosixPath("exports", version)
+            if (
+                ".." in inside.parts
+                or inside.as_posix() != name
+                or not (of_export or _DERIVED.fullmatch(name))
+            ):
+                raise RecordsError(f"{name} cannot be deleted with export {version}")
+            # A link could lead to a file of something else, or out of the records folder.
+            if path.resolve() != self.root.resolve() / name or path.is_symlink():
+                raise RecordsError(f"{path} is behind a link, so it is not deleted")
+            if is_there(path) and not path.is_file():
+                raise RecordsError(f"{path} is not a file, so it is not deleted")
+            paths.append(path)
+        for path in _listed(folder):
+            if path not in paths:
+                raise RecordsError(f"{path} is not among the files to delete")
+        matches = folder / MATCHES_FILE
+        if matches in paths[:-1]:
+            raise RecordsError(f"{matches} must be the last file to delete")
+        if is_there(matches):
+            _kept(matches, deletion.matches_sha256)
+        return paths
+
+    def _kept(self, path: Path, sha256: str) -> bytes:
+        try:
+            return _kept(path, sha256)
+        except MissingExportError:
+            self._refuse_deleted(path)
+            raise
+
+    def _kept_if_there(self, path: Path, sha256: str) -> bytes | None:
+        """The bytes of a kept file, or None once it was deleted. One that is away is refused."""
+        try:
+            return _kept(path, sha256)
+        except MissingExportError:
+            _check_deleted(path)
+        if self._deletion_of(path) is None and not any(self.exports().values()):
+            raise RecordsError(
+                f"{path} is not there, no deletion of it is recorded, and "
+                f"{self.root / 'exports'} holds no export. Is its disk there?"
+            )
+        return None
+
+    def _deletion_of(self, path: Path) -> Deletion | None:
+        """The last recorded deletion that took this file of an export."""
+        name = path.relative_to(self.root).as_posix()
+        found = [one for one in self.deletions(path.parent.name) if name in one.files]
+        return found[-1] if found else None
+
+    def _refuse_deleted(self, path: Path) -> None:
+        """Say when and why this file of an export was deleted, if that is recorded."""
+        deletion = self._deletion_of(path)
+        if deletion is not None:
+            _check_deleted(path)
+            raise DeletedExportError(
+                f"export {deletion.data_version} was deleted on {deletion.deleted_on}: "
+                f"{RULES[deletion.rule]} (METHOD.md, section 14)"
+            )
 
     def write_count(self, cycle: int, day: date, record: bytes) -> None:
         _write_new(self._checked(self._counts(cycle)) / f"{day.isoformat()}.json", record)
@@ -562,15 +724,6 @@ def _check_deleted(path: Path) -> None:
     for part in (folder, path):
         if part.is_symlink() and not part.exists():
             raise RecordsError(f"{part} cannot be read: it is a broken link. Is its disk there?")
-
-
-def _kept_if_there(path: Path, sha256: str) -> bytes | None:
-    """The bytes of a kept file, or None once it was deleted. One that is only away is refused."""
-    try:
-        return _kept(path, sha256)
-    except MissingExportError:
-        _check_deleted(path)
-        return None
 
 
 def _read_if_there(path: Path) -> bytes | None:
