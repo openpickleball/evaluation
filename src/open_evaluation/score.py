@@ -343,6 +343,8 @@ def _prepare(
             f"cycle-{names.label}-lock and run score on this export without --deviation. A run "
             "that was stopped does not count, so run it again"
         )
+    if run.is_deviation and not run.result_exists:
+        _check_no_other_export(names, log, locks.commit, export)
     return run
 
 
@@ -419,6 +421,23 @@ def _missing_parts(cycle: int, parts: Sequence[str]) -> str:
         f"the locked code cannot make these parts of the report of cycle {cycle}: {listed}. "
         "So it has no locked run. A deviation on newer code can report on it"
     )
+
+
+def _check_no_other_export(
+    names: CycleNames, log: Mapping[int, RunRecord], locked: str, export: Export
+) -> None:
+    """Refuse a deviation whose numbers would show what comes of another export than the result's.
+
+    Once the locked code has read an export, the result can only come from that one.
+    """
+    for number, run in log.items():
+        read = run.kind in ("submitters", "locked") and not run.is_deviation_look
+        if read and run.commit == locked and not run.is_of(export):
+            raise ScoreError(
+                f"run {number} of the locked code read another export, and cycle {names.cycle} "
+                "has no locked result. That export gives the result, so before it no deviation "
+                f"runs on this one. The other export has the data version {run.data_version}"
+            )
 
 
 def _failed_attempt(

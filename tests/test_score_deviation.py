@@ -87,9 +87,9 @@ def test_a_deviation_can_read_another_export_and_says_so(scored_place: ScorePlac
     assert "It is a rerun." not in text
 
 
-def refuse_and_look(place: ScorePlace, *rows: object, **counts: object) -> None:
+def refuse_and_look(place: ScorePlace, *rows: object) -> None:
     """The locked code cannot read this export, and then looks at a good one, its first run."""
-    place.write_export(*rows, **counts)
+    place.write_export(*rows)
     with pytest.raises(OpenEvalError):
         place.score(submitter_check=None)
     place.write_export()
@@ -99,7 +99,7 @@ def refuse_and_look(place: ScorePlace, *rows: object, **counts: object) -> None:
 def test_a_deviation_names_an_export_whose_counts_alone_are_not_the_first_runs(
     scoring: ScorePlace, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    refuse_and_look(scoring, format=2)
+    scoring.score()
     scoring.write_export(format=2)
     monkeypatch.setattr(window_counts, "FORMAT", 2)
     change_method(scoring)
@@ -127,7 +127,8 @@ def test_a_deviation_on_another_export_does_not_change_the_first_one(
     change_method(scoring)
     with monkeypatch.context() as patch:
         read_the_unreadable(patch)
-        scoring.score(deviation="Another export.")
+        with pytest.raises(ScoreError, match="run 2 of the locked code read another export"):
+            scoring.score(deviation="Another export.")
     scoring.to_tag()
     before = scoring.state()
     with pytest.raises(ScoreError, match="run 2 of this cycle read another export"):
