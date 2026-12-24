@@ -149,6 +149,11 @@ def _release_at(top: Path, commit: str) -> Release:
     return parse_release(data, where)
 
 
+def is_final(version: str) -> bool:
+    """Whether this is the version number of a final release, and not of an early one."""
+    return _FINAL_VERSION.fullmatch(version) is not None
+
+
 def shipping_release(
     candidate: Candidate | None, lock: LockRecord, index: PackageIndex
 ) -> Release | None:
@@ -173,7 +178,7 @@ def shipping_release(
 
 
 def _was_published(candidate: EngineCandidate, lock: LockRecord, index: PackageIndex) -> bool:
-    if not _FINAL_VERSION.fullmatch(candidate.engine_version):
+    if not is_final(candidate.engine_version):
         return False
     return any(
         wheel.sha256 == candidate.wheel_sha256

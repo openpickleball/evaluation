@@ -4,7 +4,8 @@
 A plan that is not valid would stop its lock, and a change to what a cycle
 locked would show another plan than the one that ran (METHOD.md section 8). A
 report that changed after its score would show another result than the one that
-counts. Everything is read from the commits and tags of this repository.
+counts, and a release that no cycle tested must not become the current one
+(section 9). Everything is read from the commits and tags of this repository.
 """
 
 import argparse
@@ -24,10 +25,22 @@ from .cycle_plan import (
     cycle_label,
     parse_cycle_plan,
 )
+from .engine_release import (
+    ENGINE_RELEASE_FILE,
+    EngineReleaseError,
+    check_can_follow,
+    parse_engine_release,
+)
 from .output import complain, say
 from .paths import checkout_top, git
-from .release import check_engine, read_release
-from .releases import ReleasesError, local_score_records
+from .release import Release, ReleaseFileError, check_engine, parse_release, read_release
+from .releases import (
+    RELEASE_FILE,
+    ReleasesError,
+    ScoredCycle,
+    local_score_records,
+    unmerged_ships,
+)
 from .score_record import SCORE_FILE
 from .source import files_at, package_at
 
@@ -37,9 +50,8 @@ _PLAN_FILES = ("plan.md", "cycle.json")
 _LOCKED_FILES = (*_PLAN_FILES, "lock.md")
 _REPORT_FILE = "report.md"
 _PDF_FILE = "report.pdf"
-_ENGINE_RELEASE_FILE = "engine-release.json"
 # What a scored cycle can have beside the files that its score.json names.
-_OTHER_FILES = (SCORE_FILE, _PDF_FILE, _ENGINE_RELEASE_FILE)
+_OTHER_FILES = (SCORE_FILE, _PDF_FILE, ENGINE_RELEASE_FILE)
 _DEVIATION_FILE = re.compile("deviation-[1-9][0-9]*/.+")
 _CYCLE_FILE = re.compile(f"{CYCLES}/([0-9]{{2,}})/.+")
 
@@ -48,7 +60,8 @@ def check_cycles(repo: Path, base: str) -> list[str]:
     """The problems of the cycle folders at the checked-out commit, against the commit base."""
     top = checkout_top(repo)
     files = files_at(top, "HEAD", CYCLES)
-    published = files_at(top, _commit(top, base), CYCLES)
+    base_commit = _commit(top, base)
+    published = files_at(top, base_commit, CYCLES)
     changed = _changed_files(top, base)
     problems = [
         f"{name}: only README.md and the cycle folders 01, 02 and so on belong in {CYCLES}"
@@ -64,6 +77,14 @@ def check_cycles(repo: Path, base: str) -> list[str]:
         problems += _plan_problems(top, cycle, files, locked)
         problems += _report_problems(top, cycle, files)
         problems += _changes_after_publishing(cycle, files, published)
+    new_records = {
+        cycle: data
+        for name, data in files.items()
+        if name not in published
+        and (cycle := _cycle_of(name)) is not None
+        and name == _engine_release_name(cycle)
+    }
+    problems += _release_problems(top, base_commit, new_records)
     return problems
 
 
@@ -179,6 +200,83 @@ def _report_problems(top: Path, cycle: int, files: Mapping[str, bytes]) -> Itera
         # Reading the report through can lead to other words, and the pull request shows them.
         elif name != _REPORT_FILE and hashlib.sha256(found[name]).hexdigest() != digest:
             yield f"{folder}/{name}: the sha256 is not the one that {SCORE_FILE} names"
+
+
+def _engine_release_name(cycle: int) -> str:
+    return f"{CYCLES}/{cycle_label(cycle)}/{ENGINE_RELEASE_FILE}"
+
+
+def _release_problems(top: Path, base: str, new_records: Mapping[int, bytes]) -> Iterator[str]:
+    """What is wrong with a change of the release after the first lock (METHOD.md section 9).
+
+    new_records has each engine-release.json that base does not have, by its cycle.
+    """
+    if not git(top, "for-each-ref", "refs/tags/cycle-*-lock"):
+        return
+    before, after = (files_at(top, commit, RELEASE_FILE) for commit in (base, "HEAD"))
+    current, release = _release_in(before), _release_in(after)
+    changed = before != after and (release is None or release != current)
+    if changed and release is None:
+        yield f"{RELEASE_FILE}: this holds no release, and a cycle is locked"
+        return
+    if not changed and not new_records:
+        return
+    try:
+        records = local_score_records(top)
+    except ReleasesError as error:
+        yield f"{RELEASE_FILE}: {error}"
+        return
+    # The check of the folder names a record whose cycle has no score.
+    new_records = {cycle: data for cycle, data in new_records.items() if cycle in records}
+    waiting = unmerged_ships(top, base, records)
+    if not changed or release in [records[cycle].record.ship for cycle in waiting]:
+        reason = "is the pin of a ship" if changed else "does not change"
+        for cycle in new_records:
+            yield (
+                f"{_engine_release_name(cycle)}: {RELEASE_FILE} {reason}, and this file only "
+                "goes with a release that repeats a candidate"
+            )
+        return
+    if waiting:
+        yield (
+            f"{RELEASE_FILE}: the ship that cycle {waiting[0]} decided is not merged, and this "
+            "is another release"
+        )
+        return
+    if not new_records:
+        yield (
+            f"{RELEASE_FILE}: a cycle is locked, so the release only moves to that of a decided "
+            "ship, or to one that repeats a candidate, with the file that "
+            "open-eval check-engine-release writes"
+        )
+    for cycle, data in new_records.items():
+        try:
+            _check_engine_release(data, cycle, records[cycle], release, current)
+        except EngineReleaseError as error:
+            yield f"{_engine_release_name(cycle)}: {error}"
+
+
+def _release_in(files: Mapping[str, bytes]) -> Release | None:
+    try:
+        return parse_release(files[RELEASE_FILE], RELEASE_FILE)
+    except (KeyError, ReleaseFileError):
+        return None
+
+
+def _check_engine_release(
+    data: bytes, cycle: int, scored: ScoredCycle, release: Release, current: Release | None
+) -> None:
+    """Raise EngineReleaseError unless the record is of this release and this cycle's score."""
+    record = parse_engine_release(data, cycle)
+    if record.release != release:
+        raise EngineReleaseError(f"this is the record of another release than {RELEASE_FILE} has")
+    if record.score_commit != scored.commit:
+        raise EngineReleaseError("score_commit is not the commit of the cycle's score tag")
+    if record.data_version != scored.record.data_version:
+        raise EngineReleaseError("data_version is not the one that the cycle was scored on")
+    if current is None:
+        raise EngineReleaseError(f"the {RELEASE_FILE} before this change holds no release")
+    check_can_follow(release, scored, current)
 
 
 def _check_candidate(top: Path, candidate: Candidate, rule: Rule) -> None:
