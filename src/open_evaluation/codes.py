@@ -6,6 +6,7 @@ because METHOD.md does not say how it is computed.
 """
 
 import re
+import unicodedata
 
 _GROUP = "-[0-9A-HJKMNP-TV-Z]{4}"  # four Crockford base32 characters
 _PLAYER = re.compile(f"P{_GROUP * 2}")
@@ -14,6 +15,18 @@ _CLUB = re.compile(f"C{_GROUP * 2}")
 _MATCH = re.compile(f"M{_GROUP * 3}")
 _SUBMITTER = re.compile("S-(?:[-_]*[0-9A-Za-z]){8,}[-_]*")
 _ANY_CODE = re.compile(f"[PECM](?:{_GROUP}){{2,3}}|S-[-_0-9A-Za-z]{{8,}}")
+# The forms again, in capitals and with any separators. A letter after an apostrophe is
+# the end of a word such as "it's". Without a separator after its first letter, a form is
+# only taken for a code when it holds a digit, because "character" has the form too.
+_START = "(?<![^\\W_])(?<![^\\W_]['\u2019])"
+_END = "(?![^\\W_])"
+_CHARS = "[0-9A-HJKMNP-TV-Z]{4}"
+_LOOSE_CODE = re.compile(
+    f"{_START}(?:"
+    f"[PECM][\\W_]+{_CHARS}[\\W_]*{_CHARS}(?:[\\W_]*{_CHARS})?{_END}"
+    f"|(?=[A-Z]*[0-9])(?:[PEC](?:{_CHARS}){{2}}|M(?:{_CHARS}){{3}}){_END}"
+    "|S[\\W_]+(?:[-_]*[0-9A-Z]){8})"
+)
 
 
 def is_player(text: str) -> bool:
@@ -35,6 +48,17 @@ def is_match(text: str) -> bool:
 def is_submitter(text: str) -> bool:
     """Whether the text is an export-only S- code."""
     return _SUBMITTER.fullmatch(text) is not None
+
+
+def looks_like_code(text: str) -> bool:
+    """Whether any part of the text has the form of a code, in any case and with any separators.
+
+    This is for a text that a person writes, which needs no code. It can take a few
+    ordinary words for one, and the writer can then choose others.
+    """
+    plain = unicodedata.normalize("NFKC", text)
+    plain = "".join(char for char in plain if unicodedata.category(char) != "Cf")
+    return bool(_ANY_CODE.search(plain) or _LOOSE_CODE.search(plain.upper()))
 
 
 def hide_codes(text: str) -> str:

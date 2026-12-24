@@ -44,7 +44,7 @@ from .output import say
 from .package_index import PackageIndex, ask_pypi
 from .paths import GitError, PrivatePathError, checkout_top, git, private_path
 from .play_checks import SUBMITTERS_FILE, build_play_checks, submitters_csv
-from .publish import check_no_codes, write_public_texts
+from .publish import check_no_codes, check_reason, write_public_texts
 from .records import RUN_FILE, Records, open_records
 from .release import Release, same_release
 from .releases import (
@@ -61,7 +61,6 @@ from .score_export import (
     ScoringExport,
     check_same_export,
     history_changes,
-    parse_export,
     previous_window,
     read_earlier,
     read_export_for,
@@ -164,6 +163,7 @@ class _Run:
     codes: frozenset[str]
     changes: tuple[str, ...]
     log: Mapping[int, RunRecord]
+    resamples: int
 
     @property
     def is_deviation(self) -> bool:
@@ -210,13 +210,13 @@ def run_score(
         return _finish_earlier(top, store, names, refs)
     now = _utc(clock())
     look = submitter_check is None
-    run = _prepare(top, store, names, refs, now, data, candidate_wheel, deviation, look)
+    run = _prepare(top, store, names, refs, now, data, candidate_wheel, deviation, look, resamples)
     if submitter_check is None:
         return _list_submitters(run)
     if run.is_deviation:
-        return _score_deviation(run, submitter_check, resamples)
+        return _score_deviation(run, submitter_check)
     ship = _release_to_ship(run, index)
-    return _score_locked(run, submitter_check, ship, resamples, clock)
+    return _score_locked(run, submitter_check, ship, clock)
 
 
 def _utc(now: datetime) -> datetime:
@@ -255,6 +255,7 @@ def _prepare(
     wheel: Path | None,
     reason: str | None,
     look: bool,
+    resamples: int,
 ) -> _Run:
     """Read all that the run needs. Nothing here writes, so every refusal changes nothing."""
     if reason is not None and not (reason.strip() and _can_be_written(reason)):
@@ -282,9 +283,12 @@ def _prepare(
     log = read_run_records(store, names.cycle)
     if reason is None or look:
         check_same_export(store, log, found.export)
+        if reason is None and not look:
+            _check_same_resamples(log, resamples)
     elif (changed := _other_export(names, remote, log, found)) is not None:
         differs = (*differs, changed)
-    earlier = read_earlier(store, names.cycle)
+    before = remote.scored.get(names.cycle - 1)
+    earlier = read_earlier(store, names.cycle, None if before is None else before.record)
     run = _Run(
         top=top,
         store=store,
@@ -302,9 +306,20 @@ def _prepare(
         codes=found.codes | earlier.codes,
         changes=changes_between(top, locks.previous, locks.lock),
         log=log,
+        resamples=resamples,
     )
     _check_outside_texts(run)
     return run
+
+
+def _check_same_resamples(log: Mapping[int, RunRecord], resamples: int) -> None:
+    """Refuse a repeat of the locked run that could give other intervals than the first one."""
+    for number, one in log.items():
+        if one.kind == "locked" and one.resamples != resamples:
+            raise ScoreError(
+                f"run {number} of this cycle was a locked run with {one.resamples} resamples, and "
+                f"this one has {resamples}. A repeat has to be the same run"
+            )
 
 
 def _can_be_written(text: str) -> bool:
@@ -399,16 +414,23 @@ def _other_export(
 
 def _check_outside_texts(run: _Run) -> None:
     """Refuse a text from a person that the report could not show, before anything is computed."""
-    texts = {
-        "the reason of this run": run.reason,
+    hashes = run.base.hashes
+    if run.reason is not None:
+        # The report of the locked run shows this reason too, and that run has the lock's list.
+        listed = files_at(run.top, run.locks.commit, HASH_LIST.as_posix())
+        hashes |= parse_hashes(listed.get(HASH_LIST.as_posix(), b""), HASH_LIST.as_posix())
+        check_reason(run.reason, run.codes, hashes, "the reason of this run")
+    reasons = {
         "the reason of the late lock": run.locks.lock.late_reason,
-        "the reason in the plan": run.base.plan.reason,
         **{f"the reason of run {number}": one.reason for number, one in run.log.items()},
     }
-    for where, text in texts.items():
+    for where, text in reasons.items():
         if text is not None:
-            check_no_codes(text, run.codes, where)
-            check_text(text, where, run.base.hashes)
+            check_reason(text, run.codes, run.base.hashes, where)
+    # This one is public and fixed, so words that only look like a code must not stop the cycle.
+    if run.base.plan.reason is not None:
+        check_no_codes(run.base.plan.reason, run.codes, "the reason in the plan")
+        check_text(run.base.plan.reason, "the reason in the plan", run.base.hashes)
 
 
 def _release_to_ship(run: _Run, index: PackageIndex) -> Release | None:
@@ -424,6 +446,11 @@ def _release_to_ship(run: _Run, index: PackageIndex) -> Release | None:
 
 def _start(run: _Run, kind: RunKind, submitter_check: SubmitterCheck | None) -> tuple[int, int]:
     """Log the run before it computes anything. Gives its number, and that of its deviation."""
+    if read_run_records(run.store, run.names.cycle) != run.log:
+        raise ScoreError(
+            f"another run of cycle {run.names.cycle} was logged while this one was checked. "
+            "Run score again"
+        )
     package, export = run.base.package, run.found.export
     deviation = None
     if kind == "deviation":
@@ -443,11 +470,13 @@ def _start(run: _Run, kind: RunKind, submitter_check: SubmitterCheck | None) -> 
         withheld_sha256=export.withheld_sha256 or "",
         counts_sha256=export.counts_sha256 or "",
         submitter_check=submitter_check,
+        resamples=None if kind == "submitters" else run.resamples,
     )
     # A reason that no file can hold is refused here, with nothing kept yet.
     data = encode(record)
     run.store.keep_export(export)
-    number = run.store.add_run(run.names.cycle, data)
+    # The report lists the runs of the log, and this record has a number that they left free.
+    number = run.store.add_run(run.names.cycle, data, expected=max(run.log, default=0) + 1)
     window = [
         one
         for one in run.found.records
@@ -466,12 +495,12 @@ def _list_submitters(run: _Run) -> SubmittersListed:
 def _compute(
     run: _Run,
     submitter_check: SubmitterCheck,
-    resamples: int,
     *,
     deviation: int | None = None,
     ship: Release | None = None,
 ) -> CycleResult:
     """Everything that the report says. A deviation has no decision."""
+    resamples = run.resamples
     lock, plan, release = run.locks.lock, run.base.plan, run.base.engine.release
     data = build_cycle_data(
         run.found.records,
@@ -591,17 +620,21 @@ def _score_locked(
     run: _Run,
     submitter_check: SubmitterCheck,
     ship: Release | None,
-    resamples: int,
     clock: Clock,
 ) -> Scored:
     number, _ = _start(run, "locked", submitter_check)
-    result = _compute(run, submitter_check, resamples, ship=ship)
+    result = _compute(run, submitter_check, ship=ship)
     texts = _write_files(run, number, result)
     decision = result.decision
     assert decision is not None
 
     names, store = run.names, run.store
     decided_at = _utc(clock()).replace(microsecond=0)
+    if decided_at.date() != result.run_date:
+        raise ScoreError(
+            f"the report names {result.run_date} as the day of the score, and it is now another "
+            "day in UTC. Nothing was pushed. Run score again"
+        )
     # The decision was made on what origin had at the start. So it has to have the same now.
     if _deciding_refs(remote_refs(run.top, *_REFS), names) != _deciding_refs(
         run.remote.refs, names
@@ -803,7 +836,7 @@ def _finish_earlier(
     fetch(top, names.lock_tag)
     listed = files_at(top, run.commit, HASH_LIST.as_posix())
     hashes = parse_hashes(listed.get(HASH_LIST.as_posix(), b""), HASH_LIST.as_posix())
-    codes = parse_export(run.kept_export(store)).codes | read_earlier(store, cycle).codes
+    codes = read_earlier(store, cycle, None).codes
     return _finish(top, store, names, tagged, number, codes, hashes)
 
 
@@ -833,11 +866,17 @@ def _is_public(
 # A deviation: evidence only, and never pushed from here.
 
 
-def _score_deviation(run: _Run, submitter_check: SubmitterCheck, resamples: int) -> Scored:
+def _score_deviation(run: _Run, submitter_check: SubmitterCheck) -> Scored:
     number, deviation = _start(run, "deviation", submitter_check)
-    result = _compute(run, submitter_check, resamples, deviation=deviation)
+    result = _compute(run, submitter_check, deviation=deviation)
     texts = _write_files(run, number, result)
     names = run.names
+    # The report says whether there is a locked result.
+    if remote_refs(run.top, *_REFS).get(names.score_tag) != run.remote.refs.get(names.score_tag):
+        raise ScoreError(
+            f"the result of cycle {names.cycle} changed on origin while the deviation ran, so its "
+            "report is not true any more. Run score again"
+        )
     folder = f"{names.folder}/deviation-{deviation}"
     commit = _commit_to_branch(
         run.top,
@@ -948,7 +987,7 @@ def _say_deviation(scored: Scored) -> Iterator[str]:
 
 def _next_commands(scored: Scored, repo: Path) -> Iterator[str]:
     """Where the report is, and the commands that publish it once it was read."""
-    branch, here = scored.branch.removeprefix("refs/heads/"), shlex.quote(str(repo))
+    branch, here = scored.branch.removeprefix("refs/heads/"), shlex.quote(str(repo.resolve()))
     title = f"Report on cycle {scored.cycle}"
     if scored.record is None:
         number = branch.rpartition("-")[2]
@@ -958,6 +997,6 @@ def _next_commands(scored: Scored, repo: Path) -> Iterator[str]:
     yield f"read: git -C {here} show {branch}:{scored.report}"
     yield f"push: git -C {here} push origin {branch}"
     yield (
-        f"open the pull request: gh pr create --base main --head {branch} "
+        f"open the pull request: cd {here} && gh pr create --base main --head {branch} "
         f"--title {shlex.quote(title)} --body 'Refs #9'"
     )

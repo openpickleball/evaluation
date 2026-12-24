@@ -20,6 +20,7 @@ class RunRecord:
     """One run. deviation_number is null for every other kind of run.
 
     commit and the package are what ran, and the hashes name the export's three files.
+    resamples is null for a run that only listed the submitters.
     """
 
     kind: RunKind
@@ -34,6 +35,7 @@ class RunRecord:
     withheld_sha256: str
     counts_sha256: str
     submitter_check: SubmitterCheck | None
+    resamples: int | None
 
     def is_of(self, export: Export) -> bool:
         """Whether the run read exactly this export."""

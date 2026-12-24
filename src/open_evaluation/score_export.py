@@ -15,7 +15,8 @@ from .lock_record import LockRecord
 from .publish import input_codes
 from .records import HISTORY_FILE, Export, Records, read_scoring_export
 from .run_record import RunRecord, first_scoring_run, read_run_records
-from .schedule import SCHEDULE_COLUMNS
+from .schedule import SCHEDULE_COLUMNS, codes_in, parse_schedule
+from .score_record import ScoreRecord
 from .score_sources import CycleLocks, ScoreError
 from .typed_json import decode
 from .window_counts import WindowCounts, parse_window_counts
@@ -45,17 +46,16 @@ class ScoringExport:
 
 @dataclass(frozen=True)
 class Earlier:
-    """What was read from earlier exports. scored is the one of the previous cycle."""
+    """What was read from earlier exports.
+
+    scored is the one that the previous cycle was scored on, or None when this machine
+    does not have it. codes are those of every export that the records name for the
+    cycle, because a person can have any of them in mind when writing a reason.
+    """
 
     history: tuple[Match, ...]
     scored: ScoringExport | None
-
-    @property
-    def codes(self) -> frozenset[str]:
-        codes = {match.match_id for match in self.history}.union(
-            *(match.team_a + match.team_b for match in self.history)
-        )
-        return codes | (self.scored.codes if self.scored else frozenset())
+    codes: frozenset[str]
 
 
 def parse_export(export: Export) -> ScoringExport:
@@ -98,16 +98,51 @@ def check_same_export(store: Records, runs: Mapping[int, RunRecord], export: Exp
         )
 
 
-def read_earlier(store: Records, cycle: int) -> Earlier:
-    """The history that the cycle's lock fixed, and the export of the cycle before it."""
+def read_earlier(store: Records, cycle: int, result: ScoreRecord | None) -> Earlier:
+    """The history that the cycle's lock fixed, and the export of the cycle before it.
+
+    result is the public one of the cycle before. Only a run on its export stands for it.
+    """
     lock = decode(LockRecord, store.lock(cycle))
     data = store.history(cycle)
     if hashlib.sha256(data).hexdigest() != lock.history.sha256:
         raise ScoreError(f"the history of cycle {cycle} in {store.root} is not the locked one")
     history = parse_rows(data, HISTORY_FILE, SCHEDULE_COLUMNS, parse_schedule_cells)
-    before = first_scoring_run(read_run_records(store, cycle - 1)) if cycle > 1 else None
+    runs = read_run_records(store, cycle - 1) if cycle > 1 else {}
+    of_result = {
+        number: run
+        for number, run in runs.items()
+        if result is None or run.matches_sha256 == result.matches_sha256
+    }
+    before = first_scoring_run(of_result)
     scored = None if before is None else parse_export(before.kept_export(store))
-    return Earlier(tuple(history), scored)
+    # A run that does not stand for the result still read codes.
+    other = first_scoring_run(runs) if scored is None else None
+    codes = {match.match_id for match in history}.union(
+        *(match.team_a + match.team_b for match in history),
+        _lock_codes(store, lock),
+        _run_codes(store, read_run_records(store, cycle).values()),
+        scored.codes if scored is not None else (),
+        _run_codes(store, [other]) if other is not None else (),
+    )
+    return Earlier(tuple(history), scored, frozenset(codes))
+
+
+def _lock_codes(store: Records, lock: LockRecord) -> frozenset[str]:
+    """The codes of the export that the lock read, withheld ones too."""
+    export = store.kept_export(lock.data_version, lock.matches_sha256, lock.withheld_sha256)
+    # Read as a lock reads it, because a score asks more of an export.
+    matches = {match.match_id for match in parse_schedule(export.matches)}
+    withheld = parse_withheld(export.withheld or b"", matches)
+    return codes_in(export.matches).union(*((row.match_id, row.chain_id) for row in withheld))
+
+
+def _run_codes(store: Records, runs: Iterable[RunRecord]) -> frozenset[str]:
+    """The codes of every export that these runs read, each read once."""
+    exports = {(run.matches_sha256, run.withheld_sha256): run for run in runs}
+    return frozenset().union(
+        *(parse_export(run.kept_export(store)).codes for run in exports.values())
+    )
 
 
 def history_changes(

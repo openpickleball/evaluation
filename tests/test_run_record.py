@@ -28,6 +28,7 @@ RUN = RunRecord(
     withheld_sha256=EXPORT.withheld_sha256,
     counts_sha256=EXPORT.counts_sha256,
     submitter_check=None,
+    resamples=None,
 )
 
 

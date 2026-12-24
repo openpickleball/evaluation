@@ -119,7 +119,7 @@ def test_the_command_says_what_was_decided_and_what_comes_next(
     git(scoring.repo, *shlex.split(push)[3:])
     assert scoring.remote()[BRANCH] == git(scoring.repo, "rev-parse", BRANCH).strip()
     assert pull_request == (
-        "gh pr create --base main --head score/cycle-01 "
+        f"cd {scoring.repo} && gh pr create --base main --head score/cycle-01 "
         "--title 'Report on cycle 1' --body 'Refs #9'"
     )
 

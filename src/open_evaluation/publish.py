@@ -5,6 +5,7 @@ from collections.abc import Collection, Iterable, Mapping
 from pathlib import Path
 
 from . import OpenEvalError
+from .codes import looks_like_code
 from .dataset import MatchRecord
 from .paths import resolve
 from .terms import check_text, readings, words
@@ -71,6 +72,18 @@ def check_no_codes(text: str, codes: Collection[str], where: str) -> None:
     if count:
         noun = "code" if count == 1 else "codes"
         raise IdentifierError(f"{where}: holds {count} {noun} from the input")
+
+
+def check_reason(text: str, codes: Collection[str], hashes: Collection[str], where: str) -> None:
+    """Refuse a reason that a report could not show.
+
+    The known codes are not all of them: a later export can hold more. So anything in the
+    form of a code is refused too.
+    """
+    check_no_codes(text, codes, where)
+    if looks_like_code(text):
+        raise IdentifierError(f"{where}: holds text in the form of a code. Write it without that")
+    check_text(text, where, hashes)
 
 
 def write_public_texts(

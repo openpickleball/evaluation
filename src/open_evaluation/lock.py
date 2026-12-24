@@ -37,6 +37,7 @@ from .cycle_plan import (
 from .lock_record import EngineLock, History, LockRecord, render_lock
 from .output import say
 from .paths import GitError, checkout_top, git
+from .publish import check_reason
 from .records import Export, Records, open_records, read_export
 from .release import EngineRecord, check_engine_against, parse_release
 from .schedule import codes_in, parse_schedule, schedule_csv
@@ -154,6 +155,9 @@ def run_lock(
     base = _read_base(top, commit)
     found = _read_data(data, today)
     previous = _previous_stop(store, cycle, today, found.export, late_reason)
+    if late_reason is not None:
+        # The lock would fix it for good, and no score of the cycle could then show it.
+        check_reason(late_reason, found.codes, base.hashes, "--late-reason")
     choice = _choose_plan(top, base, names, candidate_wheel)
 
     history = schedule_csv(found.history)

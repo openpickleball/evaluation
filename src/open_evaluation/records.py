@@ -155,14 +155,20 @@ class Records:
         return sorted({int(found[1]) for name in names if (found := _CYCLE.fullmatch(name))})
 
     def kept_export(
-        self, data_version: str, matches_sha256: str, withheld_sha256: str, counts_sha256: str
+        self,
+        data_version: str,
+        matches_sha256: str,
+        withheld_sha256: str,
+        counts_sha256: str | None = None,
     ) -> Export:
-        """The scoring export with these hashes, as it was kept."""
+        """The export with these hashes, as it was kept. That of a lock has no counts."""
         folder = self._checked(self.root / "exports" / data_version)
         export = Export(
             _kept(folder / MATCHES_FILE, matches_sha256),
             _kept(folder / withheld_file(withheld_sha256), withheld_sha256),
-            _kept(folder / counts_file(counts_sha256), counts_sha256),
+            None
+            if counts_sha256 is None
+            else _kept(folder / counts_file(counts_sha256), counts_sha256),
         )
         if export.data_version != data_version:
             raise RecordsError(f"{folder} holds data version {export.data_version}")
@@ -235,16 +241,22 @@ class Records:
         """Remove an unfinished lock, once its cycle has a finished one."""
         shutil.rmtree(self._checked(self._pending(cycle, commit)), ignore_errors=True)
 
-    def add_run(self, cycle: int, record: bytes) -> int:
-        """Log a score run before it computes anything, and give its number, from 1."""
+    def add_run(self, cycle: int, record: bytes, expected: int | None = None) -> int:
+        """Log a score run before it computes anything, and give its number, from 1.
+
+        With expected, only that number is given, because the record was made for it.
+        """
         run = max(self.runs(cycle), default=0) + 1
+        taken = ExistingRecordError(
+            f"another process logged a run of cycle {cycle} just now. Run score again."
+        )
+        if expected is not None and run != expected:
+            raise taken
         folder = self.run_folder(cycle, run)
         try:
             _write_new(folder / RUN_FILE, record)
         except ExistingRecordError:
-            raise ExistingRecordError(
-                f"another process logged run {run} of cycle {cycle} just now. Run score again."
-            ) from None
+            raise taken from None
         _flush(folder.parent)
         return run
 
