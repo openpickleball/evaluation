@@ -220,10 +220,13 @@ def information_only(result: CycleResult) -> list[str]:
         ),
         heading(3, "By month"),
         paragraph(
-            "The locked release on every eligible match. Months of the history came before the "
-            "window and are not among the scored matches."
+            "The locked release on the scored matches. Months before the window are left out. "
+            "An earlier cycle's report can have them too, and the two together could give away "
+            "the results of a few matches."
         ),
-        _months(result),
+        _by_group(_of(result, "month"), "Month", ("brier", "accuracy"), {})
+        if result.data.scored
+        else paragraph("There is no scored match."),
     ]
     no_burn_in = _of(result, "no_burn_in")
     if no_burn_in:
@@ -323,26 +326,6 @@ def _sides(found: Iterable[Measure], metrics: Sequence[str], *, signed: str) -> 
                 *(measure(line[name], signed=side == signed) for name in metrics),
             )
             for (_, side), line in _lines(found).items()
-        ],
-    )
-
-
-def _months(result: CycleResult) -> str:
-    lines = _lines(_of(result, "month"))
-    if not lines:
-        return paragraph("There is no eligible match.")
-    return table(
-        ("Month", "Part", "Matches", "Brier score", "Accuracy"),
-        [
-            (
-                # The month of the lock date is there twice, once for each part.
-                group.partition(",")[0],
-                result.information.months[group],
-                _matches(line),
-                measure(line["brier"]),
-                measure(line["accuracy"]),
-            )
-            for (group, _), line in lines.items()
         ],
     )
 
