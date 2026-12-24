@@ -36,10 +36,14 @@ State = Literal[
 ]
 
 
+_HAS_HASH = (
+    "withheld_sha256 must be null, because an export lists no withheld match "
+    "(METHOD.md, section 2). Export all files again."
+)
+
+
 class WindowCountsError(OpenEvalError):
     """The counts cannot be used for this export and window. The message names the field."""
-
-    exit_code = 1
 
 
 class UnreadableCountsError(WindowCountsError):
@@ -172,6 +176,8 @@ def _wrong_part(
     sha256 = found.get("matches_sha256")
     if isinstance(sha256, str) and sha256 != export.matches_sha256:
         return "matches_sha256 is not that of the file beside it. Export all files again."
+    if found.get("withheld_sha256") is not None:
+        return _HAS_HASH
     if window is None:
         return None
     for name, day in zip(("window_start", "stopping_date"), window, strict=True):
@@ -193,10 +199,7 @@ def _wrong_export(counts: WindowCounts, export: "Export") -> str | None:
     if counts.matches_sha256 != export.matches_sha256:
         return "matches_sha256 is not that of the matches.csv beside it. Export all files again."
     if counts.withheld_sha256 is not None:
-        return (
-            "withheld_sha256 must be null, because an export lists no withheld match "
-            "(METHOD.md, section 2). Export all files again."
-        )
+        return _HAS_HASH
     return None
 
 

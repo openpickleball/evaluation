@@ -14,7 +14,13 @@ from .dataset import MATCHES_FILE, data_version, parse_matches
 from .output import say
 from .paths import private_path
 from .records import Export, is_there
-from .window_counts import COUNTS_FILE, WindowCounts, check_disputed, parse_counts
+from .window_counts import (
+    COUNTS_FILE,
+    WindowCounts,
+    WindowCountsError,
+    check_disputed,
+    parse_counts,
+)
 
 
 @dataclass(frozen=True)
@@ -78,7 +84,12 @@ def register(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") ->
 
 
 def _run(args: argparse.Namespace) -> int:
-    summary = validate(args.data)
+    try:
+        summary = validate(args.data)
+    except WindowCountsError as error:
+        # Here the file is what is checked. Elsewhere it is one more reason to stop.
+        error.exit_code = 1
+        raise
     dates = f"{summary.first_day} to {summary.last_day}" if summary.matches else "none"
     say(f"matches: {summary.matches}")
     say(f"players: {summary.players}")

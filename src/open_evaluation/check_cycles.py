@@ -18,6 +18,7 @@ from pathlib import Path
 from . import OpenEvalError
 from .candidate import candidate_lock, check_candidate_rule, is_stale
 from .candidate_sections import DESCRIPTIONS, missing
+from .codes import looks_like_code
 from .cycle_plan import (
     Candidate,
     CyclePlanError,
@@ -189,6 +190,8 @@ def _plan_problems(
             raise CyclePlanError("only a lock writes the standard plan")
         if not locked and plan.candidate is not None:
             _check_candidate(top, plan.candidate, plan.rule)
+        if not locked and plan.reason is not None and looks_like_code(plan.reason):
+            raise CyclePlanError("the reason holds text in the form of a code. Reword it")
     except OpenEvalError as error:
         yield f"{name}: {error}"
 

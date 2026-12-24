@@ -37,12 +37,12 @@ from .cycle_plan import (
 from .lock_record import EngineLock, History, LockRecord, render_lock
 from .output import say
 from .paths import GitError, checkout_top, git
-from .publish import check_no_codes, check_reason
+from .publish import check_reason
 from .records import Export, Records, open_records, read_export
 from .release import EngineRecord, check_engine_against, parse_release
 from .schedule import codes_in, parse_schedule, schedule_csv
 from .source import Package, files_at, package_at, running_package
-from .terms import HASH_LIST, MissingHashListError, check_text, parse_hashes
+from .terms import HASH_LIST, MissingHashListError, parse_hashes
 from .typed_json import decode, encode
 from .window import Stop, twelve_month_date
 
@@ -163,10 +163,9 @@ def run_lock(
         check_reason(late_reason, found.codes, base.hashes, "--late-reason")
     choice = _choose_plan(top, base, names, candidate_wheel)
     if choice.reason is not None:
-        # As a score checks it. This plan is public, so words that only look like a code pass.
-        where = f"the reason in {names.cycle_json}"
-        check_no_codes(choice.reason, found.codes, where)
-        check_text(choice.reason, where, base.hashes)
+        # An export does not hold the codes of withheld matches, so the form of a code is
+        # refused too. A plan can still be reworded here, and after the lock it cannot.
+        check_reason(choice.reason, found.codes, base.hashes, f"the reason in {names.cycle_json}")
 
     history = schedule_csv(found.history)
     with tempfile.TemporaryDirectory() as folder:

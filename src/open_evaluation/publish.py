@@ -85,7 +85,7 @@ def check_reason(text: str, codes: Collection[str], hashes: Collection[str], whe
     """
     check_no_codes(text, codes, where)
     if looks_like_code(text):
-        raise IdentifierError(f"{where}: holds text in the form of a code. Write it without that")
+        raise IdentifierError(f"{where}: holds text in the form of a code. Reword it")
     check_text(text, where, hashes)
 
 
