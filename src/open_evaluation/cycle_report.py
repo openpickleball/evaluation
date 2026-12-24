@@ -22,7 +22,7 @@ from .cycle_plan import (
     cycle_label,
 )
 from .cycle_result import CycleResult
-from .deviations import Deviations, RunKind
+from .deviations import Deviations, PreviousWindow, RunKind
 from .information import LOCKED, TUNED_ELO
 from .information_report import bias, calibration, information_only, self_submitted
 from .report_csv import csv_files
@@ -622,14 +622,7 @@ def _deviations(result: CycleResult) -> list[str]:
     else:
         blocks.append(paragraph(f"{none} Looked for: {absent}."))
     if result.deviations.previous_window is None:
-        blocks.append(
-            paragraph(
-                "There is no earlier window to look back at."
-                if result.previous_lock is None
-                else "The window of the previous cycle was not compared, because no export that "
-                "it was scored on is there."
-            )
-        )
+        blocks.append(paragraph(_not_compared(result)))
     runs = result.deviations.other_runs
     blocks.append(heading(3, "Other runs of this cycle"))
     if not runs:
@@ -642,6 +635,18 @@ def _deviations(result: CycleResult) -> list[str]:
             for one in runs
         ),
     ]
+
+
+def _not_compared(result: CycleResult) -> str:
+    before = result.previous_lock
+    if before is None:
+        return "There is no earlier window to look back at."
+    older = ", and neither were the older ones" if before.cycle > 1 else ""
+    return (
+        f"The window of the previous cycle was not compared{older}, because no export that it was "
+        "scored on is there. So matches of a scored window that were voided or corrected later "
+        "can be missing here."
+    )
 
 
 def _found_deviations(found: Deviations) -> dict[str, str | None]:
@@ -701,15 +706,23 @@ def _found_deviations(found: Deviations) -> dict[str, str | None]:
     previous = found.previous_window
     if previous is not None:
         name = "changes to the previous window after its export"
-        texts[name] = None
-        if previous.no_longer_counted or previous.newly_counted:
-            texts[name] = (
-                f"The window of cycle {cycle_label(previous.cycle)} since its export: "
-                f"{previous.no_longer_counted} of its matches no longer count and "
-                f"{previous.newly_counted} count only now. A corrected match is in both numbers. "
-                "That cycle's result stays as it was"
-            )
+        texts[name] = _window_changes(previous, "its export")
+        since = f"the export of cycle {cycle_label(previous.cycle)}"
+        for one in found.older_windows:
+            name = f"changes to the window of cycle {cycle_label(one.cycle)} after {since}"
+            texts[name] = _window_changes(one, since)
     return texts
+
+
+def _window_changes(found: PreviousWindow, since: str) -> str | None:
+    if not (found.no_longer_counted or found.newly_counted):
+        return None
+    return (
+        f"The window of cycle {cycle_label(found.cycle)} since {since}: "
+        f"{found.no_longer_counted} of its matches no longer count and {found.newly_counted} "
+        "count only now. A corrected match is in both numbers. That cycle's result stays as it "
+        "was"
+    )
 
 
 def _changes(result: CycleResult) -> list[str]:

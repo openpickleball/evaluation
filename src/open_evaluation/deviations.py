@@ -33,7 +33,7 @@ class LateExport:
 
 @dataclass(frozen=True)
 class PreviousWindow:
-    """How the matches of the previous cycle's window changed since that window's export."""
+    """How the matches of an earlier cycle's window changed since the previous cycle's export."""
 
     cycle: int
     no_longer_counted: int
@@ -55,7 +55,8 @@ class Deviations:
     """Every deviation that the records and the data can show.
 
     overdue_window_matches belongs to the missed expiry days. previous_window is None
-    when there was no earlier window to compare.
+    when there was no earlier window to compare. older_windows are those before it, in
+    order, and are empty when there is none or none was compared.
     """
 
     missed_mondays: tuple[date, ...]
@@ -69,6 +70,7 @@ class Deviations:
     history_removed: int
     previous_window: PreviousWindow | None
     other_runs: tuple[OtherRun, ...]
+    older_windows: tuple[PreviousWindow, ...] = ()
 
 
 def find_deviations(
@@ -81,6 +83,7 @@ def find_deviations(
     history_removed: int,
     previous_window: PreviousWindow | None,
     other_runs: Sequence[OtherRun],
+    older_windows: Sequence[PreviousWindow] = (),
 ) -> Deviations:
     """The deviations that the lock and the export's counts show, with those given."""
     exported = counts.exported_at
@@ -97,6 +100,7 @@ def find_deviations(
         history_removed=history_removed,
         previous_window=previous_window,
         other_runs=tuple(other_runs),
+        older_windows=tuple(older_windows),
     )
 
 

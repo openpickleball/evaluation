@@ -13,7 +13,7 @@ from .dataset import MatchRecord, parse_matches, parse_rows, parse_schedule_cell
 from .deviations import PreviousWindow
 from .lock_record import LockRecord
 from .publish import input_codes
-from .records import HISTORY_FILE, Export, Records, read_scoring_export
+from .records import HISTORY_FILE, Export, MissingExportError, Records, read_scoring_export
 from .run_record import RunRecord, first_scoring_run, read_run_records
 from .schedule import SCHEDULE_COLUMNS, codes_in, parse_schedule
 from .score_record import ScoreRecord
@@ -116,17 +116,27 @@ def read_earlier(store: Records, cycle: int, result: ScoreRecord | None) -> Earl
         if result is None or run.matches_sha256 == result.matches_sha256
     }
     before = first_scoring_run(of_result)
-    scored = None if before is None else parse_export(before.kept_export(store))
+    scored = _still_kept(store, before)
     # A run that does not stand for the result still read codes.
-    other = first_scoring_run(runs) if scored is None else None
+    other = _still_kept(store, first_scoring_run(runs)) if scored is None else None
     codes = {match.match_id for match in history}.union(
         *(match.team_a + match.team_b for match in history),
         _lock_codes(store, lock),
         _run_codes(store, read_run_records(store, cycle).values()),
         scored.codes if scored is not None else (),
-        _run_codes(store, [other]) if other is not None else (),
+        other.codes if other is not None else (),
     )
     return Earlier(tuple(history), scored, frozenset(codes))
+
+
+def _still_kept(store: Records, run: RunRecord | None) -> ScoringExport | None:
+    """The export of a run of an earlier cycle. METHOD.md section 14 lets one be deleted."""
+    if run is None:
+        return None
+    try:
+        return parse_export(run.kept_export(store))
+    except MissingExportError:
+        return None
 
 
 def _lock_codes(store: Records, lock: LockRecord) -> frozenset[str]:
@@ -165,3 +175,21 @@ def previous_window(
     then = earlier.scored.window_ids(before.window_start, stop.played_on)
     now = found.window_ids(before.window_start, stop.played_on)
     return PreviousWindow(before.cycle, len(then - now), len(now - then))
+
+
+def older_windows(
+    earlier: Earlier, found: ScoringExport, locks: CycleLocks
+) -> tuple[PreviousWindow, ...]:
+    """How the windows before the previous one changed since the previous cycle's export.
+
+    The report of the previous cycle has every change up to that export, so each change
+    is reported once.
+    """
+    if earlier.scored is None:
+        return ()
+    changes = []
+    for window in locks.older_windows:
+        then = earlier.scored.window_ids(window.start, window.stop)
+        now = found.window_ids(window.start, window.stop)
+        changes.append(PreviousWindow(window.cycle, len(then - now), len(now - then)))
+    return tuple(changes)

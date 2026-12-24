@@ -10,6 +10,7 @@ import re
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, fields, replace
 from datetime import date, datetime
+from itertools import pairwise
 from pathlib import Path
 
 from . import OpenEvalError
@@ -77,11 +78,21 @@ class CycleNames:
 
 
 @dataclass(frozen=True)
+class OlderWindow:
+    """The window of an earlier cycle, both days included."""
+
+    cycle: int
+    start: date
+    stop: date
+
+
+@dataclass(frozen=True)
 class CycleLocks:
     """The locks around a cycle. commit is the one that its own lock tag names.
 
     missed_mondays are those of the cycle's weekly counts, up to the last one. previous is
     the original lock of the cycle before, and previous_corrected the tags that correct it.
+    older_windows are the windows of the cycles before the previous one, oldest first.
     """
 
     commit: str
@@ -90,6 +101,7 @@ class CycleLocks:
     previous: LockRecord | None
     stopped: Stop
     missed_mondays: tuple[date, ...]
+    older_windows: tuple[OlderWindow, ...]
     previous_corrected: tuple[str, ...] = ()
 
     @property
@@ -175,6 +187,19 @@ def read_locks(top: Path, refs: Mapping[str, str], store: Records, cycle: int) -
         missed_mondays=counts[-1].missed_mondays,
         # Only comparisons in the report read that lock, so a correction refuses nothing here.
         previous_corrected=_corrected_tags(refs, CycleNames(cycle - 1)),
+        older_windows=_older_windows(top, refs, store, cycle),
+    )
+
+
+def _older_windows(
+    top: Path, refs: Mapping[str, str], store: Records, cycle: int
+) -> tuple[OlderWindow, ...]:
+    """Each lock fixes the start of its own window and the stop of the one before."""
+    locks = [_read_lock(top, refs, store, one) for one in range(1, cycle)]
+    return tuple(
+        OlderWindow(lock.cycle, lock.window_start, following.previous.played_on)
+        for lock, following in pairwise(locks)
+        if following.previous is not None
     )
 
 
