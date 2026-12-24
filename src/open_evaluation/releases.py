@@ -5,8 +5,9 @@ METHOD.md section 9, "Ship guarantees". The public record of every decided ship 
 a tag on the remote, so each machine sees the same ones.
 """
 
+import os
 import re
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -22,6 +23,7 @@ from .source import files_at
 
 RELEASE_FILE = "release.json"
 _SCORE_TAG = re.compile("refs/tags/(cycle-([0-9]+)-score)")
+_ON_ORIGIN = " on origin"
 # Digits and dots only: no pre-release, post-release, development or local part.
 _FINAL_VERSION = re.compile(r"[0-9]+(\.[0-9]+)*")
 
@@ -47,32 +49,58 @@ def read_score_records(top: Path, refs: Mapping[str, str]) -> dict[int, ScoredCy
     decided a ship.
     """
     found = {}
+    for cycle, name, commit in _score_tags(refs, _ON_ORIGIN):
+        fetch(top, name)
+        found[cycle] = _read_scored(top, cycle, commit, _ON_ORIGIN)
+    return dict(sorted(found.items()))
+
+
+def local_score_records(top: Path, cycle: int | None = None) -> dict[int, ScoredCycle]:
+    """read_score_records for the tags of this repository, or for the one of a cycle.
+
+    Nothing is asked of the remote. CI fetches every tag before it checks.
+    """
+    label = "*" if cycle is None else cycle_label(cycle)
+    listed = git(
+        top,
+        "for-each-ref",
+        "--format=%(refname) %(objectname) %(*objectname)",
+        f"refs/tags/cycle-{label}-score",
+    )
+    # An annotated tag has the id of its commit too, and it is the last one.
+    lines = (line.split() for line in os.fsdecode(listed).splitlines())
+    refs = {name: ids[-1] for name, *ids in lines}
+    found = {one: _read_scored(top, one, commit, "") for one, _, commit in _score_tags(refs, "")}
+    return dict(sorted(found.items()))
+
+
+def _score_tags(refs: Mapping[str, str], where: str) -> Iterator[tuple[int, str, str]]:
+    """The cycle, the ref and the commit of every score tag. where is for a message."""
     for name, commit in refs.items():
         tag = _SCORE_TAG.fullmatch(name)
         if tag is None:
             continue
         cycle = int(tag[2])
         if cycle < 1 or tag[2] != cycle_label(cycle):
-            raise ReleasesError(f"the tag {tag[1]} on origin is not named as a score names it")
-        fetch(top, name)
-        found[cycle] = _read_scored(top, tag[1], cycle, commit)
-    return dict(sorted(found.items()))
+            raise ReleasesError(f"the tag {tag[1]}{where} is not named as a score names it")
+        yield cycle, name, commit
 
 
-def _read_scored(top: Path, tag: str, cycle: int, commit: str) -> ScoredCycle:
+def _read_scored(top: Path, cycle: int, commit: str, where: str) -> ScoredCycle:
+    tag = f"the tag cycle-{cycle_label(cycle)}-score{where}"
     if git(top, "cat-file", "-t", commit).strip() != b"commit":
-        raise ReleasesError(f"the tag {tag} on origin does not name a commit")
+        raise ReleasesError(f"{tag} does not name a commit")
     [_, *parents] = git(top, "rev-list", "--parents", "-n", "1", commit).decode().split()
     if len(parents) != 1:
-        raise ReleasesError(f"the commit of the tag {tag} on origin does not have one parent")
+        raise ReleasesError(f"the commit of {tag} does not have one parent")
     name = f"cycles/{cycle_label(cycle)}/{SCORE_FILE}"
     data = files_at(top, commit, name).get(name)
     if data is None:
-        raise ReleasesError(f"the tag {tag} on origin has no {name}")
+        raise ReleasesError(f"{tag} has no {name}")
     try:
         return ScoredCycle(commit, parents[0], parse_score_record(data, cycle))
     except ScoreRecordError as error:
-        raise ReleasesError(f"the tag {tag} on origin has no valid record: {error}") from None
+        raise ReleasesError(f"{tag} has no valid record: {error}") from None
 
 
 def unmerged_ships(

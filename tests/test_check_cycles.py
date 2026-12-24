@@ -152,7 +152,7 @@ def test_a_change_to_a_locked_file_is_found(
 def test_other_work_after_a_lock_passes(locked: dict[str, str], place: Place, problems) -> None:
     place.merge(locked)
     files = {
-        "cycles/01/report.md": "A report.\n",
+        "cycles/01/deviation-1/report.md": "A report.\n",
         "src/open_evaluation/extra.py": "# more\n",
         "cycles/02/plan.md": "Our plan.\n",
         SECOND_JSON: cycle_json(place, cycle=2),

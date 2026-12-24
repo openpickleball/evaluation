@@ -2,10 +2,13 @@
 """Check the cycle folders of a pull request before it merges.
 
 A plan that is not valid would stop its lock, and a change to what a cycle
-locked would show another plan than the one that ran (METHOD.md section 8).
+locked would show another plan than the one that ran (METHOD.md section 8). A
+report that changed after its score would show another result than the one that
+counts. Everything is read from the commits and tags of this repository.
 """
 
 import argparse
+import hashlib
 import os
 import re
 from collections.abc import Iterator, Mapping
@@ -24,12 +27,20 @@ from .cycle_plan import (
 from .output import complain, say
 from .paths import checkout_top, git
 from .release import check_engine, read_release
+from .releases import ReleasesError, local_score_records
+from .score_record import SCORE_FILE
 from .source import files_at, package_at
 
 CYCLES = "cycles"
 PROBLEM_FOUND = 1
 _PLAN_FILES = ("plan.md", "cycle.json")
 _LOCKED_FILES = (*_PLAN_FILES, "lock.md")
+_REPORT_FILE = "report.md"
+_PDF_FILE = "report.pdf"
+_ENGINE_RELEASE_FILE = "engine-release.json"
+# What a scored cycle can have beside the files that its score.json names.
+_OTHER_FILES = (SCORE_FILE, _PDF_FILE, _ENGINE_RELEASE_FILE)
+_DEVIATION_FILE = re.compile("deviation-[1-9][0-9]*/.+")
 _CYCLE_FILE = re.compile(f"{CYCLES}/([0-9]{{2,}})/.+")
 
 
@@ -37,6 +48,7 @@ def check_cycles(repo: Path, base: str) -> list[str]:
     """The problems of the cycle folders at the checked-out commit, against the commit base."""
     top = checkout_top(repo)
     files = files_at(top, "HEAD", CYCLES)
+    published = files_at(top, _commit(top, base), CYCLES)
     changed = _changed_files(top, base)
     problems = [
         f"{name}: only README.md and the cycle folders 01, 02 and so on belong in {CYCLES}"
@@ -50,7 +62,14 @@ def check_cycles(repo: Path, base: str) -> list[str]:
         if locked:
             problems += _changes_after_lock(top, tag, cycle, files, changed)
         problems += _plan_problems(top, cycle, files, locked)
+        problems += _report_problems(top, cycle, files)
+        problems += _changes_after_publishing(cycle, files, published)
     return problems
+
+
+def _commit(top: Path, revision: str) -> str:
+    name = f"{revision}^{{commit}}"
+    return git(top, "rev-parse", "--verify", "--end-of-options", name).decode().strip()
 
 
 def _cycle_of(name: str) -> int | None:
@@ -100,6 +119,66 @@ def _plan_problems(
             _check_candidate(top, plan.candidate, plan.rule)
     except OpenEvalError as error:
         yield f"{name}: {error}"
+
+
+def _in_folder(cycle: int, files: Mapping[str, bytes]) -> dict[str, bytes]:
+    """The files of a cycle by their names in its folder, without those that a lock fixes."""
+    prefix = f"{CYCLES}/{cycle_label(cycle)}/"
+    names = {name: name.removeprefix(prefix) for name in files if name.startswith(prefix)}
+    return {short: files[name] for name, short in names.items() if short not in _LOCKED_FILES}
+
+
+def _changes_after_publishing(
+    cycle: int, files: Mapping[str, bytes], published: Mapping[str, bytes]
+) -> Iterator[str]:
+    now = _in_folder(cycle, files)
+    for name, data in _in_folder(cycle, published).items():
+        if now.get(name) != data:
+            yield (
+                f"{CYCLES}/{cycle_label(cycle)}/{name}: this file is published, so it can neither "
+                "change nor go away. A later run is a deviation in a folder of its own"
+            )
+
+
+def _report_problems(top: Path, cycle: int, files: Mapping[str, bytes]) -> Iterator[str]:
+    """What the folder holds of a score that its score tag does not have in the same form."""
+    label = cycle_label(cycle)
+    folder = f"{CYCLES}/{label}"
+    found = {
+        name: data
+        for name, data in _in_folder(cycle, files).items()
+        if not _DEVIATION_FILE.fullmatch(name)
+    }
+    if not found:
+        return
+    try:
+        scored = local_score_records(top, cycle).get(cycle)
+    except ReleasesError as error:
+        yield f"{folder}: {error}"
+        return
+    if scored is None:
+        for name in found:
+            yield (
+                f"{folder}/{name}: there is no tag cycle-{label}-score, so the folder can only "
+                "have the plan, the lock and folders deviation-1, deviation-2 and so on"
+            )
+        return
+    record = f"{folder}/{SCORE_FILE}"
+    if SCORE_FILE not in found:
+        yield f"{folder}: has files of a report and no {SCORE_FILE}"
+    elif files[record] != files_at(top, scored.commit, record)[record]:
+        yield f"{record}: this is not the file that the tag cycle-{label}-score holds"
+    named = scored.record.files
+    for name in sorted(found.keys() - named.keys() - set(_OTHER_FILES)):
+        yield f"{folder}/{name}: the {SCORE_FILE} of the cycle does not name this file"
+    if found.keys().isdisjoint(named):
+        return
+    for name, digest in named.items():
+        if name not in found:
+            yield f"{folder}/{name}: {SCORE_FILE} names it, and it is not there"
+        # Reading the report through can lead to other words, and the pull request shows them.
+        elif name != _REPORT_FILE and hashlib.sha256(found[name]).hexdigest() != digest:
+            yield f"{folder}/{name}: the sha256 is not the one that {SCORE_FILE} names"
 
 
 def _check_candidate(top: Path, candidate: Candidate, rule: Rule) -> None:
