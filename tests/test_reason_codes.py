@@ -82,6 +82,7 @@ def test_text_in_the_form_of_a_code_in_an_old_lock_is_refused(scoring: ScorePlac
 
 
 def test_plain_words_are_not_taken_for_a_code(scoring: ScorePlace) -> None:
+    scoring.fail_locked()
     change_method(scoring)
     scored = scoring.score(deviation=" ".join(PLAIN))
     assert "computer failed on 2027-03-14" in scoring.report(

@@ -346,7 +346,8 @@ RUN_JSON = """\
   "withheld_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
   "counts_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
   "submitter_check": "nothing-found",
-  "resamples": 20000
+  "resamples": 20000,
+  "refusal": null
 }
 """
 

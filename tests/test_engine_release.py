@@ -104,7 +104,7 @@ def check_refused(place: ScorePlace, error: type[Exception], reason: str) -> Non
 
 
 def kept(place: ScorePlace) -> dict[str, Prediction]:
-    return parse_predictions(place.store.run_file(1, 1, "predictions-candidate.csv"))
+    return parse_predictions(place.store.run_file(1, 2, "predictions-candidate.csv"))
 
 
 # The comparison.
@@ -327,7 +327,7 @@ def test_only_the_run_of_the_public_result_counts(evidence: ScorePlace) -> None:
 @pytest.mark.usefixtures("no_prediction")
 def test_another_export_than_the_public_one_is_refused(evidence: ScorePlace) -> None:
     """The log and the public file disagree on the export of the run."""
-    path = evidence.records / "scores/cycle-01/run-1/run.json"
+    path = evidence.records / "scores/cycle-01/run-2/run.json"
     run = json.loads(path.read_text())
     path.write_text(json.dumps(run | {"matches_sha256": run["matches_sha256"][:12] + "0" * 52}))
     check_refused(evidence, EngineReleaseError, "another export")
@@ -347,7 +347,7 @@ def test_a_kept_export_that_changed_or_is_gone_is_refused(name: str, evidence: S
 
 @pytest.mark.usefixtures("no_prediction")
 def test_missing_predictions_are_refused(evidence: ScorePlace) -> None:
-    (evidence.records / "scores/cycle-01/run-1/predictions-candidate.csv").unlink()
+    (evidence.records / "scores/cycle-01/run-2/predictions-candidate.csv").unlink()
     check_refused(evidence, RecordsError, "has no predictions-candidate.csv")
 
 

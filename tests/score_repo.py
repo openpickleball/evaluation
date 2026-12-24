@@ -144,6 +144,8 @@ class ScorePlace(Place):
             "index": no_index,
             "resamples": FEW,
         } | options
+        if chosen["submitter_check"] is not None:
+            self._look_first(cycle, chosen)
         return run_score(self.repo, self.data, self.records, cycle, **chosen)
 
     def _look_first(self, cycle: int, chosen: Mapping[str, object]) -> None:

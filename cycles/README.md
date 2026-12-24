@@ -122,7 +122,7 @@ A cycle is scored once, from exactly what its lock fixed. This needs the lock of
 1. Get the export: `matches.csv`, `withheld.csv` and `window_counts.json`, in a folder outside every checkout.
 2. Make a checkout of the lock, for example for cycle 1: `git fetch --tags && git worktree add ../score-01 cycle-01-lock`. Go to that folder and run `uv sync --locked`.
 3. Run `uv run open-eval score --repo . --data DIR --records DIR --cycle 1`. An `engine` candidate also needs `--candidate-wheel`. This computes no result. It writes the matches per submitter to the private records folder and says where.
-4. Look at that list (`METHOD.md`, section 13). Then run the same command with `--submitter-check nothing-found` or `--submitter-check found`.
+4. Look at that list (`METHOD.md`, section 13). Then run the same command with `--submitter-check nothing-found` or `--submitter-check found`. The command refuses this answer when no run wrote the list for the same `matches.csv`. A deviation on another export needs a look of its own, with the same `--deviation`.
 5. The command computes everything, then pushes a branch `score/cycle-NN` and a tag `cycle-NN-score` together, with `score.json` only. **From that moment the result counts**, a ship included, and it cannot be taken back.
 6. The report is on the local branch `score/cycle-NN`. Read it through. The command prints how to read it, push it and open its pull request, with `Refs #9` in the description. The other files must keep the hashes that `score.json` names, but the words of `report.md` can still change. To change them, run `git switch score/cycle-NN`, edit `report.md` and run `git commit -as` before you push. No command checks the edited text for codes of players, matches, events, clubs or submitters again, and CI checks it for forbidden terms only. So make sure yourself that it holds no code.
 
@@ -137,7 +137,14 @@ After a ship, move the pin and `release.json` to it in a pull request of its own
 
 ### A run that is not the locked one
 
-`--deviation "the reason"` runs the cycle on something else than its lock fixed, or runs it again after its result. The reason is public. It cannot hold a code or a forbidden term. Such a run is refused when nothing differs from the lock and the cycle has no result yet. Its report is on a local branch `score/cycle-NN-deviation-K`, nothing is pushed, and its first lines say what differs.
+`--deviation "the reason"` runs the cycle on something else than its lock fixed, or runs it again after its result. The reason is public. It cannot hold a code or a forbidden term. Before the cycle has a result, such a run is only possible when a run of the locked code has failed on the same three files of the export, with a known cause (`METHOD.md`, section 14). So run the locked code first on that export, at the tag `cycle-NN-lock` and without `--deviation`. These count, when they are in the private log of the same machine:
+
+- a locked run that started, and that an error ended before its report. Its folder has a `failure.txt` with the kind of the error
+- a locked run that was refused because the locked code cannot read the export, or cannot make every part of the candidate's report. It is logged with the kind `refused` and the cause in `refusal`
+
+A run that wrote its report and failed later, for example at the push, does not count: repeat it. Repeat a run too that you stopped, or that ended without a `failure.txt` because the system killed it. A mistake that you can correct does not count either, such as a missing wheel, a wrong option, a cut-off `window_counts.json`, or files that do not belong together or are for another window or time. The report says which run failed and why.
+
+Its report is on a local branch `score/cycle-NN-deviation-K`, nothing is pushed, and its first lines say what differs.
 
 `METHOD.md`, section 14, has both results of such a cycle published. When the two are not built on exactly the same matches, a reader who has both can work out the results of a few matches, or even of one. So the command compares the matches behind every result with those of the cycle's earlier reports. When any of them differ, or when a report cannot be compared, for example because another machine made it, the command prints a warning and the report has it at its top. **Then ask the maintainer before you publish the second report.** The warning does not hide anything: both reports still show all their results. The lists that are compared are in the private `published-sets.json` of each run and never leave the records folder.
 

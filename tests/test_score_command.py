@@ -107,6 +107,7 @@ def test_the_first_run_says_where_the_list_is_and_how_to_go_on(
 def test_the_command_says_what_was_decided_and_what_comes_next(
     scoring: ScorePlace, run: Run
 ) -> None:
+    scoring.look()
     code, out, _ = run(scoring, "--submitter-check", "nothing-found")
     lines = out.splitlines()
     assert code == 0
@@ -128,6 +129,7 @@ def test_the_command_says_what_was_decided_and_what_comes_next(
 def test_a_ship_is_told_with_its_criteria_and_its_next_step(engine: ScorePlace, run: Run) -> None:
     wheel = wheel_of(engine)
     options = ("--submitter-check", "found", "--candidate-wheel", str(wheel))
+    engine.look(candidate_wheel=wheel)
     _, out, _ = run(engine, *options, index=published(wheel))
     for sentence in (NOT_WORSE, SHIPS.format(rule="feature")):
         assert sentence in out
@@ -140,7 +142,7 @@ def test_a_ship_is_told_with_its_criteria_and_its_next_step(engine: ScorePlace, 
 
 
 def test_a_deviation_is_told_as_evidence_only(scoring: ScorePlace, run: Run) -> None:
-    run(scoring, "--submitter-check", "found")
+    scoring.score()
     code, out, _ = run(scoring, "--submitter-check", "found", "--deviation", "To see it again.")
     assert code == 0
     assert "evidence only" in out

@@ -22,7 +22,7 @@ from .cycle_plan import (
     cycle_label,
 )
 from .cycle_result import CycleResult
-from .deviations import Deviations, PreviousWindow, RunKind
+from .deviations import Deviations, FailedAttempt, PreviousWindow, RunKind
 from .information import LOCKED, TUNED_ELO
 from .information_report import bias, calibration, information_only, self_submitted
 from .published_sets import Compared
@@ -55,6 +55,11 @@ _RUNS: Mapping[RunKind, str] = {
     "submitters": "a look at the private list of matches per submitter, which computes no result",
     "locked": "a run on what the lock fixed",
     "deviation": "a deviation run",
+    "refused": "a run on what the lock fixed that was refused before it computed anything",
+}
+_REFUSALS: Mapping[str, str] = {
+    "missing-parts": "it cannot make every part of the report that the plan needs",
+    "unreadable-export": "it cannot read the export",
 }
 
 
@@ -147,6 +152,8 @@ def _status(result: CycleResult) -> list[str]:
             f"The reason given for this run: {escape_outside(result.deviation_reason or '')}"
         ),
     ]
+    if result.failed_attempt is not None and not result.locked_result_exists:
+        blocks.append(paragraph(_failed_attempt(result.failed_attempt)))
     if _is_other_release(result):
         blocks.append(
             paragraph(
@@ -164,6 +171,18 @@ def _status(result: CycleResult) -> list[str]:
         paragraph(f"What differs from the lock (the tag {tag}):"),
         bullets(escape_outside(one) for one in result.differences),
     ]
+
+
+def _failed_attempt(found: FailedAttempt) -> str:
+    """Why a deviation came before any locked result (METHOD.md, section 14)."""
+    if found.refused:
+        why = f"The locked code refused, because {_REFUSALS[found.cause]}."
+    else:
+        why = f"It started and ended without a report, by an error of the kind {code(found.cause)}."
+    return (
+        f"The locked code was tried first, in run {found.number} at {_time(found.started_at)} on "
+        f"the data version {code(found.data_version)}. {why}"
+    )
 
 
 def _privacy(compared: Compared) -> list[str]:

@@ -50,7 +50,7 @@ def test_a_cycle_of_the_stand_in_from_its_lock_to_its_result(
     # The window is scored once. A rerun is a deviation, and another method needs one too.
     tagged = place.remote()[SCORE_TAG]
     assert place.score(**options).run == scored.run
-    assert len(place.runs()) == 1
+    assert len(place.runs()) == 2
     (place.repo / "METHOD.md").write_text("Another method.\n")
     git(place.repo, "commit", "-qam", "Change the method")
     (place.records / "scores").rename(tmp_path / "another-machine")

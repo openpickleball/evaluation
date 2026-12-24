@@ -13,7 +13,8 @@ from .cycle_plan import StandardReason
 from .lock_record import LockRecord
 from .window_counts import WindowCounts, missed_expiry_days
 
-RunKind = Literal["submitters", "locked", "deviation"]
+RunKind = Literal["submitters", "locked", "deviation", "refused"]
+RefusalCause = Literal["missing-parts", "unreadable-export"]
 
 
 @dataclass(frozen=True)
@@ -38,6 +39,21 @@ class PreviousWindow:
     cycle: int
     no_longer_counted: int
     newly_counted: int
+
+
+@dataclass(frozen=True)
+class FailedAttempt:
+    """A run of the locked code that failed, which METHOD.md section 14 wants before a deviation.
+
+    cause is the kind of error that ended it before its report, or for a run that was
+    refused at the start its RefusalCause.
+    """
+
+    number: int
+    started_at: datetime
+    data_version: str
+    cause: str
+    refused: bool
 
 
 @dataclass(frozen=True)

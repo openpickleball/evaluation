@@ -6,7 +6,7 @@ of another export or window are refused, because nothing in the counts would sho
 """
 
 from collections import Counter
-from collections.abc import Hashable, Iterable, Sequence
+from collections.abc import Hashable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from typing import TYPE_CHECKING, Literal
@@ -39,6 +39,17 @@ State = Literal[
 
 class WindowCountsError(OpenEvalError):
     """The counts cannot be used for this export and window. The message names the field."""
+
+
+class UnreadableCountsError(WindowCountsError):
+    """The file has not the form that this version knows, so another version has to read it.
+
+    exported_at is the time that it names, when at least that can be read.
+    """
+
+    def __init__(self, message: str, exported_at: datetime | None) -> None:
+        super().__init__(message)
+        self.exported_at = exported_at
 
 
 @dataclass(frozen=True)
@@ -79,15 +90,26 @@ class WindowCounts:
 def parse_window_counts(
     data: bytes, export: "Export", window_start: date, stop: date
 ) -> WindowCounts:
-    """The counts in a window_counts.json with these bytes, which must be for this window."""
+    """The counts in a window_counts.json with these bytes, which must be for this window.
+
+    Raises UnreadableCountsError for a whole file of this export in a form that this version
+    does not know, and WindowCountsError for one that has to be exported again.
+    """
     try:
         found = load(data)
+    except JsonError as error:
+        raise WindowCountsError(f"{COUNTS_FILE}: {error}. Export all files again.") from None
+    try:
         # Another format has other fields, so it is named before they are looked at.
         if found.get("format", FORMAT) != FORMAT:
-            raise WindowCountsError(f"{COUNTS_FILE}: format must be {FORMAT}")
+            raise JsonError(f"format must be {FORMAT}")
         counts = read(WindowCounts, found)
     except JsonError as error:
-        raise WindowCountsError(f"{COUNTS_FILE}: {error}") from None
+        problem = _wrong_part(found, export, window_start, stop)
+        if problem is not None:
+            raise WindowCountsError(f"{COUNTS_FILE}: {error}, and {problem}") from None
+        exported_at = _moment(found.get("exported_at"))
+        raise UnreadableCountsError(f"{COUNTS_FILE}: {error}", exported_at) from None
     for problem in (
         _wrong_export(counts, export),
         _wrong_window(counts, window_start, stop),
@@ -116,6 +138,34 @@ def check_disputed(counts: WindowCounts, withheld: Iterable[WithheldMatch]) -> N
                 f"{one.state}, and only {there[one.state]} chains with that state are withheld "
                 "or unconfirmed. Export all files again."
             )
+
+
+def _wrong_part(
+    found: Mapping[str, object], export: "Export", window_start: date, stop: date
+) -> str | None:
+    """What shows that a file in an unknown form is not for this export and window.
+
+    Only a hash or a date that is there under its name can show that.
+    """
+    for name, expected in (
+        ("matches_sha256", export.matches_sha256),
+        ("withheld_sha256", export.withheld_sha256),
+    ):
+        if isinstance(found.get(name), str) and found[name] != expected:
+            return f"{name} is not that of the file beside it. Export all files again."
+    for name, day in (("window_start", window_start), ("stopping_date", stop)):
+        moment = _moment(found.get(name))
+        if moment is not None and moment.date() != day:
+            return f"{name} must be {day}"
+    return None
+
+
+def _moment(value: object) -> datetime | None:
+    """A time or a date in the file, when it has the usual form."""
+    try:
+        return datetime.fromisoformat(value) if isinstance(value, str) else None
+    except ValueError:
+        return None
 
 
 def _wrong_export(counts: WindowCounts, export: "Export") -> str | None:

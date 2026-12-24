@@ -8,7 +8,7 @@ from typing import Literal
 from .candidate_sections import Section
 from .criteria import Decision
 from .cycle_data import CycleData
-from .deviations import Deviations
+from .deviations import Deviations, FailedAttempt
 from .information import Information
 from .lock_record import LockRecord
 from .play_checks import PlayChecks
@@ -31,7 +31,8 @@ class CycleResult:
     touched the method or the code. release is what the run scored, which is the
     locked release unless a deviation changed it. previous_corrected are the tags that
     correct previous_lock, which is always the original one. compared is how the matches
-    behind the results compare with those of the cycle's other reports.
+    behind the results compare with those of the cycle's other reports. failed_attempt is
+    why there can be a deviation before any locked result.
     """
 
     kind: Literal["locked", "deviation"]
@@ -58,6 +59,7 @@ class CycleResult:
     run_date: date
     previous_corrected: tuple[str, ...] = ()
     compared: Compared = Compared()
+    failed_attempt: FailedAttempt | None = None
 
     def __post_init__(self) -> None:
         has_candidate = self.data.plan.candidate is not None

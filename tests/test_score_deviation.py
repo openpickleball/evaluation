@@ -4,8 +4,17 @@
 import pytest
 
 from conftest import git
+from open_evaluation import OpenEvalError, window_counts
 from open_evaluation.score_sources import ScoreError
-from score_repo import BRANCH, HISTORY, SCORE_TAG, WINDOW, ScorePlace
+from score_repo import (
+    BRANCH,
+    HISTORY,
+    SCORE_TAG,
+    UNREADABLE,
+    WINDOW,
+    ScorePlace,
+    read_the_unreadable,
+)
 
 FIRST, SECOND = (f"{BRANCH}-deviation-{number}" for number in (1, 2))
 
@@ -29,7 +38,7 @@ def test_two_reruns_are_numbered_and_stay_on_this_machine(scored_place: ScorePla
         changed = git(scored_place.repo, "diff", "--name-only", main, name).split()
         assert all(one.startswith(f"cycles/01/deviation-{number}/") for one in changed)
         assert "score.json" not in " ".join(changed)
-        assert scored_place.runs()[1 + number].deviation_number == number
+        assert scored_place.runs()[2 + number].deviation_number == number
     text = scored_place.report(first.commit, folder="cycles/01/deviation-1")
     assert "To see it again" in text
     assert "The locked result of this cycle exists, and it stands." in text
@@ -40,6 +49,7 @@ def test_two_reruns_are_numbered_and_stay_on_this_machine(scored_place: ScorePla
 
 
 def test_a_deviation_before_any_result_names_what_differs(scoring: ScorePlace) -> None:
+    scoring.fail_locked()
     change_method(scoring)
     refs = scoring.remote()
     scored = scoring.score(deviation="The method had a fault.")
@@ -77,11 +87,21 @@ def test_a_deviation_can_read_another_export_and_says_so(scored_place: ScorePlac
     assert "It is a rerun." not in text
 
 
+def refuse_and_look(place: ScorePlace, *rows: object, **counts: object) -> None:
+    """The locked code cannot read this export, and then looks at a good one, its first run."""
+    place.write_export(*rows, **counts)
+    with pytest.raises(OpenEvalError):
+        place.score(submitter_check=None)
+    place.write_export()
+    place.score(submitter_check=None)
+
+
 def test_a_deviation_names_an_export_whose_counts_alone_are_not_the_first_runs(
-    scoring: ScorePlace,
+    scoring: ScorePlace, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    scoring.score(submitter_check=None)
-    scoring.write_export(corrected_window_chains=7)
+    refuse_and_look(scoring, format=2)
+    scoring.write_export(format=2)
+    monkeypatch.setattr(window_counts, "FORMAT", 2)
     change_method(scoring)
     scored = scoring.score(deviation="The method had a fault.")
     text = scoring.report(scored.commit, folder="cycles/01/deviation-1")
@@ -90,39 +110,32 @@ def test_a_deviation_names_an_export_whose_counts_alone_are_not_the_first_runs(
 
 
 def test_a_look_at_the_submitters_makes_no_deviation(scoring: ScorePlace) -> None:
+    scoring.fail_locked()
     change_method(scoring)
     before = scoring.state()
     scoring.score(deviation="Why.", submitter_check=None)
     assert scoring.state()["refs"] == before["refs"]
-    [run] = scoring.runs().values()
+    run = list(scoring.runs().values())[-1]
     assert (run.kind, run.deviation_number, run.reason) == ("submitters", None, "Why.")
 
 
-def test_a_look_for_a_deviation_reads_the_first_export_too(scoring: ScorePlace) -> None:
-    scoring.score(submitter_check=None)
-    scoring.write_export(corrected_window_chains=7)
-    change_method(scoring)
-    before = scoring.state()
-    with pytest.raises(ScoreError, match="another export"):
-        scoring.score(deviation="Why.", submitter_check=None)
-    assert scoring.state() == before
-
-
 def test_a_deviation_on_another_export_does_not_change_the_first_one(
-    scoring: ScorePlace,
+    scoring: ScorePlace, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    scoring.score(submitter_check=None)
-    scoring.write_export((*HISTORY, *WINDOW))
+    refuse_and_look(scoring, UNREADABLE)
+    scoring.write_export(UNREADABLE)
     change_method(scoring)
-    scoring.score(deviation="Another export.")
+    with monkeypatch.context() as patch:
+        read_the_unreadable(patch)
+        scoring.score(deviation="Another export.")
     scoring.to_tag()
     before = scoring.state()
-    with pytest.raises(ScoreError, match="run 1 of this cycle read another export"):
+    with pytest.raises(ScoreError, match="run 2 of this cycle read another export"):
         scoring.score()
     assert scoring.state() == before
     scoring.write_export()
     scoring.score()
-    assert scoring.public_record().matches_sha256 == scoring.runs()[1].matches_sha256
+    assert scoring.public_record().matches_sha256 == scoring.runs()[2].matches_sha256
 
 
 def test_a_reason_cannot_change_the_report(scored_place: ScorePlace) -> None:

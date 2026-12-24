@@ -183,7 +183,7 @@ def test_the_run_folder_holds_the_private_files(scoring: ScorePlace) -> None:
     assert match_id(1) not in found
     mode = scoring.store.run_folder(1, scored.run).stat().st_mode
     assert stat.S_IMODE(mode) == 0o700
-    [run] = scoring.runs().values()
+    run = scoring.runs()[scored.run]
     assert (run.kind, run.submitter_check) == ("locked", "nothing-found")
 
 
@@ -191,7 +191,7 @@ def test_the_run_is_logged_before_anything_is_computed(
     scoring: ScorePlace, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def fail(*args: object, **options: object) -> None:
-        assert scoring.runs()[1].kind == "locked"
+        assert scoring.runs()[2].kind == "locked"
         raise ScoreError("it failed")
 
     before = scoring.state()
@@ -204,7 +204,7 @@ def test_the_run_is_logged_before_anything_is_computed(
     }
     # The failed run stays in the log, and the report of the next one names it.
     text = scoring.report(scoring.score().commit)
-    assert "Run 1, 2027-04-13 13:00 UTC: a run on what the lock fixed" in text
+    assert "Run 2, 2027-04-13 13:00 UTC: a run on what the lock fixed" in text
 
 
 def test_no_match_after_the_stop_changes_a_number(scoring: ScorePlace, tmp_path: Path) -> None:
