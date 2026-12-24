@@ -482,7 +482,8 @@ def _finish(top: Path, store: Records, names: _Names, commit: str) -> Locked:
     return Locked(record, commit)
 
 
-def _cycle_number(text: str) -> int:
+def cycle_number(text: str) -> int:
+    """The number of a cycle as a command takes it."""
     if not re.fullmatch("[1-9][0-9]{0,3}", text):
         raise argparse.ArgumentTypeError("must be a whole number from 1")
     return int(text)
@@ -495,7 +496,7 @@ def register(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") ->
     parser.add_argument("--repo", type=Path, required=True, help="a clean checkout of main")
     parser.add_argument("--data", type=Path, required=True, help="the folder with the export")
     parser.add_argument("--records", type=Path, required=True, help="the private records folder")
-    parser.add_argument("--cycle", type=_cycle_number, required=True, help="the cycle to lock")
+    parser.add_argument("--cycle", type=cycle_number, required=True, help="the cycle to lock")
     parser.add_argument(
         "--candidate-wheel", type=Path, metavar="PATH", help="the wheel of an engine candidate"
     )

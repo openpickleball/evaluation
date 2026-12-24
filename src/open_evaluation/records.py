@@ -197,7 +197,7 @@ class Records:
             self.drop_pending(cycle, commit)
             return
         pending.rename(final)
-        _flush_folder(final.parent)
+        _flush(final.parent)
 
     def drop_pending(self, cycle: int, commit: str) -> None:
         """Remove an unfinished lock, once its cycle has a finished one."""
@@ -213,7 +213,7 @@ class Records:
             raise ExistingRecordError(
                 f"another process logged run {run} of cycle {cycle} just now. Run score again."
             ) from None
-        _flush_folder(folder.parent)
+        _flush(folder.parent)
         return run
 
     def runs(self, cycle: int) -> dict[int, bytes]:
@@ -237,6 +237,12 @@ class Records:
             return self._run_path(cycle, run, name).read_bytes()
         except FileNotFoundError:
             raise RecordsError(f"run {run} of cycle {cycle} has no {name}") from None
+
+    def flush_run(self, cycle: int, run: int) -> None:
+        """Have the disk hold every file of a run, also those that others wrote in its folder."""
+        folder = self.run_folder(cycle, run)
+        for path in (*folder.rglob("*"), folder):
+            _flush(path)
 
     def run_folder(self, cycle: int, run: int) -> Path:
         return self._checked(self._scores(cycle) / f"run-{run}")
@@ -314,7 +320,7 @@ def _write_new(path: Path, data: bytes) -> None:
         raise ExistingRecordError(f"{path} is already there") from None
     finally:
         temporary.unlink()
-    _flush_folder(path.parent)
+    _flush(path.parent)
 
 
 def _make_folder(folder: Path) -> None:
@@ -325,9 +331,9 @@ def _make_folder(folder: Path) -> None:
     folder.mkdir(mode=0o700, exist_ok=True)
 
 
-def _flush_folder(folder: Path) -> None:
-    """Have the disk hold the folder's new names, so that a crash cannot lose one."""
-    handle = os.open(folder, os.O_RDONLY)
+def _flush(path: Path) -> None:
+    """Have the disk hold a file, or a folder's new names, so that a crash cannot lose them."""
+    handle = os.open(path, os.O_RDONLY)
     try:
         os.fsync(handle)
     finally:

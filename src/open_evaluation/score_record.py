@@ -154,9 +154,9 @@ def check(record: ScoreRecord) -> None:
         _refuse("data_version must be the start of matches_sha256")
     _check_criteria(record.criteria, record.scored_matches)
     _check_outcome(record)
-    _check_release("locked_release", record.locked_release)
+    check_release("locked_release", record.locked_release)
     if record.ship is not None:
-        _check_release("ship", record.ship)
+        check_release("ship", record.ship)
         if same_release(record.ship, record.locked_release):
             _refuse("ship must be another release than locked_release")
     _check_files(record.files)
@@ -171,7 +171,8 @@ def _check_form(field: str, value: str, form: re.Pattern[str]) -> None:
         _refuse(f"{field} does not have the right form")
 
 
-def _check_release(field: str, release: Release) -> None:
+def check_release(field: str, release: Release) -> None:
+    """Raise ScoreRecordError unless a record can name the release. field names it in a message."""
     _check_form(f"{field}.engine_version", release.engine_version, _NAME)
     _check_form(f"{field}.wheel_sha256", release.wheel_sha256, _SHA256)
     _check_form(f"{field}.parameter_set", release.parameter_set, _NAME)
