@@ -17,7 +17,7 @@ from open_engine import Config, ledger_order
 
 from . import OpenEvalError
 from .commits import CheckoutError, check_addresses, check_clean, fetch, remote_refs
-from .engine_run import Prediction, by_id, parse_predictions
+from .engine_run import CANDIDATE_PREDICTIONS, Prediction, by_id, parse_predictions
 from .lock import cycle_number
 from .output import say
 from .paths import checkout_top, git
@@ -32,7 +32,7 @@ from .releases import (
     read_score_records,
     unmerged_ships,
 )
-from .score import CANDIDATE_PREDICTIONS, find_public_run
+from .score import find_public_run
 from .score_export import ScoringExport, parse_export
 from .score_sources import MAIN, CycleNames, read_locks, read_running
 from .typed_json import JsonError, encode, load, read

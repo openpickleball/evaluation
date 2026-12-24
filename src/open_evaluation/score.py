@@ -36,7 +36,7 @@ from .cycle_data import build_cycle_data
 from .cycle_report import REPORT_FILE, render
 from .cycle_result import CycleResult, SubmitterCheck
 from .deviations import OtherRun, RunKind, find_deviations
-from .engine_run import predictions_csv
+from .engine_run import CANDIDATE_PREDICTIONS, predictions_csv
 from .information import build_information
 from .intervals import RESAMPLES, Interval
 from .lock import cycle_number
@@ -93,7 +93,6 @@ from .window_counts import WindowCounts
 
 _REPORT = "report"  # the folder of the public files, inside the folder of a run
 _LOCKED_PREDICTIONS = "predictions-locked.csv"
-CANDIDATE_PREDICTIONS = "predictions-candidate.csv"
 _REFS = (MAIN, "refs/tags/cycle-*", "refs/heads/score/*")
 
 

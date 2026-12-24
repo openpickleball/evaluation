@@ -239,7 +239,8 @@ def _report_problems(top: Path, cycle: int, files: Mapping[str, bytes]) -> Itera
         for name in found:
             yield (
                 f"{folder}/{name}: there is no tag cycle-{label}-score, so the folder can only "
-                "have the plan, the lock and folders deviation-1, deviation-2 and so on"
+                "have the plan, the lock and folders deviation-1, deviation-2 and so on. If the "
+                "cycle was scored, git fetch --tags gets the tag"
             )
         return
     record = f"{folder}/{SCORE_FILE}"

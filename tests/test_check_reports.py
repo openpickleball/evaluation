@@ -49,6 +49,7 @@ def proposals(repo: Path) -> Proposals:
 def test_a_cycle_without_a_score_has_no_other_file(name: str, proposals: Proposals) -> None:
     [problem] = proposals.problems({f"cycles/01/{name}": "x\n"})
     assert problem.startswith(f"cycles/01/{name}: there is no tag cycle-01-score")
+    assert "git fetch --tags" in problem
 
 
 def test_a_cycle_without_a_score_can_have_deviations(proposals: Proposals) -> None:

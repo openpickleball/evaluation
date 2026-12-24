@@ -31,7 +31,7 @@ from .dataset import MATCHES_FILE, CellError, MatchRecord, parse_rows, write_mat
 from .eligibility import DOUBLES_FAMILY
 from .predict import predict
 
-PREDICTIONS_FILE = "predictions.csv"
+CANDIDATE_PREDICTIONS = "predictions-candidate.csv"
 _COLUMNS = ("match_id", "expected", "win_probability")
 # This package's own modules get the wheel's engine here, because it is imported already.
 _PREDICT_SCRIPT = f"""\
@@ -102,10 +102,12 @@ def predictions_csv(predictions: Mapping[str, Prediction]) -> bytes:
 
 
 def parse_predictions(data: bytes) -> dict[str, Prediction]:
-    """The predictions in a file that predictions_csv wrote."""
+    """The candidate's predictions, from the file of them that predictions_csv wrote."""
     if not data.startswith(",".join(_COLUMNS).encode() + b"\n"):
-        raise PredictionError(f"{PREDICTIONS_FILE} must have the columns {', '.join(_COLUMNS)}")
-    return by_id(parse_rows(data, PREDICTIONS_FILE, _COLUMNS, _parse_prediction))
+        raise PredictionError(
+            f"{CANDIDATE_PREDICTIONS} must have the columns {', '.join(_COLUMNS)}"
+        )
+    return by_id(parse_rows(data, CANDIDATE_PREDICTIONS, _COLUMNS, _parse_prediction))
 
 
 def _parse_prediction(row: Mapping[str, str]) -> Prediction:

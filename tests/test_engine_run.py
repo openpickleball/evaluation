@@ -235,7 +235,7 @@ def test_a_damaged_private_file_is_refused(row: str, reason: str) -> None:
     data = f"match_id,expected,win_probability\n{row}\n".encode()
     with pytest.raises(InputError, match=reason) as caught:
         parse_predictions(data)
-    assert str(caught.value).startswith("predictions.csv: ")
+    assert str(caught.value).startswith("predictions-candidate.csv: ")
 
 
 def test_a_private_file_with_other_columns_is_refused() -> None:
