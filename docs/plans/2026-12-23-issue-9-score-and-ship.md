@@ -149,6 +149,8 @@ A deviation run pushes nothing. Its report goes to `cycles/NN/deviation-<k>/` in
 
 A reason that a person gives (`--deviation`, and `--late-reason` of `lock`) is refused when it holds a code of any export that the records name for the cycle, anything in the form of a code, or a forbidden term. After an S, a word counts as a submitter's code when it follows a dash, or when it follows other marks and holds a digit, so that "U.S. Thanksgiving week" passes. A deviation's reason is held to the hash list of the lock too, because the locked run shows it later. Without this, one bad reason could stop the locked run for good.
 
+Two reports of one cycle can give away the matches that differ between them, and section 14 has both published. So each run keeps the match ids of every set that its report gives results for, in the private `published-sets.json` of its folder: the scored set, the common sets, each shown group and bin, the submitting team's matches, what the candidate predicts, and the whole ledger when the settling or weekly changes are shown. The functions that compute the results name the sets themselves (`published_sets.py`), so a table cannot be forgotten. When any set differs from those of an earlier run with a report, or such a run cannot be compared (another machine's, or one that kept no sets), the report warns at its top and the command says that the maintainer has to agree before the report is published. The warning gives no match, code or size. The hash of the export plays no part.
+
 `score.json` is pushed before the read-through because section 9 says that a ship counts from the score run and must not wait for a merge. It holds only numbers, hashes and fixed words.
 
 `check_cycles.py`, added to CI's existing job:

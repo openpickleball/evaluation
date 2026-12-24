@@ -12,6 +12,7 @@ from .deviations import Deviations
 from .information import Information
 from .lock_record import LockRecord
 from .play_checks import PlayChecks
+from .published_sets import Compared
 from .release import Release
 from .rows import Comparison, Table
 from .window import Stop
@@ -29,7 +30,8 @@ class CycleResult:
     deviation. changes are the short ids of the commits between the two locks that
     touched the method or the code. release is what the run scored, which is the
     locked release unless a deviation changed it. previous_corrected are the tags that
-    correct previous_lock, which is always the original one.
+    correct previous_lock, which is always the original one. compared is how the matches
+    behind the results compare with those of the cycle's other reports.
     """
 
     kind: Literal["locked", "deviation"]
@@ -55,6 +57,7 @@ class CycleResult:
     deviations: Deviations
     run_date: date
     previous_corrected: tuple[str, ...] = ()
+    compared: Compared = Compared()
 
     def __post_init__(self) -> None:
         has_candidate = self.data.plan.candidate is not None

@@ -25,6 +25,7 @@ from .cycle_result import CycleResult
 from .deviations import Deviations, PreviousWindow, RunKind
 from .information import LOCKED, TUNED_ELO
 from .information_report import bias, calibration, information_only, self_submitted
+from .published_sets import Compared
 from .report_csv import csv_files
 from .report_numbers import METRICS, by_date, count, interval, percent, two_way, value
 from .report_text import (
@@ -85,6 +86,7 @@ def render(result: CycleResult) -> dict[str, str]:
 def _blocks(result: CycleResult) -> list[str]:
     blocks = [
         *_status(result),
+        *_privacy(result.compared),
         *_summary(result),
         *_criteria(result),
         *_candidate(result),
@@ -158,6 +160,28 @@ def _status(result: CycleResult) -> list[str]:
         *blocks,
         paragraph(f"What differs from the lock (the tag {tag}):"),
         bullets(escape_outside(one) for one in result.differences),
+    ]
+
+
+def _privacy(compared: Compared) -> list[str]:
+    """The warning that two reports of a cycle can tell more than one. It gives no size."""
+    if not (compared.differs or compared.unknown):
+        return []
+    found = []
+    if compared.differs:
+        found.append("This report and another one of this cycle are not built on the same matches.")
+    if compared.unknown:
+        found.append(
+            "Another report of this cycle could not be compared with this one, so it is not known "
+            "whether both are built on the same matches."
+        )
+    return [
+        paragraph(
+            bold("Privacy warning."),
+            *found,
+            "Read side by side, two such reports can show the results of matches that neither "
+            "shows alone.",
+        )
     ]
 
 

@@ -169,7 +169,12 @@ def test_the_run_folder_holds_the_private_files(scoring: ScorePlace) -> None:
     scored = scoring.score()
     names = files_of(scoring, scored.run)
     public = {f"report/{name}" for name in ("score.json", *scoring.public_record().files)}
-    assert names == public | {"run.json", "submitters.csv", "predictions-locked.csv"}
+    assert names == public | {
+        "run.json",
+        "submitters.csv",
+        "predictions-locked.csv",
+        "published-sets.json",
+    }
     data = scoring.store.run_file(1, scored.run, "predictions-locked.csv")
     found = parse_predictions(data).keys()
     # The mixed match is no scored one, and it was predicted. No rally or singles match was.

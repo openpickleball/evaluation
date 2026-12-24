@@ -20,6 +20,7 @@ from .eligibility import eligible, with_fewest_earlier
 from .game_share import expected_match_share
 from .intervals import RESAMPLES, Interval
 from .metrics import Bin, bin_index, bins
+from .published_sets import publishes
 from .rows import (
     Estimate,
     Table,
@@ -147,6 +148,10 @@ def build_information(data: CycleData, table: Table, resamples: int = RESAMPLES)
     tournament = [match for match in in_window if match.match_type is MatchType.TOURNAMENT]
     fewest = {match.match_id: count for match, count in with_fewest_earlier(data.ledger, data.cfg)}
     by_month = _by_month(data)
+    settling = settling_of(trajectories(data.ledger, data.cfg))
+    stability = stability_of(weekly_ratings(data.ledger, data.cfg))
+    if settling is not None or stability != Stability(None, None):
+        publishes(data.ledger)
     return Information(
         window=_window_play(data),
         measures=(
@@ -160,8 +165,8 @@ def build_information(data: CycleData, table: Table, resamples: int = RESAMPLES)
         tournament_days=len({match.played_on for match in tournament}),
         months={month: _part(matches[0], data) for month, matches in by_month.items()},
         reliability=tuple(_reliability(data, table, resamples)),
-        settling=settling_of(trajectories(data.ledger, data.cfg)),
-        stability=stability_of(weekly_ratings(data.ledger, data.cfg)),
+        settling=settling,
+        stability=stability,
         no_burn_in_declined=_declined(data, every),
     )
 
