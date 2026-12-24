@@ -15,11 +15,12 @@ from pathlib import Path
 
 import pytest
 
-from conftest import csv_bytes, git, match_row, player, withheld_row
+from conftest import csv_bytes, git, match_row, player
 from lock_repo import FIRST_LOCK, FakeClock, Place, at, copy_place
 from open_evaluation import score_export
 from open_evaluation.export_day import export_time
 from open_evaluation.package_index import PublishedWheel
+from open_evaluation.records import Deletion
 from open_evaluation.run_record import RunRecord, read_run_records
 from open_evaluation.score import Scored, SubmittersListed, run_score
 from open_evaluation.score_record import ScoreRecord, parse_score_record
@@ -57,7 +58,6 @@ def _doubles(number: int, day: date, group: int, **changes: str) -> dict[str, st
         games=_SCORES[number % 5],
         team_a=";".join(map(player, a)),
         team_b=";".join(map(player, b)),
-        confirmed_by=f"{player(a[0])};{player(b[0])}",
         submitter=player(a[0]),
         submitter_team="A",
     )
@@ -77,7 +77,7 @@ def _days(first: date, last: date, start: int) -> list[dict[str, str]]:
 HISTORY = _days(date(2027, 2, 15), date(2027, 2, 24), 1)
 WINDOW = [
     *_days(date(2027, 3, 2), STOP, 101),
-    _doubles(201, date(2027, 3, 3), 0, rating_format="mixed_doubles"),
+    _doubles(201, date(2027, 3, 3), 0),
     _doubles(202, date(2027, 3, 4), 0, scoring="rally", points_to="21", games="21-17"),
     _doubles(203, date(2027, 3, 5), 4, best_of="3", games="11-5;9-11;12-10"),
     _doubles(
@@ -87,21 +87,24 @@ WINDOW = [
         rating_format="singles",
         team_a=player(1),
         team_b=player(5),
-        confirmed_by=f"{player(1)};{player(5)}",
         submitter=player(1),
     ),
     _doubles(205, date(2027, 3, 8), 4, submitted_via="app", submitter=APP, submitter_team=""),
 ]
 AFTER = _days(date(2027, 3, 16), SECOND_STOP, 301)
-# It counts at the locks and was cancelled before the export.
-CANCELLED = _doubles(90, date(2027, 2, 26), 0)
+# It counts at the locks and was cancelled before the export. No other match has its club.
+CANCELLED = _doubles(90, date(2027, 2, 26), 0, club="C-TEST-0009")
 # It was confirmed after the locks.
 LATE = _doubles(91, date(2027, 2, 27), 0)
 WITHHELD = (
-    withheld_row(9001, 9001, played_on="2027-03-05"),
-    withheld_row(9002, 9001, played_on="2027-03-05"),
-    withheld_row(9003, 9003, played_on="2027-03-06", status_at_export="held_duplicate"),
+    {"state": "disputed", "chains": 1},
+    {"state": "held_duplicate", "chains": 1},
 )
+
+
+def after_the_stop(number: int) -> dict[str, str]:
+    """A match of no window, which gives its export a code that no other export has."""
+    return _doubles(number, STOP + timedelta(days=1), 0)
 
 
 # An export that this code cannot read, and that newer code could.
@@ -192,6 +195,16 @@ class ScorePlace(Place):
         """List the submitters, which a score of the same matches needs."""
         self.score(cycle, submitter_check=None, **options)
 
+    def delete_exports(self) -> None:
+        """Delete every kept export as a rule does, with a record of each deletion."""
+        for version, names in self.store.exports().items():
+            folder = f"exports/{version}"
+            matches = (self.records / folder / "matches.csv").read_bytes()
+            others = sorted(names - {"matches.csv"})
+            files = tuple(f"{folder}/{name}" for name in (*others, "matches.csv"))
+            digest, day = hashlib.sha256(matches).hexdigest(), date(2027, 9, 1)
+            self.store.delete_export(Deletion(version, digest, day, day, "after-report", files))
+
     def runs(self, cycle: int = 1) -> dict[int, RunRecord]:
         return read_run_records(self.store, cycle)
 
@@ -221,22 +234,19 @@ class ScorePlace(Place):
     def write_export(
         self,
         rows: Sequence[Mapping[str, str]] = (*HISTORY, LATE, *WINDOW, *AFTER),
-        withheld: Sequence[Mapping[str, str]] = WITHHELD,
         window: tuple[date, date] = (FIRST_LOCK + timedelta(days=1), STOP),
         exported_at: datetime = DUE,
         **changes: object,
     ) -> None:
-        """The three files of a scoring export, and changes to its counts."""
-        files = {"matches.csv": csv_bytes(*rows), "withheld.csv": csv_bytes(*withheld)}
-        for name, data in files.items():
-            (self.data / name).write_bytes(data)
-        [matches, held] = (hashlib.sha256(data).hexdigest() for data in files.values())
+        """The two files of a scoring export, and changes to its counts."""
+        data = csv_bytes(*rows)
+        (self.data / "matches.csv").write_bytes(data)
         half_past_three = exported_at - timedelta(hours=8, minutes=30)
         counts = {
             "format": 1,
             "exported_at": exported_at.isoformat(),
-            "matches_sha256": matches,
-            "withheld_sha256": held,
+            "matches_sha256": hashlib.sha256(data).hexdigest(),
+            "withheld_sha256": None,
             "window_start": str(window[0]),
             "stopping_date": str(window[1]),
             "unconfirmed_window_matches": [
@@ -244,6 +254,7 @@ class ScorePlace(Place):
             ],
             "corrected_window_chains": 1,
             "disputed_window_chains": [{"state": "pending", "chains": 2}],
+            "withheld_window_chains": WITHHELD,
             "expiry_runs": [
                 (half_past_three - timedelta(days=1)).isoformat(),
                 half_past_three.isoformat(),

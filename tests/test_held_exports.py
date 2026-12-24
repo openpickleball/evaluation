@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import csv_bytes, git, match_row, withheld_row
+from conftest import csv_bytes, git, match_row
 from lock_repo import at
 from open_evaluation.cli import main
 from open_evaluation.count import CountRun
@@ -25,10 +25,7 @@ from test_cycle_plan import PARAMETERS
 from test_lock_record import FIRST as LOCK
 from test_run_record import RUN
 
-FIT, WEEKLY, SCORING = (
-    Export(csv_bytes(match_row(number)), csv_bytes(withheld_row(90 + number, 90 + number)))
-    for number in (1, 2, 3)
-)
+FIT, WEEKLY, SCORING = (Export(csv_bytes(match_row(number))) for number in (1, 2, 3))
 FINAL = replace(SCORING, counts=b"{}\n")
 MONDAY = date(2027, 3, 8)
 type Out = Callable[..., tuple[int, list[str]]]
@@ -51,7 +48,7 @@ def out(records: Records, capsys: pytest.CaptureFixture[str]) -> Out:
 
 
 def hashes(export: Export) -> dict[str, str | None]:
-    names = ("data_version", "matches_sha256", "withheld_sha256")
+    names = ("data_version", "matches_sha256")
     return {name: getattr(export, name) for name in names}
 
 
@@ -153,7 +150,7 @@ def test_an_export_without_one_of_its_files_is_not_whole(records: Records) -> No
     records.keep_export(FINAL)
     add_run(records, FINAL)
     folder = records.root / "exports" / FINAL.data_version
-    for pattern in ("withheld-*.csv", "window_counts-*.json", "matches.csv"):
+    for pattern in ("window_counts-*.json", "matches.csv"):
         [path] = folder.glob(pattern)
         data = path.read_bytes()
         path.unlink()

@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import csv_bytes, match_id, match_row, player, withheld_row
+from conftest import csv_bytes, match_id, match_row, player
 from open_evaluation import OpenEvalError
 from open_evaluation.dataset import parse_matches
 from open_evaluation.publish import (
@@ -14,29 +14,23 @@ from open_evaluation.publish import (
     write_public_texts,
 )
 from open_evaluation.terms import ForbiddenTermError, MissingHashListError, term_hash
-from open_evaluation.withheld import parse_withheld
 
 EVENT, CLUB, SUBMITTER = "E-TEST-0001", "C-TEST-0001", "S-tEst_00-01x9"
 ROWS = [
     match_row(1, event=EVENT, club=CLUB),
     match_row(2, submitted_via="app", submitter=SUBMITTER, submitter_team=""),
     match_row(3, submitter=player(8), submitter_team=""),
+    match_row(11),
+    match_row(12),
 ]
-CODES = input_codes(
-    parse_matches(csv_bytes(*ROWS)),
-    parse_withheld(csv_bytes(withheld_row(11, 11), withheld_row(12, 11)), set()),
-)
+CODES = input_codes(parse_matches(csv_bytes(*ROWS)))
 HASHES = frozenset({term_hash("zebra crossing")})
 
 
-def test_every_code_of_both_files_is_collected() -> None:
+def test_every_code_of_the_matches_is_collected() -> None:
     players = {player(number) for number in (1, 2, 3, 4, 8)}
     matches = {match_id(number) for number in (1, 2, 3, 11, 12)}
     assert CODES == players | matches | {EVENT, CLUB, SUBMITTER}
-
-
-def test_codes_can_come_from_matches_alone() -> None:
-    assert match_id(1) in input_codes(parse_matches(csv_bytes(match_row(1))), None)
 
 
 @pytest.mark.parametrize("code", [player(8), match_id(12), EVENT, CLUB, SUBMITTER])

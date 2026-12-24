@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
-from conftest import csv_bytes, git, match_row, withheld_row
+from conftest import csv_bytes, git, match_row
 from open_evaluation.count import CountRun
 from open_evaluation.lock import Locked, run_lock
 from open_evaluation.records import Records, read_export
@@ -128,7 +128,6 @@ class Place:
     def write_data(self, *rows: dict[str, str]) -> None:
         self.data.mkdir(exist_ok=True)
         (self.data / "matches.csv").write_bytes(csv_bytes(*rows))
-        (self.data / "withheld.csv").write_bytes(csv_bytes(withheld_row(9001, 9001)))
 
     def write_run(self, day: date, stop: Stop | None, cycle: int = 1) -> CountRun:
         """Record a count of the present export, without its 400 matches."""
@@ -138,7 +137,6 @@ class Place:
             run_at=at(day, hour=8),
             data_version=export.data_version,
             matches_sha256=export.matches_sha256,
-            withheld_sha256=export.withheld_sha256,
             rows_after_run_date=0,
             eligible_in_window=400,
             missed_mondays=(),

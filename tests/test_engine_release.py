@@ -191,8 +191,8 @@ def test_the_record_is_checked_for_every_code_of_the_export(
         engine_release, "write_public_texts", lambda out, texts, **checks: given.update(checks)
     )
     check(evidence)
-    # A match and a player of the window, a match after the stop, and a withheld one.
-    assert {match_id(101), player(1), match_id(301), match_id(9001)} <= given["codes"]
+    # A match and a player of the window, a match after the stop, and a club.
+    assert {match_id(101), player(1), match_id(301), "C-TEST-0001"} <= given["codes"]
     assert given["hashes"] == {term_hash(TERM)}
 
 
@@ -334,7 +334,7 @@ def test_another_export_than_the_public_one_is_refused(evidence: ScorePlace) -> 
 
 
 @pytest.mark.usefixtures("no_prediction")
-@pytest.mark.parametrize("name", ["matches.csv", "withheld-*.csv", "window_counts-*.json"])
+@pytest.mark.parametrize("name", ["matches.csv", "window_counts-*.json"])
 def test_a_kept_export_that_changed_or_is_gone_is_refused(name: str, evidence: ScorePlace) -> None:
     version = evidence.public_record().data_version
     [path] = (evidence.records / "exports" / version).glob(name)

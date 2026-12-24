@@ -5,10 +5,18 @@ import shutil
 
 import pytest
 
-from conftest import git, match_id, withheld_row
+from conftest import git, match_id
 from lock_repo import FakeClock
 from open_evaluation.score_export import read_earlier
-from score_repo import BRANCH, HISTORY, LATER, WINDOW, ScorePlace, add_third_lock
+from score_repo import (
+    BRANCH,
+    HISTORY,
+    LATER,
+    WINDOW,
+    ScorePlace,
+    add_third_lock,
+    after_the_stop,
+)
 
 
 @pytest.mark.parametrize("has_the_result", [False, True])
@@ -19,7 +27,7 @@ def test_a_run_on_another_export_does_not_stand_for_the_previous_result(
     git(scoring.repo, "push", "-q", "origin", BRANCH)
     # The result is another machine's. This one only has deviations.
     shutil.rmtree(scoring.records / "scores")
-    scoring.write_export((*HISTORY, *WINDOW[2:]), withheld=[withheld_row(9100, 9100)])
+    scoring.write_export((*HISTORY, *WINDOW[2:], after_the_stop(9100)))
     scoring.score(deviation="Another export.")
     if has_the_result:
         scoring.write_export()

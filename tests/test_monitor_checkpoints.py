@@ -101,7 +101,7 @@ def test_a_monitoring_that_is_made_up_late_gives_the_same_records(
 
 
 def test_a_checkpoint_is_the_first_matches_in_order_of_play(folder: Folder) -> None:
-    """Untimed matches come first in a day, by sequence, and then the timed ones by instant.
+    """The order in a day is that of the sequence.
 
     Every id and the order in the file say something else.
     """
@@ -109,22 +109,13 @@ def test_a_checkpoint_is_the_first_matches_in_order_of_play(folder: Folder) -> N
     scores = ("11-0", "9-11", "11-8", "0-11", "11-5", "4-11", "11-10")
     for place in range(120):
         day, turn = divmod(place, 40)
-        if turn < 20:
-            when = {"sequence": str(turn)}
-        else:
-            # 05:20 to 06:55 UTC, written in turn with two offsets that sort the other way.
-            minute = 320 + 5 * (turn - 20)
-            offset = (5, -3)[turn % 2]
-            hour, rest = divmod(minute + 60 * offset, 60)
-            clock = f"{hour:02d}:{rest:02d}:00{offset:+03d}:00"
-            when = {"played_at": f"{START + timedelta(days=day)}T{clock}"}
         rows.append(
             league_row(
                 5000 - place,
                 place % 25,
                 START + timedelta(days=day),
                 scores[place % len(scores)].replace("11-10", "12-10"),
-                **when,
+                sequence=str(turn),
             )
         )
     shuffled = rows.copy()

@@ -34,7 +34,6 @@ def more(first: int, count: int, new: bool, **changes: str) -> list[dict[str, st
                 "played_on": str(STOP),
                 "team_a": ";".join(names[:2]),
                 "team_b": ";".join(names[2:]),
-                "confirmed_by": f"{names[0]};{names[2]}",
                 "submitter": names[0],
             }
             | changes
@@ -55,7 +54,7 @@ DIFFERENT = {
     ),
     "the same scored set and three more submissions by a team": (
         [],
-        more(700, 3, new=True, rating_format="mixed_doubles"),
+        more(700, 3, new=True),
     ),
 }
 

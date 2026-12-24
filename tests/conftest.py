@@ -57,23 +57,13 @@ def match_row(number: int = 1, **changes: str) -> dict[str, str]:
         "team_a": f"{player(1)};{player(2)}",
         "team_b": f"{player(3)};{player(4)}",
         "games": "11-5;9-11;12-10",
-        "confirmed_by": f"{player(1)};{player(3)}",
+        "confirmed_teams": "A;B",
         "submitted_via": "user",
         "submitter": player(1),
         "submitter_team": "A",
     }
     assert changes.keys() <= row.keys()
     return row | changes
-
-
-def withheld_row(number: int, chain: int, **changes: str) -> dict[str, str]:
-    """One valid row of withheld.csv, with invented codes and the given changes."""
-    return {
-        "match_id": match_id(number),
-        "played_on": "2027-03-14",
-        "chain_id": match_id(chain),
-        "status_at_export": "disputed",
-    } | changes
 
 
 def csv_bytes(*rows: dict[str, str]) -> bytes:

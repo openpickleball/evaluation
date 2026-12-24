@@ -154,7 +154,7 @@ def test_nothing_after_the_cut_affects_a_record(
     others = {"games": "0-11", "rating_format": "doubles"}
     changed = [row | others if row in after else row for row in rows]
     # New players, and one match fewer, too.
-    changed[-1] = changed[-1] | {"team_b": f"{player(900)};{player(901)}", "confirmed_by": ""}
+    changed[-1] = changed[-1] | {"team_b": f"{player(900)};{player(901)}", "confirmed_teams": ""}
     del changed[-2]
     found = []
     for name, export in (("first", rows), ("second", changed)):

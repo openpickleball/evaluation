@@ -7,14 +7,14 @@ from pathlib import Path
 
 import pytest
 
-from conftest import csv_bytes, match_row, withheld_row
+from conftest import csv_bytes, match_row
 from open_evaluation.records import Export, Records, RecordsError, open_records
 from open_evaluation.release import Release
 from open_evaluation.run_record import RunRecord, first_scoring_run, read_run_records
 from open_evaluation.score_record import ScoreRecordError, check_release
 from open_evaluation.typed_json import JsonError, encode
 
-EXPORT = Export(csv_bytes(match_row(1)), csv_bytes(withheld_row(2, 2)), b"{}\n")
+EXPORT = Export(csv_bytes(match_row(1)), b"{}\n")
 RUN = RunRecord(
     kind="submitters",
     started_at=datetime(2027, 4, 13, 13, tzinfo=UTC),
@@ -25,7 +25,6 @@ RUN = RunRecord(
     package_sha256="5" * 64,
     data_version=EXPORT.data_version,
     matches_sha256=EXPORT.matches_sha256,
-    withheld_sha256=EXPORT.withheld_sha256,
     counts_sha256=EXPORT.counts_sha256,
     submitter_check=None,
     resamples=None,
@@ -58,7 +57,6 @@ def test_the_export_of_a_run_is_the_kept_one(records: Records) -> None:
     assert RUN.kept_export(records) == EXPORT
     for changed in (
         replace(EXPORT, matches=b"x"),
-        replace(EXPORT, withheld=b"x"),
         replace(EXPORT, counts=b"x"),
     ):
         assert not RUN.is_of(changed)
@@ -66,7 +64,6 @@ def test_the_export_of_a_run_is_the_kept_one(records: Records) -> None:
             changed_run = replace(
                 RUN,
                 matches_sha256=changed.matches_sha256,
-                withheld_sha256=changed.withheld_sha256,
                 counts_sha256=changed.counts_sha256,
             )
             changed_run.kept_export(records)

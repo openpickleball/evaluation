@@ -15,12 +15,12 @@ from open_evaluation.window_counts import (
     UnconfirmedChains,
     WindowCounts,
     WindowCountsError,
+    WithheldChains,
     missed_expiry_days,
     parse_window_counts,
 )
-from open_evaluation.withheld import ChainState
 
-EXPORT = Export(b"matches", b"withheld")
+EXPORT = Export(b"matches")
 START, STOP = date(2027, 3, 2), date(2027, 6, 1)
 NOON = datetime(2027, 7, 5, 12, tzinfo=UTC)
 
@@ -31,12 +31,13 @@ def counts_file(**changes: object) -> dict[str, object]:
         "format": 1,
         "exported_at": "2027-07-05T12:00:00+00:00",
         "matches_sha256": hashlib.sha256(b"matches").hexdigest(),
-        "withheld_sha256": hashlib.sha256(b"withheld").hexdigest(),
+        "withheld_sha256": None,
         "window_start": "2027-03-02",
         "stopping_date": "2027-06-01",
         "unconfirmed_window_matches": [unconfirmed(), unconfirmed(has_event=True, chains=1)],
         "corrected_window_chains": 0,
         "disputed_window_chains": [{"state": "pending", "chains": 2}],
+        "withheld_window_chains": [{"state": "disputed", "chains": 3}],
         "expiry_runs": ["2027-07-04T03:31:00+00:00", "2027-07-05T03:30:00+00:00"],
         "overdue_window_matches": 0,
     } | changes
@@ -56,7 +57,7 @@ def test_the_counts_are_read_with_their_types() -> None:
         format=1,
         exported_at=NOON,
         matches_sha256=EXPORT.matches_sha256,
-        withheld_sha256=EXPORT.withheld_sha256,
+        withheld_sha256=None,
         window_start=START,
         stopping_date=STOP,
         unconfirmed_window_matches=(
@@ -65,6 +66,7 @@ def test_the_counts_are_read_with_their_types() -> None:
         ),
         corrected_window_chains=0,
         disputed_window_chains=(DisputedChains("pending", 2),),
+        withheld_window_chains=(WithheldChains("disputed", 3),),
         expiry_runs=(
             datetime(2027, 7, 4, 3, 31, tzinfo=UTC),
             datetime(2027, 7, 5, 3, 30, tzinfo=UTC),
@@ -78,8 +80,17 @@ def test_a_window_with_nothing_to_count_is_read() -> None:
     assert (counts.unconfirmed_window_matches, counts.disputed_window_chains) == ((), ())
 
 
-def test_the_states_are_those_of_the_withheld_file() -> None:
-    assert get_args(State) == tuple(state.value for state in ChainState)
+def test_the_states_are_those_of_the_method() -> None:
+    assert get_args(State) == (
+        "held_duplicate",
+        "pending",
+        "disputed",
+        "duplicate_voided",
+        "dispute_expired",
+        "moderator_voided",
+        "organizer_voided",
+        "voided_other",
+    )
 
 
 @pytest.mark.parametrize(
@@ -88,7 +99,7 @@ def test_the_states_are_those_of_the_withheld_file() -> None:
         ({"format": 2}, "format must be 1"),
         ({"format": True}, "format must be a whole number"),
         ({"matches_sha256": "0" * 64}, "matches_sha256 is not that of the matches.csv"),
-        ({"withheld_sha256": "0" * 64}, "withheld_sha256 is not that of the withheld.csv"),
+        ({"withheld_sha256": "0" * 64}, "withheld_sha256 must be null"),
         ({"window_start": "2027-03-01"}, "window_start must be 2027-03-02"),
         ({"stopping_date": "2027-06-02"}, "stopping_date must be 2027-06-01"),
         (

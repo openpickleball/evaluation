@@ -202,7 +202,6 @@ def test_only_a_locked_run_counts_as_started(
         package_sha256="b" * 64,
         data_version="c" * 12,
         matches_sha256="c" * 64,
-        withheld_sha256="d" * 64,
         counts_sha256="e" * 64,
         submitter_check=None,
         resamples=None,
@@ -414,7 +413,7 @@ def test_a_reason_of_another_form_is_refused(reason: str, refused: Refused) -> N
     refused("one line of printable ASCII", CorrectionError, reason=reason)
 
 
-@pytest.mark.parametrize("code", [player(1), match_id(90), match_id(9001)])
+@pytest.mark.parametrize("code", [player(1), match_id(90), "C-TEST-0009"])
 def test_a_code_in_the_reason_is_refused(code: str, refused: Refused) -> None:
     found = refused("--reason.*1 code", IdentifierError, reason=f"The match {code.lower()}.")
     assert code not in str(found.value)

@@ -5,7 +5,7 @@ from datetime import date, timedelta
 
 from open_engine import Config
 
-from conftest import csv_bytes, git, withheld_row
+from conftest import git
 from lock_repo import FakeClock, Place, at
 from open_evaluation.check_cycles import check_cycles
 from open_evaluation.count import CountRun, run_count
@@ -21,7 +21,6 @@ def export(place: Place, records: list[MatchRecord], day: date) -> None:
     """The matches that were played by this day, as a new export."""
     played = [record for record in records if record.match.played_on <= day]
     write_matches(place.data / "matches.csv", played)
-    (place.data / "withheld.csv").write_bytes(csv_bytes(withheld_row(9001, 9001)))
 
 
 def count_weekly(place: Place, records: list[MatchRecord]) -> CountRun:

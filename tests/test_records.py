@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import csv_bytes, match_row, withheld_row
+from conftest import csv_bytes, match_row
 from open_evaluation.paths import PrivatePathError
 from open_evaluation.records import (
     ExistingRecordError,
@@ -19,8 +19,7 @@ from open_evaluation.records import (
 )
 
 MATCHES = csv_bytes(match_row(1))
-WITHHELD = csv_bytes(withheld_row(11, 11))
-EXPORT = Export(MATCHES, WITHHELD)
+EXPORT = Export(MATCHES)
 COMMIT, OTHER = "a" * 40, "b" * 40
 MONDAY = date(2027, 3, 15)
 
@@ -30,7 +29,6 @@ def data(tmp_path: Path) -> Path:
     folder = tmp_path / "data"
     folder.mkdir()
     (folder / "matches.csv").write_bytes(MATCHES)
-    (folder / "withheld.csv").write_bytes(WITHHELD)
     return folder
 
 
@@ -52,16 +50,6 @@ def test_an_export_is_read_with_its_versions(data: Path) -> None:
     assert export == EXPORT
     assert export.matches_sha256 == hashlib.sha256(MATCHES).hexdigest()
     assert export.data_version == export.matches_sha256[:12]
-    assert export.withheld_sha256 == hashlib.sha256(WITHHELD).hexdigest()
-
-
-def test_an_export_can_lack_its_second_file(data: Path) -> None:
-    (data / "withheld.csv").unlink()
-    export = read_export(data)
-    assert (export.withheld, export.withheld_sha256) == (None, None)
-    (data / "withheld.csv").symlink_to(data / "gone")
-    with pytest.raises(FileNotFoundError):
-        read_export(data)
 
 
 def test_an_export_inside_a_checkout_is_refused(repo: Path) -> None:
@@ -74,19 +62,15 @@ def test_an_export_is_kept_once_under_its_version(records: Records) -> None:
     records.keep_export(EXPORT)
     records.keep_export(EXPORT)
     version = EXPORT.data_version
-    assert files_in(records.root) == {
-        f"exports/{version}/matches.csv": MATCHES,
-        f"exports/{version}/withheld-{EXPORT.withheld_sha256[:12]}.csv": WITHHELD,
-    }
+    assert files_in(records.root) == {f"exports/{version}/matches.csv": MATCHES}
 
 
-def test_the_same_matches_can_come_with_other_withheld_ones(records: Records) -> None:
+def test_the_same_matches_can_come_with_other_counts(records: Records) -> None:
     # A quiet week changes no counted match, but a dispute can still open or end.
-    other = csv_bytes(withheld_row(12, 12))
+    records.keep_export(Export(MATCHES, b"counts"))
+    records.keep_export(Export(MATCHES, b"other"))
     records.keep_export(EXPORT)
-    records.keep_export(Export(MATCHES, other))
-    records.keep_export(Export(MATCHES, None))
-    assert sorted(files_in(records.root).values()) == sorted([MATCHES, WITHHELD, other])
+    assert sorted(files_in(records.root).values()) == sorted([MATCHES, b"counts", b"other"])
 
 
 def test_another_file_with_the_same_version_stops(records: Records) -> None:

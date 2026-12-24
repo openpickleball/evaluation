@@ -3,11 +3,12 @@ import re
 from collections.abc import Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
+from typing import get_args
 
 import pytest
 from open_engine import GameFormat, Match, MatchType, RatingFormat, ScoringType
 
-from conftest import DAY, engine_match, match_id, player
+from conftest import engine_match, player
 from open_evaluation.cycle_data import CycleData
 from open_evaluation.dataset import MatchRecord, SubmittedVia
 from open_evaluation.play_checks import (
@@ -20,38 +21,36 @@ from open_evaluation.play_checks import (
     submitters_csv,
 )
 from open_evaluation.quartiles import Quartiles
-from open_evaluation.window_counts import DisputedChains, UnconfirmedChains, WindowCounts
-from open_evaluation.withheld import ChainState, WithheldMatch
+from open_evaluation.window_counts import (
+    DisputedChains,
+    State,
+    UnconfirmedChains,
+    WindowCounts,
+    WithheldChains,
+)
 from score_data import LOCK, STOP, cycle_of, records_of
 
 COUNTS = WindowCounts(
     format=1,
     exported_at=datetime(2027, 5, 12, 12, tzinfo=UTC),
     matches_sha256="1" * 64,
-    withheld_sha256="2" * 64,
+    withheld_sha256=None,
     window_start=LOCK + timedelta(days=1),
     stopping_date=STOP,
     unconfirmed_window_matches=(UnconfirmedChains("pending", "user", False, 3),),
     corrected_window_chains=2,
     disputed_window_chains=(DisputedChains("pending", 1),),
+    withheld_window_chains=(WithheldChains("moderator_voided", 1), WithheldChains("disputed", 2)),
     expiry_runs=(),
     overdue_window_matches=0,
 )
 
 
-def checks(
-    ledger: Sequence[Match],
-    records: Sequence[MatchRecord] | None = None,
-    withheld: Sequence[WithheldMatch] = (),
-) -> PlayChecks:
+def checks(ledger: Sequence[Match], records: Sequence[MatchRecord] | None = None) -> PlayChecks:
     data: CycleData = cycle_of(ledger)
     if records is not None:
         data = replace(data, records=tuple(records))
-    return build_play_checks(data, withheld, COUNTS)
-
-
-def held(number: int, chain: int, day: int, state: ChainState) -> WithheldMatch:
-    return WithheldMatch(match_id(number), DAY + timedelta(days=day), match_id(chain), state)
+    return build_play_checks(data, COUNTS)
 
 
 def test_every_match_of_the_window_is_in_the_mix_whatever_its_format() -> None:
@@ -158,7 +157,7 @@ def test_a_long_chain_of_players_is_one_group() -> None:
         for n in range(2998, 0, -2)
     ]
     data = replace(cycle_of([]), records=tuple(records_of(ledger)))
-    found = build_play_checks(data, (), COUNTS).connectivity
+    found = build_play_checks(data, COUNTS).connectivity
     assert found == Connectivity(players=3000, groups=1, outside_largest=0)
 
 
@@ -166,29 +165,8 @@ def test_a_ledger_without_matches_has_no_group() -> None:
     assert checks([]).connectivity == Connectivity(players=0, groups=0, outside_largest=0)
 
 
-def test_a_withheld_chain_counts_once_when_any_of_its_matches_is_in_the_window() -> None:
-    disputed, voided, pending = (
-        ChainState.DISPUTED,
-        ChainState.MODERATOR_VOIDED,
-        ChainState.PENDING,
-    )
-    withheld = [
-        # Two matches in the window.
-        held(1, 1, 11, disputed),
-        held(2, 1, 40, disputed),
-        # The first match is before the window and the last one after it.
-        held(3, 3, 10, voided),
-        held(4, 3, 20, voided),
-        held(5, 3, 41, voided),
-        # No match in the window: before, after, and on both sides of it.
-        held(6, 6, 10, pending),
-        held(7, 7, 41, pending),
-        held(8, 8, 10, pending),
-        held(9, 8, 41, pending),
-        held(10, 10, 12, disputed),
-    ]
-    found = checks([], withheld=withheld).withheld_chains
-    assert found == {state.value: 0 for state in ChainState} | {
+def test_the_withheld_chains_of_every_state_come_from_the_counts() -> None:
+    assert checks([]).withheld_chains == dict.fromkeys(get_args(State), 0) | {
         "disputed": 2,
         "moderator_voided": 1,
     }
@@ -230,9 +208,8 @@ def test_no_code_is_in_the_result() -> None:
         replace(record, event="E-TEST-0001", club="C-TEST-0001")
         for record in [*submitted(30, 20), *by_submitters([2] * 25)]
     ]
-    withheld = [held(900, 900, 20, ChainState.DISPUTED)]
     codes = r"\b[A-Z]-[A-Za-z0-9-]+"
-    assert len(re.findall(codes, repr(records[0]) + repr(withheld))) > 8
-    found = checks([], records, withheld)
+    assert len(re.findall(codes, repr(records[:2]))) > 8
+    found = checks([], records)
     assert found.submitters is not None
     assert re.findall(codes, repr(found)) == []

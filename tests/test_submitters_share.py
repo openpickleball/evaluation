@@ -39,7 +39,7 @@ def data_with(submitters: Sequence[int], scored: range) -> CycleData:
 
 
 def share_of(data: CycleData) -> float | None:
-    return build_play_checks(data, (), COUNTS).submitting_team.share_won
+    return build_play_checks(data, COUNTS).submitting_team.share_won
 
 
 @pytest.mark.parametrize(

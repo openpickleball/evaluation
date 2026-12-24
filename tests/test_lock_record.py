@@ -38,7 +38,6 @@ FIRST = LockRecord(
     candidate=None,
     data_version="a" * 12,
     matches_sha256="a" * 64,
-    withheld_sha256="b" * 64,
     history=History(1234, date(2026, 12, 1), date(2027, 2, 27), "c" * 64),
     rows_after_lock_date=3,
     previous=None,
@@ -123,8 +122,8 @@ def test_a_late_lock_shows_its_dates_and_keeps_its_reason_private() -> None:
     assert "ill" not in text.split()
 
 
-# The late reason and the full hashes of the private files stay out of the public text.
-PRIVATE = {"late_reason", "matches_sha256", "withheld_sha256"}
+# The late reason and the full hash of the private file stay out of the public text.
+PRIVATE = {"late_reason", "matches_sha256"}
 
 
 def test_every_public_field_changes_the_text() -> None:

@@ -10,8 +10,8 @@ from open_evaluation.dataset import InputError, parse_matches
 from open_evaluation.schedule import SCHEDULE_COLUMNS, codes_in, parse_schedule, schedule_csv
 
 MIXED_ROWS = [
-    match_row(2, sequence="1", played_at="2027-03-14T18:30:00-05:00"),
-    match_row(1, points_to="15", best_of="1", games="15-3"),
+    match_row(2, sequence="1", win_by="1", games="11-10;11-5"),
+    match_row(1, points_to="15", cap="17", best_of="1", games="15-3"),
     match_row(
         3,
         played_on="2027-03-10",
@@ -19,13 +19,13 @@ MIXED_ROWS = [
         scoring="rally",
         team_a=player(1),
         team_b=player(9),
-        confirmed_by="",
+        confirmed_teams="",
         games="11-5;11-5",
     ),
 ]
 
 
-def test_the_columns_are_the_ten_that_the_count_may_read() -> None:
+def test_the_columns_are_the_twelve_that_the_count_may_read() -> None:
     assert SCHEDULE_COLUMNS == (
         "match_id",
         "played_on",
@@ -34,6 +34,8 @@ def test_the_columns_are_the_ten_that_the_count_may_read() -> None:
         "rating_format",
         "scoring",
         "points_to",
+        "win_by",
+        "cap",
         "best_of",
         "team_a",
         "team_b",
@@ -60,7 +62,7 @@ def test_the_scores_are_never_read(games: str, monkeypatch: pytest.MonkeyPatch) 
     assert parse_schedule(csv_bytes(*changed)) == parse_schedule(csv_bytes(*MIXED_ROWS))
 
 
-def test_only_the_ten_columns_reach_the_parser(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_only_the_twelve_columns_reach_the_parser(monkeypatch: pytest.MonkeyPatch) -> None:
     seen = set()
     real = dataset.parse_schedule_cells
 
@@ -91,7 +93,7 @@ def test_a_row_that_cannot_be_counted_is_refused(change: dict[str, str], reason:
 
 def test_every_format_of_the_file_can_be_counted() -> None:
     sides = {"singles": (player(1), player(3))}
-    formats = ("singles", "doubles", "mixed_doubles", "doubles_men", "doubles_women")
+    formats = ("singles", "doubles")
     pair = (f"{player(1)};{player(2)}", f"{player(3)};{player(4)}")
     rows = [
         {"rating_format": kind, "scoring": scoring, "points_to": points, "best_of": games}
@@ -102,7 +104,7 @@ def test_every_format_of_the_file_can_be_counted() -> None:
     ]
     data = csv_bytes(*(match_row(number, **row) for number, row in enumerate(rows, start=1)))
     matches = parse_schedule(data)
-    assert len(matches) == 90
+    assert len(matches) == 36
     assert all(match.games == () for match in matches)
 
 
@@ -110,30 +112,28 @@ def test_every_code_is_found_without_reading_a_score() -> None:
     rows = [
         match_row(1, event="E-TEST-0001", club="C-TEST-0001", games="unreadable"),
         match_row(2, submitted_via="app", submitter="S-tEst_00-01x9", submitter_team=""),
-        match_row(3, submitter=player(8), submitter_team="", confirmed_by=player(7)),
+        match_row(3, submitter=player(8), submitter_team=""),
     ]
-    players = {player(number) for number in (1, 2, 3, 4, 7, 8)}
+    players = {player(number) for number in (1, 2, 3, 4, 8)}
     matches = {match_id(number) for number in (1, 2, 3)}
     others = {"E-TEST-0001", "C-TEST-0001", "S-tEst_00-01x9"}
     assert codes_in(csv_bytes(*rows)) == players | matches | others
 
 
-@pytest.mark.parametrize(
-    "column", ["event", "club", "team_a", "team_b", "confirmed_by", "submitter"]
-)
+@pytest.mark.parametrize("column", ["event", "club", "team_a", "team_b", "submitter"])
 def test_a_code_column_with_something_else_is_refused(column: str) -> None:
     with pytest.raises(InputError, match=column) as error:
         codes_in(csv_bytes(match_row(1, **{column: "Zebra"})))
     assert "Zebra" not in str(error.value)
 
 
-def test_the_schedule_is_written_in_order_of_play_with_its_ten_columns() -> None:
+def test_the_schedule_is_written_in_order_of_play_with_its_twelve_columns() -> None:
     text = schedule_csv(parse_schedule(csv_bytes(*MIXED_ROWS))).decode()
     assert text.splitlines() == [
         ",".join(SCHEDULE_COLUMNS),
-        f"{match_id(3)},2027-03-10,,0,singles,rally,11,3,{player(1)},{player(9)}",
-        f"{match_id(1)},2027-03-14,,0,doubles,side_out,15,1,"
+        f"{match_id(3)},2027-03-10,,0,singles,rally,11,2,,3,{player(1)},{player(9)}",
+        f"{match_id(1)},2027-03-14,,0,doubles,side_out,15,2,17,1,"
         f"{player(1)};{player(2)},{player(3)};{player(4)}",
-        f"{match_id(2)},2027-03-14,2027-03-14T18:30:00-05:00,1,doubles,side_out,11,3,"
+        f"{match_id(2)},2027-03-14,,1,doubles,side_out,11,1,,3,"
         f"{player(1)};{player(2)},{player(3)};{player(4)}",
     ]

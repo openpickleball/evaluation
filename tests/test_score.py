@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import git, match_id, withheld_row
+from conftest import git, match_id
 from lock_repo import FakeClock, Place
 from open_evaluation import score
 from open_evaluation.engine_run import parse_predictions
@@ -31,10 +31,11 @@ from score_repo import (
     WINDOW,
     ScorePlace,
     add_third_lock,
+    after_the_stop,
     build_scoring,
 )
 
-SCORED = 23  # the doubles matches of the window with side-out scoring, but for the mixed one
+SCORED = 24  # the doubles matches of the window with side-out scoring
 
 
 def files_of(place: ScorePlace, run: int, cycle: int = 1) -> set[str]:
@@ -177,8 +178,8 @@ def test_the_run_folder_holds_the_private_files(scoring: ScorePlace) -> None:
     }
     data = scoring.store.run_file(1, scored.run, "predictions-locked.csv")
     found = parse_predictions(data).keys()
-    # The mixed match is no scored one, and it was predicted. No rally or singles match was.
-    assert len(found) == SCORED + 1
+    # No rally or singles match was predicted.
+    assert len(found) == SCORED
     assert match_id(201) in found
     assert match_id(1) not in found
     mode = scoring.store.run_folder(1, scored.run).stat().st_mode
@@ -289,7 +290,7 @@ def test_the_reason_of_a_late_lock_is_in_the_report(lock_template: Place, tmp_pa
 
 
 def test_a_code_that_only_the_previous_export_holds_is_found(scoring: ScorePlace) -> None:
-    scoring.write_export(withheld=[withheld_row(9100, 9100)])
+    scoring.write_export((*HISTORY, LATE, *WINDOW, after_the_stop(9100)))
     scoring.score()
     add_third_lock(scoring)
     (scoring.repo / "METHOD.md").write_text("Another method.\n")

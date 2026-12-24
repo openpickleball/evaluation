@@ -3,17 +3,10 @@
 
 import pytest
 
-from conftest import withheld_row
 from open_evaluation.window_counts import WindowCountsError
 from score_repo import ScorePlace
 
-IN_WINDOW = {"played_on": "2027-03-05"}
-# One chain of the window with two matches, and one that is outside the window.
-WITHHELD = (
-    withheld_row(9001, 9001, **IN_WINDOW),
-    withheld_row(9002, 9001, **IN_WINDOW),
-    withheld_row(9004, 9004, played_on="2027-03-13"),
-)
+WITHHELD = [{"state": "disputed", "chains": 1}]
 UNCONFIRMED = [
     {"state": "disputed", "submitted_via": "user", "has_event": False, "chains": 2},
     {"state": "disputed", "submitted_via": "app", "has_event": True, "chains": 1},
@@ -23,7 +16,7 @@ UNCONFIRMED = [
 
 def export(place: ScorePlace, state: str, chains: int) -> None:
     place.write_export(
-        withheld=WITHHELD,
+        withheld_window_chains=WITHHELD,
         unconfirmed_window_matches=UNCONFIRMED,
         disputed_window_chains=[{"state": state, "chains": chains}],
     )

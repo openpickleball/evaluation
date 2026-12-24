@@ -11,8 +11,8 @@ from test_lock import merge_plan
 
 BAD = [
     (f"The match {match_id(1)} was wrong.", IdentifierError),
-    # A withheld match, and a player without separators.
-    (f"See {match_id(9001).lower()}.", IdentifierError),
+    # A match after the lock date, and a player without separators.
+    (f"See {match_id(3).lower()}.", IdentifierError),
     (f"See {player(1).replace('-', '')}.", IdentifierError),
     ("Zebra crossing.", ForbiddenTermError),
 ]

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-from datetime import date, datetime, timedelta, timezone
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -30,7 +30,6 @@ def error_for(data: bytes) -> InputError:
 
 def test_a_row_becomes_an_engine_match_and_the_other_columns() -> None:
     row = match_row(
-        played_at="2027-03-14T18:30:00-05:00",
         sequence="4",
         event=EVENT,
         club=CLUB,
@@ -47,7 +46,6 @@ def test_a_row_becomes_an_engine_match_and_the_other_columns() -> None:
                 match_type=MatchType.SELF_REPORTED,
                 best_of=3,
                 game_format=GameFormat(),
-                played_at=datetime(2027, 3, 14, 18, 30, tzinfo=timezone(timedelta(hours=-5))),
                 sequence=4,
                 confirmed_by=frozenset({player(1), player(3)}),
             ),
@@ -61,7 +59,7 @@ def test_a_row_becomes_an_engine_match_and_the_other_columns() -> None:
 
 
 def test_empty_cells_become_none() -> None:
-    row = match_row(submitted_via="app", submitter=SUBMITTER, submitter_team="", confirmed_by="")
+    row = match_row(submitted_via="app", submitter=SUBMITTER, submitter_team="", confirmed_teams="")
     (record,) = parse_matches(csv_bytes(row))
     assert (record.match.played_at, record.event, record.club) == (None, None, None)
     assert record.submitter_team is None
@@ -72,12 +70,15 @@ def test_empty_cells_become_none() -> None:
     "changes",
     [
         {"rating_format": "singles", "team_a": player(1), "team_b": player(3)},
-        {"rating_format": "mixed_doubles", "match_type": "tournament"},
-        {"rating_format": "doubles_men", "match_type": "league"},
-        {"rating_format": "doubles_women", "match_type": "rec_verified"},
+        {"match_type": "tournament"},
+        {"match_type": "league"},
+        {"match_type": "rec_verified"},
         {"scoring": "rally", "points_to": "21", "best_of": "1", "games": "21-19"},
         {"points_to": "15", "best_of": "5", "games": "15-0;15-0;17-15"},
-        {"played_at": "2027-03-14T18:30:00Z"},
+        {"win_by": "1", "games": "11-10;11-10"},
+        {"cap": "15", "games": "15-14;11-5"},
+        {"confirmed_teams": "A"},
+        {"confirmed_teams": "B"},
         {"submitter": player(4), "submitter_team": "B"},
         {"submitter": player(9), "submitter_team": ""},
         {"submitter": SUBMITTER, "submitter_team": ""},
@@ -88,6 +89,7 @@ def test_every_allowed_value_is_accepted(changes: dict[str, str]) -> None:
 
 
 ONE_CODE = "must be empty or one code"
+CAP_RULE = "cap must be empty or a whole number above points_to, with at most 5 digits"
 TEAM_RULE = "must be the team the submitter played on, or empty when they did not play"
 
 
@@ -97,42 +99,18 @@ TEAM_RULE = "must be the team the submitter played on, or empty when they did no
         ({"played_on": ""}, "played_on must be a date written YYYY-MM-DD"),
         ({"played_on": "2027-02-30"}, "played_on must be a date written YYYY-MM-DD"),
         ({"played_on": "20270314"}, "played_on must be a date written YYYY-MM-DD"),
-        (
-            {"played_at": "2027-03-14T18:30:00"},
-            "played_at must be empty or a date and time with a UTC offset",
-        ),
-        (
-            {"played_at": "2027-03-14"},
-            "played_at must be empty or a date and time with a UTC offset",
-        ),
-        (
-            {"played_at": "2027-03-14T25:30:00Z"},
-            "played_at must be empty or a date and time with a UTC offset",
-        ),
-        ({"played_at": "2027-03-15T18:30:00Z"}, "played_at must fall on played_on"),
         *(
-            (
-                {"played_on": day, "played_at": time},
-                "played_at must be empty or a date and time with a UTC offset",
-            )
-            for day, time in (
-                ("2027-03-15", "2027-03-14T24:00:00Z"),
-                ("2027-03-15", "2027-03-14T24:00Z"),
-                ("2027-03-14", "2027-03-14T18:60:00Z"),
-                ("2027-03-14", "2027-03-14T18:30:60Z"),
-                ("2027-03-14", "2027-03-14T18:30:00+24:00"),
-                ("2027-03-14", "2027-03-14T18:30:00+05:60"),
-            )
+            ({"played_at": time}, "played_at must be empty")
+            for time in ("2027-03-14T18:30:00Z", "2027-03-14T18:30:00", "2027-03-14", " ")
         ),
         ({"sequence": ""}, "sequence must be a whole number, 0 or more"),
         ({"sequence": "-1"}, "sequence must be a whole number, 0 or more"),
         ({"sequence": "01"}, "sequence must be a whole number, 0 or more"),
         ({"sequence": "\u0661"}, "sequence must be a whole number, 0 or more"),
         ({"sequence": "9" * 5000}, "sequence must be a whole number, 0 or more"),
-        (
-            {"rating_format": "Doubles"},
-            "rating_format must be one of singles, doubles, mixed_doubles, "
-            "doubles_men, doubles_women",
+        *(
+            ({"rating_format": kind}, "rating_format must be one of singles, doubles")
+            for kind in ("Doubles", "mixed_doubles", "doubles_men", "doubles_women")
         ),
         (
             {"match_type": "friendly"},
@@ -142,8 +120,9 @@ TEAM_RULE = "must be the team the submitter played on, or empty when they did no
         ({"club": EVENT}, f"club {ONE_CODE}"),
         ({"scoring": ""}, "scoring must be one of side_out, rally"),
         ({"points_to": "12"}, "points_to must be one of 11, 15, 21"),
-        ({"win_by": "1"}, "win_by must be 2"),
-        ({"cap": "15"}, "cap must be empty"),
+        ({"win_by": "3"}, "win_by must be one of 1, 2"),
+        ({"cap": "11"}, CAP_RULE),
+        ({"cap": "x"}, CAP_RULE),
         ({"best_of": "2"}, "best_of must be one of 1, 3, 5"),
         ({"team_a": ""}, "team_a must be player codes separated by ;"),
         ({"team_b": f"{player(3)}; {player(4)}"}, "team_b must be player codes separated by ;"),
@@ -156,11 +135,9 @@ TEAM_RULE = "must be the team the submitter played on, or empty when they did no
         ({"games": "11-05;11-5"}, "games must be scores written a-b and separated by ;"),
         ({"games": "11-10;11-5"}, "Game was not won by the required margin"),
         ({"games": "11-5"}, "Match score does not contain a completed winner"),
-        ({"confirmed_by": "me"}, "confirmed_by must be empty or player codes separated by ;"),
-        ({"confirmed_by": player(9)}, "confirmed_by may only contain match participants"),
-        (
-            {"confirmed_by": f"{player(1)};{player(1)}"},
-            "confirmed_by must name each player once",
+        *(
+            ({"confirmed_teams": teams}, "confirmed_teams must be A, B, A;B or empty")
+            for teams in ("me", player(1), "A;A", "B;A")
         ),
         ({"submitted_via": "organizer"}, "submitted_via must be one of user, app"),
         ({"submitter": ""}, "submitter must be a player code or an S- code"),
@@ -241,13 +218,12 @@ def test_a_file_with_no_rows_has_no_matches() -> None:
 def ordered_rows() -> list[dict[str, str]]:
     """Rows in the order of play, each decided by a different part of the rule."""
     return [
-        match_row(9, played_on="2027-03-13", played_at="2027-03-13T23:00:00-05:00"),
+        match_row(9, played_on="2027-03-13", sequence="7"),
         match_row(3, sequence="1"),
         match_row(4, sequence="1"),
         match_row(1, sequence="2"),
-        match_row(8, played_at="2027-03-14T10:00:00+02:00", sequence="9"),
-        match_row(7, played_at="2027-03-14T09:00:00+00:00", sequence="1"),
-        match_row(2, played_at="2027-03-14T09:00:00+00:00", sequence="2"),
+        match_row(8, sequence="9"),
+        match_row(2, sequence="10"),
     ]
 
 
@@ -265,15 +241,10 @@ def test_a_canonical_file_is_written_back_byte_for_byte(tmp_path: Path) -> None:
 
 
 def test_writing_puts_a_file_in_its_canonical_form(tmp_path: Path) -> None:
-    messy = csv_bytes(
-        match_row(2, played_at="2027-03-14T18:30Z", confirmed_by=f"{player(3)};{player(1)}"),
-        match_row(1),
-    ).replace(b"\n", b"\r\n")
+    messy = csv_bytes(match_row(2), match_row(1)).replace(b"\n", b"\r\n")
     path = tmp_path / "out.csv"
     write_matches(path, parse_matches(messy))
-    assert path.read_bytes() == csv_bytes(
-        match_row(1), match_row(2, played_at="2027-03-14T18:30:00+00:00")
-    )
+    assert path.read_bytes() == csv_bytes(match_row(1), match_row(2))
 
 
 def test_a_record_that_could_not_be_read_back_is_not_written(tmp_path: Path) -> None:

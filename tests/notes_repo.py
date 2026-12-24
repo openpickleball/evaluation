@@ -27,7 +27,7 @@ EARLY = date(2027, 3, 8)
 LAST = SECOND_LOCK
 OFF = Checkpoint(100, -0.061973, -0.121973, -0.031973, True)
 QUIET = Checkpoint(200, -0.041379, -0.131379, 0.021379, False)
-QUIET_TOO = Checkpoint(300, 0.017391, -0.027391, 0.057391, False)
+QUIET_TOO = Checkpoint(300, 0.018391, -0.027391, 0.057391, False)
 
 
 def monitor_run(count: CountRun, *looks: Checkpoint, scored: int = 4177) -> MonitorRun:
@@ -65,7 +65,6 @@ def add_early_count(place: ScorePlace, day: date = EARLY, matches: int = 4) -> C
         run_at=at(day, hour=8),
         data_version=export.data_version,
         matches_sha256=export.matches_sha256,
-        withheld_sha256=None,
         rows_after_run_date=0,
         eligible_in_window=matches,
         missed_mondays=(),
