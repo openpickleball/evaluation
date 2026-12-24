@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The export of a late run is held for its own 90 days, and so is the check of a release on it."""
+"""A check of a release is made within 90 days of the report, also after a later run."""
 
 from datetime import date
 
@@ -32,14 +32,16 @@ def old_deviation_report(place: ScorePlace, day: date) -> None:
 
 
 @pytest.mark.usefixtures("installed")
-def test_the_days_start_with_the_later_of_the_report_and_the_run(evidence: ScorePlace) -> None:
+def test_the_days_of_a_check_start_with_the_report_and_not_with_a_later_run(
+    evidence: ScorePlace,
+) -> None:
     """The run was on 2027-04-13, and its own report is not on main."""
-    old_deviation_report(evidence, date(2027, 1, 4))
+    old_deviation_report(evidence, date(2027, 1, 20))
 
     def check(day: date) -> int:
         clock = FakeClock(at(day))
         return check_engine_release(evidence.repo, evidence.records, 1, clock=clock).cycle
 
-    with pytest.raises(EngineReleaseError, match="90 days"):
-        check(date(2027, 7, 13))
-    assert check(date(2027, 7, 12)) == 1
+    with pytest.raises(EngineReleaseError, match="came onto main on 2027-01-20.*90 days"):
+        check(date(2027, 4, 21))
+    assert check(date(2027, 4, 20)) == 1
