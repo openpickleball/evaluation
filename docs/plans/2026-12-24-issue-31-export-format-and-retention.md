@@ -70,7 +70,7 @@ None of these is approved by the maintainer, except where it says so. Each one d
 | The date that the command goes by | Printed above the list, in UTC |
 | A `--delete` run that stops partway | It still names the exports that did go, because their other copies remain |
 | Which repository the command went by | Above the list, also with `--delete`: the address of `origin` without user, password, query and fragment, and the commit of its main. When it is not certain which part is which, only that is said. **Known limit:** a fork with the same lock tags and an old main is not noticed, and a weekly export that a newer plan names can then be due. No check is certain, because such a main looks the same as the right one some time ago. Before the first lock nothing is due but by the 18 months, because no count can be recorded |
-| An address in an error of git | It loses its query and fragment too, in every command. It lost only the user before |
+| An address in an error of git | One with `://` loses its query and fragment too, in every command. It lost only the user before. A bare local path that git repeats keeps them |
 | A deletion record of a later day than the clock | Refused, like any other record of a later day |
 | The words of a refusal | Each one says what to do. When a record is damaged and no good copy is left, the guide says to delete by hand what is past its limit |
 | A reason in a plan with text in the form of a code | `lock` refuses it, and `check-cycles` for a cycle that is not locked. **Approved by Brad** on 2026-12-24 for `lock`. The check of the pull request was asked for by the coordinator |

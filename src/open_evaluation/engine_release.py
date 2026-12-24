@@ -154,8 +154,9 @@ def check_engine_release(
     """Write the cycle's engine-release.json if the release of this checkout may ship on it.
 
     That is when the installed engine, which must be that release, predicts the window of
-    the cycle as the candidate did. Otherwise nothing is written. After the days that the
-    export of the cycle is held, no such check is made.
+    the cycle as the candidate did. Otherwise nothing is written. No such check
+    is made later than 90 days after the last report on main, although the export can be
+    held for longer.
     """
     today = _utc_day(clock())
     store = open_records(records)
