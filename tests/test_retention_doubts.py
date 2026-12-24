@@ -196,7 +196,7 @@ def test_an_export_that_is_read_again_after_its_deletion_starts_anew(long_read: 
     long_read.store.delete_export(due(long_read, STOPPED))
     assert LONG_READ.data_version not in long_read.store.exports()
     again = STOPPED + WEEK
-    long_read.run(2, LONG_READ, again)
+    long_read.count(2, Export(LONG_READ.matches), again)
     assert due(long_read, again) is None
     limit = month_limit(again)
     assert due(long_read, limit - WEEK) is None
@@ -205,9 +205,10 @@ def test_an_export_that_is_read_again_after_its_deletion_starts_anew(long_read: 
 
 
 def test_a_reading_on_the_day_of_the_deletion_is_a_new_one(long_read: Kept) -> None:
-    """The deletion was at noon, and the run an hour later."""
+    """The deletion was at noon, and the run an hour later on a new export of the same matches."""
     long_read.store.delete_export(due(long_read, STOPPED))
-    long_read.run(2, LONG_READ, STOPPED)
+    counts = counts_json(_ROWS, (date(2027, 3, 2), date(2027, 3, 12)), at(STOPPED, hour=12))
+    long_read.run(2, Export(_ROWS, counts), STOPPED)
     assert due(long_read, STOPPED + timedelta(days=1)) is None
 
 
@@ -272,16 +273,17 @@ def test_the_list_says_which_day_it_goes_by(kept: Kept, capsys: pytest.CaptureFi
     assert f"{LATER}" in first and "UTC" in first
 
 
-def test_files_that_came_back_after_a_deletion_that_stopped_are_a_new_reading(
+def test_chain_counts_that_came_back_after_a_deletion_that_stopped_are_still_old(
     long_read: Kept,
 ) -> None:
-    """The command that brought them stopped before its record. The matches were never gone."""
+    """Their exported_at says when the export was made, whenever it is read."""
     stop_after_the_counts(long_read, due(long_read, STOPPED))
     long_read.store.keep_export(LONG_READ)
     again = STOPPED + WEEK
     for path in long_read.store.counts_of(LONG_READ.data_version):
         os.utime(path, (at(again).timestamp(),) * 2)
-    assert due(long_read, again) is None
+    found = due(long_read, again)
+    assert (found.first_day, found.rule) == (OLD, "eighteen-months")
 
 
 def test_an_export_whose_files_were_taken_out_by_hand_stops_nothing(kept: Kept) -> None:
