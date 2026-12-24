@@ -180,9 +180,10 @@ A cycle is scored by the code of its own lock. That code also reads files that n
 
 - the text of `lock.md` and the fields of the private `lock.json`, because a cycle is scored with the lock of the next one
 - the fields of the private count records, because newer code can write the last counts of a window that is still open
+- the fields of `release.json`, `score.json` and `window_counts.json`, because the locked code reads the release on main, the results of other cycles and the newest export
 - the fields of the private `run.json` of a score run, because a later deviation on newer code reads the runs of the locked code, and the locked code reads those of a deviation
 
-`tests/test_fixed_forms.py` holds the exact text of each.
+`tests/test_fixed_forms.py` holds the exact text of `lock.md` and of the private records.
 
 The locked code also refuses a cycle that has a corrected lock (a tag `cycle-NN-lock-r1` and so on). Support for corrected locks has to be merged before the first cycle locks, because a cycle that locks without it can get no locked result once its lock, or that of the next cycle, is corrected.
 
