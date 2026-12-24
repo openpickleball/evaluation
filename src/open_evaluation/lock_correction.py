@@ -47,6 +47,7 @@ _ORDER = {
     ),
 }
 _ENGINES = ("locked_release", "candidate")
+_CORRECTION_FILE = re.compile(r"lock-r[1-9][0-9]*\.md")
 _COMMIT = re.compile("[0-9a-f]{40}|[0-9a-f]{64}")
 # Unicode tables change with the version of Python, and with them what escape_outside gives.
 # In ASCII, every version makes the same bytes.
@@ -101,6 +102,11 @@ def correction_tag(cycle: int, number: int) -> str:
 def correction_file(cycle: int, number: int) -> str:
     """The public file of a correction."""
     return f"cycles/{cycle_label(cycle)}/lock-r{number}.md"
+
+
+def is_correction_file(name: str) -> bool:
+    """Whether a file of a cycle's folder has the name of a correction."""
+    return _CORRECTION_FILE.fullmatch(name) is not None
 
 
 def changed_fields(before: LockRecord, after: LockRecord) -> tuple[str, ...]:
@@ -214,9 +220,12 @@ def lock_in_force(store: Records, cycle: int) -> LockRecord:
 def unfinished_hint(store: Records, cycle: int) -> str:
     """What to add to a refusal of an engine that is not the one of the lock in force.
 
-    A correction that relock has not finished can be the reason. It is empty without one.
+    A correction that relock has not finished can be the reason. It is empty without one. A
+    relock that was overtaken leaves its record under a number that is finished, for good.
     """
-    if not store.pending_corrections(cycle):
+    # In this order, because a relock can finish between the two.
+    pending = {number for number, _ in store.pending_corrections(cycle)}
+    if not pending - store.corrections(cycle).keys():
         return ""
     return (
         f" A correction of the lock of cycle {cycle} is unfinished on this machine. Run "

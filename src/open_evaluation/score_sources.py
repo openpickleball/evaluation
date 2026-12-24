@@ -263,7 +263,7 @@ def read_locks(top: Path, refs: Mapping[str, str], store: Records, cycle: int) -
         ),
         unread_corrections=(*(tag for _, tags in older for tag in tags), *unread),
         untagged_corrections=tuple(
-            one for earlier in range(1, cycle) for one in _untagged(refs, store, earlier)
+            one for earlier in range(1, cycle) for one in _untagged(refs, store, earlier, cycle)
         ),
     )
 
@@ -309,12 +309,19 @@ def _read_usable(
 
 
 def _untagged(
-    refs: Mapping[str, str], store: Records, cycle: int
+    refs: Mapping[str, str], store: Records, cycle: int, scored: int
 ) -> tuple[UntaggedCorrection, ...]:
     names = CycleNames(cycle)
+    try:
+        corrections = store.corrections(cycle)
+    except RecordsError:
+        if cycle == scored - 1:
+            raise
+        # Of a cycle long ago. The report already says that its window was left out.
+        return ()
     return tuple(
         UntaggedCorrection(cycle, correction_tag(cycle, number))
-        for number in store.corrections(cycle)
+        for number in corrections
         if names.correction_tag(number) not in refs
     )
 

@@ -32,6 +32,7 @@ from .engine_release import (
     check_can_follow,
     parse_engine_release,
 )
+from .lock_correction import is_correction_file
 from .output import complain, say
 from .paths import checkout_top, git
 from .release import Release, ReleaseFileError, check_engine, parse_release, read_release
@@ -49,7 +50,6 @@ CYCLES = "cycles"
 PROBLEM_FOUND = 1
 _PLAN_FILES = ("plan.md", "cycle.json")
 _LOCKED_FILES = (*_PLAN_FILES, "lock.md")
-_CORRECTION_FILE = re.compile(r"lock-r[1-9][0-9]*\.md")
 _REPORT_FILE = "report.md"
 _PDF_FILE = "report.pdf"
 # What a scored cycle can have beside the files that its score.json names.
@@ -201,7 +201,7 @@ def _in_folder(cycle: int, files: Mapping[str, bytes]) -> dict[str, bytes]:
     return {
         short: data
         for short, data in _short_names(cycle, files).items()
-        if short not in _LOCKED_FILES and not _CORRECTION_FILE.fullmatch(short)
+        if short not in _LOCKED_FILES and not is_correction_file(short)
     }
 
 
@@ -217,7 +217,7 @@ def _correction_problems(
 ) -> Iterator[str]:
     """What is wrong with the public corrections of a cycle's lock record."""
     now, before = _short_names(cycle, files), _short_names(cycle, published)
-    for short in sorted(name for name in now.keys() | before if _CORRECTION_FILE.fullmatch(name)):
+    for short in sorted(name for name in now.keys() | before if is_correction_file(name)):
         name = f"{CYCLES}/{cycle_label(cycle)}/{short}"
         tag = f"cycle-{cycle_label(cycle)}-{short.removesuffix('.md')}"
         if short in before and now.get(short) != before[short]:

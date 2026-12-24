@@ -33,7 +33,7 @@ from .deviations import (
 )
 from .information import LOCKED, TUNED_ELO
 from .information_report import bias, calibration, information_only, self_submitted
-from .lock_correction import FirstScore, correction_file, correction_tag
+from .lock_correction import FirstScore, correction_file, correction_tag, is_correction_file
 from .monitoring_report import monitoring_blocks
 from .published_sets import Compared
 from .report_csv import csv_files
@@ -53,7 +53,7 @@ from .score_record import SCORE_FILE
 from .window import TARGET
 
 REPORT_FILE = "report.md"
-# The other files that can be in a cycle's folder.
+# The other files that can be in a cycle's folder, beside the corrections of its lock.
 _TAKEN = (SCORE_FILE, "plan.md", "cycle.json", "lock.md", "report.pdf", "engine-release.json")
 _CANDIDATE_METRICS = ("brier", "log_loss", "accuracy")
 # METHOD.md section 14 asks for a reason, and open-eval note keeps the one of each of these.
@@ -109,7 +109,7 @@ def render(result: CycleResult) -> dict[str, str]:
     taken = {name.casefold() for name in (*files, *_TAKEN)}
     for section in result.sections:
         for name, text in section.files.items():
-            if name.casefold() in taken:
+            if name.casefold() in taken or is_correction_file(name.casefold()):
                 raise ReportError(
                     f"the section {section.title} gives the file {name}, and that name is taken"
                 )

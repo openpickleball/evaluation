@@ -325,9 +325,15 @@ def _prepare(
     remote = _read_remote(top, names, refs)
     base = read_base(top, names, wheel)
     differs = differences(base, locks.lock)
+    record_is_wrong = _record_is_wrong(locks, base, differs)
     if reason is None:
         _check_locked_run(top, names, remote, locks, base, differs)
     elif not differs and names.score_tag not in refs:
+        if record_is_wrong:
+            raise ScoreError(
+                f"nothing differs from the lock of cycle {names.cycle} but the commit that its "
+                f"record names. {_correct_first(names)}"
+            )
         raise ScoreError(
             f"nothing differs from the lock of cycle {names.cycle}, and it has no locked result "
             f"yet, so this would be a look at that result. Check out the tag "
@@ -384,6 +390,11 @@ def _prepare(
     )
     _check_outside_texts(run)
     if run.is_deviation and attempt is None and not run.result_exists:
+        if record_is_wrong:
+            raise ScoreError(
+                f"cycle {names.cycle} has no locked result, so it gets no deviation yet. "
+                f"{_correct_first(names)}"
+            )
         raise ScoreError(
             f"cycle {names.cycle} has no locked result, and the private log has no run of the "
             "locked code that failed on this export with a known cause. METHOD.md, section 14, "
@@ -527,6 +538,18 @@ def _check_locked_run(
             "Score it first"
         )
     check_release("locked_release", base.engine.release)
+
+
+def _record_is_wrong(locks: CycleLocks, base: Base, differs: tuple[str, ...]) -> bool:
+    """Whether the lock record itself is at fault, as far as this checkout can show it."""
+    return locks.lock.commit != locks.taken_from or (base.commit == locks.commit and bool(differs))
+
+
+def _correct_first(names: CycleNames) -> str:
+    return (
+        f"The lock record is wrong. Correct it with open-eval relock at the tag "
+        f"cycle-{names.label}-lock, and then run score there without --deviation"
+    )
 
 
 def _missing_parts(cycle: int, parts: Sequence[str]) -> str:
