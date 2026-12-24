@@ -340,7 +340,7 @@ def away(place: Kept, name: str) -> None:
 @pytest.mark.parametrize(
     ("name", "match"),
     [
-        ("exports", "holds no export.*Is its disk there"),
+        ("exports", "exports cannot be read.*Is its disk there"),
         ("locks", "has none. Is its disk there"),
         ("counts", "no count of cycle 1.*Is its disk there"),
         ("counts/cycle-01", "no count of cycle 1.*Is its disk there"),

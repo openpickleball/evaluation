@@ -67,11 +67,9 @@ def read_held(records: Records, repo: Path | None = None) -> Held:
     missing = tuple(
         problem for use, problem in problems if problem and gone[use.data_version] is None
     )
-    if missing and not kept:
-        raise RecordsError(
-            f"{records.root / 'exports'} holds no export, and no deletion is recorded of one that "
-            f"is named. Is its disk there? {missing[0]}"
-        )
+    for use, problem in problems:
+        if problem and gone[use.data_version] is None:
+            records.check_deleted(records.export_folder(use.data_version) / MATCHES_FILE)
     return Held(
         exports={
             version: tuple(use.name for use in uses if use.data_version == version)

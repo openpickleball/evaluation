@@ -31,6 +31,7 @@ LOCK_FILE = "lock.json"
 HISTORY_FILE = "history.csv"
 RUN_FILE = "run.json"
 _DATA_VERSION = re.compile("[0-9a-f]{12}")
+_DELETION = re.compile(r"[0-9a-f]{12}-[0-9]{4}-[0-9]{2}-[0-9]{2}\.json")
 _COUNT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}\.json")
 _LOCKED = re.compile("cycle-([0-9]{2,})")
 _CYCLE = re.compile(r"cycle-([0-9]{2,})(\.pending-.+)?")
@@ -42,6 +43,11 @@ _PENDING_CORRECTION = re.compile(r"r([1-9][0-9]*)\.pending-([0-9a-f]+)\.json")
 _DERIVED = re.compile(
     r"locks/cycle-[0-9]{2,}(\.pending-[0-9a-f]+)?/(history\.csv|\.new-[^/]+)"
     r"|scores/cycle-[0-9]{2,}/run-[1-9][0-9]*/(?!(run\.json|failure\.txt|report)(/|$)).+"
+)
+
+_WHEN_BY_HAND = (
+    "If the exports were deleted by hand, make the folder exports with an empty folder in it that "
+    "has the data version of one of them as its name"
 )
 
 Rule = Literal["next-count", "after-report", "eighteen-months"]
@@ -277,7 +283,8 @@ class Records:
             same = replace(there, files=deletion.files, deleted_at=deletion.deleted_at) == deletion
             if not same or not set(deletion.files) <= set(there.files):
                 raise ExistingRecordError(
-                    f"{record} already has a record of another deletion on this day"
+                    f"{record} already has a record of another deletion on this day. "
+                    "Run this again on the next day in UTC"
                 ) from None
         self._flush_names(record.parent)
         folder = self.export_folder(deletion.data_version)
@@ -346,9 +353,12 @@ class Records:
                 raise RecordsError(f"{name} cannot be deleted with export {version}")
             # A link could lead to a file of something else, or out of the records folder.
             if path.resolve() != self.root.resolve() / name or path.is_symlink():
-                raise RecordsError(f"{path} is behind a link, so it is not deleted")
+                raise RecordsError(
+                    f"{path} is behind a link, so it is not deleted. "
+                    "Put the file itself in its place, or remove the link by hand"
+                )
             if is_there(path) and not path.is_file():
-                raise RecordsError(f"{path} is not a file, so it is not deleted")
+                raise RecordsError(f"{path} is not a file. Look at it, and move it away by hand")
             paths.append(path)
         for path in _listed(folder):
             if path not in paths:
@@ -372,14 +382,27 @@ class Records:
         try:
             return _kept(path, sha256)
         except MissingExportError:
-            _check_deleted(path)
-        # The folder of any export that is still there shows that the disk is.
-        if self._deletion_of(path) is None and not self.exports():
-            raise RecordsError(
-                f"{path} is not there, no deletion of it is recorded, and "
-                f"{self.root / 'exports'} holds no export. Is its disk there?"
-            )
+            self.check_deleted(path)
         return None
+
+    def check_deleted(self, path: Path) -> None:
+        """Refuse to take a file of an export that is not there for deleted while it may be away.
+
+        It was deleted when a deletion record lists it, or else by hand. That needs a sign that
+        the exports are there: the folder of any export, or a recorded deletion of any export,
+        because the last one takes its folder with it.
+        """
+        _check_deleted(path)
+        if self._deletion_of(path) is not None or self.exports() or self._any_deletion():
+            return
+        raise RecordsError(
+            f"{path} is not there, no deletion of it is recorded, and {self.root / 'exports'} "
+            f"holds no export. Is its disk there? {_WHEN_BY_HAND}"
+        )
+
+    def _any_deletion(self) -> bool:
+        files = _listed(self._checked(self.root / "deletions"))
+        return any(_DELETION.fullmatch(path.name) for path in files)
 
     def _deletion_of(self, path: Path) -> Deletion | None:
         """The last recorded deletion that took this file of an export."""
@@ -614,6 +637,19 @@ class Records:
         for _, other in (*others, (number, commit)):
             self._pending_correction(cycle, number, other).unlink(missing_ok=True)
 
+    def unlogged_runs(self, cycle: int) -> list[Path]:
+        """The folders of runs that have files made from an export, and no record of the run."""
+        return [
+            path
+            for path in _listed(self._checked(self._scores(cycle)))
+            if _RUN.fullmatch(path.name) and not is_there(path / RUN_FILE) and self.made_from(path)
+        ]
+
+    def strange_exports(self) -> list[Path]:
+        """What is in the folder of the exports and is not named after a data version."""
+        folder = self._checked(self.root / "exports")
+        return [path for path in _listed(folder) if not _DATA_VERSION.fullmatch(path.name)]
+
     def add_run(self, cycle: int, record: bytes, expected: int | None = None) -> int:
         """Log a score run before it computes anything, and give its number, from 1.
 
@@ -785,7 +821,9 @@ def _check_deleted(path: Path) -> None:
     """Refuse to call a file of an export deleted when its disk may only be away for now."""
     folder = path.parent
     if not folder.parent.is_dir():
-        raise RecordsError(f"{folder.parent} cannot be read as a folder. Is its disk there?")
+        raise RecordsError(
+            f"{folder.parent} cannot be read as a folder. Is its disk there? {_WHEN_BY_HAND}"
+        )
     for part in (folder, path):
         if part.is_symlink() and not part.exists():
             raise RecordsError(f"{part} cannot be read: it is a broken link. Is its disk there?")
