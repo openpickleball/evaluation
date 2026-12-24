@@ -104,7 +104,8 @@ def test_code_in_this_package_runs_with_the_locked_settings(
         "in_repository", "test", {"w": 0.4}, "0.1.0", "6" * 64, RELEASE
     )
     data = cycle_of(small_ledger(), plan_with(candidate))
-    assert data.candidate_cfg == CFG
+    # Its code can rate in its own way, so no settings of an engine stand for it.
+    assert data.candidate_cfg is None
     assert data.candidate == by_id(predict(data.ledger, CFG, data.window_start))
 
 
