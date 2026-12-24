@@ -6,7 +6,7 @@ club or submitter.
 """
 
 import math
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -48,6 +48,7 @@ EXPERIENCE_GROUPS: Mapping[str, tuple[int, float]] = {
     "1 to 4": (1, 4),
     "5 or more": (5, math.inf),
 }
+SCORED_GROUP = "5 or more"
 ALL = "all"
 LOCKED = "Locked release"
 DEFAULTS = "Engine defaults"
@@ -156,7 +157,7 @@ def build_information(data: CycleData, table: Table, resamples: int = RESAMPLES)
             *_live_against_frozen(data, tournament, fewest, resamples),
             *_months(data, resamples),
             *_exact_share(data, resamples),
-            *_no_burn_in(data, every, fewest, resamples),
+            *_no_burn_in(data, table, every, fewest, resamples),
         ),
         tournament_days=len({match.played_on for match in tournament}),
         reliability=tuple(_reliability(data, table, resamples)),
@@ -348,36 +349,51 @@ def _declined(data: CycleData, every: Iterable[Match]) -> Declined | None:
     return Declined(candidate=sides.count((True, False)), locked=sides.count((False, True)))
 
 
-def _declined_parts(
-    data: CycleData, every: Iterable[Match], fewest: Mapping[str, int]
+def _alike(
+    data: CycleData, table: Table, every: Iterable[Match], fewest: Mapping[str, int]
 ) -> Iterator[int]:
-    """How many each side alone declined of each experience group. The last is the scored set's."""
-    for matches in _by_experience(every, fewest).values():
-        found = _declined(data, matches)
-        if found is not None:
-            yield from (found.candidate, found.locked)
+    """The sizes of the parts that the published sets divide these matches into.
+
+    Matches are in one part when they have the same experience group and the same of the
+    engines and tuned baselines predicted them.
+    """
+    sides = [data.locked, data.candidate or {}, data.default]
+    sides += [one.calibrated for one in table.tuned.values()]
+    for group, matches in _by_experience(every, fewest).items():
+        by_side = [tuple(match.match_id in side for side in sides) for match in matches]
+        # What neither side of the comparison predicted has no result here to give away.
+        parts = Counter(one for one in by_side if one[0] or one[1])
+        # The undivided last group is the scored set, whose results are there at any size.
+        if len(parts) > 1 or group != SCORED_GROUP:
+            yield from parts.values()
 
 
 def _no_burn_in(
     data: CycleData,
+    table: Table,
     every: Sequence[Match],
     fewest: Mapping[str, int],
     resamples: int,
 ) -> Iterator[Measure]:
     """A parameter set's comparison on the window with no burn-in.
 
-    It is a total of the experience groups, and the scored set is public. So with a small
-    group of newer players only the count is given: that group would follow from the rest.
-    The same goes for a few matches of one group that only one side declined. Each group
-    and the scored set have a table of their own, so a reader can tell the groups apart.
+    It is given only when every part of _alike has 20 matches or more. The scored set, the
+    candidate's comparison, the common sets, the experience groups and this set are each
+    made of whole parts. So any sum of them with any factors counts all the matches of a
+    part alike, and what is left of it is nothing or a whole part. The parts outside this
+    set count too: a group less this set can leave the few that one side declined.
+
+    The months and match types divide those parts further, and that adds nothing here. They
+    are inside the scored set, of which this set holds just what the candidate's comparison
+    holds. So this set tells something new only of the newer players, where none of them is.
+    Live against frozen and the submitting team's share are other quantities. A sum with
+    them holds one of their own groups, and none that is shown has fewer than 20 matches.
     """
     candidate = data.candidate
     if data.plan.rule != "parameter-set" or candidate is None:
         return
     common = [m for m in every if m.match_id in data.locked and m.match_id in candidate]
-    newer = list(_by_experience(common, fewest).values())[:-1]
-    small = (*_declined_parts(data, every, fewest), *map(len, newer))
-    withheld = any(0 < count < MIN_MATCHES for count in small)
+    withheld = any(count < MIN_MATCHES for count in _alike(data, table, every, fewest))
     locked = _only(engine_values(common, data.locked), "brier", "log_loss")
     other = _only(engine_values(common, candidate), "brier", "log_loss")
     for side, values in (
