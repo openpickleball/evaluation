@@ -33,11 +33,10 @@ def test_settling_by_hand() -> None:
     # Player n is 1 away for n matches and then at the later level, 4.
     found = settling_of(players_with([path((5, n), (4, 40 - n)) for n in range(1, 21)]))
     assert found is not None
-    assert (found.players, found.never_settled) == (20, 0)
+    assert found.players == 20
     assert [one.after for one in found.checkpoints] == [1, 3, 5, 10, 15, 20, 25, 30]
-    assert [one.within for one in found.checkpoints] == [0, 0.1, 0.2, 0.45, 0.7, 0.95, 1, 1]
     # After 15 matches 14 of the players are at their level and 6 are 1 away from it.
-    assert found.checkpoints[4] == Checkpoint(15, Quartiles(20, 0, 0, 1), 0.7)
+    assert found.checkpoints[4] == Checkpoint(15, Quartiles(20, 0, 0, 1))
     # They settle at their matches 2 to 21.
     assert found.matches_to_settle == Quartiles(20, 6.75, 11.5, 16.25)
 
@@ -51,7 +50,6 @@ def test_the_later_level_is_the_mean_after_the_last_ten_matches() -> None:
 def test_a_rating_a_quarter_away_is_within_and_a_later_departure_counts() -> None:
     found = settling_of(players_with([path((4.25, 5), (4.5, 1), (4, 30))] * 20))
     assert found is not None
-    assert [one.within for one in found.checkpoints[:3]] == [1, 1, 1]
     assert found.matches_to_settle == Quartiles(20, 7, 7, 7)
     always = settling_of(players_with([path((4.25, 20), (4, 10))] * 20))
     assert always is not None
@@ -63,14 +61,14 @@ def test_a_player_who_only_gets_there_in_the_last_ten_matches_never_settled() ->
     just = path((5, 29), (4, 11))
     found = settling_of(players_with([never] * 2 + [just] * 20))
     assert found is not None
-    assert (found.players, found.never_settled) == (22, 2)
+    assert found.players == 22
     assert found.matches_to_settle == Quartiles(20, 30, 30, 30)
 
 
 def test_fewer_than_20_players_who_settled_have_no_quartiles() -> None:
     found = settling_of(players_with([path((5, 30), (4, 10))] * 2 + [path((4, 40))] * 19))
     assert found is not None
-    assert (found.matches_to_settle, found.never_settled) == (None, 2)
+    assert (found.players, found.matches_to_settle) == (21, None)
 
 
 def test_fewer_than_20_players_with_30_matches_give_nothing_at_all() -> None:

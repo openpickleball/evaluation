@@ -31,20 +31,20 @@ class Checkpoint:
 
     after: int
     distance: Quartiles
-    within: float
 
 
 @dataclass(frozen=True)
 class Settling:
     """How soon the ratings of the players with at least 30 matches settle.
 
-    matches_to_settle is None when fewer than 20 of them settled.
+    matches_to_settle is None when fewer than 20 of them settled. How many did is not here:
+    the players of one cycle are in the next one too, so two exact numbers would tell
+    whether the rating of a player who came in between settled.
     """
 
     players: int
     checkpoints: tuple[Checkpoint, ...]
     matches_to_settle: Quartiles | None
-    never_settled: int
 
 
 @dataclass(frozen=True)
@@ -100,14 +100,12 @@ def settling_of(paths: Mapping[str, Sequence[float]]) -> Settling | None:
         reached = [one[after - 1] for one in distances]
         summary = quartiles(reached)
         assert summary is not None  # there are enough players
-        within = sum(distance <= SETTLE_WITHIN for distance in reached) / len(reached)
-        checkpoints.append(Checkpoint(after, summary, within))
+        checkpoints.append(Checkpoint(after, summary))
     settled = [found for one in distances if (found := _settled_after(one)) is not None]
     return Settling(
         players=len(distances),
         checkpoints=tuple(checkpoints),
         matches_to_settle=quartiles(settled),
-        never_settled=len(distances) - len(settled),
     )
 
 

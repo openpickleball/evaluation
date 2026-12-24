@@ -353,11 +353,8 @@ def _settling(found: Settling | None) -> list[str]:
         return [*blocks, paragraph(f"There are fewer than {MIN_MEMBERS} players to show.")]
     blocks.append(
         table(
-            ("After match", "Median distance", "Quartiles", f"Players within {SETTLE_WITHIN}"),
-            [
-                (str(one.after), *_spread(one.distance), percent(one.within))
-                for one in found.checkpoints
-            ],
+            ("After match", "Median distance", "Quartiles"),
+            [(str(one.after), *_spread(one.distance)) for one in found.checkpoints],
         )
     )
     if found.matches_to_settle is None:
@@ -366,8 +363,9 @@ def _settling(found: Settling | None) -> list[str]:
         median, quarters = _spread(found.matches_to_settle, whole=True)
         settled = (
             f"The match from which on a rating stayed within {SETTLE_WITHIN} of its later level: "
-            f"median {median}, quartiles {quarters}. For {found.never_settled} of the players it "
-            f"never did before their last {SETTLE_LAST} matches."
+            f"median {median}, quartiles {quarters}. A player whose rating did not before their "
+            f"last {SETTLE_LAST} matches is left out of this. How many are left out is not said, "
+            "because the numbers of two reports could tell it of a single player."
         )
     return [*blocks, paragraph(f"The table covers {found.players} players.", settled)]
 

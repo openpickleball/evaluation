@@ -87,7 +87,7 @@ def test_a_hidden_number_is_nowhere_in_the_information(result: CycleResult) -> N
 
 def test_quartiles_are_the_only_percentiles(result: CycleResult) -> None:
     spread = Quartiles(20, 0.1, 0.2, 0.3)
-    settling = Settling(20, (Checkpoint(5, spread, 0.75),), None, 6)
+    settling = Settling(20, (Checkpoint(5, spread),), None)
     given = replace(result, information=replace(result.information, settling=settling))
     rows = read(csv_files(given)["information.csv"])
     found = {(row["table"], row["group"], row["measure"]): row for row in rows}

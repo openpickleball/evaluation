@@ -318,11 +318,11 @@ def test_a_small_group_of_players_is_only_said_to_be_small(result: CycleResult) 
     spread = Quartiles(23, 0.1, 0.2, 0.3)
     full = replace(
         result.information,
-        settling=Settling(23, (Checkpoint(5, spread, 0.75),), None, 6),
+        settling=Settling(23, (Checkpoint(5, spread),), None),
         stability=Stability(spread, Quartiles(30, 0.97, 0.98, 0.99)),
     )
     text = part(report(replace(result, information=full)), "For information only")
-    assert "| 5 | 0.2000 | 0.1000 to 0.3000 | 75.0% |" in text
+    assert "| 5 | 0.2000 | 0.1000 to 0.3000 |" in text
     assert "0.9800" in text
     # How many did not settle would tell the size of the small group that did.
     assert "never" not in text.split("### How fast ratings settle")[1].split("###")[0]

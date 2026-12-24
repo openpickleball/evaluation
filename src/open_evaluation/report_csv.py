@@ -119,26 +119,23 @@ def _count(table: str, measure: str, count: int, group: str = "") -> Cells:
 
 
 def _value(
-    table: str,
-    measure: str,
-    count: int,
-    value: float | None,
-    group: str = "",
-    *,
-    hidden: str | None = None,
+    table: str, measure: str, count: int, value: float | None, *, hidden: str | None = None
 ) -> Cells:
     """A value with its count. Without one, it is hidden for this reason or as a small group."""
     if hidden is None and count and value is None:
         hidden = FEW
-    return (table, group, None, measure, count, value, *[None] * 7, hidden)
+    return (table, "", None, measure, count, value, *[None] * 7, hidden)
 
 
-def _spread(table: str, measure: str, found: Quartiles | None, group: str = "") -> Cells:
-    """A small group is only said to be small, without its size."""
+def _spread(
+    table: str, measure: str, found: Quartiles | None, group: str = "", *, counted: bool = True
+) -> Cells:
+    """A small group is only said to be small, without its size. counted gives the others'."""
     if found is None:
         return (table, group, None, measure, *[None] * 9, FEW)
     values = (found.q1, found.median, found.q3)
-    return (table, group, None, measure, found.members, *[None] * 5, *values, None)
+    members = found.members if counted else None
+    return (table, group, None, measure, members, *[None] * 5, *values, None)
 
 
 def _ratings(result: CycleResult) -> Iterator[Cells]:
@@ -149,10 +146,9 @@ def _ratings(result: CycleResult) -> Iterator[Cells]:
         for one in settling.checkpoints:
             group = f"after match {one.after}"
             yield _spread("settling", "distance_from_later_level", one.distance, group)
-            yield _value("settling", "share_within_0.25", settling.players, one.within, group)
-        yield _spread("settling", "matches_to_settle", settling.matches_to_settle)
-        if settling.matches_to_settle is not None:
-            yield _count("settling", "never_settled", settling.never_settled)
+        # Its members are the players who settled, and an exact number of them is not public.
+        found = settling.matches_to_settle
+        yield _spread("settling", "matches_to_settle", found, counted=False)
     yield _spread("stability", "weekly_change", stability.weekly_change)
     yield _spread("stability", "rank_correlation", stability.rank_correlation)
 
