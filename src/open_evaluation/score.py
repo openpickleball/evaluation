@@ -545,6 +545,7 @@ def _compute(
             other_runs=run.other_runs,
         ),
         run_date=run.started_at.date(),
+        previous_corrected=run.locks.previous_corrected,
     )
 
 

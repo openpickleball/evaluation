@@ -735,6 +735,15 @@ def _changes(result: CycleResult) -> list[str]:
             for name, (new, old) in hashes.items()
         ),
     ]
+    if result.previous_corrected:
+        tags = ", ".join(map(code, result.previous_corrected))
+        original = code(f"cycle-{cycle_label(before.cycle)}-lock")
+        blocks.append(
+            paragraph(
+                f"The lock of cycle {cycle_label(before.cycle)} was corrected ({tags}). "
+                f"The comparison here is with its original record, {original}."
+            )
+        )
     if result.changes:
         commits = ", ".join(map(code, result.changes))
         blocks.append(paragraph(f"Commits that touched the method or the code: {commits}."))

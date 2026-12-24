@@ -80,7 +80,8 @@ class CycleNames:
 class CycleLocks:
     """The locks around a cycle. commit is the one that its own lock tag names.
 
-    missed_mondays are those of the cycle's weekly counts, up to the last one.
+    missed_mondays are those of the cycle's weekly counts, up to the last one. previous is
+    the original lock of the cycle before, and previous_corrected the tags that correct it.
     """
 
     commit: str
@@ -89,6 +90,7 @@ class CycleLocks:
     previous: LockRecord | None
     stopped: Stop
     missed_mondays: tuple[date, ...]
+    previous_corrected: tuple[str, ...] = ()
 
     @property
     def export_due(self) -> datetime:
@@ -171,14 +173,24 @@ def read_locks(top: Path, refs: Mapping[str, str], store: Records, cycle: int) -
         previous=_read_lock(top, refs, store, cycle - 1) if cycle > 1 else None,
         stopped=following.previous,
         missed_mondays=counts[-1].missed_mondays,
+        # Only comparisons in the report read that lock, so a correction refuses nothing here.
+        previous_corrected=_corrected_tags(refs, CycleNames(cycle - 1)),
     )
 
 
+def _corrected_tags(refs: Mapping[str, str], names: CycleNames) -> tuple[str, ...]:
+    """The tags on origin that correct a lock, in the order of their numbers."""
+    found = [name for name in refs if name.startswith(f"{names.lock_tag}-")]
+    ordered = sorted(found, key=lambda name: (len(name), name))
+    return tuple(name.removeprefix("refs/tags/") for name in ordered)
+
+
 def _check_uncorrected(refs: Mapping[str, str], names: CycleNames) -> None:
-    corrected = sorted(name for name in refs if name.startswith(f"{names.lock_tag}-"))
+    corrected = _corrected_tags(refs, names)
     if corrected:
-        tag = corrected[0].removeprefix("refs/tags/")
-        raise ScoreError(f"origin has the corrected lock {tag}, which this version cannot read")
+        raise ScoreError(
+            f"origin has the corrected lock {corrected[0]}, which this version cannot read"
+        )
 
 
 def _read_lock(top: Path, refs: Mapping[str, str], store: Records, cycle: int) -> LockRecord:

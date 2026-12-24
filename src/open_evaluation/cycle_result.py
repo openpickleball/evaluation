@@ -28,7 +28,8 @@ class CycleResult:
     and for a deviation that only runs the score again. locked_result_exists is for a
     deviation. changes are the short ids of the commits between the two locks that
     touched the method or the code. release is what the run scored, which is the
-    locked release unless a deviation changed it.
+    locked release unless a deviation changed it. previous_corrected are the tags that
+    correct previous_lock, which is always the original one.
     """
 
     kind: Literal["locked", "deviation"]
@@ -53,6 +54,7 @@ class CycleResult:
     export_due: datetime
     deviations: Deviations
     run_date: date
+    previous_corrected: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         has_candidate = self.data.plan.candidate is not None

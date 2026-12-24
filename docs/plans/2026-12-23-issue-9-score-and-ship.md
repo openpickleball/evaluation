@@ -135,7 +135,7 @@ Every table is also a CSV file with full precision: `rows.csv`, `differences.csv
 `open-eval score --repo DIR --data DIR --records DIR --cycle N --submitter-check VALUE [--candidate-wheel PATH] [--deviation REASON]`:
 
 1. Clean checkout, one address for `origin`, private folders outside every checkout.
-2. The private lock records of cycles N and N+1 are read, and each must render to the `lock.md` of its tag on `origin`. A tag `cycle-NN-lock-r<k>` is refused: corrected records come with relock.
+2. The private lock records of cycles N and N+1 are read, and each must render to the `lock.md` of its tag on `origin`. A tag `cycle-NN-lock-r<k>` of one of the two is refused: corrected records come with relock. Such a tag of cycle N-1 refuses nothing, because that could cost cycle N its result: the report compares with the original record, and names the tags under "Changes since the previous cycle".
 3. If `cycle-NN-score` is on `origin` and this machine has the run that it names, finish that run (step 10). Otherwise a locked run is refused.
 4. Time guard. Then what differs from the lock is listed; criterion 2 and 3 of this plan decide between a locked and a deviation run.
 5. A locked run of N is refused while cycle N-1 has neither a score record nor a published deviation report.
