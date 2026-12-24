@@ -27,7 +27,7 @@ Start with [`writeup.md`](writeup.md). Its "Limitations first" section comes bef
 | `reports/declared-scale-2026-11/`, `reports/ridge-check-2026-11/`, `reports/side-out-unit-2026-11/` | Checks on the rating scale and K |
 | `reports/behavior-2026-11/` | System behavior, doubles and gaming on simulated leagues, with CSV and figure files |
 | `preregistration/` | The plan for a pre-registered test on play after 2026-11-24, and its lock record. Withdrawn on 2026-12-05 and never scored; see its README |
-| `src/open_evaluation/`, `tests/` | The code for the next evaluation: so far, the input validation, the privacy and wording checks, the weekly count and the lock of a cycle, the correction of a wrong lock record, the monitoring of the open window, a cycle's score, report and ship decision, the scoring core (predictions, metrics, baselines, intervals), the simulations and a synthetic stand-in for the match data |
+| `src/open_evaluation/`, `tests/` | The code for the next evaluation: so far, the input validation, the privacy and wording checks, the weekly count and the lock of a cycle, the correction of a wrong lock record, the monitoring of the open window, the deletion of exports that are due, a cycle's score, report and ship decision, the scoring core (predictions, metrics, baselines, intervals), the simulations and a synthetic stand-in for the match data |
 | `cycles/` | The format of a cycle's plan and result, and how a cycle is locked, monitored and scored, and its lock record corrected. Each cycle that locks gets a folder here |
 | `release.json` | The engine release that the next lock takes up |
 | `checks/` | How the wording check works and how its hash list is made |

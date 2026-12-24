@@ -30,7 +30,7 @@ These limits apply to every result produced under this method. Sections 2 to 15 
 - The current parameter set `v1` was fitted on one club's league and tournament play, not on play submitted through OPEN. Every cycle tests it on a different population from the one it was fitted on.
 - No player is seeded. Everyone starts at 3.5, so the engine predicts worst for new players.
 - The win probability treats every point as independent, which fits side-out scoring only roughly. One fitted calibration value (`a` = 0.476 in `v1`) corrects the overall sharpness and nothing else.
-- Within a day, the order of play comes from the time and sequence submitted with each match. Where those are missing or wrong, the order is approximate.
+- Within a day, the order of play comes from the place in the day that the export gives, which rests on the times and sequences submitted. Where those are missing or wrong, the order is approximate.
 - Matches are not independent: the same players recur across dates. The two-way interval allows for this but errs wide, and neither interval is exact.
 - Players saw ratings that were computed from the matches submitted so far. The evaluation replays the final match list in order of play, so a match submitted late changes the replay but did not change what players saw at the time.
 - Play between a cycle's stopping date and the next lock is history that no cycle tests. The weekly count keeps that to about a week.
@@ -52,25 +52,25 @@ The evaluation reads `matches.csv`, exported from the OPEN backend. It holds one
 | --- | --- | --- | --- |
 | `match_id` | The match's code | Non-empty text, unique in the file | The match's public code (`M` and 12 characters, section 2), the id the backend gives the engine |
 | `played_on` | The local date of play | `YYYY-MM-DD` | `Match.played_on` |
-| `played_at` | The local time of play with its UTC offset, used for ordering within a day | ISO 8601 date and time with offset (for example `2027-03-14T18:30:00-05:00`), or empty | `Match.played_at` with `Match.played_at_utc_offset`; empty when the backend stores no time |
-| `sequence` | The order within a day given at submission | Integer, 0 or more | `Match.sequence` |
-| `rating_format` | The rating pool the match counts in | `singles`, `doubles`, `mixed_doubles`, `doubles_men`, `doubles_women` | `Match.rating_format`, stored once when the match was recorded |
+| `played_at` | Not used. The export leaves it empty, so that no time of play leaves the backend | Empty | Nothing |
+| `sequence` | The match's place in its day | Integer, 0 or more | Counted from 0 over the day's counted matches, in the engine's order of play |
+| `rating_format` | The rating pool the match counts in | `singles`, `doubles` | `Match.format`. The doubles categories are left out, because they show gender divisions |
 | `match_type` | The kind of play | `tournament`, `league`, `rec_verified` (club or other verified play), `self_reported` | `Match.match_type`, stored once when the match was recorded |
 | `event` | The event the match belongs to | The event's code, or empty when there is none | The match's event |
 | `club` | The club the match belongs to | The club's code, or empty when there is none | The match's club; if it has none, its event's club; otherwise empty |
 | `scoring` | How points are scored | `side_out`, `rally` | `Match.scoring_type` |
 | `points_to` | Points a game is played to | `11`, `15`, `21` | `Match.game_target` |
-| `win_by` | Margin needed to win a game | `2` | The backend's game rule (win by 2) |
-| `cap` | The point at which a game ends whatever the margin | Empty (no cap) | The backend's game rule (no cap) |
+| `win_by` | Margin needed to win a game | `1`, `2` | `Match.win_by` |
+| `cap` | The point at which a game ends whatever the margin | A whole number above `points_to`, or empty (no cap) | `Match.score_cap` |
 | `best_of` | Games in the match | `1`, `3`, `5` | `Match.best_of` |
 | `team_a`, `team_b` | The players on each side | One code (singles) or two codes (doubles), separated by `;` | The match's participants on team A and team B, by player code |
 | `games` | Each game's score, team A first | `a-b` per game, separated by `;`, in game order | The match's games, ordered by game number |
-| `confirmed_by` | The players who confirmed the match | Player codes separated by `;`, or empty | The participants with a confirm decision, as the backend passes them to the engine |
+| `confirmed_teams` | The teams with a player who confirmed | `A`, `B`, `A;B`, or empty | The teams of the participants with a confirm decision |
 | `submitted_via` | What kind of account submitted the match | `user`, `app` | `app` when a partner application submitted it, `user` when a user account did |
 | `submitter` | The account that submitted the match | A player code, or an `S-` code | The submitting user's player code when that user has a player profile; otherwise an export-only private code for the user account or application (see below) |
 | `submitter_team` | The team of the submitting user, if they played | `A`, `B` or empty | `A` or `B` when the submitting user is a participant; empty for an app or for a user who did not play |
 
-`confirmed_by` is added to issue #7's columns because engine 1.0.0 with `v1` counts a self-reported match only when a player on each team has confirmed it. Without the column, the replay would drop every self-reported match the backend counts, and the evaluation would not score the matches OPEN rates.
+`confirmed_teams` is added to issue #7's columns because engine 1.0.0 with `v1` counts a self-reported match only when a player on each team has confirmed it. Without the column, the replay would drop every self-reported match the backend counts, and the evaluation would not score the matches OPEN rates. The engine asks for a confirming player on each team, so the evaluation names one player of each team listed here to it. Which one changes nothing.
 
 `event`, `club`, `submitter` and `submitter_team` are there for the checks of sections 10 and 13: segment calibration by club, the per-submitter summary and the one-sided submission check. `submitted_via` has only the values `user` and `app` because the backend stores no field that says a user submitted as an organizer, so an `organizer` value could not be exported the same way twice. A match entered by an organizer is recognised by its `match_type` and `event` instead.
 
@@ -78,9 +78,9 @@ The evaluation reads `matches.csv`, exported from the OPEN backend. It holds one
 
 User accounts and partner applications have no OPEN public code in the backend: only players, events, clubs, organizers, matches and results files have one. So `submitter` is the submitting user's player code when the user has a player profile, which ties a player's own submissions to their matches. Otherwise it is an export-only private code: `S-` followed by a stable keyed hash of the account's or application's id, with the key held privately. It is never a raw database id, which would be guessable and stable across systems.
 
-`played_at` carries its UTC offset because the engine orders the timed matches of one day by the instant they were played, and two matches on the same local date can be in different time zones.
+`sequence` can change between exports when another match of the day is confirmed late or voided, so exports are compared by `match_id`.
 
-Rows are read in the engine's order of play: by `played_on`; within a day, matches with no `played_at` first, by `sequence` and then `match_id`; then timed matches by the UTC instant of `played_at`, then `sequence`, then `match_id`. The backend orders matches for its own ratings by date, time, sequence and match id.
+Rows are read in the engine's order of play: by `played_on`, then by `sequence`, then by `match_id`. The backend orders matches for its own ratings by date, time, sequence and match id.
 
 The data version of a file is the first 12 hexadecimal digits of its sha256. Validation stops at the first bad row and names its `match_id` and the reason.
 
@@ -88,9 +88,9 @@ The file holds no names. Its player, match, event and club codes are OPEN's publ
 
 A player's code never changes. The backend has no player merge, and when an account is deleted the player stays in the ledger under the same code with its personal data cleared. Burn-in counts, history hashes and retention all rest on these stable codes, so a backend change to this behaviour would be a change to this method. Its `S-` submitter codes are private to the export. The file is private in full, and no code from it is ever published (section 15).
 
-### The file `withheld.csv`
+### The chain counts
 
-Each export also writes a second private file, `withheld.csv`, and a few counts. All of them are built on one rule: **every figure counts correction chains, not rows.** The reason is that one played match should count once, however many times it was edited.
+Each scoring export also writes a few counts, in `window_counts.json`. All of them are built on one rule: **every figure counts correction chains, not rows.** The reason is that one played match should count once, however many times it was edited.
 
 The backend never edits a match in place: an edit voids the old match and inserts a correction with a new `match_id`, and a correction can itself be corrected. A correction chain starts at the match that corrects no other match and includes every correction that follows from it. A chain belongs to a window when any of its matches is dated in the window; a chain with matches in two windows counts in each. Each chain is counted once per window, and its state at export is the state of its last match:
 
@@ -107,7 +107,7 @@ The backend never edits a match in place: an edit voids the old match and insert
 
 A chain whose last match is counted never appears in the withheld or unconfirmed counts, however many voided links it has: the match it stands for is in the data. Whether any match of a chain that is not counted was ever confirmed decides only which summary it falls in:
 
-- **Withheld chains**, confirmed at some point. `withheld.csv` lists, privately, every match of these chains, one row per match, with four columns: `match_id`, `played_on`, `chain_id` (the `match_id` of the chain's first match) and `status_at_export`, which is the chain's state at export, the same on every row of the chain. A match that was once confirmed never returns to pending, but a chain can end in a pending correction, so `pending` can appear. The file holds no teams and no scores.
+- **Withheld chains**, confirmed at some point. The export writes the number of withheld chains in the window by state at export. These are counts only, with no rows and no identifiers. A match that was once confirmed never returns to pending, but a chain can end in a pending correction, so `pending` can appear.
 - **Unconfirmed chains**, never confirmed. The export writes `unconfirmed_window_matches`: the number of such chains, by state at export, by `submitted_via` (`user` or `app`) of the chain's first match and by whether that first match has an event. These are counts only, with no rows and no identifiers. A match never confirmed, including one disputed before anyone confirmed it, never enters `matches.csv`, so without these counts the method could not see a match kept out that way. The split shows where such matches come from without pointing to anyone.
 
 The export also writes two more counts, each from the backend's chain and dispute records alone:
@@ -119,7 +119,7 @@ Every published figure is per chain. Every report gives the withheld chains by s
 
 ### Which matches `matches.csv` holds
 
-The file holds every match that counts for ratings at the moment of export: every match the backend returns from `Match.objects.counted()`, which means it is confirmed and not held as a possible duplicate. Every such match is in the file, whoever submitted it and whatever its format or match type. A match that is pending, disputed or voided at export is not in the file.
+The file holds every match that counts for ratings at the moment of export: every match the backend returns from `Match.objects.counted()`, which means it is confirmed and not held as a possible duplicate. Every such match is in the file, whoever submitted it and whatever its format or match type. The one exception is a match with a player whom a moderator removed for being under 13. It is left out of every file and count. A match that is pending, disputed or voided at export is not in the file.
 
 A player-submitted match is confirmed once at least one player on each team confirms it; the submitter's own confirmation counts for their team. A trusted organizer's or partner app's match is confirmed when it is created, with no player's confirmation; during an organizer's trial it stays pending until confirmed. An organizer can confirm a pending event match alone, or settle a dispute on it, only when the organizer is verified and its trial has ended and the match is not a trial match. Then a member of the organizer (including one who also played) or an approved application of that organizer can confirm it alone. A trial match (one recorded during its organizer's trial, which stays a trial match after the trial ends), and any event match whose organizer is in its trial or not verified, counts only once a player on each team confirms it or a moderator releases it in bulk, and a dispute on it ends only by the players or by expiry. So no organizer can settle a dispute on a self-reported match, a club match with no event, a trial match, or an event match whose organizer is in its trial or not verified. Nothing is confirmed automatically. A dispute can be opened at any time, and one that is not resolved expires 30 days after it was opened and voids the match.
 
@@ -139,27 +139,27 @@ The wait lets most disputes opened around the close run out. It does not settle 
 
 ### Privacy
 
-The data stay outside this repository, on the maintainer's machine. The private data folder is always outside the repository, so no match data can be committed by mistake. Only aggregates are published. Every written report passes the identifier check and the wording check of section 15.
+The data stay outside this repository, on the maintainer's machine. The maintainer also holds one encrypted backup offline. The private data folder is always outside the repository, so no match data can be committed by mistake. Only aggregates are published. Every written report passes the identifier check and the wording check of section 15.
 
 ### Dependency
 
-No evaluation export exists in the backend yet. Building the export as defined here (`matches.csv`, `withheld.csv`, and the per-chain unconfirmed, corrected and disputed counts) is separate backend work, and cycle 1 cannot lock until it exists.
+The backend writes the export as defined here: `matches.csv`, and the per-chain withheld, unconfirmed, corrected and disputed counts (openpickleball/backend#789). No export runs before the Privacy Policy that covers it is published, and cycle 1 cannot lock until one has run.
 
 ## 3. Eligibility and burn-in
 
 A match is burn-in eligible when all of these hold:
 
-- it is doubles (`rating_format` is `doubles` or one of the doubles categories) with side-out scoring;
-- its game format is one the engine accepts and has a win model for;
+- it is doubles with side-out scoring;
+- its game format is one the engine accepts and has a win model for. Matches with `win_by` 1 or 2, with or without a cap, all have one. A match in another format stays in the history;
 - each of its four players has at least 5 earlier counted matches in its rating format.
 
-Earlier counted matches are the earlier rows of the export, in the order of play of section 2: every row is a match the backend counts. They are counted in the match's own rating format. The count never depends on scores or ratings. A category match (`mixed_doubles`, `doubles_men`, `doubles_women`) also counts toward its parent format, overall doubles, as the engine counts it with `category_feeds_parent` on. This is v3's rule, applied to every doubles rating format: v3's data held overall doubles only.
+Earlier counted matches are the earlier rows of the export, in the order of play of section 2: every row is a match the backend counts. They are counted in the match's own format, singles or doubles. The count never depends on scores or ratings. This is v3's rule: v3's data held doubles only.
 
 Eligibility depends only on who played, when and in which format. It never depends on the score or on who won. The count that closes a window (section 8) uses this rule.
 
 Scored matches are doubles with side-out scoring because that is what `v1`'s calibration was fitted on. Singles and rally matches stay in the ledger as rating history, and each report counts them. A later cycle's plan can add them.
 
-The scored set of a cycle is the eligible matches in its window that the locked release predicted. The engine can decline a match for reasons the eligibility rule does not see (for example the engine's limit on repeated self-reported matches between the same two teams). Any match on which the eligibility count and the locked release's predictions disagree is flagged in the report.
+The scored set of a cycle is the eligible matches in its window that the locked release predicted. The engine can decline a match for reasons the eligibility rule does not see (for example the engine's limit on repeated self-reported matches between the same two teams). The same goes for a self-reported match that OPEN counts because an organizer sent the same match, when no player of one of the teams confirmed it: it counts as an earlier match and toward the 400 of section 8, and it is never scored. Any match on which the eligibility count and the locked release's predictions disagree is flagged in the report.
 
 ## 4. Predictions
 
@@ -220,7 +220,7 @@ All baselines see wins and losses only. Each runs over the whole ledger in order
 - Glicko-2 is defined for two players, so each player is updated against a composite opponent built from the two opponents' values. It predicts with Glickman's formula, in which both sides' RDs enter, so a more uncertain matchup gets a probability closer to 0.5.
 - TrueSkill models a team's performance as the sum of its players' performances, so it handles doubles directly.
 
-Two things change from the first evaluation and v3, each on purpose. First, each baseline keeps one rating per player per rating format, like the engine: a category match also updates the players' overall doubles ratings, and singles ratings are separate. The sources rated one format only; OPEN rates five, and a baseline that pooled them would be judged on a different question from the engine. Second, burn-in is section 3's rule for every row. The first evaluation and v3 gave each baseline its own burn-in, counted in its own history; with several rating formats those counts could differ from the engine's and split the common set, so one rule defines the common set once. The tuning grids and tie rules are the first evaluation's; v3 used the same.
+Two things change from the first evaluation and v3, each on purpose. First, each baseline keeps one rating per player for singles and one for doubles, as the engine does on this file. The sources rated one format only. Second, burn-in is section 3's rule for every row. The first evaluation and v3 gave each baseline its own burn-in, counted in its own history; with several rating formats those counts could differ from the engine's and split the common set, so one rule defines the common set once. The tuning grids and tie rules are the first evaluation's; v3 used the same.
 
 - Elo: start 1500, win probability `1 / (1 + 10**((R_B - R_A) / 400))`. K from (8, 12, 16, 20, 24, 32, 40, 48, 64, 80, 96, 128, 160). A tie picks the smaller K. The default is K 32.
 - Glicko-2: initial volatility 0.06. Tau from (0.3, 0.5, 0.7, 0.9, 1.2), initial RD from (150, 250, 350) and a rating period of 7, 14 or 28 days. A tie picks the smallest tau, then RD, then period. The default is tau 0.5, initial RD 350, a 7-day period.
@@ -259,7 +259,7 @@ The baselines are tuned and calibrated on each cycle's own history, while the en
 
 ### The weekly count
 
-`count` runs on a fixed schedule: every Monday, before 10:00 UTC. It reads only who played (`team_a`, `team_b`), the order-of-play fields (`played_on`, `played_at`, `sequence`, `match_id`) and the format fields (`rating_format`, `scoring`, `points_to`, `best_of`). It needs the order of play because burn-in counts earlier matches, and that depends on the order within a day (section 3). It never reads `games`, so it never sees a score or a winner. Each run records its data version. Rows dated after the run's own UTC date are left out of the count and their number is reported in the run, so that a wrongly dated row can never set a stopping date in the future. A missed Monday run is a reported deviation (section 14), and the next scheduled run applies. v3 had the count run weekly at no fixed time. A fixed time is needed here because the lock happens in the same session as the count (below), and a lock date can be fixed only before 10:00 UTC.
+`count` runs on a fixed schedule: every Monday, before 10:00 UTC. It reads only who played (`team_a`, `team_b`), the order-of-play fields (`played_on`, `played_at`, `sequence`, `match_id`) and the format fields (`rating_format`, `scoring`, `points_to`, `win_by`, `cap`, `best_of`). It needs the order of play because burn-in counts earlier matches, and that depends on the order within a day (section 3). It never reads `games`, so it never sees a score or a winner. Each run records its data version. Rows dated after the run's own UTC date are left out of the count and their number is reported in the run, so that a wrongly dated row can never set a stopping date in the future. A missed Monday run is a reported deviation (section 14), and the next scheduled run applies. v3 had the count run weekly at no fixed time. A fixed time is needed here because the lock happens in the same session as the count (below), and a lock date can be fixed only before 10:00 UTC.
 
 ### Windows
 
@@ -341,7 +341,7 @@ The candidate ships when all of these pass. Because the gain criterion can pass 
 
 A parameter value change is a change to any existing parameter's value, or a new parameter. A candidate that makes one, alone or together with code, must pass the parameter-set rule: the gain bar, the -0.005 Brier bar and the change caps. So a weaker-partner team weight ([issue #14](https://github.com/openpickleball/evaluation/issues/14)) and any refit of `k_min` or `k_max` fall under the parameter-set rule. A candidate that changes code with no parameter value changed uses the feature rule. A new parameter value changes every rating, so it has to show a gain; a code change that keeps the values is judged on not being worse. This rule is the maintainer's default, flagged for the owner to confirm.
 
-One candidate is tested per cycle. Where a candidate has a value to choose (for example issue #14's weight `w`, or a value from issue #16's `win_weight` grid), the value is fitted before the lock, by a rule written in the cycle plan, and only the chosen value is tested. The fit uses a Monday export named in the plan, and every match dated on or before that export's date. The plan records the export's data version, and its date as the cutoff. That export must be no more than 28 days old when the plan merges; otherwise the plan is refit on a newer export before merging, so the fit is at most 28 days behind the play available when the plan merges. That export is kept under the retention rule of section 14, so the fit can be reproduced. The cycle's final history is not available until after its lock, so the fit cannot wait for it. That export can include the previous cycle's window, not yet scored. The fitted value is published in the plan before the lock, so it may reflect outcomes of the still-open window N-1, but never of the window it is used in. This is the one exception to the rule that no interim result is published (section 12): the value is a single setting, not a score, and the alternative, fitting on older play only, would test a value further from current play. This does not affect the previous cycle's own result, because its candidate and rule were locked earlier. Testing several values on one window would give each of them a chance to pass by luck. A cycle plan may list other values as information only. The one-candidate rule is the maintainer's default, flagged for the owner to confirm; the timing of the fit was approved by the owner on 2026-12-05.
+One candidate is tested per cycle. Where a candidate has a value to choose (for example issue #14's weight `w`, or a value from issue #16's `win_weight` grid), the value is fitted before the lock, by a rule written in the cycle plan, and only the chosen value is tested. The fit uses a Monday export named in the plan, and every match dated on or before that export's date. The plan records the export's data version, and its date as the cutoff. That export must be no more than 28 days old when the plan merges; otherwise the plan is refit on a newer export before merging, so the fit is at most 28 days behind the play available when the plan merges. That export is kept under the retention rule of section 14, so the fit can be reproduced. If the export would pass 18 months before the cycle's report, the value is fitted again on a newer export before the lock. The cycle's final history is not available until after its lock, so the fit cannot wait for it. That export can include the previous cycle's window, not yet scored. The fitted value is published in the plan before the lock, so it may reflect outcomes of the still-open window N-1, but never of the window it is used in. This is the one exception to the rule that no interim result is published (section 12): the value is a single setting, not a score, and the alternative, fitting on older play only, would test a value further from current play. This does not affect the previous cycle's own result, because its candidate and rule were locked earlier. Testing several values on one window would give each of them a chance to pass by luck. A cycle plan may list other values as information only. The one-candidate rule is the maintainer's default, flagged for the owner to confirm; the timing of the fit was approved by the owner on 2026-12-05.
 
 ### What changed from v3's criteria
 
@@ -359,7 +359,7 @@ The public code's golden-number parity tests, which pin its numbers to the first
 
 OPEN runs only published engine releases with published parameter sets. So a candidate that is not one (an engine commit or pre-release, code in this repository, or parameter values the engine has not published as a named set) can never ship directly. If it passes its rule and its locked release is still the current release when the result is decided, it is reported as evidence for an engine change, not as a ship. It is not a decided ship: the score run records no ship for any candidate that cannot ship directly, so it never holds up the scoring of a later window.
 
-When the engine later publishes the implementation or the named set, that release can ship through an engine-release pull request (a pull request that moves the pin and `release.json` to that published release), without a new cycle, if it reproduces the candidate's predictions on the same scored window within 1e-12; the parity check is recorded in the pull request. An engine-release pull request may merge only if the evidence candidate's locked release is still the current release when it merges. Otherwise, and whenever the published release does not reproduce the predictions, the published release is tested as a normal candidate in a later cycle. A candidate whose locked release was already superseded when its result was decided gets only the "will be retested" outcome and is not evidence that can ship by pull request, for the same reason any superseded candidate is retested. This was decided by the owner on 2026-12-05. It avoids spending a whole cycle on a release already tested, while a release that differs in any prediction is tested again.
+When the engine later publishes the implementation or the named set, that release can ship through an engine-release pull request (a pull request that moves the pin and `release.json` to that published release), without a new cycle, if it reproduces the candidate's predictions on the same scored window within 1e-12; the parity check is recorded in the pull request. The check is made within 90 days of the report, while the export is still held. A release that comes later is tested as a normal candidate in a later cycle. An engine-release pull request may merge only if the evidence candidate's locked release is still the current release when it merges. Otherwise, and whenever the published release does not reproduce the predictions, the published release is tested as a normal candidate in a later cycle. A candidate whose locked release was already superseded when its result was decided gets only the "will be retested" outcome and is not evidence that can ship by pull request, for the same reason any superseded candidate is retested. This was decided by the owner on 2026-12-05. It avoids spending a whole cycle on a release already tested, while a release that differs in any prediction is tested again.
 
 ### Ship guarantees
 
@@ -399,7 +399,7 @@ Every criterion is published whatever it shows.
 - Parameter versioning, the rule for existing ratings and the change caps belong to the engine ([openpickleball/engine#48](https://github.com/openpickleball/engine/issues/48)). Each parameter set is identified here by its published name and parameter fingerprint.
 - A parameter-set candidate must pass the change caps in force at its cycle's lock. Until engine#48 sets caps, the report says that no change caps applied.
 - Every candidate report gives a rating-shift summary: history is replayed under the locked release and under the candidate through the cycle's stopping date and never past it, so no part of the next, open window is published, and the change in each player's rating is reported as a percentile summary (section 13). The largest movers are written to the private folder only.
-- Every candidate report gives segment calibration for information: reliability and Brier score by match type, by club and by rating band. A match's rating band comes from the locked release's pre-match mean rating of its four players, from its own replay: below 3.0, 3.0 to 3.5, 3.5 to 4.0, 4.0 to 4.5, and 4.5 and above, each lower edge inclusive. The bands are fixed here so that none is chosen after the data are seen. Segment calibration by club is published only for clubs with at least 50 scored matches in the window. They are ranked by scored-match count and labelled by rank (Club 1, Club 2, ...), never by code or name; ties are broken by an order kept private (the sort order of the club codes), and only the rank is published. Smaller clubs are pooled as "other clubs", and matches with an empty `club` form their own segment, "no club", so that no match is dropped from the table. Both pooled segments are reported with their match counts, and a pooled segment with fewer than 50 matches is shown as a count only, with no metric, for the same reason of noise. A club's code or name with its matches could point to its players, and a club with fewer matches gives a figure too noisy to read. A shift in who plays shows up there as new groups join. Issue #15 also asked for a split by region; the backend stores no region, so there is none.
+- Every candidate report gives segment calibration for information: reliability and Brier score by match type, by club and by rating band. A match's rating band comes from the locked release's pre-match mean rating of its four players, from its own replay: below 3.0, 3.0 to 3.5, 3.5 to 4.0, 4.0 to 4.5, and 4.5 and above, each lower edge inclusive. The bands are fixed here so that none is chosen after the data are seen. Segment calibration by club is published only for clubs with at least 50 scored matches and at least 20 different players in the window. They are ranked by scored-match count and labelled by rank (Club 1, Club 2, ...), never by code or name; ties are broken by an order kept private (the sort order of the club codes), and only the rank is published. All other clubs are pooled as "other clubs", and matches with an empty `club` form their own segment, "no club", so that no match is dropped from the table. Both pooled segments are reported with their match counts, and a pooled segment with fewer than 50 matches or fewer than 20 different players is shown as a count only, with no metric, for the same reason of noise. A club's code or name with its matches could point to its players, and a club with fewer matches gives a figure too noisy to read. A shift in who plays shows up there as new groups join. Issue #15 also asked for a split by region; the backend stores no region, so there is none.
 - A retune of parameters is tested only in a cycle whose plan names it. The retune schedule belongs to the engine (engine#48).
 
 ## 11. Information-only results
@@ -410,11 +410,11 @@ These are fixed here so that none is chosen after the fact. None is a criterion.
 - Results by match type (tournament, league, club or other verified play, self-reported).
 - The number of singles and rally matches in the window, which are not scored.
 - The withheld chains, the unconfirmed chains (`unconfirmed_window_matches`), the corrected window chains and the disputed window chains of section 2, all counted per correction chain.
-- Experience groups: matches whose fewest earlier matches among the four players is 0, 1 to 4, or 5 or more, scored with no burn-in, the locked release against `Config()` and tuned Elo. Earlier matches are counted in the match's rating format, with category matches feeding overall doubles, as in section 3. v3 counted every earlier match in the ledger; its ledger held one format, so the two were the same. With several formats in the ledger, section 3's eligibility already counts per format, so one counting rule applies throughout.
+- Experience groups: matches whose fewest earlier matches among the four players is 0, 1 to 4, or 5 or more, scored with no burn-in, the locked release against `Config()` and tuned Elo. Earlier matches are counted in the match's rating format, as in section 3. v3 counted every earlier match in the ledger; its ledger held one format, so the two were the same. With several formats in the ledger, section 3's eligibility already counts per format, so one counting rule applies throughout.
 - Live against frozen within each tournament day: the locked release live against the same release frozen at a replay through the day before the match date, split by the same experience groups, plus all tournament matches, as in v3.
 - Convergence and rating stability, as in the first evaluation, under the locked release on every match through the stopping date.
 - The reliability and point-share calibration tables of the locked release on the scored set, and of each tuned baseline on the common set.
-- The game-points diagnostic carried over from v3: the bias against the exact expected share of a game's points.
+- The game-points diagnostic carried over from v3: the bias against the exact expected share of a game's points under the match's own game rules.
 - For a parameter-set candidate, the result with no burn-in.
 - The self-submitted play checks of section 13.
 - The number of history matches added or removed since the lock (section 14).
@@ -458,7 +458,7 @@ A match from a trusted organizer or partner app is confirmed when it is created,
 
 ### One-sided submission
 
-Players who submit only their wins push their ratings up. The share of matches won by the submitting team shows this in aggregate. It is taken over user-submitted matches with a non-empty `submitter_team`, that is, matches submitted by a user who played. If it is well above one half, winners submit more often than losers. The method cannot tell whether that comes from deliberate one-sided submission or from winners simply being keener to submit, and it cannot point to which players do it. A losing team can also leave a match a player submitted unconfirmed for good, since the backend does not expire pending matches by default. Such a match never counts and never appears in either export file. The report gives the unconfirmed counts of section 2 for information, but the method cannot tell a match left pending by a losing team from one that was never played or simply forgotten.
+Players who submit only their wins push their ratings up. The share of matches won by the submitting team shows this in aggregate. It is taken over user-submitted matches with a non-empty `submitter_team`, that is, matches submitted by a user who played. If it is well above one half, winners submit more often than losers. The method cannot tell whether that comes from deliberate one-sided submission or from winners simply being keener to submit, and it cannot point to which players do it. A losing team can also leave a match a player submitted unconfirmed for good, since the backend does not expire pending matches by default. Such a match never counts and never appears in the export file. The report gives the unconfirmed counts of section 2 for information, but the method cannot tell a match left pending by a losing team from one that was never played or simply forgotten.
 
 ### Disputing a lost match
 
@@ -506,7 +506,9 @@ A later run never replaces the first result: it is published beside it as a resu
 
 ### Retention
 
-Every export, lock-time match list and scoring export is kept privately while any rule of this method can still use it: a weekly count, a lock, a pre-lock fit, a rerun, a count of deviations, or an engine-release parity check (section 9). After that it may be deleted. Keeping them that long means every published number and every later check can be reproduced; deleting them afterwards keeps no more private data than the method needs.
+Every export, lock-time match list and scoring export is kept privately while any rule of this method can still use it: a weekly count, a lock, a pre-lock fit, a rerun, a count of deviations, or an engine-release parity check (section 9). After that it must be deleted, with everything made from it that holds a code: a weekly export that nothing else uses once the next count is recorded, and any other 90 days after the report of the last cycle that used it. None is kept more than 18 months after the export, even if a rule could still use it. Until then every published number and every later check can be reproduced; deleting them afterwards keeps no more private data than the method needs.
+
+A cycle uses the export of its lock, every export that a run of its score read, the export that its fitted value was made on, and the export that the cycle before it was scored on. Its report is the last one that it published, a deviation's included. Each deletion is recorded privately, so that a deleted export is not taken for a missing one. When a limit takes an export that a report would compare with, the report says what was not compared. The offline backup follows the same limits.
 
 ### Deviations
 
@@ -522,6 +524,7 @@ There are two kinds of deviation. Each is reported with its reason.
 - a missed run of the backend's daily expiry job in the 48 hours before an export, with the number of matches it affected, which may be 0 (section 2);
 - an export later than 12:00 UTC on export day;
 - a window match voided or corrected after the window's export, whether before or after the score run (section 2);
+- a window match left out after its export because a player in it was removed for being under 13;
 - history matches added or removed after the lock;
 - a correction of a lock record (below).
 

@@ -36,6 +36,34 @@ Each one is listed in the pull request. None is approved by the maintainer yet, 
 | An export that is not there and has no record of a deletion | Taken for deleted by hand, as today, unless `records/exports` holds no export at all. Then its disk may be away, and the command refuses |
 | A match removed because a player was under 13 | The file does not say why a match is gone. The report's counts of matches that no longer count include it, and say so |
 
+### Added while building
+
+None of these is approved by the maintainer, except where it says so. Each one deletes less or refuses more.
+
+| Point | Built here |
+| --- | --- |
+| The records folder | An ordinary folder on the maintainer's encrypted disk, with no links. This is Brad's decision. So a link in the place of `records/exports` is refused, with what to do, and no other disk or link has support or a test |
+| A link below the records folder | `delete-exports` refuses any link on the way to a file that it would delete, also one that stays inside the records folder |
+| A `cap` of up to 5 digits | The whole number is accepted up to 99999, which is more than the backend's field holds |
+| `write_matches` | It refuses a match whose confirming player did not play in it, because the file could not say it |
+| A hash for `withheld.csv` | A plain refusal of the export. It opens no way to a deviation |
+| A file in the folder of an export that the deletion does not name | `delete_export` refuses. `delete-exports` names every file that is there, so a half-written one goes too |
+| When a file counts as deleted by a rule | Only when a deletion record lists that very file |
+| No export at all in `records/exports` | `note`, `relock`, `score`, `monitor`, `exports` and `delete-exports` refuse, unless a deletion is recorded of the export that they need |
+| A cycle whose first scored export was deleted | `score` on another export is refused as before, and the message names the deletion |
+| The lock tags | Each lock tag of origin must be in the checkout with the same commit, and each lock of the records must be on origin, and the reverse. A lock that stopped after its push is the one exception |
+| Records of which a part may be away | Refused: no count of a cycle whose successor locked, no score run of a cycle with a report or a result, or no lock of a cycle with counts or runs |
+| A shallow checkout | Refused by `delete-exports` and `check-engine-release`, because its first commit seems to bring every file |
+| The day of a report | The newest first-parent commit of main that added a `report.md` that is still there. An edit of a report does not start the 90 days again |
+| A run after the last report | Its export is held for 90 days after the run at least, because its own report is still to come |
+| The export that the cycle before was scored on | The one of the run that `score` itself would compare with |
+| The day of an export with no record | The day of its oldest file, by the clock of the disk |
+| Two different exports with one data version, a record of a later day than the clock, `--keep` of an export that is not there | Refused |
+| A kept `matches.csv` that is not the recorded one | The whole command is refused, and nothing is deleted |
+| What was made from an export that went by hand | It is due by the same rules, so a `history.csv` does not stay behind |
+| The sentence on players under 13 | One paragraph after the list of deviations, when a match of the history or of an earlier window no longer counts. The items of the list keep their words, which tests of main hold |
+| `check-engine-release` before the report is on main | Allowed as before, because the report can come in the same pull request |
+
 ## Acceptance criteria
 
 ### Format
@@ -111,6 +139,7 @@ The wording is that of "Suggested METHOD.md text" in the backend's privacy revie
 - Section 2, order of play: "Rows are read in the engine's order of play: by `played_on`, then by `sequence`, then by `match_id`."
 - "Limitations first": the order within a day "comes from the place in the day that the export gives, which rests on the times and sequences submitted".
 - Section 3: "Matches with `win_by` 1 or 2, with or without a cap, all have one" beside the rule on the win model, and that a match in another format stays in the history. The rule for the 5 earlier matches says "in the match's own format, singles or doubles".
+- Section 3, after the sentence on matches that the engine declines (added by the maintainer on #31): "The same goes for a self-reported match that OPEN counts because an organizer sent the same match, when no player of one of the teams confirmed it: it counts as an earlier match and toward the 400 of section 8, and it is never scored."
 - Section 8, "The weekly count": `win_by` and `cap` join the format fields that `count` reads.
 - Section 11, the game-points diagnostic: "under the match's own game rules".
 - Section 14, "Retention": the suggested text, then: "A cycle uses the export of its lock, every export that a run of its score read, the export that its fitted value was made on, and the export that the cycle before it was scored on. Its report is the last one that it published, a deviation's included. Each deletion is recorded privately, so that a deleted export is not taken for a missing one. When a limit takes an export that a report would compare with, the report says what was not compared. The offline backup follows the same limits." The reason for keeping them ("every published number and every later check can be reproduced") gets "until then".
@@ -132,11 +161,34 @@ Tests on main are frozen. Write new tests in new files first. Change a test on m
 
 - A deletion that is wrong cannot be undone. So the command lists by default, asks origin for the reports, works out everything before it touches a file, and refuses on any doubt. Every reason to keep an export has a test in which it is the only one.
 - A locked cycle is scored by its own code. All of this has to be on main before cycle 1 locks.
-- The engine works out the win chance of a capped game point by point. It took 0.4 seconds for a cap of 3,000 and grows with the square of the cap, so a submitted cap of 32,767 could cost about a minute for each prediction. No result is wrong. It is reported to the maintainer and not solved here.
+- The engine works out the win chance of a capped game point by point, and the time grows with the square of the cap. Measured: 0.4 seconds for a cap of 3,000, 0.9 seconds for 5,000 and 3.6 seconds for 10,000, for each match and each pass. So a submitted cap of 32,767 could cost about a minute for each prediction. `count` and `lock` never predict, so they are not slowed. `score` and `monitor` are. No result is wrong, and no row is refused because of it. It is reported to the maintainer and not solved here.
+- A self-reported match that OPEN counts because an organizer sent the same match, with only one team's or no confirmation, counts toward the 5 earlier matches and the 400, is never scored, and is in the report's flag of section 3. The maintainer decided that on #31. The code did this already, so only a test and the sentence in `METHOD.md` are new.
 
 ## Proof
 
-Which test covers which criterion: the implementer adds the names here.
+Which test covers which criterion:
+
+| Criterion | Tests |
+| --- | --- |
+| 1, 2, 4 | `test_export_format.py`, `test_dataset.py`, `test_schedule.py` |
+| 3 | `test_export_format.py`, `test_game_rules_share.py`, `test_game_share.py`, `test_whole_cycle.py` |
+| 5 | `test_chain_counts.py`, `test_window_counts.py`, `test_withheld_counts.py`, `test_disputed_chains.py` |
+| 6 | `test_chain_counts.py`, `test_scoring_export.py`, `test_records.py`, `test_fixed_forms.py` |
+| 7 | `test_validate.py` |
+| 8 | `test_parity.py`, `test_export_format.py` |
+| 9 | `test_retention.py`: `test_each_export_is_due_by_the_rule_that_holds_it`, `test_everything_made_from_a_scored_export_goes_with_it`, `test_without_delete_the_command_only_lists`, `test_with_delete_what_is_due_goes_and_nothing_else` |
+| 10 | `test_retention.py`: the tests from `test_the_export_of_the_last_count_stays` to `test_an_export_that_nothing_names_stays_until_a_count_after_it`, and `test_no_reason_holds_an_export_past_18_months` |
+| 11 | `test_retention.py`: the tests from `test_records_of_which_a_part_is_away_are_refused` to `test_a_clock_without_a_zone_is_refused` |
+| 12 | `test_deletions.py`: `test_the_record_comes_first_and_the_matches_go_last`, `test_a_deletion_that_stopped_is_finished_by_the_next`. `test_retention.py`: `test_a_deletion_that_stopped_is_finished_by_the_next` |
+| 13 | `test_deletions.py`, `test_deleted_exports.py`, `test_exports_away.py`, `test_note.py`, `test_reason_rules.py`, `test_exports_for_monitoring.py` |
+| 14 | `test_deleted_exports.py`: `test_a_score_says_that_the_history_was_not_compared` |
+| 15 | `test_deleted_exports.py`: `test_a_score_whose_first_export_was_deleted_names_the_rule`, `test_a_release_whose_export_was_deleted_is_told_so` |
+| 16 | `test_deleted_exports.py`: `test_a_release_is_checked_through_the_90th_day` |
+| 17 | `git diff` of `METHOD.md` against the text above |
+| 18 | `test_whole_cycle.py`: `test_two_cycles_with_a_deletion_between_their_scores` |
+| 19 | The whole suite, and the table below |
+
+The other additions: `test_under_13.py` and `test_one_sided_confirmation.py`.
 
 A live drive must show, on simulated data in throwaway folders: `validate` on the new format and its refusals; `count` and `lock` refusing a bad `win_by` and `cap`; a full cycle; `delete-exports` listing, keeping, deleting, and refusing with the disk away; `score` after a deletion.
 
@@ -156,3 +208,62 @@ Two things differ, and both come from answer 5 B:
 
 - A category match is now predicted from the overall doubles ratings, and its 5 earlier matches are all doubles matches. So more matches are eligible (827 in place of 450 with seed 1, where 44% of the matches had a category).
 - The engine counts repeats of a self-reported match-up in each category apart. When the same two teams report matches under two categories, the old format gives the second one more weight. With categories drawn at random for each match this happened once in seeds 1 to 3, and one day's ratings differed by up to 0.028. The privacy review found no difference, because its data had no such pair. In OPEN it takes a change of a player's division or of the match's category between two reports.
+
+## Changed tests
+
+The tests of main that changed, against 8bcc619. Brad approved the seven groups: 1 time, 2 formats, 3 confirmations, 4 game rules, 5 `withheld.csv`, 6 deleting exports, 7 the stand-in's fingerprint, with their data and helpers. Setup that the format forces on data and helpers was approved by the coordinator of the run too. "Guard out" says which guard was taken out of the code, and how many tests then failed.
+
+### Setup and data
+
+| File | Group | What changed |
+| --- | --- | --- |
+| `conftest.py` | 3, 5 | `match_row` has `confirmed_teams`. `withheld_row` is gone |
+| `lock_repo.py` | 5 | `write_data` and `write_run` without the second file |
+| `score_repo.py` | 2, 5, 6 | Match 201 is a doubles match, the club of `CANCELLED` is only in the locks' exports, the withheld chains are in the counts. New: `after_the_stop`, `delete_exports` |
+| `monitor_data.py` | 3, 5 | `league_row`, `Folder.count`, `Folder.log_run` |
+| `notes_repo.py` | 2, 5 | `add_early_count`. The invented figure `QUIET_TOO` 0.017391 became 0.018391, because an interval of the report now ends at -0.0174 |
+| `report_data.py` | 5 | `LOCK_RECORD`, `COUNTS` and `result_of`. `WITHHELD` is gone |
+| `test_fixed_forms.py` | 5 | The records without `withheld_sha256` |
+| `test_lock_record.py`, `test_lock_correction.py` | 5 | The records and the lists of private fields without the hash. Guard out: the full hash in `lock.md`, 3 fail |
+| `test_run_record.py`, `test_monitoring_report.py`, `test_count.py`, `test_held_exports.py` (`FIT`, `WEEKLY`, `SCORING`, `hashes`), `test_cycle_report.py`, `test_score_deviation.py`, `test_relock.py` | 5 | The data without the second file or its hash |
+| `test_monitor.py`, `test_two_cycles.py` | 3, 5 | The same |
+| `test_submitters_share.py`, `test_published_sets.py` | 5 | `build_play_checks` without the withheld matches |
+| `test_engine_run.py` | 2 | The ledger without a mixed match |
+| `test_two_reports.py` | 2 | The mixed row is a doubles one |
+
+### Tests
+
+| Test | Group | What replaces it | Guard out |
+| --- | --- | --- | --- |
+| `test_cli.py`, `OPTIONS` | 6 | `delete-exports` with `--records`, `--repo`, `--keep`, `--delete` | |
+| `test_dataset.py`: the row, the empty cells, the allowed and the bad values, the canonical form, the order | 1, 2, 3, 4 | The same tests with the new columns. The order is that of `sequence` | |
+| `test_schedule.py`: the columns, the parser, the written schedule | 1, 2, 4 | Twelve columns for ten | |
+| `test_schedule.py`: every format, the codes, a wrong code column | 1, 2, 3, 4 | The same, without categories and without codes in the confirmations | |
+| `test_monitor_checkpoints.py`: `test_a_checkpoint_is_the_first_matches_in_order_of_play` | 1 | The order comes from `sequence` | |
+| `test_game_share.py`: `test_rules_that_no_export_has_are_refused` | 4 | `test_the_other_rules_of_an_export_have_a_share` | |
+| `test_validate.py`: the summary, the printed counts, the first bad row | 4, 5 | The same, with chain counts and a cap | |
+| `test_validate.py`: `test_command_says_when_there_is_no_withheld_file`, `test_a_broken_withheld_link_is_not_taken_for_no_file` | 5 | The same two about `window_counts.json` | |
+| `test_validate.py`: `test_a_withheld_match_cannot_also_count` | 5 | Removed. No file lists withheld matches | |
+| `test_withheld.py`, all 9 tests | 5 | Removed with the file | |
+| `test_withheld_counts.py` | 5 | The chains are required, of every state, and a hash is refused. `test_chains_that_do_not_agree_have_to_be_exported_again` is removed | |
+| `test_window_counts.py`: the types, the refusals, the states | 5 | The same with the new form. The states are those of `METHOD.md` | |
+| `test_disputed_chains.py` | 5 | The same, against the withheld chains of the counts | |
+| `test_play_checks.py`: the withheld chains | 5 | `test_the_withheld_chains_of_every_state_come_from_the_counts` | |
+| `test_play_checks.py`: `test_no_code_is_in_the_result` | 5 | The codes of the matches | Submitter codes in the result: 2 fail |
+| `test_records.py`: the two of a missing or another second file | 5 | One removed, one now about other counts | |
+| `test_scoring_export.py` | 5 | The same with two files. `test_a_scoring_export_without_its_counts_is_refused` | A kept file with another hash: 10 fail, in three files |
+| `test_paths.py`, `test_exports_away.py` (`link_of_withheld`) | 5 | `window_counts.json` as the second file, or no such case | |
+| `test_publish.py` | 5 | The codes of the matches alone | The check of codes: 4 fail |
+| `test_lock.py`: the record, the refused code; `test_no_withheld_file_is_refused` | 5 | A code of the matches. The last is removed | Only the history's codes: 3 fail |
+| `test_plan_reason.py`, `BAD` | 5 | A code of the matches | The same guard |
+| `test_reason_codes.py` | 5 | `test_a_code_that_only_the_export_of_the_lock_holds_is_refused`, and other codes in two more | The codes of the lock's export: 3 fail. Of the other runs: 3 fail |
+| `test_reason_rules.py` | 5, 6 | A club's code as the example, and recorded deletions. The two tests of a missing or single second file are removed | The codes of the named exports: 23 fail. By form: 1 fails |
+| `test_note.py` | 5, 6 | The same | The same guard |
+| `test_relock_guards.py`, `test_relock.py` | 5 | The same example | The same guard |
+| `test_score_guards.py` | 5 | The same example, and no case of the second file | Another export accepted: 2 fail |
+| `test_score.py`: `SCORED`, the private files, the code of the previous export | 2, 5 | 24 scored matches for 23, because match 201 is now one. A match after the stop has the code | The codes of the previous export: 3 fail |
+| `test_previous_result.py`, `test_unreadable_previous.py` | 5 | A match after the stop has the code | The same guard |
+| `test_engine_release.py` | 5 | A club's code as the example, and no case of the second file | No codes: 1 fails |
+| `test_held_exports.py`: `test_a_named_export_that_is_gone_is_missing`, `test_the_command_names_the_plans_that_it_could_not_read` | 6 | The same, with another export kept, because none at all now means that the disk may be away | That refusal: 1 fails, in `test_deleted_exports.py` |
+| `test_held_exports.py`: `test_an_export_without_one_of_its_files_is_not_whole` | 5 | Two files | |
+| `test_parity.py` | 7 | The fingerprint `5261667371ee` became `5c9cc59ea2ae`. No golden value changed | |
