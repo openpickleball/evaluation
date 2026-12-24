@@ -641,7 +641,7 @@ def _other_export(
         f"{export.data_version}, and that one's is {version}"
     )
     same_matches = version == export.data_version
-    return f"{text}. The withheld matches or the counts differ" if same_matches else text
+    return f"{text}. The counts differ" if same_matches else text
 
 
 def _check_outside_texts(run: _Run) -> None:
@@ -700,7 +700,6 @@ def _record(
         package_sha256=base.package.sha256,
         data_version=export.data_version,
         matches_sha256=export.matches_sha256,
-        withheld_sha256=export.withheld_sha256 or "",
         counts_sha256=export.counts_sha256 or "",
         submitter_check=None,
         resamples=None,
@@ -839,7 +838,7 @@ def _compute(
         comparison = None if plan.candidate is None else compare_candidate(data, resamples)
         sections = build_sections(data)
         information = build_information(data, table, resamples)
-        checks = build_play_checks(data, run.found.withheld, run.counts)
+        checks = build_play_checks(data, run.counts)
     result = CycleResult(
         kind="locked" if deviation is None else "deviation",
         deviation_number=deviation,

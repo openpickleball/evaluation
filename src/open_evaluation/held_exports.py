@@ -21,7 +21,7 @@ from .dataset import MATCHES_FILE
 from .lock_record import LockRecord
 from .output import say
 from .paths import checkout_top, git
-from .records import Records, RecordsError, counts_file, open_records, withheld_file
+from .records import Records, RecordsError, counts_file, open_records
 from .run_record import read_run_records
 from .source import files_at
 from .typed_json import decode
@@ -77,15 +77,13 @@ def read_held(records: Records, repo: Path | None = None) -> Held:
 def _uses(records: Records) -> Iterator[_Use]:
     for cycle in records.cycles():
         for run in read_runs(records, cycle):
-            files = _files(run.withheld_sha256)
-            yield _Use(f"the count of cycle {cycle} on {run.run_date}", run.data_version, files)
+            yield _Use(f"the count of cycle {cycle} on {run.run_date}", run.data_version, _files())
         for name, data in _locks(records, cycle):
             lock = decode(LockRecord, data)
-            files = _files(lock.withheld_sha256)
-            yield _Use(f"{name} of cycle {cycle}", lock.data_version, files)
+            yield _Use(f"{name} of cycle {cycle}", lock.data_version, _files())
         for number, run in read_run_records(records, cycle).items():
             name = f"run {number} of cycle {cycle} ({run.kind}), {run.started_at.date()}"
-            yield _Use(name, run.data_version, _files(run.withheld_sha256, run.counts_sha256))
+            yield _Use(name, run.data_version, _files(run.counts_sha256))
 
 
 def _locks(records: Records, cycle: int) -> Iterator[tuple[str, bytes]]:
@@ -97,11 +95,9 @@ def _locks(records: Records, cycle: int) -> Iterator[tuple[str, bytes]]:
             yield "an unfinished lock", records.pending_lock(cycle, commit)
 
 
-def _files(withheld_sha256: str | None, counts_sha256: str | None = None) -> tuple[str, ...]:
-    """The files of an export whose record has these hashes."""
-    withheld = () if withheld_sha256 is None else (withheld_file(withheld_sha256),)
-    counts = () if counts_sha256 is None else (counts_file(counts_sha256),)
-    return (MATCHES_FILE, *withheld, *counts)
+def _files(counts_sha256: str | None = None) -> tuple[str, ...]:
+    """The files of an export whose record has this hash of its counts."""
+    return (MATCHES_FILE,) if counts_sha256 is None else (MATCHES_FILE, counts_file(counts_sha256))
 
 
 def _locked_plans(top: Path) -> dict[int, bytes | None]:

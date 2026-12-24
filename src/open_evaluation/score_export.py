@@ -2,7 +2,7 @@
 """The export that a cycle is scored on, and what changed in it since earlier ones."""
 
 import hashlib
-from collections.abc import Callable, Collection, Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
 
@@ -17,7 +17,7 @@ from .play_checks import SUBMITTERS_FILE
 from .publish import codes_of_any_file, input_codes
 from .records import HISTORY_FILE, Export, MissingExportError, Records
 from .run_record import RunRecord, first_run, first_scoring_run, read_run_records
-from .schedule import SCHEDULE_COLUMNS, codes_in, parse_schedule
+from .schedule import SCHEDULE_COLUMNS, codes_in
 from .score_record import ScoreRecord
 from .score_sources import CycleLocks, ScoreError
 from .typed_json import decode
@@ -25,10 +25,8 @@ from .window_counts import (
     UnreadableCountsError,
     WindowCounts,
     check_disputed,
-    check_withheld,
     parse_window_counts,
 )
-from .withheld import WithheldMatch, parse_withheld
 
 
 @dataclass(frozen=True)
@@ -37,11 +35,10 @@ class ScoringExport:
 
     export: Export
     records: tuple[MatchRecord, ...]
-    withheld: tuple[WithheldMatch, ...]
 
     @property
     def codes(self) -> frozenset[str]:
-        return input_codes(self.records, self.withheld)
+        return input_codes(self.records)
 
     def window_ids(self, first: date, last: date) -> set[str]:
         """The matches of any kind that count and were played on these days."""
@@ -69,9 +66,7 @@ class Earlier:
 
 
 def parse_export(export: Export) -> ScoringExport:
-    records = parse_matches(export.matches)
-    withheld = parse_withheld(export.withheld or b"", {one.match.match_id for one in records})
-    return ScoringExport(export, tuple(records), tuple(withheld))
+    return ScoringExport(export, tuple(parse_matches(export.matches)))
 
 
 def read_export_for(
@@ -79,7 +74,7 @@ def read_export_for(
 ) -> tuple[ScoringExport, WindowCounts]:
     """The rows and the counts, once the export is one that this cycle can be scored on now.
 
-    The counts come first. They name the other two files, so a file that was mixed up or
+    The counts come first. They name the matches, so a file that was mixed up or
     exported at a wrong time is told from one that this version cannot read.
     """
     try:
@@ -92,8 +87,7 @@ def read_export_for(
         raise
     _check_time(counts.exported_at, locks, now)
     found = parse_export(export)
-    check_withheld(counts, found.withheld)
-    check_disputed(counts, found.withheld)
+    check_disputed(counts)
     return found, counts
 
 
@@ -117,8 +111,7 @@ def check_same_export(store: Records, runs: Mapping[int, RunRecord], export: Exp
         kept = store.root / "exports" / first.data_version
         raise ScoreError(
             f"run {number} of this cycle read another export, and a cycle keeps its first one. "
-            f"Copy its files from {kept} into an empty data folder: matches.csv, "
-            f"withheld-{first.withheld_sha256[:12]}.csv as withheld.csv, and "
+            f"Copy its files from {kept} into an empty data folder: matches.csv, and "
             f"window_counts-{first.counts_sha256[:12]}.json as window_counts.json"
         )
 
@@ -170,35 +163,26 @@ def known_codes(store: Records, cycle: int) -> frozenset[str]:
     deleted, and then its history and the form of a code have to do. A score asks for more.
     """
     lock = read_lock(store, cycle)
-    named = {(lock.data_version, lock.matches_sha256, lock.withheld_sha256, None)}
+    named = {(lock.data_version, lock.matches_sha256, None)}
     for count in read_runs(store, cycle):
-        named.add((count.data_version, count.matches_sha256, count.withheld_sha256, None))
+        named.add((count.data_version, count.matches_sha256, None))
     for one in (cycle, cycle - 1):
         for run in read_run_records(store, one).values():
-            named.add(
-                (run.data_version, run.matches_sha256, run.withheld_sha256, run.counts_sha256)
-            )
+            named.add((run.data_version, run.matches_sha256, run.counts_sha256))
     codes = _history_codes(_locked_history(store, lock))
     for hashes in named:
-        matches, withheld = store.kept_files(*hashes)
-        codes |= _codes_of_file(matches, codes_in) | _codes_of_file(withheld, _withheld_codes)
+        codes |= _codes_of_file(store.kept_files(*hashes))
     return codes
 
 
-def _codes_of_file(data: bytes | None, read: Callable[[bytes], frozenset[str]]) -> frozenset[str]:
-    """The codes of a file, by their form alone when this version cannot read it."""
+def _codes_of_file(data: bytes | None) -> frozenset[str]:
+    """The codes of a matches.csv, by their form alone when this version cannot read it."""
     if data is None:
         return frozenset()
     try:
-        return read(data)
+        return codes_in(data)
     except InputError:
         return codes_of_any_file(data)
-
-
-def _withheld_codes(data: bytes) -> frozenset[str]:
-    return frozenset(
-        code for row in parse_withheld(data, ()) for code in (row.match_id, row.chain_id)
-    )
 
 
 def _locked_history(store: Records, lock: LockRecord) -> list[Match]:
@@ -237,21 +221,18 @@ def _codes_of(export: Export) -> frozenset[str]:
     found = _read_if_possible(export)
     if found is not None:
         return found.codes
-    return codes_of_any_file(export.matches) | codes_of_any_file(export.withheld or b"")
+    return codes_of_any_file(export.matches)
 
 
 def _lock_codes(store: Records, lock: LockRecord) -> frozenset[str]:
-    """The codes of the export that the lock read, withheld ones too."""
-    export = store.kept_export(lock.data_version, lock.matches_sha256, lock.withheld_sha256)
+    """The codes of the export that the lock read."""
     # Read as a lock reads it, because a score asks more of an export.
-    matches = {match.match_id for match in parse_schedule(export.matches)}
-    withheld = parse_withheld(export.withheld or b"", matches)
-    return codes_in(export.matches).union(*((row.match_id, row.chain_id) for row in withheld))
+    return codes_in(store.kept_export(lock.data_version, lock.matches_sha256).matches)
 
 
 def _run_codes(store: Records, runs: Iterable[RunRecord]) -> frozenset[str]:
     """The codes of every export that these runs read, each read once."""
-    exports = {(run.matches_sha256, run.withheld_sha256): run for run in runs}
+    exports = {run.matches_sha256: run for run in runs}
     return frozenset().union(*(_codes_of(run.kept_export(store)) for run in exports.values()))
 
 

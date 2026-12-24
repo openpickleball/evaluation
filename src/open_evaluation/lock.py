@@ -45,7 +45,6 @@ from .source import Package, files_at, package_at, running_package
 from .terms import HASH_LIST, MissingHashListError, check_text, parse_hashes
 from .typed_json import decode, encode
 from .window import Stop, twelve_month_date
-from .withheld import WITHHELD_FILE, parse_withheld
 
 MAIN = "refs/heads/main"
 _HASHES = HASH_LIST.as_posix()
@@ -189,7 +188,6 @@ def run_lock(
             candidate=choice.candidate,
             data_version=found.export.data_version,
             matches_sha256=found.export.matches_sha256,
-            withheld_sha256=found.export.withheld_sha256,
             history=History(
                 matches=len(found.history),
                 first=found.history[0].played_on,
@@ -327,15 +325,11 @@ def _read_base(top: Path, commit: str) -> _Base:
 
 def _read_data(data: Path, today: date) -> _Data:
     export = read_export(data)
-    if export.withheld is None:
-        raise LockError(f"{data} has no {WITHHELD_FILE}, so the export is not complete")
     matches = parse_schedule(export.matches)
-    withheld = parse_withheld(export.withheld, {match.match_id for match in matches})
     history = [match for match in matches if match.played_on <= today]
     if not history:
         raise LockError(f"the export has no match dated on or before {today}")
-    codes = codes_in(export.matches).union(*((row.match_id, row.chain_id) for row in withheld))
-    return _Data(export, history, len(matches) - len(history), codes)
+    return _Data(export, history, len(matches) - len(history), codes_in(export.matches))
 
 
 def _previous_stop(

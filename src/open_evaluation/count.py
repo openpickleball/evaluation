@@ -27,7 +27,7 @@ class CountError(OpenEvalError):
 
 @dataclass(frozen=True)
 class CountRun:
-    """One weekly run. The hashes name the export that the run read.
+    """One weekly run. The hash names the export that the run read.
 
     The fields can never change once a cycle has locked, because its locked code reads the
     counts that newer code wrote.
@@ -37,7 +37,6 @@ class CountRun:
     run_at: datetime
     data_version: str
     matches_sha256: str
-    withheld_sha256: str | None
     rows_after_run_date: int
     eligible_in_window: int
     missed_mondays: tuple[date, ...]
@@ -88,7 +87,6 @@ def run_count(data: Path, records: Path, clock: Clock = utc_now) -> CountRun:
         run_at=now.astimezone(UTC),
         data_version=export.data_version,
         matches_sha256=export.matches_sha256,
-        withheld_sha256=export.withheld_sha256,
         rows_after_run_date=len(matches) - len(kept),
         eligible_in_window=sum(stop is None or day <= stop.played_on for day in dates),
         missed_mondays=tuple(

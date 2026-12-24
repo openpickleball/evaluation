@@ -44,10 +44,10 @@ class History:
 class LockRecord:
     """Everything a lock fixes.
 
-    matches_sha256 and withheld_sha256 name the export that was read, and
-    late_reason says why a lock is late. The public file shows none of the three. The
-    cycle's report shows the reason. The fields can never change once a cycle has locked,
-    because the locked code of the cycle before reads this record.
+    matches_sha256 names the export that was read, and late_reason says why a lock is late.
+    The public file shows neither. The cycle's report shows the reason. The fields can
+    never change once a cycle has locked, because the locked code of the cycle before reads
+    this record.
     """
 
     cycle: int
@@ -67,7 +67,6 @@ class LockRecord:
     candidate: EngineLock | None
     data_version: str
     matches_sha256: str
-    withheld_sha256: str
     history: History
     rows_after_lock_date: int
     previous: Stop | None
