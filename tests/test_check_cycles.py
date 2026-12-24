@@ -7,6 +7,7 @@ import pytest
 from conftest import git
 from lock_repo import Place
 from open_evaluation.candidate import IN_REPOSITORY, InRepository
+from open_evaluation.candidate_sections import BUILDERS
 from open_evaluation.check_cycles import check_cycles
 from open_evaluation.cli import main
 from open_evaluation.cycle_plan import standard_plan
@@ -128,6 +129,51 @@ def test_changed_parameters_must_have_the_fingerprint_that_the_plan_names(
     # A stale plan may stay merged. The lock replaces it.
     stale = wrong | {"built_on": candidate["built_on"] | {"engine_version": "0.9.0"}}
     assert problems(plan_files(place, **rule, candidate=stale)) == []
+
+
+def test_the_command_waits_for_the_parts_of_a_candidates_report(
+    place: Place,
+    problems,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    command = ["check-cycles", "--repo", str(place.repo), "--base", "origin/main"]
+    candidate = {
+        "kind": "parameters",
+        "parameter_set": "v1",
+        "parameters": CHANGE,
+        "parameter_fingerprint": changed_fingerprint(CHANGE),
+        "built_on": json.loads((place.repo / "release.json").read_text()),
+    }
+    files = plan_files(place, rule="parameter-set", candidate=candidate)
+    assert problems(files) == []
+    assert main(command) == 1
+    [line] = capsys.readouterr().err.splitlines()
+    assert line.startswith(f"open-eval: {CYCLE_JSON}: ")
+    for part in ("rating-shift summary", "rating band", "change caps"):
+        assert part in line
+    # The lock fixed what it fixed.
+    git(place.repo, "tag", "cycle-01-lock")
+    assert main(command) == 0
+    git(place.repo, "tag", "-d", "cycle-01-lock")
+    with monkeypatch.context() as patch:
+        for part in ("rating_shifts", "segments", "change_caps"):
+            patch.setitem(BUILDERS, part, lambda data: None)
+        assert main(command) == 0
+        patch.delitem(BUILDERS, "segments")
+        capsys.readouterr()
+        assert main(command) == 1
+        assert "change caps" not in capsys.readouterr().err
+    # The lock replaces a stale plan, so its candidate needs no report.
+    stale = candidate | {"built_on": candidate["built_on"] | {"engine_version": "0.9.0"}}
+    stale_files = plan_files(place, rule="parameter-set", candidate=stale)
+    assert problems(stale_files) == []
+    assert main(command) == 0
+    # Without a release nothing shows that a plan is stale, and every problem is still listed.
+    problems(stale_files | {"release.json": "{}"})
+    capsys.readouterr()
+    assert main(command) == 1
+    assert len(capsys.readouterr().err.splitlines()) == 2
 
 
 def test_the_branch_of_a_lock_passes(locked: dict[str, str], problems) -> None:

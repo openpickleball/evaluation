@@ -17,6 +17,7 @@ from pathlib import Path
 
 from . import OpenEvalError
 from .candidate import candidate_lock, check_candidate_rule, is_stale
+from .candidate_sections import DESCRIPTIONS, missing
 from .cycle_plan import (
     Candidate,
     CyclePlanError,
@@ -70,10 +71,9 @@ def check_cycles(repo: Path, base: str) -> list[str]:
     ]
     # A deleted folder is in no commit's files, so the changed names count too.
     for cycle in sorted({cycle for name in (*files, *changed) if (cycle := _cycle_of(name))}):
-        tag = f"refs/tags/cycle-{cycle_label(cycle)}-lock"
-        locked = bool(git(top, "for-each-ref", tag))
+        locked = _is_locked(top, cycle)
         if locked:
-            problems += _changes_after_lock(top, tag, cycle, files, changed)
+            problems += _changes_after_lock(top, _lock_tag(cycle), cycle, files, changed)
         problems += _plan_problems(top, cycle, files, locked)
         problems += _report_problems(top, cycle, files)
         problems += _changes_after_publishing(cycle, files, published)
@@ -91,6 +91,14 @@ def check_cycles(repo: Path, base: str) -> list[str]:
 def _commit(top: Path, revision: str) -> str:
     name = f"{revision}^{{commit}}"
     return git(top, "rev-parse", "--verify", "--end-of-options", name).decode().strip()
+
+
+def _is_locked(top: Path, cycle: int) -> bool:
+    return bool(git(top, "for-each-ref", _lock_tag(cycle)))
+
+
+def _lock_tag(cycle: int) -> str:
+    return f"refs/tags/cycle-{cycle_label(cycle)}-lock"
 
 
 def _cycle_of(name: str) -> int | None:
@@ -285,7 +293,7 @@ def _check_candidate(top: Path, candidate: Candidate, rule: Rule) -> None:
     An engine's wheel is not here, so only its lock can check it. The lock
     replaces a stale plan and never reads its candidate.
     """
-    release = read_release(top / "release.json")
+    release = read_release(top / RELEASE_FILE)
     if isinstance(candidate, EngineCandidate) or is_stale(candidate, release):
         return
     check_candidate_rule(candidate, rule)
@@ -293,9 +301,38 @@ def _check_candidate(top: Path, candidate: Candidate, rule: Rule) -> None:
     candidate_lock(candidate, engine, package_at(top, "HEAD"), None)
 
 
+def plans_that_must_wait(repo: Path) -> list[str]:
+    """The plans whose candidate this package could not report on once the cycle is scored.
+
+    A lock would fix this code, so such a cycle could never have a locked result. A
+    plan that is not valid is left to check_cycles.
+    """
+    top = checkout_top(repo)
+    files = files_at(top, "HEAD", CYCLES)
+    release = _release_in(files_at(top, "HEAD", RELEASE_FILE))
+    problems = []
+    for cycle in sorted({cycle for name in files if (cycle := _cycle_of(name))}):
+        name = f"{CYCLES}/{cycle_label(cycle)}/cycle.json"
+        if name not in files or _is_locked(top, cycle):
+            continue
+        try:
+            plan = parse_cycle_plan(files[name], cycle)
+        except CyclePlanError:
+            continue
+        parts = missing(plan.rule)
+        if parts and (release is None or not is_stale(plan.candidate, release)):
+            listed = "; ".join(DESCRIPTIONS[part] for part in parts)
+            problems.append(
+                f"{name}: a cycle with a candidate has to wait, because this package cannot make "
+                f"these parts of its report yet: {listed}"
+            )
+    return problems
+
+
 def register(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     parser = commands.add_parser(
-        "check-cycles", help="check the cycle plans, and that no locked cycle's plan is changed"
+        "check-cycles",
+        help="check the plans and reports of the cycles, and any change of release.json",
     )
     parser.add_argument("--repo", type=Path, required=True, help="a folder in the checkout")
     parser.add_argument(
@@ -305,7 +342,7 @@ def register(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") ->
 
 
 def _run(args: argparse.Namespace) -> int:
-    problems = check_cycles(args.repo, args.base)
+    problems = [*check_cycles(args.repo, args.base), *plans_that_must_wait(args.repo)]
     for problem in problems:
         complain(problem)
     if problems:
