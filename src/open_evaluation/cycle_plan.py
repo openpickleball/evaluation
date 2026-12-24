@@ -11,7 +11,7 @@ from datetime import date
 from typing import Any, Literal, NoReturn, get_args
 
 from . import OpenEvalError
-from .release import Release
+from .release import Release, same_release
 from .typed_json import JsonError, load, read
 
 Rule = Literal["none", "feature", "parameter-set"]
@@ -59,6 +59,16 @@ class EngineCandidate:
     parameters: dict[str, Any] | None
     parameter_fingerprint: str
     built_on: Release
+
+    @property
+    def release(self) -> Release:
+        """The engine and its settings as a release.json would name them."""
+        return Release(
+            engine_version=self.engine_version,
+            wheel_sha256=self.wheel_sha256,
+            parameter_set=self.parameter_set,
+            parameter_fingerprint=self.parameter_fingerprint,
+        )
 
 
 @dataclass(frozen=True)
@@ -214,4 +224,6 @@ def _check_candidate(candidate: Candidate, rule: Rule) -> None:
     changes_a_value = candidate.parameter_fingerprint != release.parameter_fingerprint
     if isinstance(candidate, ParametersCandidate) and not changes_a_value:
         _refuse("the candidate changes no parameter value, so there is nothing to test")
+    if isinstance(candidate, EngineCandidate) and same_release(candidate.release, release):
+        _refuse("the candidate is the release that it was built on, so there is nothing to test")
     check_rule(rule, changes_a_value)
