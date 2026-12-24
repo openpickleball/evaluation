@@ -41,13 +41,16 @@ SHIPPED = ScoreRecord(
     data_version="6" * 12,
     matches_sha256="6" * 64,
     scored_matches=400,
+    candidate_predictions_sha256="9" * 64,
     criteria=PASSING,
     outcome="ships",
     locked_release=LOCKED,
     ship=SHIP,
     files={"report.md": "7" * 64, "rows.csv": "8" * 64},
 )
-NO_CANDIDATE = replace(SHIPPED, criteria=(), outcome="no_candidate", ship=None)
+NO_CANDIDATE = replace(
+    SHIPPED, candidate_predictions_sha256=None, criteria=(), outcome="no_candidate", ship=None
+)
 FAILING = replace(
     SHIPPED,
     criteria=(

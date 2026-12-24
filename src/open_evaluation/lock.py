@@ -37,12 +37,12 @@ from .cycle_plan import (
 from .lock_record import EngineLock, History, LockRecord, render_lock
 from .output import say
 from .paths import GitError, checkout_top, git
-from .publish import check_reason
+from .publish import check_no_codes, check_reason
 from .records import Export, Records, open_records, read_export
 from .release import EngineRecord, check_engine_against, parse_release
 from .schedule import codes_in, parse_schedule, schedule_csv
 from .source import Package, files_at, package_at, running_package
-from .terms import HASH_LIST, MissingHashListError, parse_hashes
+from .terms import HASH_LIST, MissingHashListError, check_text, parse_hashes
 from .typed_json import decode, encode
 from .window import Stop, twelve_month_date
 from .withheld import WITHHELD_FILE, parse_withheld
@@ -119,11 +119,15 @@ class _Data:
 
 @dataclass(frozen=True)
 class _Choice:
-    """The rule that the cycle locks with. A standard reason means the standard plan."""
+    """The rule that the cycle locks with. A standard reason means the standard plan.
+
+    reason is the one that the plan gives for its change.
+    """
 
     rule: Rule
     candidate: EngineLock | None
     standard_reason: StandardReason | None
+    reason: str | None = None
 
 
 def run_lock(
@@ -159,6 +163,11 @@ def run_lock(
         # The lock would fix it for good, and no score of the cycle could then show it.
         check_reason(late_reason, found.codes, base.hashes, "--late-reason")
     choice = _choose_plan(top, base, names, candidate_wheel)
+    if choice.reason is not None:
+        # As a score checks it. This plan is public, so words that only look like a code pass.
+        where = f"the reason in {names.cycle_json}"
+        check_no_codes(choice.reason, found.codes, where)
+        check_text(choice.reason, where, base.hashes)
 
     history = schedule_csv(found.history)
     with tempfile.TemporaryDirectory() as folder:
@@ -353,7 +362,7 @@ def _choose_plan(top: Path, base: _Base, names: _Names, wheel: Path | None) -> _
     if plan is None:
         return _Choice("none", None, "no_plan_merged")
     if candidate is None:
-        return _Choice(plan.rule, None, None)
+        return _Choice(plan.rule, None, None, plan.reason)
     release = base.engine.release
     if is_stale(candidate, release):
         return _Choice("none", None, "stale_plan")
@@ -364,7 +373,7 @@ def _choose_plan(top: Path, base: _Base, names: _Names, wheel: Path | None) -> _
     record = candidate_lock(candidate, base.engine, base.package, wheel)
     if isinstance(candidate, InRepositoryCandidate) and not parity_holds(candidate, release):
         return _Choice("none", None, "parity_failed")
-    return _Choice(plan.rule, record, None)
+    return _Choice(plan.rule, record, None, plan.reason)
 
 
 # The lock itself.

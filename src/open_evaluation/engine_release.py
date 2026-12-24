@@ -6,6 +6,7 @@ pull request, without a new cycle.
 """
 
 import argparse
+import hashlib
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
@@ -169,7 +170,14 @@ def check_engine_release(repo: Path, records: Path, cycle: int) -> EngineRelease
     number, run = found
     if run.matches_sha256 != scored.record.matches_sha256:
         _refuse(f"run {number} of cycle {cycle} names another export than its public result does")
-    candidate = parse_predictions(store.run_file(cycle, number, CANDIDATE_PREDICTIONS))
+    predictions = store.run_file(cycle, number, CANDIDATE_PREDICTIONS)
+    # Before anything is read from it, because a message about a row could repeat a code.
+    if hashlib.sha256(predictions).hexdigest() != scored.record.candidate_predictions_sha256:
+        _refuse(
+            f"{CANDIDATE_PREDICTIONS} of run {number} changed after the run: these are "
+            f"not the predictions that the public result names for cycle {cycle}"
+        )
+    candidate = parse_predictions(predictions)
     export = parse_export(run.kept_export(store))
     locks = read_locks(top, refs, store, cycle)
     window_start, stop = locks.lock.window_start, locks.stopped.played_on

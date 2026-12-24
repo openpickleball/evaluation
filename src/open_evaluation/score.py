@@ -572,8 +572,10 @@ def _decide(
     )
 
 
-def _write_files(run: _Run, number: int, result: CycleResult) -> dict[str, str]:
-    """Write the files of the run to its private folder. Gives the public ones, by name."""
+def _write_files(
+    run: _Run, number: int, result: CycleResult
+) -> tuple[dict[str, str], dict[str, bytes]]:
+    """Write the files of the run to its private folder. Gives the public and the private ones."""
     private = _private_files(result)
     texts = render(result)
     # An engine of its own process reads this package from the disk while the run goes on.
@@ -585,7 +587,7 @@ def _write_files(run: _Run, number: int, result: CycleResult) -> dict[str, str]:
     for name, data in private.items():
         store.write_run_file(cycle, number, name, data)
     store.flush_run(cycle, number)
-    return texts
+    return texts, private
 
 
 def _private_files(result: CycleResult) -> dict[str, bytes]:
@@ -624,7 +626,7 @@ def _score_locked(
 ) -> Scored:
     number, _ = _start(run, "locked", submitter_check)
     result = _compute(run, submitter_check, ship=ship)
-    texts = _write_files(run, number, result)
+    texts, private = _write_files(run, number, result)
     decision = result.decision
     assert decision is not None
 
@@ -643,6 +645,7 @@ def _score_locked(
             "main, a lock or a result moved on origin while the score ran, and nothing was "
             "pushed. Run score again"
         )
+    predicted = private.get(CANDIDATE_PREDICTIONS)
     record = ScoreRecord(
         format=FORMAT,
         cycle=names.cycle,
@@ -651,6 +654,7 @@ def _score_locked(
         data_version=run.found.export.data_version,
         matches_sha256=run.found.export.matches_sha256,
         scored_matches=len(result.data.scored),
+        candidate_predictions_sha256=None if predicted is None else _sha256(predicted),
         criteria=scored_criteria(decision.criteria, *_deciding_intervals(result.comparison)),
         outcome=decision.outcome,
         locked_release=run.base.engine.release,
@@ -869,7 +873,7 @@ def _is_public(
 def _score_deviation(run: _Run, submitter_check: SubmitterCheck) -> Scored:
     number, deviation = _start(run, "deviation", submitter_check)
     result = _compute(run, submitter_check, deviation=deviation)
-    texts = _write_files(run, number, result)
+    texts, _ = _write_files(run, number, result)
     names = run.names
     # The report says whether there is a locked result.
     if remote_refs(run.top, *_REFS).get(names.score_tag) != run.remote.refs.get(names.score_tag):

@@ -130,7 +130,7 @@ Every table is also a CSV file with full precision: `rows.csv`, `differences.csv
 
 ### 10. `score_record.py`, `score.py`, `check_cycles.py`, `engine_release.py`
 
-`cycles/NN/score.json` is the public record of a locked run: cycle, lock commit, `decided_at`, data version and sha256 of the export, scored matches, criteria with their numbers, `outcome`, the locked release, the release that ships (four fields of `release.json`) or null, and the sha256 of each report file.
+`cycles/NN/score.json` is the public record of a locked run: cycle, lock commit, `decided_at`, data version and sha256 of the export, scored matches, the sha256 of the candidate's predictions (null when there is no candidate), criteria with their numbers, `outcome`, the locked release, the release that ships (four fields of `release.json`) or null, and the sha256 of each report file.
 
 `open-eval score --repo DIR --data DIR --records DIR --cycle N --submitter-check VALUE [--candidate-wheel PATH] [--deviation REASON]`:
 
@@ -154,10 +154,11 @@ A reason that a person gives (`--deviation`, and `--late-reason` of `lock`) is r
 `check_cycles.py`, added to CI's existing job:
 
 - `score.json` equals the one of the tag `cycle-NN-score`. The CSV and SVG files have the sha256 that it names. `report.md` can differ, because the read-through can lead to another wording, and the pull request shows that change.
-- A report folder without a score tag has only `deviation-<k>/` folders. Published report files do not change or go away. `report.pdf` can be added (#10).
+- A report folder without a score tag has only `deviation-<k>/` folders. Published report files do not change or go away. `report.pdf` can be added (#10). A published deviation folder gains nothing else.
+- Every entry in `cycles/` and `release.json` is a regular file, not a link or a submodule, and no two names differ only in case.
 - `release.json` can change freely before the first lock tag. After it, the new release must be the one of a decided ship whose pin is not merged, or match a new `cycles/NN/engine-release.json` for a cycle whose outcome is `evidence` and whose locked release is the one that the base has, with no unmerged ship.
 
-`open-eval check-engine-release --repo DIR --records DIR --cycle N` runs in the checkout of an engine-release pull request, where `release.json`, `uv.lock` and the installed engine are the new release (`check_engine`). It reads the score record of N, the kept scoring export and the kept candidate predictions of the run that gave the public result. The records folder keeps the export with its hashes, so there is no `--data`. It passes when both sides predict the same matches of the window and every win probability and expected share is within 1e-12. Then it writes `cycles/NN/engine-release.json` (cycle, release, score record commit, data version, matches compared, largest difference) to the checkout through `write_public_texts`, to be committed in that pull request. The cycle's `score.json` has to be on main before, or in the same pull request.
+`open-eval check-engine-release --repo DIR --records DIR --cycle N` runs in the checkout of an engine-release pull request, where `release.json`, `uv.lock` and the installed engine are the new release (`check_engine`). It reads the score record of N, the kept scoring export and the kept candidate predictions of the run that gave the public result. The records folder keeps the export with its hashes, so there is no `--data`, and the predictions must have the sha256 in `score.json`. It passes when both sides predict the same matches of the window and every win probability and expected share is within 1e-12. Then it writes `cycles/NN/engine-release.json` (cycle, release, score record commit, data version, matches compared, largest difference) to the checkout through `write_public_texts`, to be committed in that pull request. The cycle's `score.json` has to be on main before, or in the same pull request.
 
 ### 11. Deviations in the report
 

@@ -12,7 +12,7 @@ import argparse
 import hashlib
 import os
 import re
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
 
 from . import OpenEvalError
@@ -53,7 +53,8 @@ _REPORT_FILE = "report.md"
 _PDF_FILE = "report.pdf"
 # What a scored cycle can have beside the files that its score.json names.
 _OTHER_FILES = (SCORE_FILE, _PDF_FILE, ENGINE_RELEASE_FILE)
-_DEVIATION_FILE = re.compile("deviation-[1-9][0-9]*/.+")
+_DEVIATION_FILE = re.compile("(deviation-[1-9][0-9]*)/.+")
+_REGULAR_MODES = ("100644", "100755")
 _CYCLE_FILE = re.compile(f"{CYCLES}/([0-9]{{2,}})/.+")
 
 
@@ -64,7 +65,8 @@ def check_cycles(repo: Path, base: str) -> list[str]:
     base_commit = _commit(top, base)
     published = files_at(top, base_commit, CYCLES)
     changed = _changed_files(top, base)
-    problems = [
+    problems = [*_entry_problems(top)]
+    problems += [
         f"{name}: only README.md and the cycle folders 01, 02 and so on belong in {CYCLES}"
         for name in files
         if name != f"{CYCLES}/README.md" and _cycle_of(name) is None
@@ -86,6 +88,45 @@ def check_cycles(repo: Path, base: str) -> list[str]:
     }
     problems += _release_problems(top, base_commit, new_records)
     return problems
+
+
+def _entry_problems(top: Path) -> Iterator[str]:
+    """What is wrong with the names and kinds of the entries that this check reads.
+
+    The text of a link or a submodule can change with no change of the entry itself, so
+    neither can hold something that was published. Some disks take two names that differ
+    only in case for the same file, and a checkout there has only one of them.
+    """
+    listed = _tree(top, "-r", "HEAD", "--", CYCLES, RELEASE_FILE)
+    for name, mode in listed.items():
+        if mode not in _REGULAR_MODES:
+            yield f"{name}: only a regular file can be here, and no link or submodule"
+    for name in _tree(top, "HEAD"):
+        for own in (CYCLES, RELEASE_FILE):
+            if name != own and name.casefold() == own.casefold():
+                yield f"{name}: this name differs only in case from {own}"
+    for name, other in _alike(listed):
+        yield f"{name}: this name differs only in case from {other}"
+
+
+def _tree(top: Path, *args: str) -> dict[str, str]:
+    """The mode of each entry that git ls-tree lists, by its name."""
+    listed = git(top, "ls-tree", "-z", "--full-tree", *args)
+    entries = (entry.partition(b"\t") for entry in listed.split(b"\0") if entry)
+    return {os.fsdecode(name): os.fsdecode(info.split()[0]) for info, _, name in entries}
+
+
+def _alike(names: Iterable[str]) -> Iterator[tuple[str, str]]:
+    """The names and the folders in them that differ only in case from one before them."""
+    first: dict[str, str] = {}
+    for name in names:
+        parts = name.split("/")
+        for end in range(1, len(parts) + 1):
+            path = "/".join(parts[:end])
+            other = first.setdefault(path.casefold(), path)
+            if other != path:
+                yield path, other
+                break
 
 
 def _commit(top: Path, revision: str) -> str:
@@ -160,12 +201,21 @@ def _in_folder(cycle: int, files: Mapping[str, bytes]) -> dict[str, bytes]:
 def _changes_after_publishing(
     cycle: int, files: Mapping[str, bytes], published: Mapping[str, bytes]
 ) -> Iterator[str]:
-    now = _in_folder(cycle, files)
-    for name, data in _in_folder(cycle, published).items():
+    now, before = _in_folder(cycle, files), _in_folder(cycle, published)
+    folder = f"{CYCLES}/{cycle_label(cycle)}"
+    for name, data in before.items():
         if now.get(name) != data:
             yield (
-                f"{CYCLES}/{cycle_label(cycle)}/{name}: this file is published, so it can neither "
+                f"{folder}/{name}: this file is published, so it can neither "
                 "change nor go away. A later run is a deviation in a folder of its own"
+            )
+    deviations = {found[1] for name in before if (found := _DEVIATION_FILE.fullmatch(name))}
+    for name in sorted(now.keys() - before.keys()):
+        found = _DEVIATION_FILE.fullmatch(name)
+        if found and found[1] in deviations and name != f"{found[1]}/{_PDF_FILE}":
+            yield (
+                f"{folder}/{name}: the report of this deviation is published, so its folder can "
+                f"only gain {_PDF_FILE}"
             )
 
 
@@ -255,7 +305,8 @@ def _release_problems(top: Path, base: str, new_records: Mapping[int, bytes]) ->
         yield (
             f"{RELEASE_FILE}: a cycle is locked, so the release only moves to that of a decided "
             "ship, or to one that repeats a candidate, with the file that "
-            "open-eval check-engine-release writes"
+            "open-eval check-engine-release writes. If a ship was decided, its score tag is not "
+            "here: run git fetch --tags"
         )
     for cycle, data in new_records.items():
         try:
@@ -333,6 +384,9 @@ def register(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") ->
     parser = commands.add_parser(
         "check-cycles",
         help="check the plans and reports of the cycles, and any change of release.json",
+        description="Check the plans and reports of the cycles, and any change of release.json. "
+        "The lock and score tags of this repository decide, and nothing is asked of the remote. "
+        "Run git fetch --tags first.",
     )
     parser.add_argument("--repo", type=Path, required=True, help="a folder in the checkout")
     parser.add_argument(

@@ -43,7 +43,7 @@ def proposals(repo: Path) -> Proposals:
         "deviation-x/report.md",
         "deviation-1b/report.md",
         "notes/plan.md",
-        "PLAN.md",
+        "Notes.md",
     ],
 )
 def test_a_cycle_without_a_score_has_no_other_file(name: str, proposals: Proposals) -> None:

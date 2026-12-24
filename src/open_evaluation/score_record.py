@@ -67,7 +67,11 @@ class ScoredCriterion:
 
 @dataclass(frozen=True)
 class ScoreRecord:
-    """The one result of a cycle. files has the sha256 of each file of its report."""
+    """The one result of a cycle. files has the sha256 of each file of its report.
+
+    candidate_predictions_sha256 names the private file that a later engine release has
+    to repeat. It is None when the cycle has no candidate.
+    """
 
     format: int
     cycle: int
@@ -76,6 +80,7 @@ class ScoreRecord:
     data_version: str
     matches_sha256: str
     scored_matches: int
+    candidate_predictions_sha256: str | None
     criteria: tuple[ScoredCriterion, ...]
     outcome: Outcome
     locked_release: Release
@@ -154,6 +159,10 @@ def check(record: ScoreRecord) -> None:
         _refuse("data_version must be the start of matches_sha256")
     _check_criteria(record.criteria, record.scored_matches)
     _check_outcome(record)
+    if (record.candidate_predictions_sha256 is None) != (not record.criteria):
+        _refuse("candidate_predictions_sha256 must be null exactly when there are no criteria")
+    if record.candidate_predictions_sha256 is not None:
+        _check_form("candidate_predictions_sha256", record.candidate_predictions_sha256, _SHA256)
     check_release("locked_release", record.locked_release)
     if record.ship is not None:
         check_release("ship", record.ship)

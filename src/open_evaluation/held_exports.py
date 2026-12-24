@@ -157,6 +157,11 @@ def _run(args: argparse.Namespace) -> int:
         say(f"missing: {problem}")
     if args.repo is None:
         say("No plan was read, so an export that a value was fitted on is not marked. Give --repo.")
+    else:
+        say(
+            "Plans that are merged and not locked were not read. The export that one of them was "
+            "fitted on is still needed."
+        )
     for cycle in held.unread:
         say(
             f"The plan of cycle {cycle} was not read, because the checkout has no tag "
