@@ -199,3 +199,11 @@ def test_the_history_of_a_lock_is_read_back(records: Records) -> None:
         records.history(1)
     records.finish(1, "a" * 40)
     assert records.history(1) == b"history"
+
+
+def test_a_run_gets_the_number_that_its_record_was_made_for_or_none(records: Records) -> None:
+    assert records.add_run(1, b"first", expected=1) == 1
+    for expected in (1, 3):
+        with pytest.raises(ExistingRecordError, match="Run score again"):
+            records.add_run(1, b"second", expected=expected)
+    assert records.runs(1) == {1: b"first"}

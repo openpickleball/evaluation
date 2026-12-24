@@ -94,6 +94,14 @@ def test_a_score_reaches_the_remote_as_a_branch_and_a_tag(scoring: ScorePlace) -
     assert {line.split("\t")[1] for line in added} == {BRANCH, tracked}
 
 
+def test_no_tag_of_the_checkout_follows_the_push(scoring: ScorePlace) -> None:
+    git(scoring.repo, "config", "push.followTags", "true")
+    git(scoring.repo, "tag", "-a", "-m", "A private note", "mine", scoring.remote()[MAIN])
+    refs = scoring.remote()
+    scoring.score()
+    assert scoring.remote().keys() - refs.keys() == {BRANCH, SCORE_TAG}
+
+
 def test_the_public_record_says_what_was_scored(scoring: ScorePlace) -> None:
     decided = NOW + timedelta(minutes=5, microseconds=7)
     clock = FakeClock(NOW, on_call=2, then=decided)

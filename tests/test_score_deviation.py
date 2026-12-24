@@ -16,28 +16,27 @@ def change_method(place: ScorePlace) -> None:
     git(place.repo, "commit", "-qam", "Change the method")
 
 
-def test_two_reruns_are_numbered_and_stay_on_this_machine(scoring: ScorePlace) -> None:
-    result = scoring.score()
-    refs, main = scoring.remote(), scoring.remote()["refs/heads/main"]
-    first = scoring.score(deviation="To see it again.")
-    second = scoring.score(deviation="Once more.")
-    assert scoring.remote() == refs
+def test_two_reruns_are_numbered_and_stay_on_this_machine(scored_place: ScorePlace) -> None:
+    refs, main = scored_place.remote(), scored_place.remote()["refs/heads/main"]
+    first = scored_place.score(deviation="To see it again.")
+    second = scored_place.score(deviation="Once more.")
+    assert scored_place.remote() == refs
     assert (first.branch, second.branch) == (FIRST, SECOND)
     for number, (scored, name) in enumerate(((first, FIRST), (second, SECOND)), start=1):
         assert scored.record is None
-        assert git(scoring.repo, "rev-parse", name).strip() == scored.commit
-        assert git(scoring.repo, "rev-parse", f"{name}^").strip() == main
-        changed = git(scoring.repo, "diff", "--name-only", main, name).split()
+        assert git(scored_place.repo, "rev-parse", name).strip() == scored.commit
+        assert git(scored_place.repo, "rev-parse", f"{name}^").strip() == main
+        changed = git(scored_place.repo, "diff", "--name-only", main, name).split()
         assert all(one.startswith(f"cycles/01/deviation-{number}/") for one in changed)
         assert "score.json" not in " ".join(changed)
-        assert scoring.runs()[1 + number].deviation_number == number
-    text = scoring.report(first.commit, folder="cycles/01/deviation-1")
+        assert scored_place.runs()[1 + number].deviation_number == number
+    text = scored_place.report(first.commit, folder="cycles/01/deviation-1")
     assert "To see it again" in text
     assert "The locked result of this cycle exists, and it stands." in text
     assert "It is a rerun." in text
     # The same numbers as the result, under another name.
-    rows = scoring.report(first.commit, "rows.csv", "cycles/01/deviation-1")
-    assert rows.replace("deviation 1,", "locked,") == scoring.report(result.commit, "rows.csv")
+    rows = scored_place.report(first.commit, "rows.csv", "cycles/01/deviation-1")
+    assert rows.replace("deviation 1,", "locked,") == scored_place.report(BRANCH, "rows.csv")
 
 
 def test_a_deviation_before_any_result_names_what_differs(scoring: ScorePlace) -> None:
@@ -58,24 +57,22 @@ def test_a_deviation_before_any_result_names_what_differs(scoring: ScorePlace) -
 
 
 @pytest.mark.parametrize("where", ["main", "origin", "repo", "log"])
-def test_a_deviation_takes_a_number_that_nobody_used(where: str, scoring: ScorePlace) -> None:
-    scoring.score()
+def test_a_deviation_takes_a_number_that_nobody_used(where: str, scored_place: ScorePlace) -> None:
     if where == "main":
-        scoring.merge({"cycles/01/deviation-4/report.md": "Another one.\n"}, pull=False)
+        scored_place.merge({"cycles/01/deviation-4/report.md": "Another one.\n"}, pull=False)
     elif where == "log":
-        scoring.score(deviation="Why.")
-        git(scoring.repo, "update-ref", "-d", FIRST)
+        scored_place.score(deviation="Why.")
+        git(scored_place.repo, "update-ref", "-d", FIRST)
     else:
-        git(getattr(scoring, where), "update-ref", f"{BRANCH}-deviation-4", "main")
-    scored = scoring.score(deviation="Why.")
+        git(getattr(scored_place, where), "update-ref", f"{BRANCH}-deviation-4", "main")
+    scored = scored_place.score(deviation="Why.")
     assert scored.branch == f"{BRANCH}-deviation-{2 if where == 'log' else 5}"
 
 
-def test_a_deviation_can_read_another_export_and_says_so(scoring: ScorePlace) -> None:
-    scoring.score()
-    scoring.write_export((*HISTORY, *WINDOW))
-    scored = scoring.score(deviation="A corrected export.")
-    text = scoring.report(scored.commit, folder="cycles/01/deviation-1")
+def test_a_deviation_can_read_another_export_and_says_so(scored_place: ScorePlace) -> None:
+    scored_place.write_export((*HISTORY, *WINDOW))
+    scored = scored_place.score(deviation="A corrected export.")
+    text = scored_place.report(scored.commit, folder="cycles/01/deviation-1")
     assert "The export is another one than that of the cycle's result" in text
     assert "It is a rerun." not in text
 
@@ -111,40 +108,58 @@ def test_a_look_for_a_deviation_reads_the_first_export_too(scoring: ScorePlace) 
     assert scoring.state() == before
 
 
-def test_a_reason_cannot_change_the_report(scoring: ScorePlace) -> None:
+def test_a_deviation_on_another_export_does_not_change_the_first_one(
+    scoring: ScorePlace,
+) -> None:
+    scoring.score(submitter_check=None)
+    scoring.write_export((*HISTORY, *WINDOW))
+    change_method(scoring)
+    scoring.score(deviation="Another export.")
+    scoring.to_tag()
+    before = scoring.state()
+    with pytest.raises(ScoreError, match="run 1 of this cycle read another export"):
+        scoring.score()
+    assert scoring.state() == before
+    scoring.write_export()
     scoring.score()
+    assert scoring.public_record().matches_sha256 == scoring.runs()[1].matches_sha256
+
+
+def test_a_reason_cannot_change_the_report(scored_place: ScorePlace) -> None:
     reason = (
         "One.\n# Heading\n| a | b |\n[link](https://example.org) ![x](y.svg) `code` **bold** "
         "<b>html</b>\r\n- item"
     )
-    text = scoring.report(scoring.score(deviation=reason).commit, folder="cycles/01/deviation-1")
+    text = scored_place.report(
+        scored_place.score(deviation=reason).commit, folder="cycles/01/deviation-1"
+    )
     [line] = [one for one in text.splitlines() if one.startswith("The reason given for this run:")]
     assert "Heading" in line and "item" in line
     for raw in ("[link]", "https://example", "![x]", "`code`", "**bold**", "<b>"):
         assert raw not in line
     # The next report lists the reason among the other runs, as harmless.
-    text = scoring.report(scoring.score(deviation="Again.").commit, folder="cycles/01/deviation-2")
+    text = scored_place.report(
+        scored_place.score(deviation="Again.").commit, folder="cycles/01/deviation-2"
+    )
     assert not [one for one in text.splitlines() if one.startswith(("# Heading", "| a |"))]
 
 
 @pytest.mark.parametrize("reason", ["half \ud800", "a NUL \0"])
-def test_a_reason_that_no_file_can_hold_is_refused(reason: str, scoring: ScorePlace) -> None:
-    scoring.score()
-    before = scoring.state()
+def test_a_reason_that_no_file_can_hold_is_refused(reason: str, scored_place: ScorePlace) -> None:
+    before = scored_place.state()
     with pytest.raises(ScoreError, match="reason"):
-        scoring.score(deviation=reason)
-    assert scoring.state() == before
+        scored_place.score(deviation=reason)
+    assert scored_place.state() == before
 
 
 def test_a_failed_deviation_does_not_stop_the_next_one(
-    scoring: ScorePlace, monkeypatch: pytest.MonkeyPatch
+    scored_place: ScorePlace, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def fail(*args: object, **options: object) -> None:
         raise ScoreError("it failed")
 
-    scoring.score()
     with monkeypatch.context() as patch, pytest.raises(ScoreError, match="it failed"):
         patch.setattr("open_evaluation.score.build_table", fail)
-        scoring.score(deviation="Why.")
-    assert scoring.score(deviation="Why.").branch == SECOND
-    assert SCORE_TAG in scoring.remote()
+        scored_place.score(deviation="Why.")
+    assert scored_place.score(deviation="Why.").branch == SECOND
+    assert SCORE_TAG in scored_place.remote()

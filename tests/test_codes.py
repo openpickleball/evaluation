@@ -10,6 +10,7 @@ from open_evaluation.codes import (
     is_match,
     is_player,
     is_submitter,
+    looks_like_code,
 )
 
 
@@ -66,3 +67,35 @@ def test_every_code_in_a_message_is_hidden() -> None:
     for code in codes:
         assert hide_codes(f"match '{code}': no rating") == "match '(code)': no rating"
     assert hide_codes("a side-out S-1 match") == "a side-out S-1 match"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "See m 0a1b 2c3d 4e5f now",
+        "(P--0A1B--2C3D)",
+        "\u2018E-0A1B-2C3D\u2019",
+        "P0A1B2C3D",
+        "S \u2013 abcDEF12",
+        "a truncated M-0A1B-2C3D",
+        "p\n0a1b\n2c3d",
+    ],
+)
+def test_text_with_the_form_of_a_code_is_found_however_it_is_written(text: str) -> None:
+    assert looks_like_code(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "",
+        "The character was wrong.",
+        "The event 2027 data and the chart 2027 data",
+        "It's necessary, and the player\u2019s computer failed.",
+        "S-short",
+        "Commit 3bbf7ac on 2027-03-14 at 12:00 UTC",
+        "Release 1.10.0 of open-engine",
+    ],
+)
+def test_ordinary_words_have_not_the_form_of_a_code(text: str) -> None:
+    assert not looks_like_code(text)

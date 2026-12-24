@@ -90,6 +90,8 @@ def readings(text: str) -> Iterator[list[tuple[str, int]]]:
     first and then, when there is one, as a space.
     """
     yield list(words(text))
+    if text.isascii():
+        return  # no ASCII character is such a mark
     spaced = "".join(" " if _is_mark(char) else char for char in text)
     if spaced != text:
         yield list(words(spaced))

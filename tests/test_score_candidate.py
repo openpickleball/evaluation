@@ -80,12 +80,12 @@ def parameters_template(
 
 
 @pytest.fixture
-def engine(engine_template: ScorePlace, tmp_path: Path) -> ScorePlace:
+def engine(engine_template: ScorePlace, tmp_path: Path, no_flush: None) -> ScorePlace:
     return copy_scoring(engine_template, tmp_path)
 
 
 @pytest.fixture
-def parameters(parameters_template: ScorePlace, tmp_path: Path) -> ScorePlace:
+def parameters(parameters_template: ScorePlace, tmp_path: Path, no_flush: None) -> ScorePlace:
     return copy_scoring(parameters_template, tmp_path)
 
 
