@@ -645,10 +645,18 @@ class Records:
             if _RUN.fullmatch(path.name) and not is_there(path / RUN_FILE) and self.made_from(path)
         ]
 
-    def strange_exports(self) -> list[Path]:
-        """What is in the folder of the exports and is not named after a data version."""
-        folder = self._checked(self.root / "exports")
-        return [path for path in _listed(folder) if not _DATA_VERSION.fullmatch(path.name)]
+    def strangers(self) -> list[Path]:
+        """What has a name that no record leads to, where the files with codes are."""
+        root = self.root
+        places = [(root / "exports", _DATA_VERSION), (root / "locks", _CYCLE)]
+        places += [(root / "scores", _LOCKED)]
+        places += [(self._scores(cycle), _RUN) for cycle in self.cycles()]
+        return [
+            path
+            for folder, name in places
+            for path in _listed(self._checked(folder))
+            if not name.fullmatch(path.name)
+        ]
 
     def add_run(self, cycle: int, record: bytes, expected: int | None = None) -> int:
         """Log a score run before it computes anything, and give its number, from 1.

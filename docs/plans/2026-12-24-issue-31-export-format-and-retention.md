@@ -33,7 +33,7 @@ Each one is listed in the pull request. None is approved by the maintainer yet, 
 | Deleting is final | `open-eval delete-exports` only lists what is due. With `--delete` it deletes |
 | What goes with an export | `history.csv` of its lock, and every private file of a run on it except `run.json`, `failure.txt` and the `report` folder, which hold no code |
 | What the command cannot reach | The folder that the export came in, and the encrypted backup. The command names the exports to delete there too |
-| An export that is not there and has no record of a deletion | Taken for deleted by hand, as today, unless `records/exports` has no folder of any export. Then its disk may be away, and the command refuses |
+| An export that is not there and has no record of a deletion | Taken for deleted by hand, as today, unless the exports may be away. They are there when `records/exports` is a folder and holds the folder of any export, or a deletion of any export is recorded. Else the command refuses |
 | A match removed because a player was under 13 | The file does not say why a match is gone. The report's counts of matches that no longer count include it, and say so |
 
 ### Added while building
@@ -49,7 +49,7 @@ None of these is approved by the maintainer, except where it says so. Each one d
 | A hash for `withheld.csv` | A plain refusal of the export. It opens no way to a deviation |
 | A file in the folder of an export that the deletion does not name | `delete_export` refuses. `delete-exports` names every file that is there, so a half-written one goes too |
 | When a file counts as deleted by a rule | Only when a deletion record lists that very file |
-| No folder of any export in `records/exports` | `note`, `relock`, `score`, `monitor`, `exports` and `delete-exports` refuse, unless a deletion is recorded of the export that they need |
+| No folder of any export in `records/exports` | `note`, `relock`, `score`, `monitor`, `exports` and `delete-exports` refuse, unless a deletion of any export is recorded. When `records/exports` is missing, they always refuse. One rule in `records.py`, `check_deleted`, decides it for all |
 | A cycle whose first scored export was deleted | `score` on another export is refused as before, and the message names the deletion |
 | The lock tags | Each lock tag of origin must be in the checkout with the same commit, and each lock of the records must be on origin, and the reverse. A lock that stopped after its push is the one exception |
 | Records of which a part may be away | Refused: no count of a cycle whose successor locked, no score run of a cycle with a report or a result, or no lock of a cycle with counts or runs |
@@ -62,13 +62,15 @@ None of these is approved by the maintainer, except where it says so. Each one d
 | A kept `matches.csv` that is not the recorded one | The whole command is refused, and nothing is deleted |
 | What was made from an export that went by hand | It is due by the same rules, so a `history.csv` does not stay behind |
 | The sentence on players under 13 | One paragraph after the list of deviations, when a match of the history or of an earlier window no longer counts. The items of the list keep their words, which tests of main hold |
-| Another repository with the same cycle numbers | Refused. `lock.md` at each lock tag of origin must be the one that the private record gives, on the commit that it names (as last corrected). A lock that stopped after its push is checked in the same way. The run of each result on origin must be in the log |
+| Another repository with the same cycle numbers | Refused. `lock.md` at each lock tag of origin must be the one that the private record gives, on the commit that it names (as last corrected). A lock that stopped after its push is checked in the same way. The run of each result on origin must be in the log. When a correction cannot be used, the original lock stands in, as in the report of the next cycle: its `lock.md` must match, and the parent is not compared |
 | A record written while `delete-exports` runs | Everything is read again before each deletion. When the export is not due any more with the same files, the command stops with an error. A record written at that very moment is not seen, so the guide says to run no other command |
-| The day of an export after a recorded deletion | Only what was read or written after the deletion counts. When nothing was, the files are the rest of a deletion that stopped, and the day of its record stays. So the record holds the time, not only the day |
-| Files that no record can date | A history in the folder of a lock without its `lock.json`, and a folder of an export without `matches.csv` that nothing names and that would be due. They are named with what to do, the others are handled, and the command ends with an error |
+| The day of an export after a recorded deletion | `exported_at` always counts, so a scoring export that is read again goes again at the next session. Of the days of records and files, only those after the deletion count. When there are none, the files are the rest of a deletion that stopped, and the day of its record stays. So the record holds the time, not only the day |
+| Files that no record can date | A history in the folder of a lock without its `lock.json`, files in the folder of a run without its `run.json`, a folder of an export without `matches.csv` that nothing names and that would be due, and any name in `exports`, `locks` or `scores` that no record leads to. They are named with what to do, the others are handled, and the command ends with an error |
 | A scoring export whose counts no logged run names | Kept until 18 months, and the list says why |
 | The date that the command goes by | Printed above the list, in UTC |
-| When a file that is missing counts as deleted by hand | Also when no export has files, as long as `records/exports` has the folder of an export. Without any such folder the disk may be away |
+| A `--delete` run that stops partway | It still names the exports that did go, because their other copies remain |
+| A deletion record of a later day than the clock | Refused, like any other record of a later day |
+| The words of a refusal | Each one says what to do. When a record is damaged and no good copy is left, the guide says to delete by hand what is past its limit |
 | A reason in a plan with text in the form of a code | `lock` refuses it, and `check-cycles` for a cycle that is not locked. **Approved by Brad** on 2026-12-24 for `lock`. The check of the pull request was asked for by the coordinator |
 | `check-engine-release` before the report is on main | Allowed as before, because the report can come in the same pull request |
 
@@ -125,7 +127,7 @@ Also `METHOD.md`, `README.md`, `cycles/README.md`, and the tests.
 
 ### The rule of `retention.py`
 
-For each data version that is kept or named by a record: `first_day` is its earliest day, or its earliest one after its last recorded deletion; `limit` is that day 18 calendar months later, or the last day of that month.
+For each data version that is kept or named by a record: `first_day` is its earliest day, or its earliest one after its last recorded deletion (`exported_at` always counts); `limit` is that day 18 calendar months later, or the last day of that month.
 
 1. Due by the limit when `limit < today + 7 days`. Nothing below holds it.
 2. Held when an unfinished lock names it, or `--keep` does.
@@ -193,7 +195,7 @@ Which test covers which criterion:
 | 8 | `test_parity.py`, `test_export_format.py` |
 | 9 | `test_retention.py`: `test_each_export_is_due_by_the_rule_that_holds_it`, `test_everything_made_from_a_scored_export_goes_with_it`, `test_without_delete_the_command_only_lists`, `test_with_delete_what_is_due_goes_and_nothing_else` |
 | 10 | `test_retention.py`: the tests from `test_the_export_of_the_last_count_stays` to `test_an_export_that_nothing_names_stays_until_a_count_after_it`, and `test_no_reason_holds_an_export_past_18_months` |
-| 11 | `test_retention.py`: the tests from `test_records_of_which_a_part_is_away_are_refused` to `test_a_clock_without_a_zone_is_refused`. `test_retention_doubts.py`, `test_retention_of_corrections.py` |
+| 11 | `test_retention.py`: the tests from `test_records_of_which_a_part_is_away_are_refused` to `test_a_clock_without_a_zone_is_refused`. `test_retention_doubts.py`, `test_retention_ways_out.py`, `test_retention_strays.py`, `test_retention_of_corrections.py` |
 | 12 | `test_deletions.py`: `test_the_record_comes_first_and_the_matches_go_last`, `test_a_deletion_that_stopped_is_finished_by_the_next`. `test_retention.py`: `test_a_deletion_that_stopped_is_finished_by_the_next` |
 | 13 | `test_deletions.py`, `test_deleted_exports.py`, `test_exports_away.py`, `test_note.py`, `test_reason_rules.py`, `test_exports_for_monitoring.py`, `test_monitor_deletions.py`, `test_deleted_by_hand.py` |
 | 14 | `test_deleted_exports.py`: `test_a_score_says_that_the_history_was_not_compared` |

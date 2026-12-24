@@ -195,7 +195,7 @@ def read_retention(
     origin = _read_origin(checkout_top(repo), store)
     named = _read_named(store, origin)
     _check_there(store, named, kept)
-    _check_clock(named, today)
+    _check_clock(store, named, kept, today)
     due, stay, stuck = [], [], [*_undated(store)]
     newest = max(
         (run.run_at for one in named.values() for run in one.counts),
@@ -434,8 +434,17 @@ def _check_there(
             store.check_deleted(store.export_folder(version) / MATCHES_FILE)
 
 
-def _check_clock(named: Mapping[str, _Named], today: date) -> None:
-    latest = max((_day(one) for name in named.values() for one in name.moments), default=today)
+def _check_clock(
+    store: Records, named: Mapping[str, _Named], kept: Collection[str], today: date
+) -> None:
+    """Refuse a clock behind a record, or a record that a wrong clock put too late.
+
+    Else what was read after such a deletion would seem to be what it left.
+    """
+    moments = {moment for one in named.values() for moment in one.moments}
+    for version in {*named, *kept}:
+        moments.update(deletion.deleted_at for deletion in store.deletions(version))
+    latest = max(map(_day, moments), default=today)
     if latest > today:
         raise RetentionError(
             f"a record is of {latest}, and this clock says {today}. Set the clock right. If it is "
@@ -545,10 +554,10 @@ def _written(path: Path) -> datetime:
 
 def _undated(store: Records) -> Iterator[str]:
     """The files that can hold a code and that no record dates, with what to do."""
-    for path in store.strange_exports():
+    for path in store.strangers():
         yield (
-            f"{path} is not named after a data version, so no rule can delete it. Look at it, and "
-            "give it its name again, or delete it by hand"
+            f"{path} has a name that this command does not know, so no rule can delete it. Look at "
+            "it, and give it its right name, move it out of the records folder or delete it by hand"
         )
     for cycle in store.cycles():
         for folder in store.unlogged_runs(cycle):
