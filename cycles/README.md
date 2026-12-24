@@ -177,13 +177,14 @@ The export writes this file with `matches.csv` and `withheld.csv`. It holds coun
 | --- | --- |
 | `format` | `1` |
 | `exported_at` | When the export was made, with its UTC offset |
-| `matches_sha256`, `withheld_sha256` | The hashes of the two files beside it |
+| `matches_sha256`, `withheld_sha256` | The hashes of the two files beside it. `withheld_sha256` can be `null` in the form, for an export without `withheld.csv`. Such an export is refused, because `METHOD.md`, section 2, requires that file |
 | `window_start`, `stopping_date` | The window that the counts are for |
 | `unconfirmed_window_matches` | Chains that nobody ever confirmed: `state`, `submitted_via` (`user` or `app`), `has_event`, `chains` |
 | `corrected_window_chains` | Chains that were corrected at least once and do count |
 | `disputed_window_chains` | Chains that had a dispute and do not count: `state`, `chains` |
 | `expiry_runs` | The times of the daily expiry job's runs in the 48 hours before the export |
 | `overdue_window_matches` | Matches of the window that a run of that job would have settled |
+| `withheld_window_chains` | Optional: left out or `null` when the file does not give them. The withheld chains of the window: `state`, `chains`, each state once. They must agree with `withheld.csv`, which the report uses |
 
 ### What a report is written in
 

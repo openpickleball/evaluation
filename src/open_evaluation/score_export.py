@@ -23,6 +23,7 @@ from .window_counts import (
     UnreadableCountsError,
     WindowCounts,
     check_disputed,
+    check_withheld,
     parse_window_counts,
 )
 from .withheld import WithheldMatch, parse_withheld
@@ -89,6 +90,7 @@ def read_export_for(
         raise
     _check_time(counts.exported_at, locks, now)
     found = parse_export(export)
+    check_withheld(counts, found.withheld)
     check_disputed(counts, found.withheld)
     return found, counts
 

@@ -51,19 +51,22 @@ Not touched: `METHOD.md`, `release.json`, `checks/`, `reports/`, `preregistratio
 
 ### 1. `window_counts.py`: the chain counts
 
-The scoring export has a third private file, `window_counts.json`, beside `matches.csv` and `withheld.csv`. `typed_json` reads it, so a missing, extra or repeated field is refused. The weekly exports do not need it, and `count` and `lock` ignore it.
+The scoring export has a third private file, `window_counts.json`, beside `matches.csv` and `withheld.csv`. `typed_json` reads it, so a missing, extra or repeated field is refused, but for one field that can be left out. The weekly exports do not need it, and `count` and `lock` ignore it.
 
 | Field | What it holds |
 | --- | --- |
 | `format` | `1` |
 | `exported_at` | The time of the database snapshot that all three files come from, with its UTC offset |
-| `matches_sha256`, `withheld_sha256` | The sha256 of the two files it belongs to |
+| `matches_sha256`, `withheld_sha256` | The sha256 of the two files it belongs to. The form allows `null` for `withheld_sha256`. Such a file is refused for now, and it is not logged as a failed attempt |
 | `window_start`, `stopping_date` | The window that the counts are for, both days included |
 | `unconfirmed_window_matches` | A list of `state`, `submitted_via` (`user` or `app`), `has_event` (true or false) and `chains`. A combination with no chain is left out |
 | `corrected_window_chains` | One whole number |
 | `disputed_window_chains` | A list of `state` and `chains`. An export is refused when it has more of them in a state than withheld and unconfirmed chains together |
 | `expiry_runs` | The times at which the daily expiry job completed in the 48 hours before `exported_at` |
 | `overdue_window_matches` | Matches of the window that a run of that job at `exported_at` would have settled |
+| `withheld_window_chains` | Optional, absent or `null`. A list of `state` and `chains`, the withheld chains of the window. It must agree with `withheld.csv` state by state, or the export has to be made again. The report uses `withheld.csv` |
+
+The last field and the `null` are there because counts by state may later replace `withheld.csv`. The locked code refuses a field that it does not know, so the form cannot change once a cycle has locked. `METHOD.md` still requires `withheld.csv`, and so does the package.
 
 The states are those of `withheld.csv`. No combination appears twice, every count is 0 or more, and a listed one is 1 or more. The file has no code of any kind. Its hashes and window must match, so counts of another export or window are refused. `METHOD.md` fixes what is counted; this file only gives it a form. A deviation is reported when `expiry_runs` has no run at 03:30 UTC or later on one of the two days before the export time.
 
