@@ -53,7 +53,7 @@ _COMMIT = re.compile("[0-9a-f]{40}|[0-9a-f]{64}")
 # In ASCII, every version makes the same bytes.
 _REASON = re.compile("[ -~]+")
 # What a cell with code can hold: printable ASCII with no backtick and no pipe.
-_CELL = re.compile("[!-_a-{}~](?:[ -_a-{}~]*[!-_a-{}~])?")
+_CELL = re.compile("[!-_a-z{}~](?:[ -_a-z{}~]*[!-_a-z{}~])?")
 
 
 class CorrectionError(RecordsError):
