@@ -60,6 +60,8 @@ def read_score_records(top: Path, refs: Mapping[str, str]) -> dict[int, ScoredCy
 
 
 def _read_scored(top: Path, tag: str, cycle: int, commit: str) -> ScoredCycle:
+    if git(top, "cat-file", "-t", commit).strip() != b"commit":
+        raise ReleasesError(f"the tag {tag} on origin does not name a commit")
     [_, *parents] = git(top, "rev-list", "--parents", "-n", "1", commit).decode().split()
     if len(parents) != 1:
         raise ReleasesError(f"the commit of the tag {tag} on origin does not have one parent")
@@ -137,12 +139,7 @@ def shipping_release(
                 parameter_fingerprint=candidate.parameter_fingerprint,
             )
         case EngineCandidate(parameters=None) if _was_published(candidate, lock, index):
-            return Release(
-                engine_version=candidate.engine_version,
-                wheel_sha256=candidate.wheel_sha256,
-                parameter_set=candidate.parameter_set,
-                parameter_fingerprint=candidate.parameter_fingerprint,
-            )
+            return candidate.release
         case _:
             return None
 
