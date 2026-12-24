@@ -52,20 +52,25 @@ def ask_pypi(version: str) -> tuple[PublishedWheel, ...] | None:
             found, data = reply.geturl(), reply.read()
     except (OSError, HTTPException) as error:
         if isinstance(error, HTTPError) and error.code == _NOT_FOUND:
+            _check_address(error.geturl(), address, version)
             return None
         raise PackageIndexError(
             f"PyPI did not say whether it has version {version} of {DISTRIBUTION}: "
             f"{error}. Run this again later."
         ) from error
-    # A redirect could lead away from HTTPS, or to the answer about something else.
-    if found != address:
-        raise PackageIndexError(
-            f"PyPI sent the question about version {version} of {DISTRIBUTION} to another address"
-        )
+    _check_address(found, address, version)
     try:
         return parse_answer(data)
     except PackageIndexError as error:
         raise PackageIndexError(f"version {version} of {DISTRIBUTION}: {error}") from None
+
+
+def _check_address(found: str, asked: str, version: str) -> None:
+    """Refuse a redirect. It could leave HTTPS, or lead to the answer about something else."""
+    if found != asked:
+        raise PackageIndexError(
+            f"PyPI sent the question about version {version} of {DISTRIBUTION} to another address"
+        )
 
 
 def parse_answer(data: bytes) -> tuple[PublishedWheel, ...]:
