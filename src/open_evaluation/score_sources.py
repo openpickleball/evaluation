@@ -335,6 +335,32 @@ def changes_between(top: Path, earlier: LockRecord | None, lock: LockRecord) -> 
     return tuple(listed.decode().split())
 
 
+def published_deviations(
+    top: Path, refs: Mapping[str, str], main_files: Mapping[str, bytes], names: CycleNames
+) -> Iterator[tuple[int, dict[str, bytes]]]:
+    """The number and the files of each deviation that main or a branch has, by short names.
+
+    One that is only on a branch of this repository can still be published.
+    """
+    for number in sorted(deviation_numbers(top, refs, main_files, names)):
+        folder, branch = f"{names.folder}/deviation-{number}/", names.deviation_branch(number)
+        places = [main_files] if any(name.startswith(folder) for name in main_files) else []
+        if branch in refs:
+            fetch(top, branch)
+            places.append(files_at(top, refs[branch], folder))
+        if git(top, "for-each-ref", branch):
+            places.append(files_at(top, branch, folder))
+        for place in places:
+            yield (
+                number,
+                {
+                    name.removeprefix(folder): data
+                    for name, data in place.items()
+                    if name.startswith(folder)
+                },
+            )
+
+
 def deviation_numbers(
     top: Path, refs: Mapping[str, str], main_files: Mapping[str, bytes], names: CycleNames
 ) -> set[int]:

@@ -86,6 +86,7 @@ from .score_sources import (
     changes_between,
     deviation_numbers,
     differences,
+    published_deviations,
     read_base,
     read_locks,
 )
@@ -564,12 +565,32 @@ def _compare_reports(run: _Run, sets: MatchSets) -> Compared:
     """Compare with every other report of the cycle. One of another machine cannot be."""
     names, refs = run.names, run.remote.refs
     found = compare_with_earlier(run.store, names.cycle, run.log, sets, f"{_REPORT}/{REPORT_FILE}")
-    logged = {one.deviation_number for one in run.log.values()}
-    elsewhere = bool(deviation_numbers(run.top, refs, run.remote.main_files, names) - logged)
+    elsewhere = any(
+        not _is_own_deviation(run, number, files)
+        for number, files in published_deviations(run.top, refs, run.remote.main_files, names)
+    )
     result = run.remote.scored.get(names.cycle)
     if result is not None:
         elsewhere |= find_public_run(run.top, run.store, names, result.commit) is None
     return replace(found, unknown=found.unknown or elsewhere)
+
+
+def _is_own_deviation(run: _Run, number: int, public: Mapping[str, bytes]) -> bool:
+    """Whether a published deviation is a report of this machine's log.
+
+    Its number alone does not show that. The words of the report can change before it is
+    published, and its numbers cannot.
+    """
+    numbers = {name: data for name, data in public.items() if name.endswith(".csv")}
+    folders = (
+        run.store.run_folder(run.names.cycle, logged) / _REPORT
+        for logged, one in run.log.items()
+        if one.deviation_number == number
+    )
+    return bool(numbers) and any(
+        {path.name: path.read_bytes() for path in folder.glob("*.csv")} == numbers
+        for folder in folders
+    )
 
 
 def _deciding_intervals(comparison: Comparison | None) -> tuple[Interval | None, Interval | None]:
