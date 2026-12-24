@@ -108,7 +108,9 @@ def run_monitor(
         except EngineMismatchError as error:
             refusals.append(
                 f"cycle {cycle} was not monitored, because {error}. Run monitor from a checkout "
-                f"of the tag cycle-{cycle_label(cycle)}-lock after uv sync --locked."
+                f"of the tag cycle-{cycle_label(cycle)}-lock after uv sync --locked. If it is "
+                'refused there too, the lock record is wrong, and "Correcting a lock record" in '
+                "cycles/README.md says what to do."
                 f"{unfinished_hint(store, cycle)}"
             )
             continue
@@ -172,7 +174,12 @@ def _monitor(
     except InputError as error:
         raise UnreadableExportError(
             f"this version cannot read the export of the count of {day} of cycle {lock.cycle}, so "
-            f"nothing is recorded for it, and newer code can monitor it later: {error}"
+            f"nothing is recorded for it, and newer code can monitor it later: {error}. If the "
+            "export itself is wrong, so that no newer code will read it, move the folder "
+            f"{store.export_folder(count.data_version)} out of the exports folder and keep it. "
+            "Then run monitor, which records that this export was not kept and goes on, and "
+            "move the folder back. That record is final. The folder has to be back before the "
+            "next lock or score, which can need it"
         ) from None
     metrics: tuple[MonitoredMetric, ...] = ()
     reliability: tuple[MonitoredBin, ...] = ()

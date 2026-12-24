@@ -24,7 +24,7 @@ This pull request holds `monitor`, `relock`, `note` and three corrections of the
 | What `score` compares with the lock | Also `rule`, `standard_plan_reason` and `commit`, which it did not compare before. A record that has one of them wrong is refused until it is corrected |
 | The reason of a correction | One line of printable ASCII. Unicode tables change with the version of Python, and every version must make the same public bytes |
 | A correction that is private only | A finished one with no tag on origin is a wrong chain. An unfinished (pending) one never blocks anything: before its push landed it does not count, and once its tag is on origin at the commit it is kept under, `score` reads it with every check of a finished one. `count` and `monitor` read no origin, so for them the record before it stands until `relock` finishes it, and their refusal of an engine says so. A finished one of an earlier cycle with no tag on origin is kept apart from the tags that a report names |
-| Deleted exports and the reason of a correction | `relock` goes on. It checks the reason with the codes of the locked history and of every named export that is still kept, and refuses anything in the form of a code. A kept file that is not the one its record names is still refused |
+| Deleted exports and the reason of a correction | `relock` goes on. It checks the reason with the codes of the locked history and of every named export that is still kept, and refuses anything in the form of a code. A kept file that is not the one its record names is still refused. So is an export whose disk is away: no `records/exports`, or a broken link in place of it, of a version's folder or of a file. `relock`, `note` and `monitor` tell the two apart in one place |
 | A release that needs another package at run time | `relock` runs the release's wheel alone, as it does a candidate's, so it refuses such a release. No release so far needs one |
 | A correction of an earlier lock that only the private records have | The report says that origin does not have it and that the original record was used. It gives no tag, because nobody could find it |
 | A recorded reason for something that did not happen | The report leaves it out, and its words are not checked |
@@ -57,7 +57,7 @@ This pull request holds `monitor`, `relock`, `note` and three corrections of the
 6. The alarm needs both conditions, on the two-way interval of `favourite_bias`.
 7. Output goes to the records folder only. The terminal shows the counts done, the checkpoints looked at, whether an alarm went off, and the path. It shows no metric.
 8. An alarm changes nothing: no stop, no ship, no rule.
-9. An export that is not kept any more gives a record that says so, and the next count goes on. One that this version cannot read stops its cycle with nothing recorded for it, so newer code can do it later. The other cycles go on, and the command ends with the refusal. An export whose folder is away or behind a broken link is not taken for a deleted one: the command stops and records nothing for it.
+9. An export that is not kept any more gives a record that says so, and the next count goes on. One that this version cannot read stops its cycle with nothing recorded for it, so newer code can do it later. For an export that is wrong itself, the refusal and `cycles/README.md` give the way on: move its folder out of `records/exports`, run `monitor`, and move it back. The record that it was not kept is final. The other cycles go on, and the command ends with the refusal. An export whose folder is away or behind a broken link is not taken for a deleted one: the command stops and records nothing for it.
 
 ### Relock
 
@@ -85,7 +85,7 @@ This pull request holds `monitor`, `relock`, `note` and three corrections of the
 
 ### General
 
-28. No test on main changes (no assertion, no case, no setup) but for three entries in `OPTIONS` of `tests/test_cli.py`: the options of `monitor`, `note` and `relock`. The maintainer approved them on 2026-12-24, before they were made.
+28. No test on main changes (no assertion, no case, no setup) but for three entries in `OPTIONS` of `tests/test_cli.py`: the options of `monitor`, `note` and `relock`. The maintainer approved them on 2026-12-24, before they were made. After the first review the setup of three tests that this branch had added changed: `test_a_correction_needs_no_export_at_all`, `test_a_code_of_a_deleted_export_is_refused_by_its_form` and `test_a_deleted_export_refuses_nothing` delete each folder inside `records/exports`, and not `records/exports` itself. No assertion and no case changed. The approval is from the session that coordinates this run, under Brad's standing rule for setup-only fixes. It is not Brad's own answer.
 29. Nothing real is monitored, relocked or scored. No `cycle-*` tag, no `lock/*` or `score/*` branch outside throwaway repositories. `METHOD.md`, `release.json`, `reports/`, `writeup.md` and `preregistration/` stay as they are.
 30. Every file that the code of another cycle reads (the correction's record and its public file, the monitoring record, the note) has its exact text in a test, and `cycles/README.md` says that it is fixed from the first lock on.
 
@@ -138,6 +138,8 @@ Not touched: `METHOD.md`, `release.json`, `checks/`, `reports/`, `preregistratio
 - **A correction that blocks its cycle.** It is made and checked by the code that scores. The code of cycle N-1 also reads a correction of N, so its form is fixed from the first lock on.
 - **Subtraction.** The report gets no number from monitoring. The private folder holds them all.
 - **Order of runs.** One rule for all: a score is made from what the log, the notes, the monitoring records and origin's refs held at its start, and is not pushed when any of them changed. Between that last look and the end of the push a change can still go unseen. That window is known, and it exists for the log today.
+- **An empty `records/exports`.** It can be the mount point of a disk that is away, and it counts as "every export was deleted". The code cannot tell the two apart. `monitor` then records exports as not kept, and `relock` and `note` do not know a code that is only in an export. A reason of a correction is public for good. This is a known limit, with no guard: `cycles/README.md` says to connect the disk before each of the three.
+- **The rules that monitoring uses.** They are those of the package that runs, and the record does not name it. After a change of the eligibility or metric rules on main, a count that is made up late can get other numbers. `cycles/README.md` says to monitor an open cycle from its own tag then.
 - **#31.** It will change the reader, the retention and the fields of `LockRecord`. The correction holds a whole `LockRecord` and lists the fields that can change, so a nullable `withheld_sha256` needs nothing here. A deleted export is already a case of `monitor`.
 
 ## Proof

@@ -181,6 +181,9 @@ class Records:
             raise RecordsError(f"{folder} holds data version {export.data_version}")
         return export
 
+    def export_folder(self, data_version: str) -> Path:
+        return self.root / "exports" / data_version
+
     def kept_files(
         self,
         data_version: str,
@@ -188,9 +191,11 @@ class Records:
         withheld_sha256: str | None,
         counts_sha256: str | None,
     ) -> tuple[bytes | None, bytes | None]:
-        """The matches and the withheld ones of an export, each None when it is not kept any more.
+        """The matches and the withheld ones of an export, each None when it was deleted.
 
-        Every file that is still there must be the one with its hash, the counts too.
+        Raises RecordsError when the disk of one is only away for now, because its codes are
+        then unknown and not gone. Every file that is still there must be the one with its
+        hash, the counts too.
         """
         folder = self._checked(self.root / "exports" / data_version)
         matches = _kept_if_there(folder / MATCHES_FILE, matches_sha256)
@@ -207,11 +212,9 @@ class Records:
         A count can have no withheld matches, so this does not ask for them.
         """
         folder = self._checked(self.root / "exports" / data_version)
-        try:
-            matches = _kept(folder / MATCHES_FILE, matches_sha256)
-        except MissingExportError:
-            _check_deleted(folder / MATCHES_FILE)
-            raise
+        matches = _kept_if_there(folder / MATCHES_FILE, matches_sha256)
+        if matches is None:
+            raise MissingExportError(f"{folder / MATCHES_FILE} was deleted")
         if matches_sha256[:12] != data_version:
             raise RecordsError(f"{folder} holds another data version")
         return matches
@@ -556,9 +559,11 @@ def _check_deleted(path: Path) -> None:
 
 
 def _kept_if_there(path: Path, sha256: str) -> bytes | None:
+    """The bytes of a kept file, or None once it was deleted. One that is only away is refused."""
     try:
         return _kept(path, sha256)
     except MissingExportError:
+        _check_deleted(path)
         return None
 
 
