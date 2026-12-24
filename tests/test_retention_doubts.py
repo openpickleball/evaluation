@@ -159,7 +159,10 @@ WEEK = timedelta(days=7)
 @pytest.fixture
 def long_read(kept: Kept) -> Kept:
     """An export of OLD, which cycle 2 read weeks later and still needs."""
-    kept.run(2, LONG_READ, OLD + timedelta(days=42))
+    read_on = OLD + timedelta(days=42)
+    kept.run(2, LONG_READ, read_on)
+    # Else the day on which a test runs would be that of a new reading.
+    kept.written_on(LONG_READ, read_on)
     return kept
 
 

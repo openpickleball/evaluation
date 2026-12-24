@@ -230,6 +230,12 @@ Two things differ, and both come from answer 5 B:
 - A category match is now predicted from the overall doubles ratings, and its 5 earlier matches are all doubles matches. So more matches are eligible (827 in place of 450 with seed 1, where 44% of the matches had a category).
 - The engine counts repeats of a self-reported match-up in each category apart. When the same two teams report matches under two categories, the old format gives the second one more weight. With categories drawn at random for each match this happened once in seeds 1 to 3, and one day's ratings differed by up to 0.028. The privacy review found no difference, because its data had no such pair. In OPEN it takes a change of a player's division or of the match's category between two reports.
 
+### One frozen test whose setup changed
+
+`test_origin_shown.py::test_before_the_first_lock_a_wrong_repository_makes_nothing_due` was frozen with a mistake in its setup: it called `run_count` with the real clock, which only runs on a Monday before 10:00 UTC. The coordinator of the run approved the edit of the setup, under Brad's standing rule for setup: a set clock and its imports, and no assertion. As frozen, 1 test of the file failed with `SessionError` and 42 passed. With the edit, 43 passed. The test fails when the refusal of `count` before the first lock is taken out, and when the hold on an export that no record names is taken out.
+
+Then the new and the changed test files ran with the default clock, the dates of git and the times of new files moved: to a Monday at 09:00 UTC and at 11:00 UTC, a Sunday at 23:59 UTC, and days in 2027, 2028 and 2031. Four new tests failed from 2027 or 2028 on, because the time of a file that the test had just written looked like a new reading: `test_a_deletion_that_stopped_is_finished_by_the_next` in `test_retention.py`, and the three cases of `test_a_deletion_that_stopped_is_due_on_every_later_day`. Their files now get a set time. No test of main changed its result.
+
 ## Changed tests
 
 The tests of main that changed, against 8bcc619. Brad approved the seven groups: 1 time, 2 formats, 3 confirmations, 4 game rules, 5 `withheld.csv`, 6 deleting exports, 7 the stand-in's fingerprint, with their data and helpers. Setup that the format forces on data and helpers was approved by the coordinator of the run too. "Guard out" says which guard was taken out of the code, and how many tests then failed.

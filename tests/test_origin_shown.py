@@ -7,11 +7,12 @@ from pathlib import Path
 import pytest
 
 from conftest import git
+from lock_repo import at
 from open_evaluation import commits
 from open_evaluation.count import CountError, run_count
 from open_evaluation.paths import GitError
 from open_evaluation.paths import git as run_git
-from retention_repo import LATER, WEEKLY, Kept, plan, run_command
+from retention_repo import LAST, LATER, WEEKLY, Kept, plan, run_command
 from test_retention import kept, kept_template
 
 __all__ = ["kept", "kept_template"]  # fixtures
@@ -129,7 +130,7 @@ def test_before_the_first_lock_a_wrong_repository_makes_nothing_due(
     data.mkdir()
     (data / "matches.csv").write_bytes(WEEKLY.matches)
     with pytest.raises(CountError, match="no cycle is locked"):
-        run_count(data, other.store.root)
+        run_count(data, other.store.root, clock=lambda: at(LAST, hour=9))
     found = other.read(LATER)
     assert found.due == ()
     assert [one.data_version for one in found.kept] == [WEEKLY.data_version]

@@ -527,6 +527,8 @@ def test_a_deletion_that_stopped_is_finished_by_the_next(
     kept: Kept, command: Callable, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     cycle_two_is_over(kept)
+    # Else the day on which the test runs would be that of a new reading.
+    kept.written_on(SCORING, SCORED)
     due = [one for one in kept.read(LATER).due if one.data_version == SCORING.data_version]
     real = Path.unlink
 
