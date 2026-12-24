@@ -36,6 +36,10 @@ class RecordsError(OpenEvalError):
     """The records folder does not hold what is needed, or cannot be used."""
 
 
+class MissingExportError(RecordsError):
+    """A record names an export that is not kept any more."""
+
+
 class ExistingRecordError(RecordsError):
     """A record is already there, and it stands."""
 
@@ -341,7 +345,7 @@ def _kept(path: Path, sha256: str) -> bytes:
     try:
         data = path.read_bytes()
     except FileNotFoundError:
-        raise RecordsError(f"{path} is not there, and a record needs it") from None
+        raise MissingExportError(f"{path} is not there, and a record needs it") from None
     if hashlib.sha256(data).hexdigest() != sha256:
         raise RecordsError(f"{path} is not the file that the record names")
     return data
