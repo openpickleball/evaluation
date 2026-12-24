@@ -843,9 +843,25 @@ def _score_locked(
         )
     # Written before the push, so that this machine can always tell its own result.
     store.write_run_file(names.cycle, number, f"{_REPORT}/{SCORE_FILE}", data)
+    _check_log_is_complete(run, number)
     _push(run.top, names, commit)
     scored = _finish(run.top, store, names, commit, number, run.codes, run.base.hashes)
     return replace(scored, criteria=decision.criteria, outcome_sentence=decision.outcome_sentence)
+
+
+def _check_log_is_complete(run: _Run, number: int) -> None:
+    """Refuse to push a result whose report leaves out a run that was logged meanwhile.
+
+    This is the last step before the push. A mere look stops it too: the report lists every
+    run, so there is no kind of which it could say nothing. A repeat names them all.
+    """
+    log = read_run_records(run.store, run.names.cycle)
+    del log[number]
+    if log != run.log:
+        raise ScoreError(
+            f"another run of cycle {run.names.cycle} was logged while this one was computed, and "
+            "the report does not name it. Nothing was pushed. Run score again"
+        )
 
 
 def _sha256(data: bytes) -> str:

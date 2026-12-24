@@ -132,6 +132,7 @@ After a ship, move the pin and `release.json` to it in a pull request of its own
 
 - **The push failed, or its end is not known.** Run the same command again. If the result did not reach `origin`, it computes the same numbers from the same export and tries again. If it did, it only finishes the report branch.
 - **The command stopped after the push.** Run it again on the same machine. It computes nothing and finishes the report branch.
+- **"Another run of cycle N was logged."** Another run started on this machine meanwhile, in another checkout for example. Nothing was pushed. Run the same command again: the new report names that run.
 - **"Cycle N already has its result."** Another machine published it. A further run needs `--deviation`.
 - **The export changed.** A locked run needs the export of the cycle's first logged run. The records folder keeps that export, and the message names its files. Put them in a folder under their first names.
 
