@@ -7,9 +7,10 @@ club or submitter.
 
 import math
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
+from itertools import combinations
 from typing import Literal
 
 from open_engine import Config, Match, MatchType, Player, RatingFormat, ScoringType, replay
@@ -167,7 +168,7 @@ def build_information(data: CycleData, table: Table, resamples: int = RESAMPLES)
     )
 
 
-def _withheld_group(counts: Mapping[str, int]) -> str | None:
+def _withheld_group(counts: Mapping[str, int]) -> Collection[str]:
     """The group to hide along with the small ones, when their total is published.
 
     The total less the shown groups gives the hidden ones together. When those are
@@ -177,8 +178,54 @@ def _withheld_group(counts: Mapping[str, int]) -> str | None:
     shown = {group: count for group, count in counts.items() if count >= MIN_MATCHES}
     hidden = sum(counts.values()) - sum(shown.values())
     if not shown or not 0 < hidden < MIN_MATCHES:
-        return None
-    return min(shown, key=lambda group: shown[group])
+        return ()
+    return (min(shown, key=lambda group: shown[group]),)
+
+
+def _withheld_months(
+    months: Mapping[str, Sequence[Match]], kinds: Collection[MatchType]
+) -> Collection[str]:
+    """The fewest months to hide, the smallest first, so that no few matches follow.
+
+    kinds are the match types that are shown. They divide the same matches as the months.
+    """
+    large = [month for month, matches in months.items() if len(matches) >= MIN_MATCHES]
+    large.sort(key=lambda month: len(months[month]))
+    for count in range(len(large)):
+        for hidden in combinations(large, count):
+            if not _gives_a_few(months, {*large} - {*hidden}, kinds):
+                return hidden
+    return large
+
+
+def _gives_a_few(
+    months: Mapping[str, Sequence[Match]], shown: Collection[str], kinds: Collection[MatchType]
+) -> bool:
+    """Whether sums of the shown months, the shown match types and the total give a few matches.
+
+    Such a sum counts a match by the factor of its month plus that of its type. The hidden
+    months share one factor, and so do the hidden types. A match falls out when its two
+    factors cancel. So the types and months fall into sides that cancel within themselves,
+    and every match across two sides stays in the sum. A sum with few matches thus needs two
+    sides with few across, and any such two sides give one. For a choice of types, the fewest
+    are across when each month is on the side of most of its matches.
+    """
+    columns: defaultdict[str | None, Counter[MatchType | None]] = defaultdict(Counter)
+    for month, matches in months.items():
+        for match in matches:
+            kind = match.match_type if match.match_type in kinds else None
+            columns[month if month in shown else None][kind] += 1
+    if 0 < columns[None].total() < MIN_MATCHES:
+        return True
+    for count in range(len(kinds) + 1):
+        for side in combinations(kinds, count):
+            across = 0
+            for column in columns.values():
+                here = sum(column[kind] for kind in side)
+                across += min(here, column.total() - here)
+            if 0 < across < MIN_MATCHES:
+                return True
+    return False
 
 
 def _group_measures(
@@ -188,17 +235,17 @@ def _group_measures(
     matches: Sequence[Match],
     values: Values,
     resamples: int,
-    withheld: str | None = None,
+    withheld: Collection[str] = (),
 ) -> Iterator[Measure]:
     """The estimates of a group, or its count alone when it is small or the withheld one."""
-    hidden = len(matches) < MIN_MATCHES or group == withheld
+    hidden = len(matches) < MIN_MATCHES or group in withheld
     for name, one in values.items():
         found = (
             Estimate(len(matches), None, None, None)
             if hidden
             else estimate(matches, one, resamples)
         )
-        yield Measure(table, group, side, name, found, group == withheld)
+        yield Measure(table, group, side, name, found, group in withheld)
 
 
 def _sizes(groups: Mapping[str, Sequence[Match]]) -> dict[str, int]:
@@ -220,11 +267,26 @@ def _window_play(data: CycleData) -> WindowPlay:
     )
 
 
-def _match_types(data: CycleData, resamples: int) -> Iterator[Measure]:
-    groups = {
-        kind.value: [match for match in data.scored if match.match_type is kind]
+def _by_type(matches: Iterable[Match]) -> dict[str, list[Match]]:
+    groups: dict[str, list[Match]] = {kind.value: [] for kind in MatchType}
+    for match in matches:
+        groups[match.match_type.value].append(match)
+    return groups
+
+
+def _shown_kinds(scored: Iterable[Match]) -> list[MatchType]:
+    """The match types that _match_types gives results for."""
+    counts = _sizes(_by_type(scored))
+    withheld = _withheld_group(counts)
+    return [
+        kind
         for kind in MatchType
-    }
+        if counts[kind.value] >= MIN_MATCHES and kind.value not in withheld
+    ]
+
+
+def _match_types(data: CycleData, resamples: int) -> Iterator[Measure]:
+    groups = _by_type(data.scored)
     withheld = _withheld_group(_sizes(groups))
     for group, matches in groups.items():
         values = _only(
@@ -314,12 +376,14 @@ def _months(data: CycleData, resamples: int) -> Iterator[Measure]:
     """The scored set by month.
 
     The months before the window are in the report of the cycle before too. Subtracting
-    one from the other would give the few matches that only one of the two has.
+    one from the other would give the few matches that only one of the two has. METHOD.md
+    asks for the match types and not for the months, so where the two together would give a
+    few matches, a month is withheld.
     """
     months: defaultdict[str, list[Match]] = defaultdict(list)
     for match in sorted(data.scored, key=lambda one: one.played_on):
         months[f"{match.played_on:%Y-%m}"].append(match)
-    withheld = _withheld_group(_sizes(months))
+    withheld = _withheld_months(months, _shown_kinds(data.scored))
     for month, matches in months.items():
         values = _only(engine_values(matches, data.locked), "brier", "accuracy")
         yield from _group_measures("month", month, LOCKED, matches, values, resamples, withheld)
