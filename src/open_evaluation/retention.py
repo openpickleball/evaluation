@@ -18,7 +18,7 @@ from pathlib import Path
 
 from . import OpenEvalError
 from .clock import Clock, utc_now
-from .commits import CheckoutError, check_addresses, fetch, remote_refs
+from .commits import CheckoutError, check_addresses, fetch, origin_address, remote_refs
 from .count import CountRun, read_runs
 from .cycle_plan import CyclePlanError, cycle_label, parse_cycle_plan
 from .dataset import MATCHES_FILE
@@ -82,9 +82,14 @@ class Kept:
 
 @dataclass(frozen=True)
 class Retention:
-    """What goes and what stays. stuck names what is left over and has to be settled by hand."""
+    """What goes and what stays. stuck names what is left over and has to be settled by hand.
+
+    origin is the address that can be shown, and main the commit of its branch main.
+    """
 
     today: date
+    origin: str | None
+    main: str
     due: tuple[Deletion, ...]
     kept: tuple[Kept, ...]
     stuck: tuple[str, ...]
@@ -120,6 +125,8 @@ class _Origin:
     reports: Mapping[int, date]
     fitted: Collection[tuple[int, str]]
     results: Mapping[int, str]
+    address: str | None
+    main: str
 
 
 def last_report(top: Path, main: str, cycle: int) -> date | None:
@@ -146,17 +153,12 @@ def last_report(top: Path, main: str, cycle: int) -> date | None:
     return max(datetime.fromisoformat(one).astimezone(UTC).date() for one in found)
 
 
-def last_run_day(runs: Mapping[int, RunRecord], data_version: str) -> date | None:
-    """The UTC date of the last of these runs that read this export."""
-    days = (_day(run.started_at) for run in runs.values() if run.data_version == data_version)
-    return max(days, default=None)
-
-
-def last_held_day(reported: date, read_on: date | None) -> date:
+def _last_held_day(reported: date, read_on: date | None) -> date:
     """The last day on which a cycle still holds an export, from the day of its last report.
 
     read_on is the day of the cycle's last run on that export. The report of a run after the
-    last report is still to come, so the days then start with that run.
+    last report is still to come, so the days then start with that run. This is about keeping
+    the export. The check of an engine release goes by the report alone.
     """
     return max(reported, read_on or reported) + timedelta(days=DAYS_AFTER_REPORT)
 
@@ -227,7 +229,9 @@ def read_retention(
         )
         store.check_deletion(deletion)
         due.append(deletion)
-    return store, Retention(today, tuple(due), tuple(stay), tuple(stuck))
+    return store, Retention(
+        today, origin.address, origin.main, tuple(due), tuple(stay), tuple(stuck)
+    )
 
 
 # What is read.
@@ -247,7 +251,8 @@ def _read_origin(top: Path, store: Records) -> _Origin:
     }
     _check_tags(top, store, tags)
     for cycle, (_, commit) in tags.items():
-        with _named_in(store, "locks", cycle):
+        finished = cycle in store.locked_cycles()
+        with _named_in(store.lock_folder(cycle, None if finished else commit)):
             _check_lock(top, refs, store, cycle, commit)
     scores = read_score_records(top, refs)
     results = {cycle: scored.record.matches_sha256 for cycle, scored in scores.items()}
@@ -276,14 +281,14 @@ def _read_origin(top: Path, store: Records) -> _Origin:
             reports[cycle] = day
     _check_records(store, tags.keys(), reports.keys() | results.keys())
     for cycle, scored in scores.items():
-        with _named_in(store, "scores", cycle):
+        with _named_in(store.scores_folder(cycle)):
             run = find_public_run(top, store, CycleNames(cycle), scored.commit)
         if run is None:
             raise RetentionError(
                 f"{store.root} does not have the run that gave the result of cycle {cycle} on "
                 f"origin. Is this the right repository? {_FROM_MACHINE}"
             )
-    return _Origin(reports, fitted, results)
+    return _Origin(reports, fitted, results, origin_address(top), main)
 
 
 def _check_tags(top: Path, store: Records, tags: Mapping[int, tuple[str, str]]) -> None:
@@ -377,7 +382,7 @@ def _read_named(store: Records, origin: _Origin) -> dict[str, _Named]:
         return one
 
     for cycle in store.cycles():
-        with _named_in(store, "counts", cycle):
+        with _named_in(store.counts_folder(cycle)):
             counts = read_runs(store, cycle)
         for count in counts:
             of(count.data_version, count.matches_sha256, count.run_at).counts.append(count)
@@ -386,7 +391,7 @@ def _read_named(store: Records, origin: _Origin) -> dict[str, _Named]:
             for count in counts_to_monitor(store, cycle)[handled:]:
                 of(count.data_version).waiting.append(count)
         for finished, folder, data in locks_of(store, cycle):
-            with _named_in(store, "locks", cycle):
+            with _named_in(folder):
                 lock = decode(LockRecord, data)
             one = of(lock.data_version, lock.matches_sha256, lock.locked_at)
             one.folders.add(folder)
@@ -394,7 +399,7 @@ def _read_named(store: Records, origin: _Origin) -> dict[str, _Named]:
                 one.use(cycle)
             else:
                 one.unfinished.append(cycle)
-        with _named_in(store, "scores", cycle):
+        with _named_in(store.scores_folder(cycle)):
             runs = read_run_records(store, cycle)
         for number, run in runs.items():
             one = of(run.data_version, run.matches_sha256, run.started_at)
@@ -411,12 +416,11 @@ def _read_named(store: Records, origin: _Origin) -> dict[str, _Named]:
 
 
 @contextmanager
-def _named_in(store: Records, part: str, cycle: int) -> Iterator[None]:
+def _named_in(folder: Path) -> Iterator[None]:
     """Say of a damaged record which folder has it."""
     try:
         yield
     except JsonError as error:
-        folder = store.root / part / f"cycle-{cycle_label(cycle)}"
         raise RecordsError(f"a record in {folder} cannot be read: {error}") from None
 
 
@@ -478,7 +482,7 @@ def _rule_that_is_due(
         reported = origin.reports.get(cycle)
         if reported is None:
             return Kept(version, f"cycle {cycle} uses it and has no report on main")
-        until = last_held_day(reported, run_day)
+        until = _last_held_day(reported, run_day)
         if today <= until:
             return Kept(version, f"cycle {cycle} uses it, so it stays through {until}")
     if any(run.run_at == newest for run in one.counts):
@@ -651,6 +655,12 @@ def _way_out(error: Exception) -> str:
 def _list_or_delete(args: argparse.Namespace) -> int:
     store, found = read_retention(args.records, args.repo, keep=args.keep)
     say(f"This goes by the clock of this computer: today is {found.today} in UTC.")
+    # No check can tell a fork with an old main from the right repository.
+    if found.origin is None:
+        where = "the address of origin cannot be shown without a doubt. See git remote -v"
+    else:
+        where = f"origin is {found.origin}"
+    say(f"The plans and reports are those of main at {found.main[:12]}, and {where}.")
     for one in found.kept:
         say(f"kept: export {one.data_version}: {one.reason}")
     tried: list[str] = []

@@ -33,8 +33,10 @@ RUN_FILE = "run.json"
 _DATA_VERSION = re.compile("[0-9a-f]{12}")
 _DELETION = re.compile(r"[0-9a-f]{12}-[0-9]{4}-[0-9]{2}-[0-9]{2}\.json")
 _COUNT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}\.json")
-_LOCKED = re.compile("cycle-([0-9]{2,})")
-_CYCLE = re.compile(r"cycle-([0-9]{2,})(\.pending-.+)?")
+_COMMIT = "[0-9a-f]{40}|[0-9a-f]{64}"
+_CYCLE = re.compile(rf"cycle-([0-9]{{2,}})(\.pending-(?:{_COMMIT}))?")
+_LOCK_PART = re.compile(r"lock\.json|history\.csv|\.new-.+")
+_PARTS = re.compile("exports|counts|locks|scores|monitoring|notes|corrections|deletions")
 _RUN = re.compile("run-([1-9][0-9]*)")
 _CORRECTION = re.compile(r"r([1-9][0-9]*)\.json")
 _NOTE = re.compile(r"note-([1-9][0-9]*)\.json")
@@ -191,7 +193,8 @@ class Records:
             for part in ("counts", "locks", "scores")
             for path in _listed(self._checked(self.root / part))
         )
-        return sorted({int(found[1]) for name in names if (found := _CYCLE.fullmatch(name))})
+        found = (_cycle_of(name, unfinished=True) for name in names)
+        return sorted({cycle for cycle in found if cycle is not None})
 
     def kept_export(
         self,
@@ -507,8 +510,8 @@ class Records:
 
     def locked_cycles(self) -> list[int]:
         """The cycles with a finished lock."""
-        found = (_LOCKED.fullmatch(path.name) for path in _listed(self.root / "locks"))
-        return sorted(int(match[1]) for match in found if match)
+        found = (_cycle_of(path.name) for path in _listed(self.root / "locks"))
+        return sorted(cycle for cycle in found if cycle is not None)
 
     def lock(self, cycle: int) -> bytes:
         try:
@@ -539,7 +542,7 @@ class Records:
         return [
             path.name.removeprefix(prefix)
             for path in _listed(self.root / "locks")
-            if path.name.startswith(prefix)
+            if path.name.startswith(prefix) and _cycle_of(path.name, unfinished=True) == cycle
         ]
 
     def pending_lock(self, cycle: int, commit: str) -> bytes:
@@ -647,16 +650,23 @@ class Records:
 
     def strangers(self) -> list[Path]:
         """What has a name that no record leads to, where the files with codes are."""
-        root = self.root
-        places = [(root / "exports", _DATA_VERSION), (root / "locks", _CYCLE)]
-        places += [(root / "scores", _LOCKED)]
-        places += [(self._scores(cycle), _RUN) for cycle in self.cycles()]
-        return [
-            path
-            for folder, name in places
-            for path in _listed(self._checked(folder))
-            if not name.fullmatch(path.name)
-        ]
+        locks = self.root / "locks"
+        in_locks = _listed(self._checked(locks))
+        known = [path for path in in_locks if _cycle_of(path.name, unfinished=True) is not None]
+        strange = [path for path in in_locks if path not in known]
+        for folder in known:
+            strange += [
+                path
+                for path in _listed(self._checked(folder))
+                if not _LOCK_PART.fullmatch(path.name) or path.is_dir()
+            ]
+        for path in _listed(self._checked(self.root / "scores")):
+            if _cycle_of(path.name) is None:
+                strange.append(path)
+            else:
+                strange += _others(self._checked(path), _RUN)
+        exports = self._checked(self.root / "exports")
+        return [*_others(self.root, _PARTS), *_others(exports, _DATA_VERSION), *strange]
 
     def add_run(self, cycle: int, record: bytes, expected: int | None = None) -> int:
         """Log a score run before it computes anything, and give its number, from 1.
@@ -704,6 +714,12 @@ class Records:
         folder = self.run_folder(cycle, run)
         for path in (*folder.rglob("*"), folder):
             _flush(path)
+
+    def counts_folder(self, cycle: int) -> Path:
+        return self._checked(self._counts(cycle))
+
+    def scores_folder(self, cycle: int) -> Path:
+        return self._checked(self._scores(cycle))
 
     def run_folder(self, cycle: int, run: int) -> Path:
         return self._checked(self._scores(cycle) / f"run-{run}")
@@ -779,6 +795,20 @@ class Records:
 
     def _pending(self, cycle: int, commit: str) -> Path:
         return self.root / "locks" / f"cycle-{cycle_label(cycle)}.pending-{commit}"
+
+
+def _cycle_of(name: str, *, unfinished: bool = False) -> int | None:
+    """The cycle of a folder with exactly the name that this module gives it, or None."""
+    found = _CYCLE.fullmatch(name)
+    if found is None or (found[2] is not None and not unfinished):
+        return None
+    cycle = int(found[1])
+    return cycle if cycle > 0 and cycle_label(cycle) == found[1] else None
+
+
+def _others(folder: Path, name: re.Pattern[str]) -> list[Path]:
+    """What a folder holds under other names than these."""
+    return [path for path in _listed(folder) if not name.fullmatch(path.name)]
 
 
 def _told(deletion: Deletion) -> str:

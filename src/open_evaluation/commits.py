@@ -5,6 +5,7 @@ A lock and a score each become public in one push. Until then nothing may change
 that another command or a person could take for the result.
 """
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -68,6 +69,43 @@ def check_addresses(top: Path) -> None:
         raise CheckoutError(
             "origin must have one address, for both fetch and push. See git remote -v."
         )
+
+
+def origin_address(top: Path) -> str | None:
+    """The address of origin as it can be shown, or None when that is not certain."""
+    listed = git(top, "remote", "get-url", "origin").removesuffix(b"\n")
+    try:
+        return public_address(listed.decode())
+    except UnicodeDecodeError:
+        return None
+
+
+# Only plain characters. An @, a % or an = can be a part of a credential, so with one of them
+# outside its place nothing is certain.
+_PATH = r"[\w./~+-]*"
+_HOST = r"(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])"
+_WITH_SCHEME = re.compile(
+    rf"(?P<scheme>https?|ssh|git)://(?:[^@/?#\\\s]*@)?(?P<host>{_HOST})(?P<port>:[0-9]+)?"
+    rf"(?P<path>(?:/{_PATH})?)(?:[?#][^@\\\s]*)?"
+)
+_FILE = re.compile(rf"file://(?:/{_PATH})")
+_OF_SSH = re.compile(rf"(?:[^@:/?#\\\s]*@)?(?P<host>{_HOST}):(?P<path>(?!//){_PATH})")
+_LOCAL = re.compile(rf"(?:/|\.\.?/|~){_PATH}")
+
+
+def public_address(address: str) -> str | None:
+    """An address of a remote without its user, password, query and fragment.
+
+    None when it is not certain which part is which. A token that is a plain part of the path
+    cannot be told from a name.
+    """
+    if (found := _WITH_SCHEME.fullmatch(address)) is not None:
+        return f"{found['scheme']}://{found['host']}{found['port'] or ''}{found['path']}"
+    if (found := _OF_SSH.fullmatch(address)) is not None:
+        return f"{found['host']}:{found['path']}"
+    if _FILE.fullmatch(address) or _LOCAL.fullmatch(address):
+        return address
+    return None
 
 
 def parents_of(top: Path, commit: str) -> list[str]:

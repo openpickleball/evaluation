@@ -17,8 +17,9 @@ class GitError(OpenEvalError):
 
 # The user part runs to the last @ of the word, because a token can hold an @ or a
 # slash. In bytes, only ASCII white space ends a word, as in git. The rest of the
-# word is matched too, so that no word is read twice.
-_ADDRESS = re.compile(rb"(://)(?:\S*@)?(\S*)")
+# word is matched too, so that no word is read twice. A query or a fragment can hold
+# a token as well, so the word ends before it.
+_ADDRESS = re.compile(rb"(://)(?:\S*@)?([^\s?#]*)\S*")
 # Ssh begins a line with the user and the host. The user can hold spaces. The ( is
 # in ssh's message and not in one about a file, whose path can hold an @.
 _SSH_USER = re.compile(rb"^.*@(?=[^\s@]+: Permission denied \()", re.MULTILINE)

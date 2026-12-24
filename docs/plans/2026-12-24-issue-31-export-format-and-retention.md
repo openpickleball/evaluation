@@ -55,7 +55,7 @@ None of these is approved by the maintainer, except where it says so. Each one d
 | Records of which a part may be away | Refused: no count of a cycle whose successor locked, no score run of a cycle with a report or a result, or no lock of a cycle with counts or runs |
 | A shallow checkout | Refused by `delete-exports` and `check-engine-release`, because its first commit seems to bring every file |
 | The day of a report | The newest first-parent commit of main that added a `report.md` that is still there. An edit of a report does not start the 90 days again |
-| A run after the last report | Its export is held for 90 days after the run at least, because its own report is still to come |
+| A run after the last report | Its export is held for 90 days after the run at least, because its own report is still to come. The check of an engine release still goes by the report alone |
 | The export that the cycle before was scored on | The one of the run that `score` itself would compare with |
 | The day of an export with no record | The day of its oldest file, by the clock of the disk |
 | Two different exports with one data version, a record of a later day than the clock, `--keep` of an export that is not there | Refused |
@@ -65,10 +65,12 @@ None of these is approved by the maintainer, except where it says so. Each one d
 | Another repository with the same cycle numbers | Refused. `lock.md` at each lock tag of origin must be the one that the private record gives, on the commit that it names (as last corrected). A lock that stopped after its push is checked in the same way. The run of each result on origin must be in the log. When a correction cannot be used, the original lock stands in, as in the report of the next cycle: its `lock.md` must match, and the parent is not compared |
 | A record written while `delete-exports` runs | Everything is read again before each deletion. When the export is not due any more with the same files, the command stops with an error. A record written at that very moment is not seen, so the guide says to run no other command |
 | The day of an export after a recorded deletion | `exported_at` always counts, so a scoring export that is read again goes again at the next session. Of the days of records and files, only those after the deletion count. When there are none, the files are the rest of a deletion that stopped, and the day of its record stays. So the record holds the time, not only the day |
-| Files that no record can date | A history in the folder of a lock without its `lock.json`, files in the folder of a run without its `run.json`, a folder of an export without `matches.csv` that nothing names and that would be due, and any name in `exports`, `locks` or `scores` that no record leads to. They are named with what to do, the others are handled, and the command ends with an error |
+| Files that no record can date | A history in the folder of a lock without its `lock.json`, files in the folder of a run without its `run.json`, a folder of an export without `matches.csv` that nothing names and that would be due, and any name that the package itself never gives: in the records folder, in `exports`, `locks` or `scores`, in the folder of a lock, or in that of a cycle's runs. A folder whose name only looks like that of an unfinished lock is not one, and holds no export. They are named with what to do, the others are handled, and the command ends with an error |
 | A scoring export whose counts no logged run names | Kept until 18 months, and the list says why |
 | The date that the command goes by | Printed above the list, in UTC |
 | A `--delete` run that stops partway | It still names the exports that did go, because their other copies remain |
+| Which repository the command went by | Above the list, also with `--delete`: the address of `origin` without user, password, query and fragment, and the commit of its main. When it is not certain which part is which, only that is said. **Known limit:** a fork with the same lock tags and an old main is not noticed, and a weekly export that a newer plan names can then be due. No check is certain, because such a main looks the same as the right one some time ago. Before the first lock nothing is due but by the 18 months, because no count can be recorded |
+| An address in an error of git | It loses its query and fragment too, in every command. It lost only the user before |
 | A deletion record of a later day than the clock | Refused, like any other record of a later day |
 | The words of a refusal | Each one says what to do. When a record is damaged and no good copy is left, the guide says to delete by hand what is past its limit |
 | A reason in a plan with text in the form of a code | `lock` refuses it, and `check-cycles` for a cycle that is not locked. **Approved by Brad** on 2026-12-24 for `lock`. The check of the pull request was asked for by the coordinator |
@@ -96,7 +98,7 @@ None of these is approved by the maintainer, except where it says so. Each one d
 13. A recorded deletion is told from an export that is away by `score`, `check-engine-release`, `relock`, `note`, `monitor` and `exports`. An empty `records/exports` without such records is refused as a disk that may be away.
 14. `score` works when the export of the lock and its history were deleted at 18 months: the report says that the changes to the history were not counted, and why.
 15. When the export of the cycle's own runs was deleted, `score` and `check-engine-release` say so and name the rule.
-16. `check-engine-release` refuses more than 90 days after the later of the last report and the last run on the export. It uses the same rule as `delete-exports`.
+16. `check-engine-release` refuses more than 90 days after the report of the cycle came onto main, as section 9 of `METHOD.md` says. A later run changes nothing here, although `delete-exports` then holds the export for longer.
 
 ### Everything
 
@@ -118,7 +120,7 @@ In `src/open_evaluation/`:
 - `retention.py`, new: which exports are due and why, and the command `delete-exports` with `--records`, `--repo`, `--keep` (more than once) and `--delete`.
 - `score_export.py`: `Earlier.history` can be `None`. The codes of a deleted export are left out, only for a recorded deletion.
 - `deviations.py`, `cycle_report.py`: a history that was not compared, and the sentence on players under 13.
-- `engine_release.py`: the 90 days, by the rule of `retention.py`, and the message for a deleted export.
+- `engine_release.py`: the 90 days after the report, and the message for a deleted export.
 - `score_sources.py`: `read_public_lock`, which compares a lock on origin with a private record. `lock.py` and `check_cycles.py`: a reason in the form of a code.
 - `held_exports.py`: deleted exports apart from missing ones, and a pointer to `delete-exports`.
 - `cli.py`: the command.
@@ -174,6 +176,8 @@ The wording is that of "Suggested METHOD.md text" in the backend's privacy revie
 
 Tests on main are frozen. Write new tests in new files first. Change a test on main only as the approval that the coordinator sends allows, and never further.
 
+Review: two rounds, and a third fix round for five points. The third goes past the review-loop limit of the skill. That was the decision of the run's coordinator, not Brad's.
+
 ## Risks
 
 - A deletion that is wrong cannot be undone. So the command lists by default, asks origin for the reports, works out everything before it touches a file, and refuses on any doubt. Every reason to keep an export has a test in which it is the only one.
@@ -195,7 +199,7 @@ Which test covers which criterion:
 | 8 | `test_parity.py`, `test_export_format.py` |
 | 9 | `test_retention.py`: `test_each_export_is_due_by_the_rule_that_holds_it`, `test_everything_made_from_a_scored_export_goes_with_it`, `test_without_delete_the_command_only_lists`, `test_with_delete_what_is_due_goes_and_nothing_else` |
 | 10 | `test_retention.py`: the tests from `test_the_export_of_the_last_count_stays` to `test_an_export_that_nothing_names_stays_until_a_count_after_it`, and `test_no_reason_holds_an_export_past_18_months` |
-| 11 | `test_retention.py`: the tests from `test_records_of_which_a_part_is_away_are_refused` to `test_a_clock_without_a_zone_is_refused`. `test_retention_doubts.py`, `test_retention_ways_out.py`, `test_retention_strays.py`, `test_retention_of_corrections.py` |
+| 11 | `test_retention.py`: the tests from `test_records_of_which_a_part_is_away_are_refused` to `test_a_clock_without_a_zone_is_refused`. `test_retention_doubts.py`, `test_retention_ways_out.py`, `test_retention_strays.py`, `test_retention_exact_names.py`, `test_origin_shown.py`, `test_retention_of_corrections.py` |
 | 12 | `test_deletions.py`: `test_the_record_comes_first_and_the_matches_go_last`, `test_a_deletion_that_stopped_is_finished_by_the_next`. `test_retention.py`: `test_a_deletion_that_stopped_is_finished_by_the_next` |
 | 13 | `test_deletions.py`, `test_deleted_exports.py`, `test_exports_away.py`, `test_note.py`, `test_reason_rules.py`, `test_exports_for_monitoring.py`, `test_monitor_deletions.py`, `test_deleted_by_hand.py` |
 | 14 | `test_deleted_exports.py`: `test_a_score_says_that_the_history_was_not_compared` |
