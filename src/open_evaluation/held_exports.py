@@ -2,8 +2,9 @@
 """List the exports that are kept, and the records that still name each one.
 
 METHOD.md section 14 keeps an export while any rule can still use it, and a rerun or
-a later count of deviations can. That is for a person to judge, so nothing here
-deletes an export or says that one can go.
+a later count of deviations can. That of a count is also needed until monitor has handled
+the count. That is for a person to judge, so nothing here deletes an export or says that
+one can go.
 """
 
 import argparse
@@ -169,6 +170,7 @@ def _run(args: argparse.Namespace) -> int:
         )
     say(
         f"{len(held.exports)} kept. This list does not say which export can be deleted: a rerun "
-        "or a later count of deviations can still need one (METHOD.md, section 14)."
+        "or a later count of deviations can still need one (METHOD.md, section 14), and that of a "
+        "count is needed until open-eval monitor has handled that count."
     )
     return 0

@@ -2,12 +2,13 @@
 """What a score starts from: the public locks, the commit that runs, and what differs.
 
 A lock is what its tag on origin holds. The private record beside it has more
-fields, so it is used only once it gives the public file again, byte for byte.
+fields, so it is used only once it gives the public file again, byte for byte. The
+same holds for every correction of it, and the last one is what a score uses.
 """
 
 import hashlib
 import re
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, fields, replace
 from datetime import date, datetime
 from itertools import pairwise
@@ -15,7 +16,7 @@ from pathlib import Path
 
 from . import OpenEvalError
 from .candidate import candidate_lock, check_candidate_rule, release_lock
-from .commits import fetch
+from .commits import adds_only, fetch, parents_of
 from .count import read_runs
 from .cycle_plan import (
     Candidate,
@@ -27,24 +28,42 @@ from .cycle_plan import (
     parse_cycle_plan,
 )
 from .export_day import export_time
+from .lock_correction import (
+    CorrectedLock,
+    CorrectionError,
+    correction_file,
+    correction_tag,
+    parse_correction,
+    read_lock,
+    render_correction,
+)
 from .lock_record import EngineLock, LockRecord, render_lock
-from .paths import git
+from .paths import GitError, git
 from .records import Records, RecordsError
 from .release import EngineRecord, check_engine_against, parse_release
 from .source import PACKAGE_FOLDER, Package, files_at, package_at, running_package
 from .terms import HASH_LIST, MissingHashListError, parse_hashes
-from .typed_json import JsonError, decode
+from .typed_json import JsonError
 from .window import Stop
 
 MAIN = "refs/heads/main"
 METHOD_FILE = "METHOD.md"
-_RELEASE_FILE = "release.json"
+RELEASE_FILE = "release.json"
 _UV_LOCK = "uv.lock"
 _HASHES = HASH_LIST.as_posix()
 
 
 class ScoreError(OpenEvalError):
     """The cycle cannot be scored, or not in this way."""
+
+
+class CorrectedLockError(ScoreError):
+    """The corrections of a lock on origin and in the records are not one right chain."""
+
+    def __init__(self, tag: str, why: str, *, place: str = "origin") -> None:
+        super().__init__(
+            f"{place} has the corrected lock {tag}, which this version cannot read: {why}"
+        )
 
 
 @dataclass(frozen=True)
@@ -73,6 +92,12 @@ class CycleNames:
     def branch(self) -> str:
         return f"refs/heads/score/cycle-{self.label}"
 
+    def correction_tag(self, number: int) -> str:
+        return f"refs/tags/{correction_tag(self.cycle, number)}"
+
+    def correction_branch(self, number: int) -> str:
+        return f"refs/heads/lock/cycle-{self.label}-r{number}"
+
     def deviation_branch(self, number: int | str) -> str:
         return f"{self.branch}-deviation-{number}"
 
@@ -87,24 +112,63 @@ class OlderWindow:
 
 
 @dataclass(frozen=True)
+class LockChain:
+    """The lock of a cycle with its corrections, as origin and the records both have them.
+
+    tagged is the commit that the last tag names. taken_from is the parent of the lock's own
+    commit, which the hashes of the lock cover.
+    """
+
+    original: LockRecord
+    tagged: str
+    taken_from: str
+    corrections: tuple[CorrectedLock, ...] = ()
+
+    @property
+    def in_force(self) -> LockRecord:
+        return self.corrections[-1].correction.lock if self.corrections else self.original
+
+
+@dataclass(frozen=True)
+class UntaggedCorrection:
+    """A finished correction of the private records whose tag origin does not have."""
+
+    cycle: int
+    tag: str
+
+
+@dataclass(frozen=True)
 class CycleLocks:
     """The locks around a cycle. commit is the one that its own lock tag names.
 
-    missed_mondays are those of the cycle's weekly counts, up to the last one. previous is
-    the original lock of the cycle before, and previous_corrected the tags that correct it.
-    older_windows are the windows of the cycles before the previous one, oldest first, and
+    Each lock record is the last correction, where there is one. taken_from is the commit
+    before commit, and previous_taken_from that of the cycle before.
+    missed_mondays are those of the cycle's weekly counts, up to the last one. older_windows
+    are the windows of the cycles before the previous one, oldest first, and
     windows_left_out those of these cycles whose days no usable lock record gives.
+
+    corrections are those of this cycle's lock and of every earlier one, by cycle and
+    number. unread_corrections are the tags of the earlier cycles whose corrections this
+    machine cannot use. When those of the previous cycle are among them, previous is its
+    original record, and previous_corrected has their tags. untagged_corrections are those of
+    earlier cycles that only the private records have. They are kept apart, because nobody can
+    find a tag that origin does not have.
     """
 
     commit: str
+    taken_from: str
     lock: LockRecord
     following: LockRecord
     previous: LockRecord | None
+    previous_taken_from: str | None
     stopped: Stop
     missed_mondays: tuple[date, ...]
     older_windows: tuple[OlderWindow, ...]
     previous_corrected: tuple[str, ...] = ()
     windows_left_out: tuple[int, ...] = ()
+    corrections: tuple[CorrectedLock, ...] = ()
+    unread_corrections: tuple[str, ...] = ()
+    untagged_corrections: tuple[UntaggedCorrection, ...] = ()
 
     @property
     def export_due(self) -> datetime:
@@ -141,7 +205,7 @@ class Running:
 def read_running(top: Path, commit: str) -> Running:
     """What runs, and the hash list of the commit. Raises when the commit holds something else."""
     # Never from the checkout, where git can be told to ignore a change.
-    files = files_at(top, commit, _RELEASE_FILE, _UV_LOCK, _HASHES)
+    files = files_at(top, commit, RELEASE_FILE, _UV_LOCK, _HASHES)
     package = package_at(top, commit)
     if running_package() != package:
         raise ScoreError(
@@ -150,10 +214,10 @@ def read_running(top: Path, commit: str) -> Running:
         )
     if _HASHES not in files:
         raise MissingHashListError(f"there is no hash list at {_HASHES} in commit {commit}")
-    for name in (_RELEASE_FILE, _UV_LOCK):
+    for name in (RELEASE_FILE, _UV_LOCK):
         if name not in files:
             raise ScoreError(f"commit {commit} has no {name}")
-    release = parse_release(files[_RELEASE_FILE], _RELEASE_FILE)
+    release = parse_release(files[RELEASE_FILE], RELEASE_FILE)
     engine = check_engine_against(release, files[_UV_LOCK], _UV_LOCK)
     return Running(package, engine, parse_hashes(files[_HASHES], _HASHES))
 
@@ -163,8 +227,6 @@ def read_locks(top: Path, refs: Mapping[str, str], store: Records, cycle: int) -
     names = CycleNames(cycle)
     if names.lock_tag not in refs:
         raise ScoreError(f"cycle {cycle} is not locked on origin, so there is nothing to score")
-    for one in (cycle, cycle + 1):
-        _check_uncorrected(refs, CycleNames(one))
     counts = read_runs(store, cycle)
     if not counts or counts[-1].stop is None:
         raise ScoreError(f"cycle {cycle} has no stopping date yet. Run the weekly count until then")
@@ -173,56 +235,95 @@ def read_locks(top: Path, refs: Mapping[str, str], store: Records, cycle: int) -
             f"cycle {cycle + 1} is not locked on origin, and the export day of cycle {cycle} "
             "depends on that lock"
         )
-    lock = _read_lock(top, refs, store, cycle)
-    following = _read_lock(top, refs, store, cycle + 1)
+    own = read_chain(top, refs, store, cycle)
+    following = read_chain(top, refs, store, cycle + 1).in_force
     if following.previous is None or following.previous != counts[-1].stop:
         raise ScoreError(
             f"the lock of cycle {cycle + 1} and the last count of cycle {cycle} do not have the "
             f"same stopping date. One of the two in {store.root} was changed"
         )
-    previous = _read_lock(top, refs, store, cycle - 1) if cycle > 1 else None
-    older = _older_windows(top, refs, store, previous)
+    older = [_read_old_chain(top, refs, store, one) for one in range(1, cycle - 1)]
+    previous, unread = _read_usable(top, refs, store, cycle - 1) if cycle > 1 else (None, ())
+    windows = _older_windows([chain for chain, _ in older], previous)
+    chains = [*(chain for chain, _ in older), previous, own]
     return CycleLocks(
         commit=refs[names.lock_tag],
-        lock=lock,
+        taken_from=own.taken_from,
+        lock=own.in_force,
         following=following,
-        previous=previous,
+        previous=None if previous is None else previous.in_force,
+        previous_taken_from=None if previous is None else previous.taken_from,
         stopped=following.previous,
         missed_mondays=counts[-1].missed_mondays,
-        # Only comparisons in the report read that lock, so a correction refuses nothing here.
-        previous_corrected=_corrected_tags(refs, CycleNames(cycle - 1)),
-        older_windows=tuple(older.values()),
-        windows_left_out=tuple(
-            one for one in range(1, 0 if previous is None else previous.cycle) if one not in older
+        older_windows=tuple(windows.values()),
+        previous_corrected=unread,
+        windows_left_out=tuple(one for one in range(1, cycle - 1) if one not in windows),
+        corrections=tuple(
+            step for chain in chains if chain is not None for step in chain.corrections
+        ),
+        unread_corrections=(*(tag for _, tags in older for tag in tags), *unread),
+        untagged_corrections=tuple(
+            one for earlier in range(1, cycle) for one in _untagged(refs, store, earlier, cycle)
         ),
     )
 
 
 def _older_windows(
-    top: Path, refs: Mapping[str, str], store: Records, previous: LockRecord | None
+    older: Sequence[LockChain | None], previous: LockChain | None
 ) -> dict[int, OlderWindow]:
     """The windows before the previous cycle's, by cycle, without those that no record gives.
 
     Each lock fixes the start of its own window and the stop of the one before.
     """
-    if previous is None:
-        return {}
-    locks = [_read_old_lock(top, refs, store, one) for one in range(1, previous.cycle)]
+    locks = [None if chain is None else chain.in_force for chain in (*older, previous)]
     return {
         lock.cycle: OlderWindow(lock.cycle, lock.window_start, following.previous.played_on)
-        for lock, following in pairwise([*locks, previous])
+        for lock, following in pairwise(locks)
         if lock is not None and following is not None and following.previous is not None
     }
 
 
-def _read_old_lock(
+def _read_old_chain(
     top: Path, refs: Mapping[str, str], store: Records, cycle: int
-) -> LockRecord | None:
-    """The lock of a cycle long ago. Only a comparison needs it, so its loss stops no score."""
+) -> tuple[LockChain | None, tuple[str, ...]]:
+    """_read_usable for a cycle long ago. Only a comparison needs it, so its loss stops no score."""
     try:
-        return _read_lock(top, refs, store, cycle)
+        return _read_usable(top, refs, store, cycle)
     except (RecordsError, JsonError, ScoreError):
-        return None
+        return None, _corrected_tags(refs, CycleNames(cycle))
+
+
+def _read_usable(
+    top: Path, refs: Mapping[str, str], store: Records, cycle: int
+) -> tuple[LockChain, tuple[str, ...]]:
+    """The lock of an earlier cycle, and its correction tags on origin when they are not usable.
+
+    The report only compares with that lock, so a wrong correction refuses nothing here. The
+    original record then stands in.
+    """
+    original = _read_original(top, refs, store, cycle)
+    try:
+        return _with_corrections(top, refs, store, original), ()
+    except CorrectedLockError:
+        return original, _corrected_tags(refs, CycleNames(cycle))
+
+
+def _untagged(
+    refs: Mapping[str, str], store: Records, cycle: int, scored: int
+) -> tuple[UntaggedCorrection, ...]:
+    names = CycleNames(cycle)
+    try:
+        corrections = store.corrections(cycle)
+    except RecordsError:
+        if cycle == scored - 1:
+            raise
+        # Of a cycle long ago. The report already says that its window was left out.
+        return ()
+    return tuple(
+        UntaggedCorrection(cycle, correction_tag(cycle, number))
+        for number in corrections
+        if names.correction_tag(number) not in refs
+    )
 
 
 def _corrected_tags(refs: Mapping[str, str], names: CycleNames) -> tuple[str, ...]:
@@ -232,19 +333,67 @@ def _corrected_tags(refs: Mapping[str, str], names: CycleNames) -> tuple[str, ..
     return tuple(name.removeprefix("refs/tags/") for name in ordered)
 
 
-def _check_uncorrected(refs: Mapping[str, str], names: CycleNames) -> None:
-    corrected = _corrected_tags(refs, names)
-    if corrected:
-        raise ScoreError(
-            f"origin has the corrected lock {corrected[0]}, which this version cannot read"
-        )
+def read_chain(top: Path, refs: Mapping[str, str], store: Records, cycle: int) -> LockChain:
+    """The lock of a cycle and every correction of it, each one checked against origin.
+
+    An unfinished private record counts once its commit is public, and never before that.
+    Raises CorrectedLockError when the corrections are not right in every part.
+    """
+    return _with_corrections(top, refs, store, _read_original(top, refs, store, cycle))
 
 
-def _read_lock(top: Path, refs: Mapping[str, str], store: Records, cycle: int) -> LockRecord:
+def _with_corrections(
+    top: Path, refs: Mapping[str, str], store: Records, chain: LockChain
+) -> LockChain:
+    cycle = chain.original.cycle
+    names = CycleNames(cycle)
+    kept = store.corrections(cycle)
+    tags = _corrected_tags(refs, names)
+    for number, tag in enumerate(tags, start=1):
+        if tag != correction_tag(cycle, number):
+            raise CorrectedLockError(tag, f"the next one must be {correction_tag(cycle, number)}")
+        commit = refs[names.correction_tag(number)]
+        data = store.correction_at(cycle, number, commit)
+        if data is None:
+            raise CorrectedLockError(tag, f"{store.root} has no record of it")
+        # Outside the try, because a remote that does not answer shows nothing about the chain.
+        fetch(top, names.correction_tag(number))
+        try:
+            chain = _next_step(top, commit, data, chain)
+        except (CorrectionError, JsonError, GitError) as error:
+            raise CorrectedLockError(tag, str(error)) from error
+    for number in kept:
+        if number > len(tags):
+            raise CorrectedLockError(
+                correction_tag(cycle, number), "origin has no such tag", place=str(store.root)
+            )
+    return chain
+
+
+def _next_step(top: Path, commit: str, data: bytes, chain: LockChain) -> LockChain:
+    """The chain with one correction more. Raises CorrectionError when any part of it is wrong."""
+    number, before = len(chain.corrections) + 1, chain.in_force
+    correction = parse_correction(data, number, chain.original, before)
+    cycle = correction.cycle
+    earlier, name = correction_tag(cycle, number - 1), correction_file(cycle, number)
+    if parents_of(top, commit) != [chain.tagged]:
+        raise CorrectionError(f"its commit does not stand on that of {earlier} alone")
+    if correction.corrects != chain.tagged:
+        raise CorrectionError(f"its record does not name the commit of {earlier}")
+    if not adds_only(top, chain.tagged, commit, name):
+        raise CorrectionError(f"its commit does more than to add the file {name}")
+    if files_at(top, commit, name)[name] != render_correction(correction, before).encode():
+        raise CorrectionError(f"its private record does not give {name} again")
+    step = CorrectedLock(correction, before)
+    return replace(chain, tagged=commit, corrections=(*chain.corrections, step))
+
+
+def _read_original(top: Path, refs: Mapping[str, str], store: Records, cycle: int) -> LockChain:
+    """The lock itself, once its private record gives the public file again."""
     names = CycleNames(cycle)
     if names.lock_tag not in refs:
         raise ScoreError(f"cycle {cycle} is not locked on origin")
-    record = decode(LockRecord, store.lock(cycle))
+    record = read_lock(store, cycle)
     fetch(top, names.lock_tag)
     name = f"{names.folder}/lock.md"
     if files_at(top, refs[names.lock_tag], name) != {name: render_lock(record).encode()}:
@@ -252,14 +401,17 @@ def _read_lock(top: Path, refs: Mapping[str, str], store: Records, cycle: int) -
             f"the lock record of cycle {cycle} in {store.root} does not match {name} of the tag "
             f"cycle-{names.label}-lock"
         )
-    return record
+    parents = parents_of(top, refs[names.lock_tag])
+    if len(parents) != 1:
+        raise ScoreError(f"the commit of the tag cycle-{names.label}-lock does not have one parent")
+    return LockChain(original=record, tagged=refs[names.lock_tag], taken_from=parents[0])
 
 
 def read_base(top: Path, names: CycleNames, wheel: Path | None) -> Base:
     """The commit at HEAD, once the package and the engine that run are the ones it holds."""
     commit = git(top, "rev-parse", "HEAD").decode().strip()
     plan_file, cycle_json = (f"{names.folder}/{name}" for name in ("plan.md", "cycle.json"))
-    fixed = (METHOD_FILE, plan_file, cycle_json, _RELEASE_FILE)
+    fixed = (METHOD_FILE, plan_file, cycle_json, RELEASE_FILE)
     files = files_at(top, commit, *fixed)
     for name in (plan_file, cycle_json):
         if name not in files:
@@ -313,15 +465,24 @@ def differences(base: Base, lock: LockRecord) -> tuple[str, ...]:
         METHOD_FILE: lock.method_sha256,
         f"{folder}/plan.md": lock.plan_sha256,
         f"{folder}/cycle.json": lock.cycle_json_sha256,
-        _RELEASE_FILE: lock.release_json_sha256,
+        RELEASE_FILE: lock.release_json_sha256,
         f"{PACKAGE_FOLDER}/": lock.package_sha256,
     }
     now = {**base.files, f"{PACKAGE_FOLDER}/": base.package.sha256}
+    plan = {
+        "rule": (base.plan.rule, lock.rule),
+        "standard_plan_reason": (base.plan.standard_plan_reason, lock.standard_plan_reason),
+    }
     return (
         *(
             f"{name}: the sha256 is {now[name] or 'missing, with the file'}, not {digest}"
             for name, digest in locked.items()
             if now[name] != digest
+        ),
+        *(
+            f"the plan: {name} is {ran or 'none'}, not {fixed or 'none'}"
+            for name, (ran, fixed) in plan.items()
+            if ran != fixed
         ),
         *_engine_differences("the locked release", release_lock(base.engine), lock.locked_release),
         *_engine_differences("the candidate", base.candidate, lock.candidate),
@@ -341,15 +502,18 @@ def _engine_differences(
             yield f"{name}: {field.name} is {ran or 'none'}, not {fixed or 'none'}"
 
 
-def changes_between(top: Path, earlier: LockRecord | None, lock: LockRecord) -> tuple[str, ...]:
-    """The short ids of the commits between two locks that touched the method or the code."""
-    if earlier is None:
+def changes_between(top: Path, locks: CycleLocks) -> tuple[str, ...]:
+    """The short ids of the commits since the previous lock that touched the method or the code.
+
+    The tags give both ends, because a wrong record can name a commit that is nowhere.
+    """
+    if locks.previous_taken_from is None:
         return ()
     listed = git(
         top,
         "rev-list",
         "--abbrev-commit",
-        f"{earlier.commit}..{lock.commit}",
+        f"{locks.previous_taken_from}..{locks.taken_from}",
         "--",
         METHOD_FILE,
         PACKAGE_FOLDER,

@@ -6,7 +6,8 @@ has the same numbers, and no sentence that says what follows from them.
 """
 
 import json
-from collections.abc import Iterable, Mapping
+import re
+from collections.abc import Iterable, Iterator, Mapping
 from datetime import UTC, datetime
 
 from . import OpenEvalError
@@ -22,9 +23,18 @@ from .cycle_plan import (
     cycle_label,
 )
 from .cycle_result import CycleResult
-from .deviations import Deviations, FailedAttempt, PreviousWindow, RunKind
+from .deviations import (
+    Deviations,
+    FailedAttempt,
+    OtherRun,
+    PreviousWindow,
+    ReportedCorrection,
+    RunKind,
+)
 from .information import LOCKED, TUNED_ELO
 from .information_report import bias, calibration, information_only, self_submitted
+from .lock_correction import FirstScore, correction_file, correction_tag, is_correction_file
+from .monitoring_report import monitoring_blocks
 from .published_sets import Compared
 from .report_csv import csv_files
 from .report_numbers import METRICS, by_date, count, interval, percent, two_way, value
@@ -43,10 +53,10 @@ from .score_record import SCORE_FILE
 from .window import TARGET
 
 REPORT_FILE = "report.md"
-# The other files that can be in a cycle's folder.
+# The other files that can be in a cycle's folder, beside the corrections of its lock.
 _TAKEN = (SCORE_FILE, "plan.md", "cycle.json", "lock.md", "report.pdf", "engine-release.json")
 _CANDIDATE_METRICS = ("brier", "log_loss", "accuracy")
-# METHOD.md section 14 asks for a reason, and no record has a place for these ones.
+# METHOD.md section 14 asks for a reason, and open-eval note keeps the one of each of these.
 _NO_REASON = "No reason is recorded"
 _CAN_BE_MISSING = (
     "So matches of a scored window that were voided or corrected later can be missing here."
@@ -57,6 +67,23 @@ _RUNS: Mapping[RunKind, str] = {
     "deviation": "a deviation run",
     "refused": "a run on what the lock fixed that was refused before it computed anything",
 }
+_CORRECTION_ORDER: Mapping[FirstScore, str] = {
+    "not_started": (
+        "It was made before any locked score run of that cycle started. It changed nothing that "
+        "was tested and nothing that a number depends on."
+    ),
+    "started": (
+        "It was made after a locked score run of that cycle had started and while no locked "
+        "result of that cycle was public. It changed nothing that was tested and nothing that a "
+        "number depends on, and it makes no new result."
+    ),
+    "public": (
+        "It was made after the locked result of that cycle was public. It makes no new result, "
+        "and the published result stands."
+    ),
+}
+# What code can show of the name of a tag, for which git allows much more.
+_PLAIN_TAG = re.compile("[!-_a-~]+")
 _REFUSALS: Mapping[str, str] = {
     "missing-parts": "it cannot make every part of the report that the plan needs",
     "unreadable-export": "it cannot read the export",
@@ -82,7 +109,7 @@ def render(result: CycleResult) -> dict[str, str]:
     taken = {name.casefold() for name in (*files, *_TAKEN)}
     for section in result.sections:
         for name, text in section.files.items():
-            if name.casefold() in taken:
+            if name.casefold() in taken or is_correction_file(name.casefold()):
                 raise ReportError(
                     f"the section {section.title} gives the file {name}, and that name is taken"
                 )
@@ -646,8 +673,10 @@ def _scored(result: CycleResult) -> list[str]:
 
 def _deviations(result: CycleResult) -> list[str]:
     found = _found_deviations(result.deviations)
-    present = [text for text in found.values() if text is not None]
-    absent = ", ".join(name for name, text in found.items() if text is None)
+    corrections = list(_corrections(result.deviations))
+    present = [*(text for text in found.values() if text is not None), *corrections]
+    missing = [name for name, text in found.items() if text is None]
+    absent = ", ".join(missing if corrections else [*missing, "corrections of a lock record"])
     if result.is_deviation:
         about = (
             "These are the departures from the schedule and changes in the data. What differs "
@@ -672,7 +701,7 @@ def _deviations(result: CycleResult) -> list[str]:
     elif left_out := result.deviations.windows_left_out:
         blocks.append(paragraph(_windows_left_out(left_out)))
     runs = result.deviations.other_runs
-    blocks.append(heading(3, "Other runs of this cycle"))
+    blocks += [*monitoring_blocks(result.monitoring), heading(3, "Other runs of this cycle")]
     if not runs:
         return [*blocks, paragraph("The private log holds no other run of this cycle.")]
     # The log has only runs that started before this one.
@@ -680,7 +709,7 @@ def _deviations(result: CycleResult) -> list[str]:
     return [
         *blocks,
         bullets(
-            f"Run {one.number}, {_time(one.started_at)}: {_RUNS[one.kind]}"
+            f"Run {one.number}, {_time(one.started_at)}: {_RUNS[one.kind]}{_end(one)}"
             + ("" if one.reason is None else f". Reason: {escape_outside(one.reason)}")
             for one in runs
         ),
@@ -689,6 +718,77 @@ def _deviations(result: CycleResult) -> list[str]:
             for one in before
         ),
     ]
+
+
+def _end(run: OtherRun) -> str:
+    """How a locked run ended, when that is not with a report alone."""
+    if run.ended is None:
+        return ""
+    if run.ended.error is None:
+        return " that had no report and no recorded error when this run started"
+    return f" that failed with an error of the kind {code(run.ended.error)}"
+
+
+def _corrections(found: Deviations) -> Iterator[str]:
+    """Every correction of a lock record, and those that this run could not use."""
+    yield from map(_correction, found.corrections)
+    original = "it goes by the original record"
+    if found.unread_corrections:
+        yield (
+            "Corrections of the lock record of an earlier cycle that this run could not use, "
+            "because that lock and its corrections are not one right chain: "
+            f"{_tags(found.unread_corrections)}. Where this report compares with such a lock, "
+            f"{original}"
+        )
+    for cycle in found.untagged_corrections:
+        yield (
+            f"The private records hold a correction of the lock record of cycle "
+            f"{cycle_label(cycle)} that origin does not have. It was not used. Where this report "
+            f"compares with that lock, {original}"
+        )
+
+
+def _correction(one: ReportedCorrection) -> str:
+    if one.reason is None:
+        reason = (
+            f"Its reason is in the file {code(correction_file(one.cycle, one.number))} of that tag"
+        )
+    else:
+        reason = f"Reason: {escape_outside(one.reason)}"
+    return (
+        f"Correction {one.number} of the lock record of cycle {cycle_label(one.cycle)}, made at "
+        f"{_time(one.corrected_at)} (the tag {code(correction_tag(one.cycle, one.number))}). It "
+        f"changed these values: {', '.join(map(code, one.changed))}. "
+        f"{_CORRECTION_ORDER[one.first_score]} {reason}"
+    )
+
+
+def _tags(names: Iterable[str]) -> str:
+    """Tags of origin, whose names are text from outside."""
+    return ", ".join(
+        code(name) if _PLAIN_TAG.fullmatch(name) else escape_outside(name) for name in names
+    )
+
+
+def _with_reason(text: str | None) -> str:
+    return _NO_REASON if text is None else f"Reason: {escape_outside(text)}"
+
+
+def _monday_reasons(found: Deviations) -> str:
+    """The reasons of the missed Mondays, by their dates when they do not share one."""
+    reasons, left = found.reasons.missed_mondays, found.unexplained_mondays
+    if not reasons:
+        return _NO_REASON
+    if len(reasons) == 1 and not left:
+        return _with_reason(reasons[0].text)
+    parts = [
+        f"Reason for {', '.join(map(str, one.dates))}: {escape_outside(one.text)}"
+        for one in reasons
+    ]
+    if left:
+        parts.append(f"{_NO_REASON} for {', '.join(map(str, left))}")
+    *most, last = parts
+    return " ".join([*(one if one.endswith((".", "!", "?")) else f"{one}." for one in most), last])
 
 
 def _not_compared(result: CycleResult) -> str:
@@ -736,7 +836,7 @@ def _found_deviations(found: Deviations) -> dict[str, str | None]:
         days = ", ".join(map(str, found.missed_mondays))
         texts["missed Monday counts"] = (
             f"Missed Monday counts: {len(found.missed_mondays)} ({days}). The next scheduled "
-            f"count applied. {_NO_REASON}"
+            f"count applied. {_monday_reasons(found)}"
         )
     if found.late_lock is not None:
         late = found.late_lock
@@ -760,14 +860,14 @@ def _found_deviations(found: Deviations) -> dict[str, str | None]:
         late = found.late_export
         texts["a late export"] = (
             f"Late export: it was due at {_time(late.due)} and made at "
-            f"{_time(late.exported_at)}. {_NO_REASON}"
+            f"{_time(late.exported_at)}. {_with_reason(found.reasons.late_export)}"
         )
     if found.missed_expiry_days:
         days = ", ".join(map(str, found.missed_expiry_days))
         texts["missed runs of the daily expiry job"] = (
             f"The daily job that ends old disputes and duplicate holds did not run on {days}. "
             f"Matches of the window that it would have settled: {found.overdue_window_matches}. "
-            f"{_NO_REASON}"
+            f"{_with_reason(found.reasons.missed_expiry)}"
         )
     if found.history_added or found.history_removed:
         texts["history matches added or removed since the lock"] = (
@@ -789,11 +889,15 @@ def _found_deviations(found: Deviations) -> dict[str, str | None]:
 def _window_changes(found: PreviousWindow, since: str) -> str | None:
     if not (found.no_longer_counted or found.newly_counted):
         return None
+    result = (
+        "That cycle's result stays as it was"
+        if found.has_result
+        else "That cycle has no locked result. Any report of a deviation run of it stays as it was"
+    )
     return (
         f"The window of cycle {cycle_label(found.cycle)} since {since}: "
         f"{found.no_longer_counted} of its matches no longer count and {found.newly_counted} "
-        "count only now. A corrected match is in both numbers. That cycle's result stays as it "
-        "was"
+        f"count only now. A corrected match is in both numbers. {result}"
     )
 
 
@@ -824,13 +928,31 @@ def _changes(result: CycleResult) -> list[str]:
             for name, (new, old) in hashes.items()
         ),
     ]
+    label, original = cycle_label(before.cycle), code(correction_tag(before.cycle, 0))
+    used = [
+        correction_tag(one.cycle, one.number)
+        for one in result.deviations.corrections
+        if one.cycle == before.cycle
+    ]
     if result.previous_corrected:
-        tags = ", ".join(map(code, result.previous_corrected))
-        original = code(f"cycle-{cycle_label(before.cycle)}-lock")
         blocks.append(
             paragraph(
-                f"The lock of cycle {cycle_label(before.cycle)} was corrected ({tags}). "
+                f"The lock of cycle {label} was corrected ({_tags(result.previous_corrected)}). "
                 f"The comparison here is with its original record, {original}."
+            )
+        )
+    elif used:
+        blocks.append(
+            paragraph(
+                f"The lock of cycle {label} was corrected ({_tags(used)}). The comparison here is "
+                "with the corrected record."
+            )
+        )
+    elif before.cycle in result.deviations.untagged_corrections:
+        blocks.append(
+            paragraph(
+                f"The private records hold a correction of the lock of cycle {label} that origin "
+                f"does not have. The comparison here is with the original record, {original}."
             )
         )
     if result.changes:

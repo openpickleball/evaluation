@@ -1,16 +1,19 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The private records folder: the exports that were read, and each count, lock and score run.
+"""The private records folder: the exports that were read, and what each command recorded.
 
 METHOD.md section 14 keeps an export while any rule can still use it. Each record
 names the export that its command read, so the records say why one is held.
-Nothing here is ever replaced, and only an unfinished lock is ever removed.
+Nothing here is ever replaced, and only an unfinished lock or correction is ever removed.
 """
 
+import contextlib
+import errno
 import hashlib
 import os
 import re
 import shutil
 import tempfile
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path, PurePosixPath
@@ -30,6 +33,9 @@ _COUNT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}\.json")
 _LOCKED = re.compile("cycle-([0-9]{2,})")
 _CYCLE = re.compile(r"cycle-([0-9]{2,})(\.pending-.+)?")
 _RUN = re.compile("run-([1-9][0-9]*)")
+_CORRECTION = re.compile(r"r([1-9][0-9]*)\.json")
+_NOTE = re.compile(r"note-([1-9][0-9]*)\.json")
+_PENDING_CORRECTION = re.compile(r"r([1-9][0-9]*)\.pending-([0-9a-f]+)\.json")
 
 
 class RecordsError(OpenEvalError):
@@ -178,6 +184,44 @@ class Records:
             raise RecordsError(f"{folder} holds data version {export.data_version}")
         return export
 
+    def export_folder(self, data_version: str) -> Path:
+        return self.root / "exports" / data_version
+
+    def kept_files(
+        self,
+        data_version: str,
+        matches_sha256: str,
+        withheld_sha256: str | None,
+        counts_sha256: str | None,
+    ) -> tuple[bytes | None, bytes | None]:
+        """The matches and the withheld ones of an export, each None when it was deleted.
+
+        Raises RecordsError when the disk of one is only away for now, because its codes are
+        then unknown and not gone. Every file that is still there must be the one with its
+        hash, the counts too.
+        """
+        folder = self._checked(self.root / "exports" / data_version)
+        matches = _kept_if_there(folder / MATCHES_FILE, matches_sha256)
+        withheld = None
+        if withheld_sha256 is not None:
+            withheld = _kept_if_there(folder / withheld_file(withheld_sha256), withheld_sha256)
+        if counts_sha256 is not None:
+            _kept_if_there(folder / counts_file(counts_sha256), counts_sha256)
+        return matches, withheld
+
+    def kept_matches(self, data_version: str, matches_sha256: str) -> bytes:
+        """The matches of a kept export. Raises MissingExportError when they were deleted.
+
+        A count can have no withheld matches, so this does not ask for them.
+        """
+        folder = self._checked(self.root / "exports" / data_version)
+        matches = _kept_if_there(folder / MATCHES_FILE, matches_sha256)
+        if matches is None:
+            raise MissingExportError(f"{folder / MATCHES_FILE} was deleted")
+        if matches_sha256[:12] != data_version:
+            raise RecordsError(f"{folder} holds another data version")
+        return matches
+
     def write_count(self, cycle: int, day: date, record: bytes) -> None:
         _write_new(self._checked(self._counts(cycle)) / f"{day.isoformat()}.json", record)
 
@@ -188,6 +232,58 @@ class Records:
             for path in _listed(self._checked(self._counts(cycle)))
             if _COUNT.fullmatch(path.name)
         ]
+
+    def write_monitoring(self, cycle: int, day: date, record: bytes) -> Path:
+        """Keep what monitoring found at the count of a day, and give the file's path."""
+        folder = self._checked(self._monitoring(cycle))
+        _check_folder(folder)
+        path = folder / f"{day.isoformat()}.json"
+        _write_new(path, record)
+        self._flush_names(folder)
+        return path
+
+    def monitoring(self, cycle: int) -> dict[date, bytes]:
+        """The monitoring records of a cycle by the dates of their counts, in order."""
+        found = {}
+        for path in _listed(self._checked(self._monitoring(cycle))):
+            if _COUNT.fullmatch(path.name):
+                try:
+                    day = date.fromisoformat(path.stem)
+                except ValueError:
+                    raise RecordsError(f"{path} is not named after a date") from None
+                found[day] = path.read_bytes()
+        return found
+
+    def add_note(self, cycle: int, record: bytes) -> int:
+        """Keep one more note on a cycle, and give its number, from 1.
+
+        No earlier note is changed, whatever is behind its name.
+        """
+        folder = self._checked(self._notes(cycle))
+        number = max(self._note_numbers(cycle), default=0) + 1
+        try:
+            _write_new(self.note_file(cycle, number), record)
+        except ExistingRecordError:
+            raise ExistingRecordError(
+                f"another process wrote a note on cycle {cycle} just now. Run note again."
+            ) from None
+        self._flush_names(folder)
+        return number
+
+    def notes(self, cycle: int) -> dict[int, bytes]:
+        """The notes on a cycle, by number and in order. Each file can be a link, as any part."""
+        self._checked(self._notes(cycle))
+        return {
+            number: self._checked(self.note_file(cycle, number)).read_bytes()
+            for number in self._note_numbers(cycle)
+        }
+
+    def note_file(self, cycle: int, number: int) -> Path:
+        return self._notes(cycle) / f"note-{number}.json"
+
+    def _note_numbers(self, cycle: int) -> list[int]:
+        names = (_NOTE.fullmatch(path.name) for path in _listed(self._notes(cycle)))
+        return sorted(int(match[1]) for match in names if match)
 
     def locked_cycles(self) -> list[int]:
         """The cycles with a finished lock."""
@@ -244,6 +340,82 @@ class Records:
     def drop_pending(self, cycle: int, commit: str) -> None:
         """Remove an unfinished lock, once its cycle has a finished one."""
         shutil.rmtree(self._checked(self._pending(cycle, commit)), ignore_errors=True)
+
+    def corrections(self, cycle: int) -> dict[int, bytes]:
+        """The finished corrections of a cycle's lock record, by number and in order."""
+        found = {
+            int(match[1]): path
+            for path in self._correction_files(cycle)
+            if (match := _CORRECTION.fullmatch(path.name))
+        }
+        kept = {}
+        for number in sorted(found):
+            with _refusal_named(found[number]):
+                kept[number] = found[number].read_bytes()
+        return kept
+
+    def correction_at(self, cycle: int, number: int, commit: str) -> bytes | None:
+        """The record of a correction whose tag on origin names this commit, or None.
+
+        A relock that stopped after its push left it unfinished, under that commit.
+        """
+        self._correction_files(cycle)
+        final = self._corrections(cycle) / f"r{number}.json"
+        # The final one is tried again, because another process can finish it in between.
+        for path in (final, self._pending_correction(cycle, number, commit), final):
+            with _refusal_named(path):
+                data = _read_if_there(path)
+                if data is None and path.is_symlink():
+                    raise FileNotFoundError(errno.ENOENT, "a broken link")
+            if data is not None:
+                return data
+        return None
+
+    def write_pending_correction(self, cycle: int, number: int, commit: str, record: bytes) -> None:
+        """Keep a correction that is not public yet, under the commit that its tag will name.
+
+        The disk holds it on return, because the push that follows cannot be taken back.
+        """
+        path = self._pending_correction(cycle, number, commit)
+        self._keep(path, record)
+        self._flush_names(path.parent)
+
+    def pending_corrections(self, cycle: int) -> list[tuple[int, str]]:
+        """The number and the commit of each unfinished correction of a cycle, in order."""
+        found = (_PENDING_CORRECTION.fullmatch(path.name) for path in self._correction_files(cycle))
+        return sorted((int(match[1]), match[2]) for match in found if match)
+
+    def pending_correction(self, cycle: int, number: int, commit: str) -> bytes:
+        path = self._pending_correction(cycle, number, commit)
+        self._checked(path.parent)
+        return path.read_bytes()
+
+    def finish_correction(self, cycle: int, number: int, commit: str) -> None:
+        """Make an unfinished correction final, and drop every unfinished one of its number.
+
+        Its own goes last. So after a crash at any step it is still there, and a second run
+        can do all of this again.
+        """
+        self._checked(self._corrections(cycle))
+        final = self._corrections(cycle) / f"r{number}.json"
+        data = _read_if_there(self._pending_correction(cycle, number, commit))
+        if data is None:
+            # Another process can have finished it, and then nothing is left to do.
+            if _is_there(final):
+                return
+            raise RecordsError(f"{self.root} has no record of correction {number} of cycle {cycle}")
+        try:
+            _write_new(final, data)
+        except ExistingRecordError:
+            if final.read_bytes() != data:
+                raise ExistingRecordError(
+                    f"{self.root} already has another correction {number} of cycle {cycle}"
+                ) from None
+        others = [
+            one for one in self.pending_corrections(cycle) if one[0] == number and one[1] != commit
+        ]
+        for _, other in (*others, (number, commit)):
+            self._pending_correction(cycle, number, other).unlink(missing_ok=True)
 
     def add_run(self, cycle: int, record: bytes, expected: int | None = None) -> int:
         """Log a score run before it computes anything, and give its number, from 1.
@@ -314,6 +486,17 @@ class Records:
             raise RecordsError(f"{folder} and {self.data} must be separate folders")
         return folder
 
+    def _correction_files(self, cycle: int) -> list[Path]:
+        """All that the folder of a cycle's corrections holds, or nothing when it was never made."""
+        folder = self._corrections(cycle)
+        with _refusal_named(folder):
+            files = _listed(self._checked(folder))
+            if not files:
+                # Without the rights to a folder, some versions of Python see none there.
+                with contextlib.suppress(FileNotFoundError):
+                    folder.lstat()
+        return files
+
     def _keep(self, path: Path, data: bytes) -> None:
         """Write the file, or check that the one already there is the same."""
         self._checked(path.parent)
@@ -323,8 +506,23 @@ class Records:
             if path.read_bytes() != data:
                 raise RecordsError(f"{path} is already there as another file") from None
 
+    def _flush_names(self, folder: Path) -> None:
+        """Have the disk hold the names of a new folder and of every folder above it in the root.
+
+        A run that was killed can have made them, so it is done whether they are new or not.
+        """
+        while folder != self.root:
+            folder = folder.parent
+            _flush(folder)
+
     def _counts(self, cycle: int) -> Path:
         return self.root / "counts" / f"cycle-{cycle_label(cycle)}"
+
+    def _monitoring(self, cycle: int) -> Path:
+        return self.root / "monitoring" / f"cycle-{cycle_label(cycle)}"
+
+    def _notes(self, cycle: int) -> Path:
+        return self.root / "notes" / f"cycle-{cycle_label(cycle)}"
 
     def _scores(self, cycle: int) -> Path:
         return self.root / "scores" / f"cycle-{cycle_label(cycle)}"
@@ -332,12 +530,40 @@ class Records:
     def _lock(self, cycle: int) -> Path:
         return self.root / "locks" / f"cycle-{cycle_label(cycle)}"
 
+    def _corrections(self, cycle: int) -> Path:
+        return self.root / "corrections" / f"cycle-{cycle_label(cycle)}"
+
+    def _pending_correction(self, cycle: int, number: int, commit: str) -> Path:
+        return self._corrections(cycle) / f"r{number}.pending-{commit}.json"
+
     def _pending(self, cycle: int, commit: str) -> Path:
         return self.root / "locks" / f"cycle-{cycle_label(cycle)}.pending-{commit}"
 
 
 def _listed(folder: Path) -> list[Path]:
+    """What a folder holds, or nothing when it was never made."""
+    _check_folder(folder)
     return sorted(folder.iterdir()) if folder.is_dir() else []
+
+
+@contextlib.contextmanager
+def _refusal_named(path: Path) -> Iterator[None]:
+    """Give a RecordsError when the disk refuses a name that is there. It is no missing record."""
+    try:
+        yield
+    except OSError as error:
+        why = error.strerror or type(error).__name__
+        raise RecordsError(f"{path} cannot be read: {why}. Is its disk there?") from None
+
+
+def _check_folder(folder: Path) -> None:
+    """Refuse a name that is there and leads to no folder, as when its disk is away.
+
+    Its records would else be taken for ones that were never written.
+    """
+    for part in (folder.parent, folder):
+        if _is_there(part) and not part.is_dir():
+            raise RecordsError(f"{part} cannot be read as a folder. Is its disk there?")
 
 
 def _kept(path: Path, sha256: str) -> bytes:
@@ -349,6 +575,32 @@ def _kept(path: Path, sha256: str) -> bytes:
     if hashlib.sha256(data).hexdigest() != sha256:
         raise RecordsError(f"{path} is not the file that the record names")
     return data
+
+
+def _check_deleted(path: Path) -> None:
+    """Refuse to call a file of an export deleted when its disk may only be away for now."""
+    folder = path.parent
+    if not folder.parent.is_dir():
+        raise RecordsError(f"{folder.parent} cannot be read as a folder. Is its disk there?")
+    for part in (folder, path):
+        if part.is_symlink() and not part.exists():
+            raise RecordsError(f"{part} cannot be read: it is a broken link. Is its disk there?")
+
+
+def _kept_if_there(path: Path, sha256: str) -> bytes | None:
+    """The bytes of a kept file, or None once it was deleted. One that is only away is refused."""
+    try:
+        return _kept(path, sha256)
+    except MissingExportError:
+        _check_deleted(path)
+        return None
+
+
+def _read_if_there(path: Path) -> bytes | None:
+    try:
+        return path.read_bytes()
+    except FileNotFoundError:
+        return None
 
 
 def _write_new(path: Path, data: bytes) -> None:

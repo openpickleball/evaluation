@@ -12,6 +12,7 @@ from open_engine import Config, ConfigError
 from . import OpenEvalError
 from .clock import CLOSING_HOUR, Clock, session_date, utc_now
 from .cycle_plan import cycle_label
+from .lock_correction import lock_in_force, unfinished_hint
 from .lock_record import LockRecord
 from .output import say
 from .records import ExistingRecordError, Records, open_records, read_export
@@ -69,7 +70,7 @@ def run_count(data: Path, records: Path, clock: Clock = utc_now) -> CountRun:
         )
     if not cycles:
         raise CountError(f"no cycle is locked in {records}, so there is no window to count")
-    lock = decode(LockRecord, store.lock(cycles[-1]))
+    lock = lock_in_force(store, cycles[-1])
     if today < lock.window_start:
         raise CountError(f"the window of cycle {lock.cycle} starts on {lock.window_start}")
     earlier = read_runs(store, lock.cycle)
@@ -78,7 +79,7 @@ def run_count(data: Path, records: Path, clock: Clock = utc_now) -> CountRun:
     export = read_export(data)
     matches = parse_schedule(export.matches)
     kept = [match for match in matches if match.played_on <= today]
-    dates = eligible_dates(kept, _locked_config(lock), lock.window_start)
+    dates = eligible_dates(kept, _locked_config(store, lock), lock.window_start)
     stop = earlier[-1].stop if earlier else None
     if stop is None:
         stop = find_stop(dates, lock.window_start, today, export.data_version)
@@ -110,10 +111,14 @@ def _check_order(earlier: Sequence[CountRun], cycle: int, today: date) -> None:
     raise CountError(f"cycle {cycle} already has a later run, of {last}. Check this clock.")
 
 
-def _locked_config(lock: LockRecord) -> Config:
+def _locked_config(store: Records, lock: LockRecord) -> Config:
     """The parameter set that the cycle locked, which a later engine can lack or give anew."""
     name = lock.locked_release.parameter_set
-    advice = f"Count from a checkout of the tag cycle-{cycle_label(lock.cycle)}-lock."
+    advice = (
+        f"Count from a checkout of the tag cycle-{cycle_label(lock.cycle)}-lock. "
+        "If the count is refused there too, the lock record is wrong, and open-eval relock "
+        f"corrects it.{unfinished_hint(store, lock.cycle)}"
+    )
     try:
         cfg = Config.published(name)
     except ConfigError:

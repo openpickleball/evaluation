@@ -58,6 +58,8 @@ changes = json.loads(sys.argv[3])
 if changes:
     cfg = Config.from_dict({**cfg.to_dict(), "params_version": None, **changes})
 """
+# What a message calls the source of an engine's values. A release is not from a plan.
+_PLAN = "the plan"
 _FINGERPRINT_SCRIPT = f"{ENGINE_SCRIPT}print(cfg.parameter_fingerprint())\n"
 
 
@@ -117,7 +119,7 @@ def candidate_lock(
     """The record of a candidate. Raises CandidateError where it differs from its cycle.json."""
     match candidate:
         case EngineCandidate():
-            return _engine_lock(candidate, wheel)
+            return engine_lock(candidate, wheel)
         case ParametersCandidate():
             # The installed engine is the locked release, which the caller has checked.
             folder = Path(open_engine.__file__).parent.parent
@@ -172,10 +174,11 @@ def registered(candidate: InRepositoryCandidate) -> InRepository:
     return IN_REPOSITORY[candidate.name]
 
 
-def _engine_lock(candidate: EngineCandidate, wheel: Path | None) -> EngineLock:
+def engine_lock(candidate: EngineCandidate, wheel: Path | None, where: str = _PLAN) -> EngineLock:
+    """The record of the engine in a wheel. where names the file that has its values."""
     with tempfile.TemporaryDirectory() as name:
-        files = unpack_engine(candidate, wheel, Path(name))
-        fingerprint = _checked_fingerprint(candidate, Path(name))
+        files = unpack_engine(candidate, wheel, Path(name), where)
+        fingerprint = _checked_fingerprint(candidate, Path(name), where)
     return EngineLock(
         kind="engine",
         version=candidate.engine_version,
@@ -187,10 +190,12 @@ def _engine_lock(candidate: EngineCandidate, wheel: Path | None) -> EngineLock:
     )
 
 
-def unpack_engine(candidate: EngineCandidate, wheel: Path | None, folder: Path) -> dict[str, bytes]:
+def unpack_engine(
+    candidate: EngineCandidate, wheel: Path | None, folder: Path, where: str = _PLAN
+) -> dict[str, bytes]:
     """Unpack the candidate's wheel into folder. Returns the files of its package folder.
 
-    Raises CandidateError unless the bytes that are unpacked are the ones in the plan.
+    Raises CandidateError unless the bytes that are unpacked are the ones that where names.
     """
     if wheel is None:
         raise CandidateError("the plan's candidate is an engine, so --candidate-wheel is needed")
@@ -198,12 +203,12 @@ def unpack_engine(candidate: EngineCandidate, wheel: Path | None, folder: Path) 
     digest = hashlib.sha256(data).hexdigest()
     if digest != candidate.wheel_sha256:
         raise CandidateError(
-            f"{wheel} has the wheel sha256 {digest}, not {candidate.wheel_sha256} as in the plan"
+            f"{wheel} has the wheel sha256 {digest}, not {candidate.wheel_sha256} as in {where}"
         )
     version, files = _unpack(data, wheel, folder)
     if version != candidate.engine_version:
         raise CandidateError(
-            f"{wheel} is version {version}, not {candidate.engine_version} as in the plan"
+            f"{wheel} is version {version}, not {candidate.engine_version} as in {where}"
         )
     return files
 
@@ -230,7 +235,7 @@ def _unpack(data: bytes, wheel: Path, folder: Path) -> tuple[str, dict[str, byte
     # It runs from its folder with nothing installed beside it.
     if not all(_only_for_an_extra(str(line)) for line in metadata.get_all("Requires-Dist", [])):
         raise CandidateError(
-            f"{wheel} needs another package outside an extra, and a candidate must run alone"
+            f"{wheel} needs another package outside an extra, and it must run alone here"
         )
     # The folder is first on the path, so any other file could replace this package's
     # code or a module of Python itself.
@@ -263,7 +268,9 @@ def _only_for_an_extra(requirement: str) -> bool:
     )
 
 
-def _checked_fingerprint(candidate: EngineCandidate | ParametersCandidate, folder: Path) -> str:
+def _checked_fingerprint(
+    candidate: EngineCandidate | ParametersCandidate, folder: Path, where: str = _PLAN
+) -> str:
     """The fingerprint of the candidate's settings, from the engine in folder.
 
     A process of its own reads it, so that two engines never mix in this one.
@@ -276,11 +283,11 @@ def _checked_fingerprint(candidate: EngineCandidate | ParametersCandidate, folde
     result = subprocess.run([*command, *arguments], capture_output=True, text=True)
     if result.returncode != 0:
         last = (result.stderr.strip().splitlines() or ["no message"])[-1]
-        raise CandidateError(f"the engine does not accept the plan's parameters: {last}")
+        raise CandidateError(f"the engine does not accept the parameters of {where}: {last}")
     found = result.stdout.strip()
     if found != candidate.parameter_fingerprint:
         raise CandidateError(
-            f"the plan's parameters have the fingerprint {found}, "
+            f"the parameters of {where} have the fingerprint {found}, "
             f"not {candidate.parameter_fingerprint}"
         )
     return found

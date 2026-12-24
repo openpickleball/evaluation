@@ -482,14 +482,14 @@ def _reliability(data: CycleData, table: Table, resamples: int) -> Iterator[BinT
         LOCKED,
         "win_probability",
         len(found),
-        _bin_rows(data.scored, chances, won, resamples),
+        bin_rows(data.scored, chances, won, resamples),
     )
     shares = [point_share(match) for match in data.scored]
     yield BinTable(
         LOCKED,
         "point_share",
         len(found),
-        _bin_rows(data.scored, [one.expected for one in found], shares, resamples),
+        bin_rows(data.scored, [one.expected for one in found], shares, resamples),
     )
     won = [float(team_a_won(match)) for match in table.common]
     for name, baseline in table.tuned.items():
@@ -498,16 +498,17 @@ def _reliability(data: CycleData, table: Table, resamples: int) -> Iterator[BinT
             f"{name}, tuned and calibrated",
             "win_probability",
             len(table.common),
-            _bin_rows(table.common, chances, won, resamples),
+            bin_rows(table.common, chances, won, resamples),
         )
 
 
-def _bin_rows(
+def bin_rows(
     matches: Sequence[Match],
     predicted: Sequence[float],
     observed: Sequence[float],
     resamples: int,
 ) -> tuple[BinRow, ...]:
+    """The bins of a reliability or point-share table, with their date intervals."""
     if not matches:
         return ()
     members: defaultdict[int, list[int]] = defaultdict(list)

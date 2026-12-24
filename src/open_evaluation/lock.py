@@ -265,10 +265,9 @@ def _check_next(
     cycle = names.cycle
     if names.tag in refs:
         raise LockError(f"cycle {cycle} is already locked, at {refs[names.tag]}")
-    locked = sorted(int(found[1]) for found in map(_LOCK_TAG.fullmatch, refs) if found)
-    following = len(locked) + 1
-    if locked != list(range(1, following)):
-        raise LockError(f"the lock tags on origin skip a cycle: they are for {locked}")
+    if fault := lock_tags_fault(refs):
+        raise LockError(fault)
+    following = len(_locks_on_origin(refs)) + 1
     if cycle != following:
         raise LockError(f"the next cycle to lock is {following}, not {cycle}")
     if names.branch in refs:
@@ -283,6 +282,29 @@ def _check_next(
         raise LockError(f"{store.root} already has a lock record of cycle {cycle}")
 
 
+def _locks_on_origin(refs: Mapping[str, str]) -> list[int]:
+    """The cycles that have a lock tag, in order."""
+    return sorted(int(found[1]) for found in map(_LOCK_TAG.fullmatch, refs) if found)
+
+
+def lock_tags_fault(refs: Mapping[str, str]) -> str | None:
+    """What is wrong when the lock tags on origin skip a cycle. A correction asks it too."""
+    locked = _locks_on_origin(refs)
+    if locked == list(range(1, len(locked) + 1)):
+        return None
+    return f"the lock tags on origin skip a cycle: they are for {locked}"
+
+
+def section_9_fault(method: bytes) -> str | None:
+    """What is wrong when a METHOD.md still has a flag of section 9. A correction asks it too."""
+    section = _SECTION_9.search(method.decode())
+    if section is None:
+        return "METHOD.md has no section 9, so its rules cannot be checked"
+    if _FLAG in " ".join(section[0].split()).lower():
+        return f'a rule in section 9 of METHOD.md is still "{_FLAG}"'
+    return None
+
+
 def _read_base(top: Path, commit: str) -> _Base:
     """The conditions of METHOD.md section 8 on what is merged."""
     package = package_at(top, commit)
@@ -293,11 +315,8 @@ def _read_base(top: Path, commit: str) -> _Base:
     if _HASHES not in files:
         raise MissingHashListError(f"there is no hash list at {_HASHES} in commit {commit}")
     hashes = parse_hashes(files[_HASHES], _HASHES)
-    section = _SECTION_9.search(files.get("METHOD.md", b"").decode())
-    if section is None:
-        raise LockError("METHOD.md has no section 9, so its rules cannot be checked")
-    if _FLAG in " ".join(section[0].split()).lower():
-        raise LockError(f'a rule in section 9 of METHOD.md is still "{_FLAG}"')
+    if fault := section_9_fault(files.get("METHOD.md", b"")):
+        raise LockError(fault)
     for name in ("release.json", "uv.lock"):
         if name not in files:
             raise LockError(f"commit {commit} has no {name}")
