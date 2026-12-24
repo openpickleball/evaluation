@@ -14,10 +14,11 @@ from typing import NoReturn
 from . import OpenEvalError
 from .criteria import GAIN_BAR, NON_INFERIORITY_BAR, Criterion, CriterionName, Outcome
 from .intervals import Interval
-from .release import Release
+from .release import Release, same_release
 from .typed_json import JsonError, encode, load, read
 
 SCORE_FILE = "score.json"
+_REPORT_FILE = "report.md"
 FORMAT = 1
 
 _COMMIT = re.compile("[0-9a-f]{40}")
@@ -151,11 +152,13 @@ def check(record: ScoreRecord) -> None:
     _check_form("data_version", record.data_version, _DATA_VERSION)
     if not record.matches_sha256.startswith(record.data_version):
         _refuse("data_version must be the start of matches_sha256")
-    _check_criteria(record.criteria)
+    _check_criteria(record.criteria, record.scored_matches)
     _check_outcome(record)
     _check_release("locked_release", record.locked_release)
     if record.ship is not None:
         _check_release("ship", record.ship)
+        if same_release(record.ship, record.locked_release):
+            _refuse("ship must be another release than locked_release")
     _check_files(record.files)
 
 
@@ -176,6 +179,8 @@ def _check_release(field: str, release: Release) -> None:
 
 
 def _check_files(files: dict[str, str]) -> None:
+    if _REPORT_FILE not in files:
+        _refuse(f"files must name {_REPORT_FILE}")
     for name, digest in files.items():
         # No message repeats a name that is not plain.
         if not _FILE_NAME.fullmatch(name) or name == SCORE_FILE:
@@ -185,11 +190,21 @@ def _check_files(files: dict[str, str]) -> None:
             _refuse(f"files.{name} must be a sha256")
 
 
-def _check_criteria(criteria: Sequence[ScoredCriterion]) -> None:
+def _check_criteria(criteria: Sequence[ScoredCriterion], scored_matches: int) -> None:
     if tuple(criterion.name for criterion in criteria) not in _RULES:
         _refuse("criteria must be those of one rule, in their order")
     for criterion in criteria:
         _check_criterion(criterion)
+    # Both criteria test the one interval, each against its own bar.
+    briers = {
+        None if one.brier is None else (one.brier.estimate, one.brier.low, one.brier.high)
+        for one in criteria
+        if one.name in ("gain", "non_inferiority")
+    }
+    if len(briers) > 1:
+        _refuse("criteria.gain and criteria.non_inferiority must have the same Brier interval")
+    if scored_matches == 0 and any(one.brier or one.log_loss for one in criteria):
+        _refuse("scored_matches is 0, so no criterion can have an interval")
 
 
 def _check_criterion(criterion: ScoredCriterion) -> None:
