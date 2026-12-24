@@ -51,7 +51,7 @@ def delete(place: ScorePlace, version: str, rule: Rule) -> None:
     files = [*made, *(store.export_folder(version) / name for name in kept)]
     names = tuple(path.relative_to(store.root).as_posix() for path in files)
     digest = hashlib.sha256((store.export_folder(version) / "matches.csv").read_bytes()).hexdigest()
-    store.delete_export(Deletion(version, digest, date(2027, 3, 1), DAY, rule, names))
+    store.delete_export(Deletion(version, digest, date(2027, 3, 1), at(DAY), rule, names))
 
 
 def locked_version(place: ScorePlace, cycle: int = 1) -> str:

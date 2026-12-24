@@ -203,7 +203,7 @@ class ScorePlace(Place):
             others = sorted(names - {"matches.csv"})
             files = tuple(f"{folder}/{name}" for name in (*others, "matches.csv"))
             digest, day = hashlib.sha256(matches).hexdigest(), date(2027, 9, 1)
-            self.store.delete_export(Deletion(version, digest, day, day, "after-report", files))
+            self.store.delete_export(Deletion(version, digest, day, at(day), "after-report", files))
 
     def runs(self, cycle: int = 1) -> dict[int, RunRecord]:
         return read_run_records(self.store, cycle)

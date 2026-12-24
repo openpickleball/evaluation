@@ -270,3 +270,23 @@ def test_the_list_says_which_day_it_goes_by(kept: Kept, capsys: pytest.CaptureFi
     assert run_command(kept, LATER) == 0
     first = capsys.readouterr().out.splitlines()[0]
     assert f"{LATER}" in first and "UTC" in first
+
+
+def test_files_that_came_back_after_a_deletion_that_stopped_are_a_new_reading(
+    long_read: Kept,
+) -> None:
+    """The command that brought them stopped before its record. The matches were never gone."""
+    stop_after_the_counts(long_read, due(long_read, STOPPED))
+    long_read.store.keep_export(LONG_READ)
+    again = STOPPED + WEEK
+    for path in long_read.store.counts_of(LONG_READ.data_version):
+        os.utime(path, (at(again).timestamp(),) * 2)
+    assert due(long_read, again) is None
+
+
+def test_an_export_whose_files_were_taken_out_by_hand_stops_nothing(kept: Kept) -> None:
+    """Its folder is still there, as cycles/README.md asks, and so is what was made from it."""
+    for path in kept.store.export_folder(SCORING.data_version).iterdir():
+        path.unlink()
+    assert run_command(kept, LATER, "--delete") == 0
+    assert WEEKLY.data_version not in kept.store.exports()

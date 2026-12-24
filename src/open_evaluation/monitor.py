@@ -176,10 +176,11 @@ def _monitor(
             f"this version cannot read the export of the count of {day} of cycle {lock.cycle}, so "
             f"nothing is recorded for it, and newer code can monitor it later: {error}. If the "
             "export itself is wrong, so that no newer code will read it, move the folder "
-            f"{store.export_folder(count.data_version)} out of the exports folder and keep it. "
+            f"{store.export_folder(count.data_version)} out of the exports folder and keep it, "
+            "and leave an empty folder with its name there. "
             "Then run monitor, which records that this export was not kept and goes on, and "
-            "move the folder back at once, before any note or relock and before the next lock or "
-            "score, because each of them can need it. That record is final"
+            "move the folder back at once in place of the empty one, before any note or relock and "
+            "before the next lock or score, because each of them can need it. That record is final"
         ) from None
     metrics: tuple[MonitoredMetric, ...] = ()
     reliability: tuple[MonitoredBin, ...] = ()

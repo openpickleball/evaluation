@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from export_rows import export_csv, export_row
+from lock_repo import at
 from open_evaluation.records import (
     DeletedExportError,
     Deletion,
@@ -49,7 +50,7 @@ def deletion(records: Records, **changes: object) -> Deletion:
         "data_version": VERSION,
         "matches_sha256": EXPORT.matches_sha256,
         "first_day": date(2027, 3, 1),
-        "deleted_on": DAY,
+        "deleted_at": at(DAY),
         "rule": "after-report",
         "files": (HISTORY, PREDICTIONS, f"exports/{VERSION}/{counts.name}", MATCHES),
     }
@@ -92,7 +93,7 @@ def test_the_form_of_a_deletion_record_is_fixed(records: Records) -> None:
   "data_version": "{VERSION}",
   "matches_sha256": "{EXPORT.matches_sha256}",
   "first_day": "2027-03-01",
-  "deleted_on": "2027-07-12",
+  "deleted_at": "2027-07-12T09:00:00+00:00",
   "rule": "after-report",
   "files": [
     "{MATCHES}"
@@ -138,7 +139,7 @@ def test_a_deletion_that_stopped_is_finished_by_the_next(
     assert (records.root / MATCHES).exists()
     left = tuple(name for name in one.files if (records.root / name).exists())
     assert left == one.files[stopped_at:]
-    records.delete_export(replace(one, deleted_on=day, files=left))
+    records.delete_export(replace(one, deleted_at=at(day), files=left))
     assert not any((records.root / name).exists() for name in one.files)
     assert not records.export_folder(VERSION).exists()
 
@@ -297,7 +298,9 @@ def test_the_latest_deletion_comes_last(records: Records) -> None:
     records.delete_export(first)
     records.keep_export(EXPORT)
     counts = first.files[2]
-    later = replace(first, deleted_on=date(2028, 1, 3), rule="next-count", files=(counts, MATCHES))
+    later = replace(
+        first, deleted_at=at(date(2028, 1, 3)), rule="next-count", files=(counts, MATCHES)
+    )
     records.delete_export(later)
     assert records.deletions(VERSION) == [first, later]
     with pytest.raises(DeletedExportError, match="2028-01-03"):

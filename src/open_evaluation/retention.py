@@ -27,10 +27,22 @@ from .monitor import has_report
 from .monitor_record import counts_to_monitor
 from .output import say
 from .paths import checkout_top, git
-from .records import RULES, Deletion, Export, Records, RecordsError, Rule, open_records
+from .records import (
+    LOCK_FILE,
+    RULES,
+    Deletion,
+    Export,
+    Records,
+    RecordsError,
+    Rule,
+    counts_file,
+    is_there,
+    open_records,
+)
 from .releases import read_score_records
 from .run_record import RunRecord, first_scoring_run, read_run_records, run_of_result
-from .score_sources import MAIN, CycleNames
+from .score import find_public_run
+from .score_sources import MAIN, CycleNames, read_chain, read_public_lock
 from .source import files_at
 from .typed_json import decode
 from .window_counts import UnreadableCountsError, WindowCountsError, parse_counts
@@ -58,8 +70,12 @@ class Kept:
 
 @dataclass(frozen=True)
 class Retention:
+    """What goes and what stays. stuck names what is left over and has to be settled by hand."""
+
+    today: date
     due: tuple[Deletion, ...]
     kept: tuple[Kept, ...]
+    stuck: tuple[str, ...]
 
 
 @dataclass
@@ -67,16 +83,18 @@ class _Named:
     """What the records and the plans say of one export.
 
     cycles are those that use it, each with the last day on which a run of it read the
-    export. A count uses it only until the next one.
+    export. A count uses it only until the next one. moments are the times of all that read
+    it, and counts_files the chain counts that the runs name.
     """
 
     hashes: set[str] = field(default_factory=set)
-    days: set[date] = field(default_factory=set)
+    moments: set[datetime] = field(default_factory=set)
     cycles: dict[int, date | None] = field(default_factory=dict)
     counts: list[CountRun] = field(default_factory=list)
     waiting: list[CountRun] = field(default_factory=list)
     unfinished: list[int] = field(default_factory=list)
     folders: set[Path] = field(default_factory=set)
+    counts_files: set[str] = field(default_factory=set)
 
     def use(self, cycle: int, run_day: date | None = None) -> None:
         days = [day for day in (self.cycles.get(cycle), run_day) if day is not None]
@@ -114,9 +132,23 @@ def last_report(top: Path, main: str, cycle: int) -> date | None:
     return max(datetime.fromisoformat(one).astimezone(UTC).date() for one in found)
 
 
-def last_day_after_report(day: date) -> date:
-    """The last day on which the export of a report from this day is still held."""
-    return day + timedelta(days=DAYS_AFTER_REPORT)
+def last_run_day(runs: Mapping[int, RunRecord], data_version: str) -> date | None:
+    """The UTC date of the last of these runs that read this export."""
+    days = (_day(run.started_at) for run in runs.values() if run.data_version == data_version)
+    return max(days, default=None)
+
+
+def last_held_day(reported: date, read_on: date | None) -> date:
+    """The last day on which a cycle still holds an export, from the day of its last report.
+
+    read_on is the day of the cycle's last run on that export. The report of a run after the
+    last report is still to come, so the days then start with that run.
+    """
+    return max(reported, read_on or reported) + timedelta(days=DAYS_AFTER_REPORT)
+
+
+def _day(moment: datetime) -> date:
+    return moment.astimezone(UTC).date()
 
 
 def month_limit(first_day: date) -> date:
@@ -134,7 +166,7 @@ def read_retention(
     now = clock()
     if now.utcoffset() is None:
         raise RetentionError("the clock gives no time zone")
-    today = now.astimezone(UTC).date()
+    today = _day(now)
     store = open_records(records)
     if not store.root.is_dir():
         raise RecordsError(f"{store.root} is not a folder")
@@ -147,7 +179,7 @@ def read_retention(
     named = _read_named(store, origin)
     _check_there(store, named, kept)
     _check_clock(named, today)
-    due, stay = [], []
+    due, stay, stuck = [], [], [*_undated_locks(store)]
     newest = max(
         (run.run_at for one in named.values() for run in one.counts),
         default=None,
@@ -157,22 +189,28 @@ def read_retention(
         files = _files(store, version, one, kept.get(version, frozenset()))
         if not files:
             continue
-        first_day = _first_day(store, version, one, today)
+        first_day = _first_day(store, version, one)
         rule = _rule_that_is_due(store, version, one, first_day, origin, newest, today, keep)
         if isinstance(rule, Kept):
             stay.append(rule)
+            continue
+        if not one.hashes and MATCHES_FILE not in kept[version]:
+            stuck.append(
+                f"{store.export_folder(version)} has files of an export and no {MATCHES_FILE}, and "
+                "no record names it. Look at the folder, and delete it by hand"
+            )
             continue
         deletion = Deletion(
             data_version=version,
             matches_sha256=_matches_sha256(store, version, one),
             first_day=first_day,
-            deleted_on=today,
+            deleted_at=now.astimezone(UTC),
             rule=rule,
             files=files,
         )
         store.check_deletion(deletion)
         due.append(deletion)
-    return store, Retention(tuple(due), tuple(stay))
+    return store, Retention(today, tuple(due), tuple(stay), tuple(stuck))
 
 
 # What is read.
@@ -191,10 +229,10 @@ def _read_origin(top: Path, store: Records) -> _Origin:
         if (tag := _LOCK_TAG.fullmatch(name))
     }
     _check_tags(top, store, tags)
-    results = {
-        cycle: scored.record.matches_sha256
-        for cycle, scored in read_score_records(top, refs).items()
-    }
+    for cycle, (_, commit) in tags.items():
+        _check_lock(top, refs, store, cycle, commit)
+    scores = read_score_records(top, refs)
+    results = {cycle: scored.record.matches_sha256 for cycle, scored in scores.items()}
     fitted = set()
     on_main = files_at(top, main, "cycles")
     reported = {int(found[1]) for name in on_main if (found := _REPORT.fullmatch(name))}
@@ -216,6 +254,12 @@ def _read_origin(top: Path, store: Records) -> _Origin:
         if day is not None:
             reports[cycle] = day
     _check_records(store, tags.keys(), reports.keys() | results.keys())
+    for cycle, scored in scores.items():
+        if find_public_run(top, store, CycleNames(cycle), scored.commit) is None:
+            raise RetentionError(
+                f"{store.root} does not have the run that gave the result of cycle {cycle} on "
+                "origin. Is this the right repository, and is its disk there?"
+            )
     return _Origin(reports, fitted, results)
 
 
@@ -248,6 +292,27 @@ def _check_tags(top: Path, store: Records, tags: Mapping[int, tuple[str, str]]) 
             )
 
 
+def _check_lock(
+    top: Path, refs: Mapping[str, str], store: Records, cycle: int, commit: str
+) -> None:
+    """Refuse a lock on origin that is not the one of the records, whatever its number is.
+
+    Else another repository, such as one for a rehearsal, would say what this one needs.
+    """
+    if cycle in store.locked_cycles():
+        chain = read_chain(top, refs, store, cycle)
+    else:
+        record = decode(LockRecord, store.pending_lock(cycle, commit))
+        if record.cycle != cycle:
+            raise RetentionError(f"the unfinished lock of cycle {cycle} is of cycle {record.cycle}")
+        chain = read_public_lock(top, refs, store, record)
+    if chain.taken_from != chain.in_force.commit:
+        raise RetentionError(
+            f"the lock of cycle {cycle} on origin was made from {chain.taken_from}, and the record "
+            f"in {store.root} says {chain.in_force.commit}. Is this the right repository?"
+        )
+
+
 def _check_records(store: Records, tagged: Collection[int], published: Collection[int]) -> None:
     """Refuse records of which a part seems to be away, because what it names is then unknown."""
     locked = set(store.locked_cycles())
@@ -271,24 +336,24 @@ def _read_named(store: Records, origin: _Origin) -> dict[str, _Named]:
     """Every export that a record or a plan names, with all that decides when it can go."""
     named: dict[str, _Named] = {}
 
-    def of(version: str, sha256: str | None = None, day: date | None = None) -> _Named:
+    def of(version: str, sha256: str | None = None, moment: datetime | None = None) -> _Named:
         one = named.setdefault(version, _Named())
         if sha256 is not None:
             one.hashes.add(sha256)
-        if day is not None:
-            one.days.add(day)
+        if moment is not None:
+            one.moments.add(moment)
         return one
 
     for cycle in store.cycles():
         for count in read_runs(store, cycle):
-            of(count.data_version, count.matches_sha256, count.run_date).counts.append(count)
+            of(count.data_version, count.matches_sha256, count.run_at).counts.append(count)
         if cycle in store.locked_cycles() and not has_report(store, cycle):
             handled = len(store.monitoring(cycle))
             for count in counts_to_monitor(store, cycle)[handled:]:
                 of(count.data_version).waiting.append(count)
         for finished, folder, data in locks_of(store, cycle):
             lock = decode(LockRecord, data)
-            one = of(lock.data_version, lock.matches_sha256, lock.lock_date)
+            one = of(lock.data_version, lock.matches_sha256, lock.locked_at)
             one.folders.add(folder)
             if finished:
                 one.use(cycle)
@@ -296,10 +361,10 @@ def _read_named(store: Records, origin: _Origin) -> dict[str, _Named]:
                 one.unfinished.append(cycle)
         runs = read_run_records(store, cycle)
         for number, run in runs.items():
-            day = run.started_at.astimezone(UTC).date()
-            one = of(run.data_version, run.matches_sha256, day)
+            one = of(run.data_version, run.matches_sha256, run.started_at)
             one.folders.add(store.run_folder(cycle, number))
-            one.use(cycle, day)
+            one.counts_files.add(counts_file(run.counts_sha256))
+            one.use(cycle, _day(run.started_at))
         compared = _compared(runs, origin.results.get(cycle))
         if compared is not None:
             # The report of the next cycle compares this window with it.
@@ -318,7 +383,7 @@ def _check_there(
     store: Records, named: Mapping[str, _Named], kept: Mapping[str, frozenset[str]]
 ) -> None:
     """Refuse a folder of exports whose disk may be away."""
-    if any(kept.values()):
+    if kept:
         return
     for version, one in named.items():
         if one.hashes and store.deleted(version) is None:
@@ -329,7 +394,7 @@ def _check_there(
 
 
 def _check_clock(named: Mapping[str, _Named], today: date) -> None:
-    latest = max((day for one in named.values() for day in one.days), default=today)
+    latest = max((_day(one) for name in named.values() for one in name.moments), default=today)
     if latest > today:
         raise RetentionError(f"a record is of {latest}, and this clock says {today}")
 
@@ -359,8 +424,7 @@ def _rule_that_is_due(
         reported = origin.reports.get(cycle)
         if reported is None:
             return Kept(version, f"cycle {cycle} uses it and has no report on main")
-        # A run after the last report has a report of its own to come.
-        until = last_day_after_report(max(reported, run_day or reported))
+        until = last_held_day(reported, run_day)
         if today <= until:
             return Kept(version, f"cycle {cycle} uses it, so it stays through {until}")
     if any(run.run_at == newest for run in one.counts):
@@ -372,14 +436,17 @@ def _rule_that_is_due(
             f"the count of {waiting.run_date} of cycle {waiting.cycle} is not monitored yet",
             waits=True,
         )
+    counts = [path.name for path in store.counts_of(version) if path.name not in one.counts_files]
+    if counts:
+        return Kept(version, f"no score run names its {counts[0]}, so a run may be missing here")
     if not one.hashes and not one.cycles and not _counted_since(store, version, newest):
         return Kept(version, "no record names it, and no count came after it")
     return "after-report" if one.cycles else "next-count"
 
 
 def _counted_since(store: Records, version: str, newest: datetime | None) -> bool:
-    written = max(path.stat().st_mtime for path in store.export_folder(version).iterdir())
-    return newest is not None and datetime.fromtimestamp(written, UTC) < newest
+    written = max(map(_written, store.export_folder(version).iterdir()))
+    return newest is not None and written < newest
 
 
 def _files(store: Records, version: str, one: _Named, kept: Collection[str]) -> tuple[str, ...]:
@@ -400,35 +467,50 @@ def _matches_sha256(store: Records, version: str, one: _Named) -> str:
     if one.hashes:
         return next(iter(one.hashes))
     path = store.export_folder(version) / MATCHES_FILE
-    try:
-        return hashlib.sha256(path.read_bytes()).hexdigest()
-    except FileNotFoundError:
-        raise RetentionError(
-            f"{path} is not there, and no record names the export of the files beside it"
-        ) from None
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def _first_day(store: Records, version: str, one: _Named, today: date) -> date:
-    """The earliest day that a record gives for an export, or that of its files."""
-    days = set(one.days) | set(_exported(store, version))
-    # A deletion that stopped today took the counts, and they gave the day.
-    days |= {gone.first_day for gone in store.deletions(version) if gone.deleted_on == today}
-    if not days:
-        folder = store.export_folder(version)
-        days = {
-            datetime.fromtimestamp(path.stat().st_mtime, UTC).date() for path in folder.iterdir()
-        }
-    return min(days)
+def _first_day(store: Records, version: str, one: _Named) -> date:
+    """The earliest day that a record gives for an export, or that of its files.
 
-
-def _exported(store: Records, version: str) -> Iterator[date]:
-    """The day of exported_at in each kept file of counts that this version can read."""
+    A deletion ends a reading of an export. What was read or written after it is a new one,
+    whose days alone count. Without that, the files are what a deletion that stopped has left,
+    and it took the counts that gave the day. So its record gives it.
+    """
     folder = store.export_folder(version)
-    matches = folder / MATCHES_FILE
+    moments = one.moments | set(_exported(store, version))
+    if deletions := store.deletions(version):
+        last = deletions[-1]
+        if folder.is_dir():
+            moments.update(map(_written, folder.iterdir()))
+        moments = {moment for moment in moments if moment > last.deleted_at}
+        return _day(min(moments)) if moments else last.first_day
+    return _day(min(moments or map(_written, folder.iterdir())))
+
+
+def _written(path: Path) -> datetime:
+    return datetime.fromtimestamp(path.stat().st_mtime, UTC)
+
+
+def _undated_locks(store: Records) -> Iterator[str]:
+    """The locks that stopped before their record was written, whose history no record dates."""
+    for cycle in store.cycles():
+        for commit in store.pending(cycle):
+            folder = store.lock_folder(cycle, commit)
+            if store.made_from(folder) and not is_there(folder / LOCK_FILE):
+                yield (
+                    f"{folder} has the history of a lock of cycle {cycle} that stopped, and no "
+                    "lock record. Run open-eval lock again, or delete the folder by hand"
+                )
+
+
+def _exported(store: Records, version: str) -> Iterator[datetime]:
+    """The exported_at in each kept file of counts that this version can read."""
+    matches = store.export_folder(version) / MATCHES_FILE
     if not matches.is_file():
         return
     data = matches.read_bytes()
-    for path in sorted(folder.glob("window_counts-*.json")):
+    for path in store.counts_of(version):
         try:
             moment = parse_counts(path.read_bytes(), Export(data)).exported_at
         except UnreadableCountsError as error:
@@ -436,7 +518,7 @@ def _exported(store: Records, version: str) -> Iterator[date]:
         except WindowCountsError:
             moment = None
         if moment is not None and moment.utcoffset() is not None:
-            yield moment.astimezone(UTC).date()
+            yield moment
 
 
 # The command.
@@ -469,11 +551,12 @@ def register(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") ->
 
 def _run(args: argparse.Namespace) -> int:
     store, found = read_retention(args.records, args.repo, keep=args.keep)
+    say(f"This goes by the clock of this computer: today is {found.today} in UTC.")
     for one in found.kept:
         say(f"kept: export {one.data_version}: {one.reason}")
     for deletion in found.due:
         if args.delete:
-            store.delete_export(deletion)
+            _delete(args, deletion)
         say(
             f"{'deleted' if args.delete else 'due'}: export {deletion.data_version} of "
             f"{deletion.first_day}: {RULES[deletion.rule]}"
@@ -490,9 +573,27 @@ def _run(args: argparse.Namespace) -> int:
         )
         if not args.delete:
             say("Nothing was deleted. Run this again with --delete to delete what is due.")
-    if any(one.waits for one in found.kept):
-        versions = ", ".join(one.data_version for one in found.kept if one.waits)
-        raise RetentionError(
+    problems = list(found.stuck)
+    if versions := ", ".join(one.data_version for one in found.kept if one.waits):
+        problems.append(
             f"only monitor still holds {versions}. Run open-eval monitor, and then this again"
         )
+    if problems:
+        raise RetentionError(". ".join(problems))
     return 0
+
+
+def _delete(args: argparse.Namespace, deletion: Deletion) -> None:
+    """Delete one export, unless what was written since the list was made still needs it."""
+    version = deletion.data_version
+    # An export of --keep can have gone at its 18 months, just before this one.
+    kept = open_records(args.records).exports()
+    keep = [one for one in args.keep if one in kept]
+    store, now = read_retention(args.records, args.repo, keep=keep)
+    found = [one for one in now.due if one.data_version == version and one.files == deletion.files]
+    if not found:
+        raise RetentionError(
+            f"the records changed since the list was made, and export {version} is not due as it "
+            "was. It stays. Run this again when no other command runs"
+        )
+    store.delete_export(found[0])

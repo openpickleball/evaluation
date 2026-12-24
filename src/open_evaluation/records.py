@@ -16,7 +16,7 @@ import shutil
 import tempfile
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path, PurePosixPath
 from typing import Literal
 
@@ -100,9 +100,13 @@ class Deletion:
     data_version: str
     matches_sha256: str
     first_day: date
-    deleted_on: date
+    deleted_at: datetime
     rule: Rule
     files: tuple[str, ...]
+
+    @property
+    def deleted_on(self) -> date:
+        return self.deleted_at.astimezone(UTC).date()
 
 
 def read_export(data: Path) -> Export:
@@ -270,7 +274,7 @@ class Records:
                 for one in self.deletions(deletion.data_version)
                 if one.deleted_on == deletion.deleted_on
             ]
-            same = replace(there, files=deletion.files) == deletion
+            same = replace(there, files=deletion.files, deleted_at=deletion.deleted_at) == deletion
             if not same or not set(deletion.files) <= set(there.files):
                 raise ExistingRecordError(
                     f"{record} already has a record of another deletion on this day"
@@ -308,6 +312,10 @@ class Records:
             if (path.is_symlink() or not path.is_dir())
             and _DERIVED.fullmatch(path.relative_to(self.root).as_posix())
         ]
+
+    def counts_of(self, data_version: str) -> list[Path]:
+        """The chain counts that are kept beside an export."""
+        return sorted(self.export_folder(data_version).glob("window_counts-*.json"))
 
     def lock_folder(self, cycle: int, commit: str | None = None) -> Path:
         """The folder of a cycle's lock, or of the unfinished one with this commit."""
@@ -365,7 +373,8 @@ class Records:
             return _kept(path, sha256)
         except MissingExportError:
             _check_deleted(path)
-        if self._deletion_of(path) is None and not any(self.exports().values()):
+        # The folder of any export that is still there shows that the disk is.
+        if self._deletion_of(path) is None and not self.exports():
             raise RecordsError(
                 f"{path} is not there, no deletion of it is recorded, and "
                 f"{self.root / 'exports'} holds no export. Is its disk there?"

@@ -33,7 +33,8 @@ from .releases import (
     read_score_records,
     unmerged_ships,
 )
-from .retention import DAYS_AFTER_REPORT, last_day_after_report, last_report
+from .retention import DAYS_AFTER_REPORT, last_held_day, last_report, last_run_day
+from .run_record import read_run_records
 from .score import find_public_run
 from .score_export import ScoringExport, parse_export
 from .score_sources import MAIN, CycleNames, read_locks, read_running
@@ -164,7 +165,6 @@ def check_engine_release(
     names = CycleNames(cycle)
     refs = remote_refs(top, MAIN, "refs/tags/cycle-*")
     scored, current = _read_origin(top, refs, cycle)
-    _check_in_time(last_report(top, refs[MAIN], cycle), cycle, today)
     running = read_running(top, git(top, "rev-parse", "HEAD").decode().strip())
     release = running.engine.release
     check_can_follow(release, scored, current)
@@ -178,6 +178,8 @@ def check_engine_release(
     number, run = found
     if run.matches_sha256 != scored.record.matches_sha256:
         _refuse(f"run {number} of cycle {cycle} names another export than its public result does")
+    read_on = last_run_day(read_run_records(store, cycle), run.data_version)
+    _check_in_time(last_report(top, refs[MAIN], cycle), read_on, cycle, today)
     if (gone := store.deleted(run.data_version)) is not None:
         _refuse(f"{gone}. {_LATER}")
     predictions = store.run_file(cycle, number, CANDIDATE_PREDICTIONS)
@@ -223,13 +225,14 @@ def _utc_day(now: datetime) -> date:
     return now.astimezone(UTC).date()
 
 
-def _check_in_time(reported: date | None, cycle: int, today: date) -> None:
-    """Refuse a check after the days of METHOD.md section 9. They start with the last report."""
-    if reported is None or today <= last_day_after_report(reported):
+def _check_in_time(reported: date | None, read_on: date | None, cycle: int, today: date) -> None:
+    """Refuse a check after the days for which the cycle's report holds its export."""
+    if reported is None or today <= last_held_day(reported, read_on):
         return
     _refuse(
-        f"the last report of cycle {cycle} came onto main on {reported}, and the check is made "
-        f"within {DAYS_AFTER_REPORT} days of it. {_LATER}"
+        f"the last report of cycle {cycle} came onto main on {reported}, and the last run on its "
+        f"export was on {read_on}. The check is made within {DAYS_AFTER_REPORT} days of the later "
+        f"one. {_LATER}"
     )
 
 

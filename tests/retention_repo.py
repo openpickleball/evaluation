@@ -245,7 +245,7 @@ LATER = date(2027, 9, 6)
 def run_command(place: Kept, today: date, *more: str) -> int:
     """The command itself, with a clock that says noon of a day."""
     noon = at(today, hour=12)
-    real = read_retention
+    real = retention.read_retention
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(
             retention, "read_retention", lambda *a, **given: real(*a, **given, clock=lambda: noon)
