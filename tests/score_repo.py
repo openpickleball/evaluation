@@ -8,12 +8,16 @@ import hashlib
 import json
 import shutil
 from collections.abc import Callable, Mapping, Sequence
+from copy import copy
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+import pytest
+
 from conftest import csv_bytes, git, match_row, player, withheld_row
 from lock_repo import FIRST_LOCK, FakeClock, Place, at, copy_place
+from open_evaluation import score_export
 from open_evaluation.export_day import export_time
 from open_evaluation.package_index import PublishedWheel
 from open_evaluation.run_record import RunRecord, read_run_records
@@ -100,6 +104,18 @@ WITHHELD = (
 )
 
 
+# An export that this code cannot read, and that newer code could.
+UNREADABLE = (*HISTORY, WINDOW[0] | {"games": "x"})
+
+
+def read_the_unreadable(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Stand for newer code, which can read the games that this code cannot."""
+    real = score_export.parse_matches
+    monkeypatch.setattr(
+        score_export, "parse_matches", lambda data: real(data.replace(b",x,", b",11-5,"))
+    )
+
+
 def no_index(version: str) -> None:
     raise AssertionError("the package index was asked")
 
@@ -117,7 +133,10 @@ class ScorePlace(Place):
     """A place whose first cycle can be scored on the export in its data folder."""
 
     def score(self, cycle: int = 1, **options: object) -> Scored | SubmittersListed:
-        """Score with the clock an hour after the export, and an index that must not be asked."""
+        """Score with the clock an hour after the export, and an index that must not be asked.
+
+        A score with an answer about the submitters comes after the look that it needs.
+        """
         self.assert_local()
         chosen = {
             "submitter_check": "nothing-found",
@@ -126,6 +145,29 @@ class ScorePlace(Place):
             "resamples": FEW,
         } | options
         return run_score(self.repo, self.data, self.records, cycle, **chosen)
+
+    def _look_first(self, cycle: int, chosen: Mapping[str, object]) -> None:
+        """List the submitters of the export, unless a run did or a public result is finished."""
+        scored = f"refs/tags/cycle-{cycle:02d}-score" in self.remote()
+        if scored and chosen.get("deviation") is None:
+            return
+        listed = [run for run in self.runs(cycle).values() if run.kind != "refused"]
+        digest = hashlib.sha256((self.data / "matches.csv").read_bytes()).hexdigest()
+        if digest in {run.matches_sha256 for run in listed}:
+            return
+        # The clock of the score itself starts anew.
+        look = {"submitter_check": None, "clock": copy(chosen["clock"])}
+        run_score(self.repo, self.data, self.records, cycle, **dict(chosen) | look)
+
+    def fail_locked(self, cycle: int = 1, **options: object) -> None:
+        """Run the locked code so that it stops before its report, as a deviation needs first."""
+
+        def fail(*args: object, **given: object) -> None:
+            raise ValueError("the locked code cannot do this")
+
+        with pytest.MonkeyPatch.context() as patch, pytest.raises(ValueError, match="cannot do"):
+            patch.setattr("open_evaluation.score.build_cycle_data", fail)
+            self.score(cycle, **options)
 
     def state(self) -> dict[str, object]:
         """All that a refused score must leave as it was."""
@@ -143,6 +185,10 @@ class ScorePlace(Place):
     def remote(self) -> dict[str, str]:
         lines = git(self.origin, "for-each-ref", "--format=%(refname) %(objectname)")
         return dict(line.split(" ") for line in lines.splitlines())
+
+    def look(self, cycle: int = 1, **options: object) -> None:
+        """List the submitters, which a score of the same matches needs."""
+        self.score(cycle, submitter_check=None, **options)
 
     def runs(self, cycle: int = 1) -> dict[int, RunRecord]:
         return read_run_records(self.store, cycle)
