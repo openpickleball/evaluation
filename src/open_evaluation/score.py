@@ -1,0 +1,948 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Score a locked cycle once, and publish what it decides (METHOD.md sections 8, 9 and 14).
+
+The result counts from one push of a branch and a tag. Everything before it stays
+private: the commits are built without touching the checkout, and the files wait
+in the folder of the run. The report follows on a local branch, because section 15
+asks that a person reads it before it is pushed.
+"""
+
+import argparse
+import hashlib
+import re
+import shlex
+import tempfile
+from collections.abc import Iterator, Mapping, Sequence
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime
+from pathlib import Path, PurePosixPath
+from typing import get_args
+
+from open_engine import Config
+
+from . import OpenEvalError
+from .candidate_sections import DESCRIPTIONS, Section, build_sections, missing
+from .clock import Clock, utc_now
+from .commits import (
+    CheckoutError,
+    CommitBuilder,
+    check_addresses,
+    check_clean,
+    fetch,
+    remote_refs,
+)
+from .criteria import Criterion, Decision, decide
+from .cycle_data import build_cycle_data
+from .cycle_report import REPORT_FILE, render
+from .cycle_result import CycleResult, SubmitterCheck
+from .deviations import OtherRun, RunKind, find_deviations
+from .engine_run import predictions_csv
+from .information import build_information
+from .intervals import RESAMPLES, Interval
+from .lock import cycle_number
+from .output import say
+from .package_index import PackageIndex, ask_pypi
+from .paths import GitError, PrivatePathError, checkout_top, git, private_path
+from .play_checks import SUBMITTERS_FILE, build_play_checks, submitters_csv
+from .publish import check_no_codes, write_public_texts
+from .records import RUN_FILE, Records, open_records
+from .release import Release, same_release
+from .releases import (
+    ScoredCycle,
+    current_release,
+    read_score_records,
+    shipping_release,
+    unmerged_ships,
+)
+from .rows import Comparison, build_table, compare_candidate
+from .run_record import RunRecord, read_run_records
+from .score_export import (
+    Earlier,
+    ScoringExport,
+    check_same_export,
+    history_changes,
+    parse_export,
+    previous_window,
+    read_earlier,
+    read_export_for,
+)
+from .score_record import (
+    FORMAT,
+    SCORE_FILE,
+    ScoreRecord,
+    check_release,
+    parse_score_record,
+    score_record_bytes,
+    scored_criteria,
+)
+from .score_sources import (
+    MAIN,
+    Base,
+    CycleLocks,
+    CycleNames,
+    ScoreError,
+    changes_between,
+    deviation_numbers,
+    differences,
+    read_base,
+    read_locks,
+)
+from .source import files_at, running_package
+from .terms import HASH_LIST, check_text, parse_hashes
+from .typed_json import encode
+from .window_counts import WindowCounts
+
+_REPORT = "report"  # the folder of the public files, inside the folder of a run
+_LOCKED_PREDICTIONS = "predictions-locked.csv"
+_CANDIDATE_PREDICTIONS = "predictions-candidate.csv"
+_REFS = (MAIN, "refs/tags/cycle-*", "refs/heads/score/*")
+
+
+@dataclass(frozen=True)
+class SubmittersListed:
+    """A run that only wrote the private list of matches per submitter."""
+
+    cycle: int
+    run: int
+    path: Path
+
+
+@dataclass(frozen=True)
+class Scored:
+    """A run whose report is on a local branch, at commit.
+
+    record is the public record of a locked run, and None for a deviation. criteria are
+    empty for a deviation, and for a run that an earlier one had left unfinished. tagged
+    is the commit that the score tag names.
+    """
+
+    cycle: int
+    run: int
+    branch: str
+    commit: str
+    report: str
+    folder: Path
+    record: ScoreRecord | None
+    tagged: str | None
+    criteria: tuple[Criterion, ...] = ()
+    outcome_sentence: str | None = None
+
+
+@dataclass(frozen=True)
+class _Remote:
+    """What origin has at the start. main_files are those of the cycle's folder on main."""
+
+    refs: Mapping[str, str]
+    main: str
+    current: Release
+    main_files: Mapping[str, bytes]
+    scored: Mapping[int, ScoredCycle]
+
+
+@dataclass(frozen=True)
+class _Run:
+    """Everything that a run reads and checks before it computes anything.
+
+    differs says what the run changes of what the lock fixed. reason is there for a
+    deviation only.
+    """
+
+    top: Path
+    store: Records
+    names: CycleNames
+    started_at: datetime
+    remote: _Remote
+    locks: CycleLocks
+    base: Base
+    wheel: Path | None
+    reason: str | None
+    differs: tuple[str, ...]
+    found: ScoringExport
+    counts: WindowCounts
+    earlier: Earlier
+    codes: frozenset[str]
+    log: Mapping[int, RunRecord]
+
+    @property
+    def is_deviation(self) -> bool:
+        return self.reason is not None
+
+    @property
+    def result_exists(self) -> bool:
+        return self.names.score_tag in self.remote.refs
+
+    @property
+    def other_runs(self) -> tuple[OtherRun, ...]:
+        return tuple(
+            OtherRun(number, run.started_at, run.kind, run.reason)
+            for number, run in self.log.items()
+        )
+
+
+def run_score(
+    repo: Path,
+    data: Path,
+    records: Path,
+    cycle: int,
+    *,
+    submitter_check: SubmitterCheck | None = None,
+    candidate_wheel: Path | None = None,
+    deviation: str | None = None,
+    clock: Clock = utc_now,
+    index: PackageIndex = ask_pypi,
+    resamples: int = RESAMPLES,
+) -> Scored | SubmittersListed:
+    """Score the cycle, or finish a score of it that was interrupted after its push.
+
+    deviation is the reason for a run that is not the locked one. Without a
+    submitter_check nothing is scored: the list to look at is written. A refusal leaves
+    the checkout, its refs, the remote and the records as they were.
+    """
+    store = open_records(records, data)
+    _check_temporary_folder()
+    top = checkout_top(repo)
+    _check_checkout(top)
+    names = CycleNames(cycle)
+    refs = remote_refs(top, *_REFS)
+    if deviation is None and names.score_tag in refs:
+        return _finish_earlier(top, store, names, refs)
+    now = _utc(clock())
+    run = _prepare(top, store, names, refs, now, data, candidate_wheel, deviation)
+    if submitter_check is None:
+        return _list_submitters(run)
+    if run.is_deviation:
+        return _score_deviation(run, submitter_check, resamples)
+    ship = _release_to_ship(run, index)
+    return _score_locked(run, submitter_check, ship, resamples, clock)
+
+
+def _utc(now: datetime) -> datetime:
+    if now.utcoffset() is None:
+        raise ScoreError("the clock gives no time zone")
+    return now.astimezone(UTC)
+
+
+# Before the score: what is refused.
+
+
+def _check_temporary_folder() -> None:
+    """A candidate's engine gets the ledger in a temporary file, so that is private data too."""
+    folder = Path(tempfile.gettempdir())
+    try:
+        private_path(folder)
+    except PrivatePathError as error:
+        raise ScoreError(f"{error} Set TMPDIR to a folder outside every checkout.") from None
+
+
+def _check_checkout(top: Path) -> None:
+    try:
+        check_clean(top)
+        check_addresses(top)
+    except CheckoutError as error:
+        raise ScoreError(str(error)) from None
+
+
+def _prepare(
+    top: Path,
+    store: Records,
+    names: CycleNames,
+    refs: Mapping[str, str],
+    now: datetime,
+    data: Path,
+    wheel: Path | None,
+    reason: str | None,
+) -> _Run:
+    """Read all that the run needs. Nothing here writes, so every refusal changes nothing."""
+    if reason is not None and not (reason.strip() and _can_be_written(reason)):
+        raise ScoreError("--deviation needs the reason for the run, as plain text")
+    locks = read_locks(top, refs, store, names.cycle)
+    if now < locks.export_due:
+        raise ScoreError(
+            f"cycle {names.cycle} can be scored from {locks.export_due:%Y-%m-%d %H:%M} UTC on, "
+            f"and it is now {now:%Y-%m-%d %H:%M} UTC"
+        )
+    remote = _read_remote(top, names, refs)
+    base = read_base(top, names, wheel)
+    differs = differences(base, locks.lock)
+    if reason is None:
+        _check_locked_run(top, names, remote, locks, base, differs)
+    elif not differs and names.score_tag not in refs:
+        raise ScoreError(
+            f"nothing differs from the lock of cycle {names.cycle}, and it has no locked result "
+            f"yet, so this would be a look at that result. Check out the tag "
+            f"cycle-{names.label}-lock and run score without --deviation"
+        )
+    if differs:
+        differs = (*differs, f"The commit that ran is {base.commit}")
+    found, counts = read_export_for(data, locks, now)
+    log = read_run_records(store, names.cycle)
+    if reason is None:
+        check_same_export(store, log, found.export)
+    elif (changed := _other_export(names, remote, log, found)) is not None:
+        differs = (*differs, changed)
+    earlier = read_earlier(store, names.cycle)
+    run = _Run(
+        top=top,
+        store=store,
+        names=names,
+        started_at=now,
+        remote=remote,
+        locks=locks,
+        base=base,
+        wheel=wheel,
+        reason=reason,
+        differs=differs,
+        found=found,
+        counts=counts,
+        earlier=earlier,
+        codes=found.codes | earlier.codes,
+        log=log,
+    )
+    _check_outside_texts(run)
+    return run
+
+
+def _can_be_written(text: str) -> bool:
+    """Whether a file can hold the text: it has no NUL and no half of a surrogate pair."""
+    return not re.search("[\0\ud800-\udfff]", text)
+
+
+def _read_remote(top: Path, names: CycleNames, refs: Mapping[str, str]) -> _Remote:
+    """What origin says about main and about every scored cycle."""
+    if MAIN not in refs:
+        raise ScoreError("the remote origin has no branch main")
+    fetch(top, MAIN)
+    main = refs[MAIN]
+    scored = read_score_records(top, refs)
+    waiting = unmerged_ships(top, main, scored)
+    if waiting:
+        raise ScoreError(
+            f"the ship that cycle {waiting[0]} decided is not merged. Move the pin and "
+            "release.json to it by a pull request first, because no window is scored before"
+        )
+    return _Remote(
+        refs, main, current_release(top, main), files_at(top, main, names.folder), scored
+    )
+
+
+def _check_locked_run(
+    top: Path,
+    names: CycleNames,
+    remote: _Remote,
+    locks: CycleLocks,
+    base: Base,
+    differs: tuple[str, ...],
+) -> None:
+    """Refuse a run that is not on exactly what the lock fixed, or that comes too early."""
+    cycle, tag = names.cycle, f"cycle-{names.label}-lock"
+    if differs or base.commit != locks.commit:
+        here = f"the checkout is at {base.commit}, and the tag {tag} is at {locks.commit}"
+        found = [*([here] if base.commit != locks.commit else []), *differs]
+        raise ScoreError(
+            f"this is not what the lock of cycle {cycle} fixed: {'; '.join(found)}. For the "
+            f"cycle's result, check out the tag {tag}. Any other run needs --deviation"
+        )
+    branch = names.branch.removeprefix("refs/heads/")
+    if names.branch in remote.refs or git(top, "for-each-ref", names.branch):
+        raise ScoreError(
+            f"there is a branch {branch} on origin or in {top}, and cycle {cycle} has no result. "
+            "See what is on it, then delete it"
+        )
+    for name in (SCORE_FILE, REPORT_FILE):
+        if f"{names.folder}/{name}" in remote.main_files:
+            raise ScoreError(f"main already has {names.folder}/{name}, and origin has no score tag")
+    parts = missing(base.plan.rule)
+    if parts:
+        listed = "; ".join(DESCRIPTIONS[part] for part in parts)
+        raise ScoreError(
+            f"the locked code cannot make these parts of the report of cycle {cycle}: {listed}. "
+            "So it has no locked run. A deviation on newer code can report on it"
+        )
+    if cycle > 1 and cycle - 1 not in remote.scored and not _has_deviation(top, remote, cycle - 1):
+        raise ScoreError(
+            f"cycle {cycle - 1} has no result on origin and no deviation report on main. "
+            "Score it first"
+        )
+    check_release("locked_release", base.engine.release)
+
+
+def _has_deviation(top: Path, remote: _Remote, cycle: int) -> bool:
+    folder = CycleNames(cycle).folder
+    report = re.compile(f"{re.escape(folder)}/deviation-[1-9][0-9]*/report\\.md")
+    return any(report.fullmatch(name) for name in files_at(top, remote.main, folder))
+
+
+def _other_export(
+    names: CycleNames, remote: _Remote, log: Mapping[int, RunRecord], found: ScoringExport
+) -> str | None:
+    """What to say when a deviation reads another export than the cycle's result or first run."""
+    export = found.export
+    result, first = remote.scored.get(names.cycle), next(iter(log.values()), None)
+    if result is not None and result.record.matches_sha256 != export.matches_sha256:
+        other, version = "result", result.record.data_version
+    elif first is not None and not first.is_of(export):
+        other, version = "first run", first.data_version
+    else:
+        return None
+    text = (
+        f"The export is another one than that of the cycle's {other}: its data version is "
+        f"{export.data_version}, and that one's is {version}"
+    )
+    same_matches = version == export.data_version
+    return f"{text}. The withheld matches or the counts differ" if same_matches else text
+
+
+def _check_outside_texts(run: _Run) -> None:
+    """Refuse a text from a person that the report could not show, before anything is computed."""
+    texts = {
+        "the reason of this run": run.reason,
+        "the reason of the late lock": run.locks.lock.late_reason,
+        "the reason in the plan": run.base.plan.reason,
+        **{f"the reason of run {number}": one.reason for number, one in run.log.items()},
+    }
+    for where, text in texts.items():
+        if text is not None:
+            check_no_codes(text, run.codes, where)
+            check_text(text, where, run.base.hashes)
+
+
+def _release_to_ship(run: _Run, index: PackageIndex) -> Release | None:
+    """The release that the candidate would ship. PyPI is asked now, before any score."""
+    ship = shipping_release(run.base.plan.candidate, run.locks.lock, index)
+    if ship is not None:
+        check_release("ship", ship)
+    return ship
+
+
+# The run.
+
+
+def _start(run: _Run, kind: RunKind, submitter_check: SubmitterCheck | None) -> tuple[int, int]:
+    """Log the run before it computes anything. Gives its number, and that of its deviation."""
+    package, export = run.base.package, run.found.export
+    deviation = None
+    if kind == "deviation":
+        used = deviation_numbers(run.top, run.remote.refs, run.remote.main_files, run.names)
+        used |= {one.deviation_number for one in run.log.values() if one.deviation_number}
+        deviation = max(used, default=0) + 1
+    record = RunRecord(
+        kind=kind,
+        started_at=run.started_at,
+        reason=run.reason,
+        deviation_number=deviation,
+        commit=run.base.commit,
+        package_version=package.version,
+        package_sha256=package.sha256,
+        data_version=export.data_version,
+        matches_sha256=export.matches_sha256,
+        withheld_sha256=export.withheld_sha256 or "",
+        counts_sha256=export.counts_sha256 or "",
+        submitter_check=submitter_check,
+    )
+    # A reason that no file can hold is refused here, with nothing kept yet.
+    data = encode(record)
+    run.store.keep_export(export)
+    number = run.store.add_run(run.names.cycle, data)
+    window = [
+        one
+        for one in run.found.records
+        if run.locks.lock.window_start <= one.match.played_on <= run.locks.stopped.played_on
+    ]
+    run.store.write_run_file(run.names.cycle, number, SUBMITTERS_FILE, submitters_csv(window))
+    return number, deviation
+
+
+def _list_submitters(run: _Run) -> SubmittersListed:
+    number, _ = _start(run, "submitters", None)
+    folder = run.store.run_folder(run.names.cycle, number)
+    return SubmittersListed(run.names.cycle, number, folder / SUBMITTERS_FILE)
+
+
+def _compute(
+    run: _Run,
+    submitter_check: SubmitterCheck,
+    resamples: int,
+    *,
+    deviation: int | None = None,
+    ship: Release | None = None,
+) -> CycleResult:
+    """Everything that the report says. A deviation has no decision."""
+    lock, plan, release = run.locks.lock, run.base.plan, run.base.engine.release
+    data = build_cycle_data(
+        run.found.records,
+        lock_date=lock.lock_date,
+        stop=run.locks.stopped.played_on,
+        cfg=Config.published(release.parameter_set),
+        plan=plan,
+        wheel=run.wheel,
+    )
+    table = build_table(data, resamples)
+    comparison = None if plan.candidate is None else compare_candidate(data, resamples)
+    sections = build_sections(data)
+    added, removed = history_changes(run.earlier, run.found.records, lock.lock_date)
+    return CycleResult(
+        kind="locked" if deviation is None else "deviation",
+        deviation_number=deviation,
+        deviation_reason=run.reason,
+        differences=run.differs,
+        locked_result_exists=run.result_exists,
+        lock=lock,
+        previous_lock=run.locks.previous,
+        changes=changes_between(run.top, run.locks.previous, lock),
+        release=release,
+        data=data,
+        table=table,
+        comparison=comparison,
+        decision=None if run.is_deviation else _decide(run, comparison, sections, ship),
+        sections=sections,
+        missing=missing(plan.rule),
+        information=build_information(data, table, resamples),
+        checks=build_play_checks(data, run.found.withheld, run.counts),
+        submitter_check=submitter_check,
+        stopped=run.locks.stopped,
+        export_due=run.locks.export_due,
+        deviations=find_deviations(
+            lock=lock,
+            counts=run.counts,
+            export_due=run.locks.export_due,
+            missed_mondays=run.locks.missed_mondays,
+            history_added=added,
+            history_removed=removed,
+            previous_window=previous_window(run.earlier, run.found, run.locks),
+            other_runs=run.other_runs,
+        ),
+        run_date=run.started_at.date(),
+    )
+
+
+def _deciding_intervals(comparison: Comparison | None) -> tuple[Interval | None, Interval | None]:
+    """The two-way intervals of the Brier score and log loss, which alone decide."""
+    if comparison is None:
+        return None, None
+    return comparison.differences["brier"].two_way, comparison.differences["log_loss"].two_way
+
+
+def _decide(
+    run: _Run, comparison: Comparison | None, sections: Sequence[Section], ship: Release | None
+) -> Decision:
+    """What the cycle decides if origin is still as it was read when the result is pushed."""
+    brier, log_loss = _deciding_intervals(comparison)
+    return decide(
+        rule=run.base.plan.rule,
+        brier=brier,
+        log_loss=log_loss,
+        caps=next((one.caps for one in sections if one.caps is not None), None),
+        reason=run.base.plan.reason,
+        ships_directly=ship is not None,
+        still_current=same_release(run.remote.current, run.base.engine.release),
+    )
+
+
+def _write_files(run: _Run, number: int, result: CycleResult) -> dict[str, str]:
+    """Write the files of the run to its private folder. Gives the public ones, by name."""
+    private = _private_files(result)
+    texts = render(result)
+    # An engine of its own process reads this package from the disk while the run goes on.
+    if running_package() != run.base.package:
+        raise ScoreError("the package changed while the score ran. Run score again")
+    store, cycle = run.store, run.names.cycle
+    folder = store.run_folder(cycle, number) / _REPORT
+    write_public_texts(folder, texts, codes=run.codes, hashes=run.base.hashes)
+    for name, data in private.items():
+        store.write_run_file(cycle, number, name, data)
+    store.flush_run(cycle, number)
+    return texts
+
+
+def _private_files(result: CycleResult) -> dict[str, bytes]:
+    """The private files of the run, once no two of them have one name."""
+    data = result.data
+    window = {match.match_id for match in data.window}
+    locked = {match_id: one for match_id, one in data.locked.items() if match_id in window}
+    files = {_LOCKED_PREDICTIONS: predictions_csv(locked)}
+    if data.candidate is not None:
+        files[_CANDIDATE_PREDICTIONS] = predictions_csv(data.candidate)
+    # Some disks take two names that differ only in case for the same file.
+    reserved = {RUN_FILE, SUBMITTERS_FILE, _LOCKED_PREDICTIONS, _CANDIDATE_PREDICTIONS, _REPORT}
+    taken: set[str] = set()
+    for section in result.sections:
+        for name, content in section.private.items():
+            path = PurePosixPath(name)
+            plain = path.as_posix().casefold()
+            if not path.parts or path.parts[0].casefold() in reserved or plain in taken:
+                raise ScoreError(
+                    f"the section {section.title} gives the private file {name}, and that name "
+                    "is taken"
+                )
+            taken.add(plain)
+            files[name] = content
+    return files
+
+
+# The locked run: its push, and the report after it.
+
+
+def _score_locked(
+    run: _Run,
+    submitter_check: SubmitterCheck,
+    ship: Release | None,
+    resamples: int,
+    clock: Clock,
+) -> Scored:
+    number, _ = _start(run, "locked", submitter_check)
+    result = _compute(run, submitter_check, resamples, ship=ship)
+    texts = _write_files(run, number, result)
+    decision = result.decision
+    assert decision is not None
+
+    names, store = run.names, run.store
+    decided_at = _utc(clock()).replace(microsecond=0)
+    # The decision was made on what origin had at the start. So it has to have the same now.
+    if _deciding_refs(remote_refs(run.top, *_REFS), names) != _deciding_refs(
+        run.remote.refs, names
+    ):
+        raise ScoreError(
+            "main, a lock or a result moved on origin while the score ran, and nothing was "
+            "pushed. Run score again"
+        )
+    record = ScoreRecord(
+        format=FORMAT,
+        cycle=names.cycle,
+        lock_commit=run.locks.commit,
+        decided_at=decided_at,
+        data_version=run.found.export.data_version,
+        matches_sha256=run.found.export.matches_sha256,
+        scored_matches=len(result.data.scored),
+        criteria=scored_criteria(decision.criteria, *_deciding_intervals(result.comparison)),
+        outcome=decision.outcome,
+        locked_release=run.base.engine.release,
+        ship=ship if decision.outcome == "ships" else None,
+        files={name: _sha256(text.encode()) for name, text in texts.items()},
+    )
+    data = score_record_bytes(record)
+    with tempfile.TemporaryDirectory() as folder:
+        builder = CommitBuilder(run.top, Path(folder), run.codes, run.base.hashes)
+        commit = builder.commit(
+            run.remote.main,
+            {f"{names.folder}/{SCORE_FILE}": data.decode()},
+            f"Record the result of cycle {names.cycle}",
+            "This is the one result of the cycle, from exactly what its lock fixed. A ship\n"
+            "counts from the moment that this is public, as METHOD.md, section 9, says.",
+        )
+    # Written before the push, so that this machine can always tell its own result.
+    store.write_run_file(names.cycle, number, f"{_REPORT}/{SCORE_FILE}", data)
+    _push(run.top, names, commit)
+    scored = _finish(run.top, store, names, commit, number, run.codes, run.base.hashes)
+    return replace(scored, criteria=decision.criteria, outcome_sentence=decision.outcome_sentence)
+
+
+def _sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _deciding_refs(refs: Mapping[str, str], names: CycleNames) -> dict[str, str]:
+    """The refs that a decision or its push depends on: main, every tag and the own branch."""
+    return {
+        name: commit
+        for name, commit in refs.items()
+        if name in (MAIN, names.branch) or name.startswith("refs/tags/")
+    }
+
+
+def _push(top: Path, names: CycleNames, commit: str) -> None:
+    """Push the branch and the tag together. This is the moment of the decision.
+
+    A push can land although git reports a failure, so origin is asked then.
+    """
+    try:
+        git(
+            top,
+            "push",
+            "--atomic",
+            "--no-verify",
+            "--no-follow-tags",
+            "origin",
+            f"{commit}:{names.branch}",
+            f"{commit}:{names.score_tag}",
+        )
+    except GitError as error:
+        try:
+            landed = remote_refs(top, *_REFS).get(names.score_tag)
+        except GitError:
+            raise ScoreError(
+                f"the push failed, and origin cannot say whether the result reached it: {error}. "
+                "Run score again."
+            ) from error
+        if landed is None:
+            raise ScoreError(
+                f"the push failed, and origin does not show the result: {error}. Run score "
+                "again. It computes the same numbers."
+            ) from error
+        if landed != commit:
+            raise ScoreError(
+                f"the push failed, because origin already has a result of cycle {names.cycle} "
+                f"at {landed}: {error}"
+            ) from error
+
+
+def _finish(
+    top: Path,
+    store: Records,
+    names: CycleNames,
+    tagged: str,
+    number: int,
+    codes: frozenset[str],
+    hashes: frozenset[str],
+) -> Scored:
+    """Commit the report of a public result. A second run can do this again."""
+    try:
+        return _commit_report(top, store, names, tagged, number, codes, hashes)
+    except (OpenEvalError, OSError) as error:
+        raise ScoreError(
+            f"the result of cycle {names.cycle} is public on origin, and the commit with its "
+            f"report could not be made: {error}. Run score again to finish. It computes nothing."
+        ) from error
+
+
+def _commit_report(
+    top: Path,
+    store: Records,
+    names: CycleNames,
+    tagged: str,
+    number: int,
+    codes: frozenset[str],
+    hashes: frozenset[str],
+) -> Scored:
+    record = parse_score_record(
+        store.run_file(names.cycle, number, f"{_REPORT}/{SCORE_FILE}"), names.cycle
+    )
+    texts = {}
+    for name, digest in record.files.items():
+        data = store.run_file(names.cycle, number, f"{_REPORT}/{name}")
+        if _sha256(data) != digest:
+            raise ScoreError(f"{name} in the folder of run {number} is not what score.json names")
+        texts[f"{names.folder}/{name}"] = data.decode()
+    commit = _commit_to_branch(
+        top,
+        names.branch,
+        tagged,
+        texts,
+        codes,
+        hashes,
+        f"Add the report of cycle {names.cycle}",
+    )
+    return Scored(
+        cycle=names.cycle,
+        run=number,
+        branch=names.branch,
+        commit=commit,
+        report=f"{names.folder}/{REPORT_FILE}",
+        folder=store.run_folder(names.cycle, number),
+        record=record,
+        tagged=tagged,
+    )
+
+
+def _commit_to_branch(
+    top: Path,
+    branch: str,
+    parent: str,
+    texts: Mapping[str, str],
+    codes: frozenset[str],
+    hashes: frozenset[str],
+    subject: str,
+) -> str:
+    """Commit the texts on parent as a new local branch, unless it has just that already.
+
+    The checkout and its branch stay as they are.
+    """
+    with tempfile.TemporaryDirectory() as folder:
+        builder = CommitBuilder(top, Path(folder), codes, hashes)
+        body = "METHOD.md, section 15, asks that a person reads the report before it is pushed."
+        commit = builder.commit(parent, texts, subject, body)
+    there = git(top, "for-each-ref", "--format=%(objectname)", branch).decode().strip()
+    if not there:
+        # The empty value is what git expects there now, so it never replaces a branch.
+        git(top, "update-ref", branch, commit, "")
+        return commit
+    if _tree_and_parents(top, there) != _tree_and_parents(top, commit):
+        raise ScoreError(
+            f"the branch {branch.removeprefix('refs/heads/')} in {top} holds something else than "
+            "this report. If it holds your changes to the report, go on with that branch. "
+            "Otherwise delete it"
+        )
+    return there
+
+
+def _tree_and_parents(top: Path, commit: str) -> bytes:
+    return git(top, "rev-parse", f"{commit}^{{tree}}", f"{commit}^@")
+
+
+def _finish_earlier(
+    top: Path, store: Records, names: CycleNames, refs: Mapping[str, str]
+) -> Scored:
+    """Finish the run whose result is public, if this machine has it. This computes nothing."""
+    cycle, tagged = names.cycle, refs[names.score_tag]
+    exists = f"cycle {cycle} already has its result, at the tag cycle-{names.label}-score"
+    fetch(top, names.score_tag)
+    name = f"{names.folder}/{SCORE_FILE}"
+    public = files_at(top, tagged, name).get(name)
+    log = read_run_records(store, cycle)
+    number = next((one for one in log if _is_public(store, cycle, one, log[one], public)), None)
+    if number is None:
+        raise ScoreError(f"{exists}. Another run of it is a deviation and needs --deviation")
+    if MAIN in refs:
+        fetch(top, MAIN)
+        report = f"{names.folder}/{REPORT_FILE}"
+        if files_at(top, refs[MAIN], report):
+            raise ScoreError(f"{exists}, and its report is on main. Another run needs --deviation")
+    run = log[number]
+    # The run stood at the lock, whose objects this repository may not have.
+    fetch(top, names.lock_tag)
+    listed = files_at(top, run.commit, HASH_LIST.as_posix())
+    hashes = parse_hashes(listed.get(HASH_LIST.as_posix(), b""), HASH_LIST.as_posix())
+    codes = parse_export(run.kept_export(store)).codes | read_earlier(store, cycle).codes
+    return _finish(top, store, names, tagged, number, codes, hashes)
+
+
+def _is_public(
+    store: Records, cycle: int, number: int, run: RunRecord, public: bytes | None
+) -> bool:
+    """Whether the public score.json is the one that this run was about to push."""
+    if run.kind != "locked":
+        return False
+    path = store.run_folder(cycle, number) / _REPORT / SCORE_FILE
+    return path.is_file() and path.read_bytes() == public
+
+
+# A deviation: evidence only, and never pushed from here.
+
+
+def _score_deviation(run: _Run, submitter_check: SubmitterCheck, resamples: int) -> Scored:
+    number, deviation = _start(run, "deviation", submitter_check)
+    result = _compute(run, submitter_check, resamples, deviation=deviation)
+    texts = _write_files(run, number, result)
+    names = run.names
+    folder = f"{names.folder}/deviation-{deviation}"
+    commit = _commit_to_branch(
+        run.top,
+        names.deviation_branch(deviation),
+        run.remote.main,
+        {f"{folder}/{name}": text for name, text in texts.items()},
+        run.codes,
+        run.base.hashes,
+        f"Add deviation {deviation} of cycle {names.cycle}",
+    )
+    return Scored(
+        cycle=names.cycle,
+        run=number,
+        branch=names.deviation_branch(deviation),
+        commit=commit,
+        report=f"{folder}/{REPORT_FILE}",
+        folder=run.store.run_folder(names.cycle, number),
+        record=None,
+        tagged=None,
+    )
+
+
+def register(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    parser = commands.add_parser(
+        "score", help="score a locked cycle once, from its export day on, and publish the result"
+    )
+    parser.add_argument(
+        "--repo", type=Path, required=True, help="a clean checkout of the cycle's lock tag"
+    )
+    parser.add_argument("--data", type=Path, required=True, help="the folder with the export")
+    parser.add_argument("--records", type=Path, required=True, help="the private records folder")
+    parser.add_argument("--cycle", type=cycle_number, required=True, help="the cycle to score")
+    parser.add_argument(
+        "--submitter-check",
+        choices=get_args(SubmitterCheck),
+        help="whether the private list of matches per submitter showed anything. "
+        "Without this, the list is written and nothing is scored",
+    )
+    parser.add_argument(
+        "--candidate-wheel", type=Path, metavar="PATH", help="the wheel of an engine candidate"
+    )
+    parser.add_argument(
+        "--deviation",
+        metavar="REASON",
+        help="why the cycle is run on something else than its lock fixed, or run again "
+        "(the report shows it, and the run is evidence only)",
+    )
+    parser.set_defaults(run=_run)
+
+
+def _run(args: argparse.Namespace) -> int:
+    done = run_score(
+        args.repo,
+        args.data,
+        args.records,
+        args.cycle,
+        submitter_check=args.submitter_check,
+        candidate_wheel=args.candidate_wheel,
+        deviation=args.deviation,
+    )
+    if isinstance(done, SubmittersListed):
+        lines = _say_listed(done)
+    elif done.record is None:
+        lines = _say_deviation(done)
+    else:
+        lines = _say_result(done, done.record)
+    for line in lines:
+        say(line)
+    if isinstance(done, Scored):
+        for line in _next_commands(done, args.repo):
+            say(line)
+    return 0
+
+
+def _say_listed(listed: SubmittersListed) -> Iterator[str]:
+    yield f"The matches per submitter of cycle {listed.cycle} are in {listed.path}"
+    yield "No result was computed."
+    yield (
+        "Look at the list (METHOD.md, section 13). Then run the same command again with "
+        "--submitter-check found or --submitter-check nothing-found."
+    )
+
+
+def _say_result(scored: Scored, record: ScoreRecord) -> Iterator[str]:
+    names = CycleNames(scored.cycle)
+    yield f"Cycle {scored.cycle} is scored, and its result is public."
+    yield f"tag: {names.score_tag.removeprefix('refs/tags/')} at {scored.tagged}"
+    yield f"scored matches: {record.scored_matches}"
+    for one in scored.criteria:
+        yield one.sentence if one.outside is None else f"{one.sentence} {one.outside}"
+    if scored.outcome_sentence is not None:
+        yield scored.outcome_sentence
+    yield f"outcome: {record.outcome}"
+    if record.ship is not None:
+        yield (
+            f"Engine {record.ship.engine_version} with the set {record.ship.parameter_set} ships. "
+            "The pin and release.json must move to it by a pull request of their own, before any "
+            "later window is scored."
+        )
+
+
+def _say_deviation(scored: Scored) -> Iterator[str]:
+    yield (
+        f"This run of cycle {scored.cycle} is a deviation, so it is evidence only. It decides "
+        "nothing, and nothing was pushed."
+    )
+
+
+def _next_commands(scored: Scored, repo: Path) -> Iterator[str]:
+    """Where the report is, and the commands that publish it once it was read."""
+    branch, here = scored.branch.removeprefix("refs/heads/"), shlex.quote(str(repo))
+    title = f"Report on cycle {scored.cycle}"
+    if scored.record is None:
+        number = branch.rpartition("-")[2]
+        title = f"Report on deviation {number} of cycle {scored.cycle}"
+    yield f"The report is on the local branch {branch}. The private files are in {scored.folder}"
+    yield "Read the report through before you push it (METHOD.md, section 15)."
+    yield f"read: git -C {here} show {branch}:{scored.report}"
+    yield f"push: git -C {here} push origin {branch}"
+    yield (
+        f"open the pull request: gh pr create --base main --head {branch} "
+        f"--title {shlex.quote(title)} --body 'Refs #9'"
+    )

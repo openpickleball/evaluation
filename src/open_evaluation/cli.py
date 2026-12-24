@@ -8,7 +8,7 @@ command could not be run as asked.
 import argparse
 from typing import NoReturn
 
-from . import OpenEvalError, __version__, check_cycles, count, lock, standin, terms, validate
+from . import OpenEvalError, __version__, check_cycles, count, lock, score, standin, terms, validate
 from .output import complain, one_line
 from .simulations import command as simulate
 
@@ -25,6 +25,7 @@ def main(argv: list[str] | None = None) -> int:
     check_cycles.register(commands)
     count.register(commands)
     lock.register(commands)
+    score.register(commands)
     simulate.register(commands)
     standin.register(commands)
     terms.register(commands)

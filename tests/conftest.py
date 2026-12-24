@@ -9,6 +9,7 @@ from open_engine import Match, MatchType, RatingFormat
 
 if TYPE_CHECKING:
     from lock_repo import Place
+    from score_repo import ScorePlace
 
 
 def git(folder: Path, *args: str) -> str:
@@ -122,3 +123,21 @@ def place(lock_template: "Place", tmp_path: Path) -> "Place":
     from lock_repo import copy_place
 
     return copy_place(lock_template, tmp_path)
+
+
+@pytest.fixture(scope="session")
+def scoring_template(
+    lock_template: "Place", tmp_path_factory: pytest.TempPathFactory
+) -> "ScorePlace":
+    """The repository with two locked cycles that scoring copies."""
+    from score_repo import build_scoring
+
+    return build_scoring(lock_template, tmp_path_factory.mktemp("scoring"))
+
+
+@pytest.fixture
+def scoring(scoring_template: "ScorePlace", tmp_path: Path) -> "ScorePlace":
+    """A repository of the test's own whose first cycle, with no candidate, can be scored."""
+    from score_repo import copy_scoring
+
+    return copy_scoring(scoring_template, tmp_path)
