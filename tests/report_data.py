@@ -71,7 +71,7 @@ COUNTS = WindowCounts(
         UnconfirmedChains("disputed", "app", True, 32),
     ),
     corrected_window_chains=33,
-    disputed_window_chains=(DisputedChains("dispute_expired", 34),),
+    disputed_window_chains=(DisputedChains("disputed", 29),),
     expiry_runs=(DUE - timedelta(hours=32, minutes=30), DUE - timedelta(hours=8, minutes=30)),
     overdue_window_matches=0,
 )

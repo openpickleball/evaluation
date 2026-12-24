@@ -134,12 +134,17 @@ def test_the_report_waits_on_a_local_branch(scoring: ScorePlace) -> None:
 
 
 def test_the_report_names_the_deviations_that_the_records_show(scoring: ScorePlace) -> None:
-    scoring.write_export(exported_at=DUE + timedelta(minutes=30), expiry_runs=[])
+    # Besides the cancelled match, one more of the history is gone, and the late one is new.
+    scoring.write_export(
+        (*HISTORY[1:], LATE, *WINDOW),
+        exported_at=DUE + timedelta(minutes=30),
+        expiry_runs=[],
+    )
     [count] = (scoring.records / "counts/cycle-01").iterdir()
     text = count.read_text()
     count.write_text(text.replace('"missed_mondays": []', '"missed_mondays": ["2027-03-08"]'))
     text = scoring.report(scoring.score().commit)
-    assert "History matches since the lock: 1 added and 1 removed" in text
+    assert "History matches since the lock: 1 added and 2 removed" in text
     assert "Missed Monday counts: 1 (2027-03-08)" in text
     assert "Late export: it was due at 2027-04-13 12:00 UTC and made at 2027-04-13 12:30" in text
     assert "did not run on 2027-04-12, 2027-04-13" in text
@@ -246,7 +251,7 @@ def test_the_next_cycle_looks_back_at_the_window_before_it(scoring: ScorePlace) 
     second = scoring.score(2, clock=FakeClock(LATER))
     text = scoring.report(second.commit, folder="cycles/02")
     assert (
-        "The window of cycle 01 since its export: 1 of its matches no longer count and 1 count "
+        "The window of cycle 01 since its export: 1 of its matches no longer count and 2 count "
         "only now" in text
     )
     assert "No commit touched the method or the code." in text

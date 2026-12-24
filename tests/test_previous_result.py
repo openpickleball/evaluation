@@ -26,7 +26,7 @@ def test_a_run_on_another_export_does_not_stand_for_the_previous_result(
         scoring.score(deviation="The export of the result.")
     add_third_lock(scoring)
     text = scoring.report(scoring.score(2, clock=FakeClock(LATER)).commit, folder="cycles/02")
-    same = "1 of its matches no longer count and 1 count only now"
+    same = "1 of its matches no longer count and 2 count only now"
     none = "The window of the previous cycle was not compared"
     assert (none in text, same in text) == (not has_the_result, has_the_result)
     if not has_the_result:

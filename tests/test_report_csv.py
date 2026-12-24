@@ -114,4 +114,4 @@ def test_every_count_of_chains_is_there(result: CycleResult) -> None:
     assert found["unconfirmed", "pending", "user", "false"] == "31"
     assert found["unconfirmed", "disputed", "app", "true"] == "32"
     assert found["corrected", "", "", ""] == "33"
-    assert found["disputed", "dispute_expired", "", ""] == "34"
+    assert found["disputed", "disputed", "", ""] == "29"

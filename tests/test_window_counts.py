@@ -36,7 +36,7 @@ def counts_file(**changes: object) -> dict[str, object]:
         "stopping_date": "2027-06-01",
         "unconfirmed_window_matches": [unconfirmed(), unconfirmed(has_event=True, chains=1)],
         "corrected_window_chains": 0,
-        "disputed_window_chains": [{"state": "dispute_expired", "chains": 2}],
+        "disputed_window_chains": [{"state": "pending", "chains": 2}],
         "expiry_runs": ["2027-07-04T03:31:00+00:00", "2027-07-05T03:30:00+00:00"],
         "overdue_window_matches": 0,
     } | changes
@@ -64,7 +64,7 @@ def test_the_counts_are_read_with_their_types() -> None:
             UnconfirmedChains("pending", "user", True, 1),
         ),
         corrected_window_chains=0,
-        disputed_window_chains=(DisputedChains("dispute_expired", 2),),
+        disputed_window_chains=(DisputedChains("pending", 2),),
         expiry_runs=(
             datetime(2027, 7, 4, 3, 31, tzinfo=UTC),
             datetime(2027, 7, 5, 3, 30, tzinfo=UTC),

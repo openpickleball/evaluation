@@ -195,7 +195,7 @@ class ScorePlace(Place):
                 {"state": "pending", "submitted_via": "user", "has_event": False, "chains": 3}
             ],
             "corrected_window_chains": 1,
-            "disputed_window_chains": [{"state": "dispute_expired", "chains": 2}],
+            "disputed_window_chains": [{"state": "pending", "chains": 2}],
             "expiry_runs": [
                 (half_past_three - timedelta(days=1)).isoformat(),
                 half_past_three.isoformat(),
@@ -251,10 +251,10 @@ def add_third_lock(place: ScorePlace) -> None:
     place.write_data(*HISTORY, LATE, *WINDOW, *AFTER)
     place.write_run(THIRD_LOCK, Stop(SECOND_STOP, True, THIRD_LOCK, "b" * 12), cycle=2)
     place.lock(3, FakeClock(at(THIRD_LOCK)))
-    # A match of the first window was cancelled, and another one was confirmed.
-    late = _doubles(92, date(2027, 3, 7), 0)
+    # A match of the first window was cancelled, and two others were confirmed.
+    late = [_doubles(92, date(2027, 3, 7), 0), _doubles(93, date(2027, 3, 8), 4)]
     place.write_export(
-        (*HISTORY, LATE, *WINDOW[1:], late, *AFTER),
+        (*HISTORY, LATE, *WINDOW[1:], *late, *AFTER),
         window=(SECOND_LOCK + timedelta(days=1), SECOND_STOP),
         exported_at=LATER,
     )

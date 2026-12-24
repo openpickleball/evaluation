@@ -33,7 +33,7 @@ COUNTS = WindowCounts(
     stopping_date=STOP,
     unconfirmed_window_matches=(UnconfirmedChains("pending", "user", False, 3),),
     corrected_window_chains=2,
-    disputed_window_chains=(DisputedChains("disputed", 1),),
+    disputed_window_chains=(DisputedChains("pending", 1),),
     expiry_runs=(),
     overdue_window_matches=0,
 )

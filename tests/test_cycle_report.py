@@ -340,7 +340,7 @@ def test_the_submitter_check_says_only_whether_it_found_anything(result: CycleRe
 
 def test_every_count_of_chains_is_in_the_report(result: CycleResult) -> None:
     text = part(report(result), "Self-submitted play")
-    for count in (31, 32, 33, 34):
+    for count in (29, 31, 32, 33):
         assert re.search(rf"\b{count}\b", text)
     assert "Voided by a moderator | 1" in text
 
