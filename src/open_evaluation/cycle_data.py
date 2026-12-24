@@ -11,7 +11,7 @@ from pathlib import Path
 
 from open_engine import Config, Match, ledger_order
 
-from .cycle_plan import Candidate, CyclePlan, InRepositoryCandidate, ParametersCandidate
+from .cycle_plan import CyclePlan, ParametersCandidate
 from .dataset import MatchRecord
 from .eligibility import eligible
 from .engine_run import Prediction, by_id, parameters_config, predict_candidate
@@ -24,9 +24,16 @@ class CycleData:
 
     locked holds every match of the ledger that the locked release predicted, with no
     burn-in, because some results need the history. default, for the engine's own
-    defaults, and candidate start with the window. candidate_cfg is None when there
-    is no candidate, and when the candidate has an engine of its own, whose settings
-    this one may not know.
+    defaults, and candidate start with the window.
+
+    candidate_cfg is what a builder in candidate_sections can replay the candidate with:
+    - parameters: the candidate's settings, for the installed engine.
+    - engine: None, because this engine may not know the settings of the wheel's.
+    - in_repository: None, because the candidate's code is not a setting of any engine.
+    - no candidate: None.
+    So an engine or code of its own gives its predictions here and no ratings. #15
+    must extend engine_run for ratings, and never take cfg instead: that is the locked
+    release, so every rating would seem to stay as it was.
     """
 
     records: tuple[MatchRecord, ...]
@@ -90,18 +97,10 @@ def build_cycle_data(
         candidate=None
         if candidate is None
         else predict_candidate(candidate, kept, cfg, wheel, window_start),
-        candidate_cfg=_candidate_config(candidate, cfg),
+        candidate_cfg=parameters_config(candidate)
+        if isinstance(candidate, ParametersCandidate)
+        else None,
         history_eligible=len(counted) - len(in_window),
         eligible_window=in_window,
         scored=tuple(match for match in in_window if match.match_id in locked),
     )
-
-
-def _candidate_config(candidate: Candidate | None, cfg: Config) -> Config | None:
-    match candidate:
-        case ParametersCandidate():
-            return parameters_config(candidate)
-        case InRepositoryCandidate():
-            return cfg
-        case _:
-            return None
