@@ -144,7 +144,8 @@ class _Run:
     """Everything that a run reads and checks before it computes anything.
 
     differs says what the run changes of what the lock fixed. reason is there for a
-    deviation only.
+    deviation only. changes are the commits since the previous lock that touched the
+    method or the code.
     """
 
     top: Path
@@ -161,6 +162,7 @@ class _Run:
     counts: WindowCounts
     earlier: Earlier
     codes: frozenset[str]
+    changes: tuple[str, ...]
     log: Mapping[int, RunRecord]
 
     @property
@@ -207,7 +209,8 @@ def run_score(
     if deviation is None and names.score_tag in refs:
         return _finish_earlier(top, store, names, refs)
     now = _utc(clock())
-    run = _prepare(top, store, names, refs, now, data, candidate_wheel, deviation)
+    look = submitter_check is None
+    run = _prepare(top, store, names, refs, now, data, candidate_wheel, deviation, look)
     if submitter_check is None:
         return _list_submitters(run)
     if run.is_deviation:
@@ -251,6 +254,7 @@ def _prepare(
     data: Path,
     wheel: Path | None,
     reason: str | None,
+    look: bool,
 ) -> _Run:
     """Read all that the run needs. Nothing here writes, so every refusal changes nothing."""
     if reason is not None and not (reason.strip() and _can_be_written(reason)):
@@ -276,7 +280,7 @@ def _prepare(
         differs = (*differs, f"The commit that ran is {base.commit}")
     found, counts = read_export_for(data, locks, now)
     log = read_run_records(store, names.cycle)
-    if reason is None:
+    if reason is None or look:
         check_same_export(store, log, found.export)
     elif (changed := _other_export(names, remote, log, found)) is not None:
         differs = (*differs, changed)
@@ -296,6 +300,7 @@ def _prepare(
         counts=counts,
         earlier=earlier,
         codes=found.codes | earlier.codes,
+        changes=changes_between(top, locks.previous, locks.lock),
         log=log,
     )
     _check_outside_texts(run)
@@ -488,7 +493,7 @@ def _compute(
         locked_result_exists=run.result_exists,
         lock=lock,
         previous_lock=run.locks.previous,
-        changes=changes_between(run.top, run.locks.previous, lock),
+        changes=run.changes,
         release=release,
         data=data,
         table=table,

@@ -101,6 +101,16 @@ def test_a_look_at_the_submitters_makes_no_deviation(scoring: ScorePlace) -> Non
     assert (run.kind, run.deviation_number, run.reason) == ("submitters", None, "Why.")
 
 
+def test_a_look_for_a_deviation_reads_the_first_export_too(scoring: ScorePlace) -> None:
+    scoring.score(submitter_check=None)
+    scoring.write_export(corrected_window_chains=7)
+    change_method(scoring)
+    before = scoring.state()
+    with pytest.raises(ScoreError, match="another export"):
+        scoring.score(deviation="Why.", submitter_check=None)
+    assert scoring.state() == before
+
+
 def test_a_reason_cannot_change_the_report(scoring: ScorePlace) -> None:
     scoring.score()
     reason = (

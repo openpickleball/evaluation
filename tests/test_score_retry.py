@@ -14,6 +14,8 @@ from open_evaluation.paths import GitError
 from open_evaluation.score_record import ScoreRecord
 from open_evaluation.score_sources import ScoreError
 from score_repo import BRANCH, MAIN, NOW, SCORE_TAG, ScorePlace
+from test_releases import SHIPPED
+from test_releases import score as publish_score
 
 
 class Stopped(BaseException):
@@ -206,3 +208,33 @@ def test_another_machine_cannot_score_the_cycle_again(scoring: ScorePlace) -> No
     with pytest.raises(ScoreError, match="already has its result.*--deviation"):
         scoring.score()
     assert scoring.state() == before
+
+
+def test_a_result_of_another_machine_is_not_taken_for_an_unpublished_run_of_this_one(
+    scoring: ScorePlace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with monkeypatch.context() as patch, pytest.raises(ScoreError, match="does not show"):
+        fail_push(patch, push=False, ask=True)
+        scoring.score()
+    publish_score(scoring, replace(SHIPPED, cycle=1))
+    before = scoring.state()
+    with pytest.raises(ScoreError, match="already has its result.*--deviation"):
+        scoring.score()
+    assert scoring.state() == before
+
+
+def test_a_branch_that_appears_at_the_last_moment_is_not_replaced(
+    crashed: ScorePlace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = score.git
+
+    def late(folder: Path, *args: str, **options: object) -> bytes:
+        if args[0] == "update-ref":
+            git(crashed.repo, "update-ref", BRANCH, "main")
+        return real(folder, *args, **options)
+
+    monkeypatch.setattr(score, "git", late)
+    with pytest.raises(ScoreError, match="is public.*Run score again"):
+        crashed.score()
+    main = git(crashed.repo, "rev-parse", "main")
+    assert git(crashed.repo, "rev-parse", BRANCH) == main
