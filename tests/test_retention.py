@@ -21,6 +21,7 @@ from retention_repo import (
     EARLY,
     FIRST_LOCK,
     LAST,
+    LATER,
     NEWEST,
     REPORTED,
     SCORED,
@@ -32,9 +33,8 @@ from retention_repo import (
     plan,
 )
 
-# The last day on which the report of cycle 1 holds an export, and a day long after it.
+# The last day on which the report of cycle 1 holds an export.
 HELD_UNTIL = REPORTED + timedelta(days=90)
-LATER = date(2027, 9, 6)
 OTHER = an_export(9)
 
 

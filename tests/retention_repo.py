@@ -15,9 +15,11 @@ import pytest
 from conftest import git
 from export_rows import counts_json, export_csv, export_row
 from lock_repo import at
+from open_evaluation import retention
+from open_evaluation.cli import main
 from open_evaluation.count import CountRun, read_runs
 from open_evaluation.cycle_plan import standard_plan
-from open_evaluation.lock_record import LockRecord
+from open_evaluation.lock_record import LockRecord, render_lock
 from open_evaluation.records import Export, Records
 from open_evaluation.retention import Retention, read_retention
 from open_evaluation.typed_json import encode
@@ -107,22 +109,40 @@ class Kept:
         self.publish({f"cycles/{cycle:02d}/{name}": f"Report of {day}.\n"}, day)
 
     def pending(self, cycle: int, export: Export, day: date, commit: str = "b" * 40) -> None:
-        self.store.keep_export(export)
-        lock: LockRecord = replace(
+        self._write_lock(self._lock_record(cycle, export, day, "c" * 40), export, commit)
+
+    def _lock_record(self, cycle: int, export: Export, day: date, parent: str) -> LockRecord:
+        return replace(
             LOCK,
             cycle=cycle,
+            commit=parent,
+            locked_at=at(day, hour=9),
             lock_date=day,
             data_version=export.data_version,
             matches_sha256=export.matches_sha256,
         )
-        self.store.write_pending(cycle, commit, encode(lock), b"history")
+
+    def _write_lock(self, record: LockRecord, export: Export, commit: str) -> None:
+        self.store.keep_export(export)
+        self.store.write_pending(record.cycle, commit, encode(record), b"history")
 
     def lock(self, cycle: int, export: Export, day: date, fitted_on: str | None = None) -> None:
-        commit = self.publish({f"cycles/{cycle:02d}/cycle.json": plan(cycle, fitted_on)}, day)
+        """Lock as the command does: the tag names one commit more, which adds lock.md."""
+        folder = f"cycles/{cycle:02d}"
+        parent = self.publish({f"{folder}/cycle.json": plan(cycle, fitted_on)}, day)
+        record = self._lock_record(cycle, export, day, parent)
         tag = f"cycle-{cycle:02d}-lock"
-        git(self.repo, "tag", tag, commit)
-        git(self.repo, "push", "-q", "origin", tag)
-        self.pending(cycle, export, day, commit)
+        git(self.repo, "switch", "-qc", "lock")
+        (self.repo / folder / "lock.md").write_text(render_lock(record))
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-qm", f"Lock cycle {cycle}")
+        git(self.repo, "tag", tag)
+        commit = git(self.repo, "rev-parse", "HEAD").strip()
+        git(self.repo, "switch", "-q", "main")
+        git(self.repo, "merge", "-q", "--no-ff", "-m", "Merge a lock", "lock")
+        git(self.repo, "branch", "-qD", "lock")
+        git(self.repo, "push", "-q", "origin", "main", tag)
+        self._write_lock(record, export, commit)
         self.store.finish(cycle, commit)
 
     def count(
@@ -198,7 +218,7 @@ class Kept:
             os.utime(path, (moment, moment))
 
 
-def build(folder: Path) -> Kept:
+def build(folder: Path, first: str = "Start") -> Kept:
     """Cycle 1 with its lock, counts, score and report, and cycle 2 with one count so far."""
     place = Kept(folder)
     git(folder, "init", "-q", "--bare", "-b", "main", str(place.origin))
@@ -206,7 +226,7 @@ def build(folder: Path) -> Kept:
     for repository in (place.origin, place.repo):
         git(repository, "config", "protocol.allow", "never")
         git(repository, "config", "protocol.file.allow", "always")
-    git(place.repo, "commit", "-q", "--allow-empty", "-m", "Start")
+    git(place.repo, "commit", "-q", "--allow-empty", "-m", first)
     git(place.repo, "remote", "add", "origin", str(place.origin))
     place.lock(1, AT_FIRST_LOCK, FIRST_LOCK)
     place.count(1, WEEKLY, EARLY)
@@ -216,3 +236,19 @@ def build(folder: Path) -> Kept:
     place.run(1, SCORING, SCORED)
     place.report(1, REPORTED)
     return place
+
+
+# Long after the report of cycle 1 stopped holding anything. A Monday.
+LATER = date(2027, 9, 6)
+
+
+def run_command(place: Kept, today: date, *more: str) -> int:
+    """The command itself, with a clock that says noon of a day."""
+    noon = at(today, hour=12)
+    real = read_retention
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(
+            retention, "read_retention", lambda *a, **given: real(*a, **given, clock=lambda: noon)
+        )
+        folders = ["--records", str(place.store.root), "--repo", str(place.repo)]
+        return main(["delete-exports", *folders, *more])
