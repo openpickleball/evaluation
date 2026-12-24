@@ -27,8 +27,13 @@ from .records import Records, open_records
 from .score_sources import MAIN, CycleNames
 from .typed_json import encode
 
-# The bias, its interval and every share have one of these forms.
-_FIGURE = re.compile(r"[.,][0-9]|[0-9]\s*(?:%|percent)")
+# The bias, its interval and every share have one of these forms: a decimal number, one with
+# an exponent, or a percentage. No other word that holds the same letters is one.
+_FIGURE = re.compile(
+    r"[.,][0-9]|(?<![a-z0-9])[0-9]+e[+-]?[0-9]+(?![a-z0-9])"
+    r"|%|[0-9]\s*percent|(?<![a-z])(?:per[\s-]*cents?|pct)(?![a-z])",
+    re.IGNORECASE,
+)
 
 
 class NoteError(OpenEvalError):
@@ -66,8 +71,9 @@ def add_note(
         raise NoteError("--text must be one line of printable ASCII, and not empty")
     if about == "alarm" and _FIGURE.search(text):
         raise NoteError(
-            "--text of a finding cannot hold a decimal number or a percentage, because the "
-            "figures of monitoring stay private (METHOD.md, section 12). Say it in words"
+            "--text of a finding cannot hold a number with an exponent, a decimal number or a "
+            "percentage, because the figures of monitoring stay private (METHOD.md, section 12). "
+            "Say it in words"
         )
     # A note after one that cannot be read could not be read either.
     read_notes(store, cycle)

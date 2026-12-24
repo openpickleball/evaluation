@@ -377,7 +377,8 @@ def register(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") ->
         "--reason",
         metavar="TEXT",
         required=True,
-        help="why the record was wrong, as one line of printable ASCII (it becomes public)",
+        help="why the record was wrong, as one line of printable ASCII. It becomes public "
+        "at once, and nothing checks it for a figure of the monitoring, so give none",
     )
     parser.add_argument(
         "--release-wheel",
