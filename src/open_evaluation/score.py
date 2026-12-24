@@ -329,7 +329,7 @@ def _prepare(
         counts=counts,
         earlier=earlier,
         codes=found.codes | earlier.codes,
-        changes=changes_between(top, locks.previous, locks.lock),
+        changes=changes_between(top, locks),
         log=log,
         failed_attempt=attempt,
         resamples=resamples,
@@ -391,12 +391,20 @@ def _check_locked_run(
 ) -> None:
     """Refuse a run that is not on exactly what the lock fixed, or that comes too early."""
     cycle, tag = names.cycle, f"cycle-{names.label}-lock"
-    if differs or base.commit != locks.commit:
-        here = f"the checkout is at {base.commit}, and the tag {tag} is at {locks.commit}"
-        found = [*([here] if base.commit != locks.commit else []), *differs]
+    found = list(differs)
+    if base.commit != locks.commit:
+        found.insert(0, f"the checkout is at {base.commit}, and the tag {tag} is at {locks.commit}")
+    # A fault of the record alone, which no run can change. So a deviation does not name it.
+    if locks.lock.commit != locks.taken_from:
+        found.append(
+            f"the lock record names the commit {locks.lock.commit}, and the lock was taken from "
+            f"{locks.taken_from}"
+        )
+    if found:
         raise ScoreError(
             f"this is not what the lock of cycle {cycle} fixed: {'; '.join(found)}. For the "
-            f"cycle's result, check out the tag {tag}. Any other run needs --deviation"
+            f"cycle's result, check out the tag {tag}. Any other run needs --deviation. A lock "
+            "record that was wrong from the start is corrected with open-eval relock"
         )
     branch = names.branch.removeprefix("refs/heads/")
     if names.branch in remote.refs or git(top, "for-each-ref", names.branch):

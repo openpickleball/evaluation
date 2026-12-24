@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The private records folder: the exports that were read, and each count, lock and score run.
+"""The private records folder: the exports that were read, and what each command recorded.
 
 METHOD.md section 14 keeps an export while any rule can still use it. Each record
 names the export that its command read, so the records say why one is held.
-Nothing here is ever replaced, and only an unfinished lock is ever removed.
+Nothing here is ever replaced, and only an unfinished lock or correction is ever removed.
 """
 
 import hashlib
@@ -30,6 +30,8 @@ _COUNT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}\.json")
 _LOCKED = re.compile("cycle-([0-9]{2,})")
 _CYCLE = re.compile(r"cycle-([0-9]{2,})(\.pending-.+)?")
 _RUN = re.compile("run-([1-9][0-9]*)")
+_CORRECTION = re.compile(r"r([1-9][0-9]*)\.json")
+_PENDING_CORRECTION = re.compile(r"r([1-9][0-9]*)\.pending-([0-9a-f]+)\.json")
 
 
 class RecordsError(OpenEvalError):
@@ -178,6 +180,26 @@ class Records:
             raise RecordsError(f"{folder} holds data version {export.data_version}")
         return export
 
+    def kept_files(
+        self,
+        data_version: str,
+        matches_sha256: str,
+        withheld_sha256: str | None,
+        counts_sha256: str | None,
+    ) -> tuple[bytes | None, bytes | None]:
+        """The matches and the withheld ones of an export, each None when it is not kept any more.
+
+        Every file that is still there must be the one with its hash, the counts too.
+        """
+        folder = self._checked(self.root / "exports" / data_version)
+        matches = _kept_if_there(folder / MATCHES_FILE, matches_sha256)
+        withheld = None
+        if withheld_sha256 is not None:
+            withheld = _kept_if_there(folder / withheld_file(withheld_sha256), withheld_sha256)
+        if counts_sha256 is not None:
+            _kept_if_there(folder / counts_file(counts_sha256), counts_sha256)
+        return matches, withheld
+
     def write_count(self, cycle: int, day: date, record: bytes) -> None:
         _write_new(self._checked(self._counts(cycle)) / f"{day.isoformat()}.json", record)
 
@@ -244,6 +266,77 @@ class Records:
     def drop_pending(self, cycle: int, commit: str) -> None:
         """Remove an unfinished lock, once its cycle has a finished one."""
         shutil.rmtree(self._checked(self._pending(cycle, commit)), ignore_errors=True)
+
+    def corrections(self, cycle: int) -> dict[int, bytes]:
+        """The finished corrections of a cycle's lock record, by number and in order."""
+        found = {
+            int(match[1]): path
+            for path in _listed(self._checked(self._corrections(cycle)))
+            if (match := _CORRECTION.fullmatch(path.name))
+        }
+        return {number: found[number].read_bytes() for number in sorted(found)}
+
+    def correction_at(self, cycle: int, number: int, commit: str) -> bytes | None:
+        """The record of a correction whose tag on origin names this commit, or None.
+
+        A relock that stopped after its push left it unfinished, under that commit.
+        """
+        self._checked(self._corrections(cycle))
+        final = self._corrections(cycle) / f"r{number}.json"
+        # The final one is tried again, because another process can finish it in between.
+        for path in (final, self._pending_correction(cycle, number, commit), final):
+            if (data := _read_if_there(path)) is not None:
+                return data
+        return None
+
+    def write_pending_correction(self, cycle: int, number: int, commit: str, record: bytes) -> None:
+        """Keep a correction that is not public yet, under the commit that its tag will name.
+
+        The disk holds it on return, because the push that follows cannot be taken back.
+        """
+        path = self._pending_correction(cycle, number, commit)
+        self._keep(path, record)
+        self._flush_names(path.parent)
+
+    def pending_corrections(self, cycle: int) -> list[tuple[int, str]]:
+        """The number and the commit of each unfinished correction of a cycle, in order."""
+        found = (
+            _PENDING_CORRECTION.fullmatch(path.name)
+            for path in _listed(self._checked(self._corrections(cycle)))
+        )
+        return sorted((int(match[1]), match[2]) for match in found if match)
+
+    def pending_correction(self, cycle: int, number: int, commit: str) -> bytes:
+        path = self._pending_correction(cycle, number, commit)
+        self._checked(path.parent)
+        return path.read_bytes()
+
+    def finish_correction(self, cycle: int, number: int, commit: str) -> None:
+        """Make an unfinished correction final, and drop every unfinished one of its number.
+
+        Its own goes last. So after a crash at any step it is still there, and a second run
+        can do all of this again.
+        """
+        self._checked(self._corrections(cycle))
+        final = self._corrections(cycle) / f"r{number}.json"
+        data = _read_if_there(self._pending_correction(cycle, number, commit))
+        if data is None:
+            # Another process can have finished it, and then nothing is left to do.
+            if _is_there(final):
+                return
+            raise RecordsError(f"{self.root} has no record of correction {number} of cycle {cycle}")
+        try:
+            _write_new(final, data)
+        except ExistingRecordError:
+            if final.read_bytes() != data:
+                raise ExistingRecordError(
+                    f"{self.root} already has another correction {number} of cycle {cycle}"
+                ) from None
+        others = [
+            one for one in self.pending_corrections(cycle) if one[0] == number and one[1] != commit
+        ]
+        for _, other in (*others, (number, commit)):
+            self._pending_correction(cycle, number, other).unlink(missing_ok=True)
 
     def add_run(self, cycle: int, record: bytes, expected: int | None = None) -> int:
         """Log a score run before it computes anything, and give its number, from 1.
@@ -323,6 +416,15 @@ class Records:
             if path.read_bytes() != data:
                 raise RecordsError(f"{path} is already there as another file") from None
 
+    def _flush_names(self, folder: Path) -> None:
+        """Have the disk hold the names of a new folder and of every folder above it in the root.
+
+        A run that was killed can have made them, so it is done whether they are new or not.
+        """
+        while folder != self.root:
+            folder = folder.parent
+            _flush(folder)
+
     def _counts(self, cycle: int) -> Path:
         return self.root / "counts" / f"cycle-{cycle_label(cycle)}"
 
@@ -331,6 +433,12 @@ class Records:
 
     def _lock(self, cycle: int) -> Path:
         return self.root / "locks" / f"cycle-{cycle_label(cycle)}"
+
+    def _corrections(self, cycle: int) -> Path:
+        return self.root / "corrections" / f"cycle-{cycle_label(cycle)}"
+
+    def _pending_correction(self, cycle: int, number: int, commit: str) -> Path:
+        return self._corrections(cycle) / f"r{number}.pending-{commit}.json"
 
     def _pending(self, cycle: int, commit: str) -> Path:
         return self.root / "locks" / f"cycle-{cycle_label(cycle)}.pending-{commit}"
@@ -349,6 +457,20 @@ def _kept(path: Path, sha256: str) -> bytes:
     if hashlib.sha256(data).hexdigest() != sha256:
         raise RecordsError(f"{path} is not the file that the record names")
     return data
+
+
+def _kept_if_there(path: Path, sha256: str) -> bytes | None:
+    try:
+        return _kept(path, sha256)
+    except MissingExportError:
+        return None
+
+
+def _read_if_there(path: Path) -> bytes | None:
+    try:
+        return path.read_bytes()
+    except FileNotFoundError:
+        return None
 
 
 def _write_new(path: Path, data: bytes) -> None:

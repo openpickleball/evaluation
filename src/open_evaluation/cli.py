@@ -16,6 +16,7 @@ from . import (
     engine_release,
     held_exports,
     lock,
+    relock,
     score,
     standin,
     terms,
@@ -39,6 +40,7 @@ def build_parser() -> argparse.ArgumentParser:
     engine_release.register(commands)
     held_exports.register(commands)
     lock.register(commands)
+    relock.register(commands)
     score.register(commands)
     simulate.register(commands)
     standin.register(commands)

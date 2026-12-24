@@ -2,14 +2,16 @@
 """The export that a cycle is scored on, and what changed in it since earlier ones."""
 
 import hashlib
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
 
 from open_engine import Match
 
+from .count import read_runs
 from .dataset import InputError, MatchRecord, parse_matches, parse_rows, parse_schedule_cells
 from .deviations import PreviousWindow
+from .lock_correction import read_lock
 from .lock_record import LockRecord
 from .play_checks import SUBMITTERS_FILE
 from .publish import codes_of_any_file, input_codes
@@ -139,10 +141,7 @@ def read_earlier(store: Records, cycle: int, result: ScoreRecord | None) -> Earl
     result is the public one of the cycle before. Only a run on its export stands for it.
     """
     lock = decode(LockRecord, store.lock(cycle))
-    data = store.history(cycle)
-    if hashlib.sha256(data).hexdigest() != lock.history.sha256:
-        raise ScoreError(f"the history of cycle {cycle} in {store.root} is not the locked one")
-    history = parse_rows(data, HISTORY_FILE, SCHEDULE_COLUMNS, parse_schedule_cells)
+    history = _locked_history(store, lock)
     runs = read_run_records(store, cycle - 1) if cycle > 1 else {}
     of_result = {
         number: run
@@ -154,14 +153,65 @@ def read_earlier(store: Records, cycle: int, result: ScoreRecord | None) -> Earl
     scored = None if kept is None else _read_if_possible(kept)
     # A run that does not stand for the result still read codes.
     read = kept or _still_kept(store, first_scoring_run(runs) or next(iter(runs.values()), None))
-    codes = {match.match_id for match in history}.union(
-        *(match.team_a + match.team_b for match in history),
+    codes = _history_codes(history).union(
         _lock_codes(store, lock),
         _run_codes(store, read_run_records(store, cycle).values()),
         _codes_of(read) if read is not None else (),
     )
     unreadable = kept is not None and scored is None
-    return Earlier(tuple(history), scored, frozenset(codes), unreadable)
+    return Earlier(tuple(history), scored, codes, unreadable)
+
+
+def known_codes(store: Records, cycle: int) -> frozenset[str]:
+    """Every code that a person who writes about a locked cycle can have in mind.
+
+    They are those of the lock's history, and of every export that is still kept and that the
+    lock, a count or a run of the cycle names, or a run of the cycle before. An export can be
+    deleted, and then its history and the form of a code have to do. A score asks for more.
+    """
+    lock = read_lock(store, cycle)
+    named = {(lock.data_version, lock.matches_sha256, lock.withheld_sha256, None)}
+    for count in read_runs(store, cycle):
+        named.add((count.data_version, count.matches_sha256, count.withheld_sha256, None))
+    for one in (cycle, cycle - 1):
+        for run in read_run_records(store, one).values():
+            named.add(
+                (run.data_version, run.matches_sha256, run.withheld_sha256, run.counts_sha256)
+            )
+    codes = _history_codes(_locked_history(store, lock))
+    for hashes in named:
+        matches, withheld = store.kept_files(*hashes)
+        codes |= _codes_of_file(matches, codes_in) | _codes_of_file(withheld, _withheld_codes)
+    return codes
+
+
+def _codes_of_file(data: bytes | None, read: Callable[[bytes], frozenset[str]]) -> frozenset[str]:
+    """The codes of a file, by their form alone when this version cannot read it."""
+    if data is None:
+        return frozenset()
+    try:
+        return read(data)
+    except InputError:
+        return codes_of_any_file(data)
+
+
+def _withheld_codes(data: bytes) -> frozenset[str]:
+    return frozenset(
+        code for row in parse_withheld(data, ()) for code in (row.match_id, row.chain_id)
+    )
+
+
+def _locked_history(store: Records, lock: LockRecord) -> list[Match]:
+    data = store.history(lock.cycle)
+    if hashlib.sha256(data).hexdigest() != lock.history.sha256:
+        raise ScoreError(f"the history of cycle {lock.cycle} in {store.root} is not the locked one")
+    return parse_rows(data, HISTORY_FILE, SCHEDULE_COLUMNS, parse_schedule_cells)
+
+
+def _history_codes(history: Iterable[Match]) -> frozenset[str]:
+    return frozenset(
+        code for match in history for code in (match.match_id, *match.team_a, *match.team_b)
+    )
 
 
 def _still_kept(store: Records, run: RunRecord | None) -> Export | None:

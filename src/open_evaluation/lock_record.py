@@ -93,14 +93,22 @@ def render_lock(record: LockRecord) -> str:
         f"# Lock of cycle {label}",
         "This file records what the lock fixed before the window opened (`METHOD.md`, "
         f"section 14). The tag `cycle-{label}-lock` identifies the lock.",
+        *lock_sections(record),
+    ]
+    return "\n\n".join(parts) + "\n"
+
+
+def lock_sections(record: LockRecord) -> list[str]:
+    """The sections that show the record. The file of a correction ends with them too."""
+    parts = [
         _cycle_part(record),
-        _files_part(record, label),
+        _files_part(record, cycle_label(record.cycle)),
         _engines_part(record),
         _data_part(record),
     ]
     if record.previous is not None:
         parts.append(_previous_part(record.previous, record.lock_date))
-    return "\n\n".join(parts) + "\n"
+    return parts
 
 
 def _cycle_part(record: LockRecord) -> str:

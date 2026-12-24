@@ -49,6 +49,7 @@ CYCLES = "cycles"
 PROBLEM_FOUND = 1
 _PLAN_FILES = ("plan.md", "cycle.json")
 _LOCKED_FILES = (*_PLAN_FILES, "lock.md")
+_CORRECTION_FILE = re.compile(r"lock-r[1-9][0-9]*\.md")
 _REPORT_FILE = "report.md"
 _PDF_FILE = "report.pdf"
 # What a scored cycle can have beside the files that its score.json names.
@@ -77,6 +78,7 @@ def check_cycles(repo: Path, base: str) -> list[str]:
         if locked:
             problems += _changes_after_lock(top, _lock_tag(cycle), cycle, files, changed)
         problems += _plan_problems(top, cycle, files, locked)
+        problems += _correction_problems(top, cycle, files, published)
         problems += _report_problems(top, cycle, files)
         problems += _changes_after_publishing(cycle, files, published)
     new_records = {
@@ -192,10 +194,44 @@ def _plan_problems(
 
 
 def _in_folder(cycle: int, files: Mapping[str, bytes]) -> dict[str, bytes]:
-    """The files of a cycle by their names in its folder, without those that a lock fixes."""
+    """The files of a cycle by their names in its folder, without those of its lock.
+
+    The files of a lock and of its corrections have checks of their own.
+    """
+    return {
+        short: data
+        for short, data in _short_names(cycle, files).items()
+        if short not in _LOCKED_FILES and not _CORRECTION_FILE.fullmatch(short)
+    }
+
+
+def _short_names(cycle: int, files: Mapping[str, bytes]) -> dict[str, bytes]:
     prefix = f"{CYCLES}/{cycle_label(cycle)}/"
-    names = {name: name.removeprefix(prefix) for name in files if name.startswith(prefix)}
-    return {short: files[name] for name, short in names.items() if short not in _LOCKED_FILES}
+    return {
+        name.removeprefix(prefix): data for name, data in files.items() if name.startswith(prefix)
+    }
+
+
+def _correction_problems(
+    top: Path, cycle: int, files: Mapping[str, bytes], published: Mapping[str, bytes]
+) -> Iterator[str]:
+    """What is wrong with the public corrections of a cycle's lock record."""
+    now, before = _short_names(cycle, files), _short_names(cycle, published)
+    for short in sorted(name for name in now.keys() | before if _CORRECTION_FILE.fullmatch(name)):
+        name = f"{CYCLES}/{cycle_label(cycle)}/{short}"
+        tag = f"cycle-{cycle_label(cycle)}-{short.removesuffix('.md')}"
+        if short in before and now.get(short) != before[short]:
+            yield (
+                f"{name}: this correction is published, so it can neither change nor go away. "
+                "Another correction gets the next number"
+            )
+        elif not git(top, "for-each-ref", f"refs/tags/{tag}"):
+            yield (
+                f"{name}: there is no tag {tag}. Only open-eval relock corrects a lock. If it "
+                "made this file, git fetch --tags gets the tag"
+            )
+        elif files_at(top, f"refs/tags/{tag}", name).get(name) != now[short]:
+            yield f"{name}: this is not the file that the tag {tag} holds"
 
 
 def _changes_after_publishing(
@@ -239,8 +275,8 @@ def _report_problems(top: Path, cycle: int, files: Mapping[str, bytes]) -> Itera
         for name in found:
             yield (
                 f"{folder}/{name}: there is no tag cycle-{label}-score, so the folder can only "
-                "have the plan, the lock and folders deviation-1, deviation-2 and so on. If the "
-                "cycle was scored, git fetch --tags gets the tag"
+                "have the plan, the lock, its corrections and folders deviation-1, deviation-2 "
+                "and so on. If the cycle was scored, git fetch --tags gets the tag"
             )
         return
     record = f"{folder}/{SCORE_FILE}"

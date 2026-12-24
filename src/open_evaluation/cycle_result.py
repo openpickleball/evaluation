@@ -29,8 +29,9 @@ class CycleResult:
     and for a deviation that only runs the score again. locked_result_exists is for a
     deviation. changes are the short ids of the commits between the two locks that
     touched the method or the code. release is what the run scored, which is the
-    locked release unless a deviation changed it. previous_corrected are the tags that
-    correct previous_lock, which is always the original one. compared is how the matches
+    locked release unless a deviation changed it. previous_lock is the last correction, or
+    the original record when this machine cannot use the corrections. previous_corrected
+    then has their tags, and is empty otherwise. compared is how the matches
     behind the results compare with those of the cycle's other reports. failed_attempt is
     why there can be a deviation before any locked result.
     """

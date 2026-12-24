@@ -70,6 +70,27 @@ def check_addresses(top: Path) -> None:
         )
 
 
+def parents_of(top: Path, commit: str) -> list[str]:
+    """The parents that a commit itself names, also where a shallow clone hides them."""
+    header, _, _ = git(top, "cat-file", "commit", commit).partition(b"\n\n")
+    lines = header.decode(errors="replace").splitlines()
+    return [line.removeprefix("parent ") for line in lines if line.startswith("parent ")]
+
+
+def adds_only(top: Path, parent: str, commit: str, name: str) -> bool:
+    """Whether commit has the files of parent as they are, and this regular file besides."""
+    before, after = _entries(top, parent), _entries(top, commit)
+    added = after.pop(name.encode(), b"")
+    return added.startswith(b"100644 blob ") and before == after
+
+
+def _entries(top: Path, commit: str) -> dict[bytes, bytes]:
+    """The mode, kind and id of every entry of a commit, by its name."""
+    listed = git(top, "ls-tree", "-r", "-z", "--full-tree", commit)
+    entries = (entry.partition(b"\t") for entry in listed.split(b"\0") if entry)
+    return {name: info for info, _, name in entries}
+
+
 def parse_refs(listed: bytes) -> dict[str, str]:
     """The commit of each ref in the output of git ls-remote."""
     pairs = (line.split("\t") for line in listed.decode().splitlines())

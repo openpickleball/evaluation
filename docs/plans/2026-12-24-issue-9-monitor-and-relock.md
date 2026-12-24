@@ -21,7 +21,25 @@ This pull request holds `monitor`, `relock`, `note` and three corrections of the
 | Runs after the stopping date is set | The run that sets the stop is monitored, up to the stop. Later counts of the same cycle are not, because its window is closed |
 | "Outside +/-0.03", "excludes 0" | Both strict: an estimate of exactly 0.03, or an interval that touches 0, raises no alarm. The unrounded numbers are compared |
 | A checkpoint whose matches give no interval (one date only) | The look counts, there is no alarm, and the record and the terminal say that no interval exists |
+| What `score` compares with the lock | Also `rule`, `standard_plan_reason` and `commit`, which it did not compare before. A record that has one of them wrong is refused until it is corrected |
+| The reason of a correction | One line of printable ASCII. Unicode tables change with the version of Python, and every version must make the same public bytes |
+| A correction that is private only | A finished one with no tag on origin is a wrong chain. An unfinished (pending) one never blocks anything: before its push landed it does not count, and once its tag is on origin at the commit it is kept under, `score` reads it with every check of a finished one. `count` and `monitor` read no origin, so for them the record before it stands until `relock` finishes it, and their refusal of an engine says so. A finished one of an earlier cycle with no tag on origin is kept apart from the tags that a report names |
+| Deleted exports and the reason of a correction | `relock` goes on. It checks the reason with the codes of the locked history and of every named export that is still kept, and refuses anything in the form of a code. A kept file that is not the one its record names is still refused |
+| A release that needs another package at run time | `relock` runs the release's wheel alone, as it does a candidate's, so it refuses such a release. No release so far needs one |
 | Who can correct a lock | Only the code of that lock, at its tag. `score` checks the record with that same code, so it can always use a correction that this code made |
+
+### Which checks of `lock` a correction makes
+
+`relock` makes every check that `lock` makes, with these exceptions. Section 14 of `METHOD.md` lifts the first three.
+
+| Check of `lock` | Why `relock` does not make it |
+| --- | --- |
+| A Monday before 10:00 UTC, at the start and at the end of the push | A correction is made when the fault is found |
+| The checkout is the latest main | The checkout is the tag of the lock, whose code scores the cycle |
+| The cycle is the next one and is not locked | It has to be locked. The lock tags must still have no gap, and the names of the correction must be free |
+| Whether the standard plan replaces a merged one: no plan, a stale one, a failed parity test of a candidate in this package, or a merged file that calls itself the standard plan | That choice was made at the lock and is in the tag's files. A correction cannot change which plan was locked. So the parity test is not run again |
+| The export, its split at L, the count of the day, the stopping date and a late reason | A correction reads no new data, and none of these fields can change |
+| The codes and terms in the reason that the plan gives | `relock` publishes none of that text |
 
 ## Acceptance criteria
 
@@ -45,7 +63,7 @@ This pull request holds `monitor`, `relock`, `note` and three corrections of the
 13. The commit adds `cycles/NN/lock-r<k>.md` to the latest tag of the lock (the original or the last correction). One atomic push makes the branch `lock/cycle-NN-r<k>` and the tag `cycle-NN-lock-r<k>`. No earlier file or tag changes.
 14. The public file has the reason, every changed value before and after, whether the first locked score run came before it, and the full corrected record. It goes through `write_public_texts`, and its reason through `check_reason` with the hash lists of the lock and of main.
 15. An interrupted relock can be finished by running it again, as for a lock.
-16. The branch reaches main by an ordinary pull request that adds the one file. If the lock's own pull request is still open, that one merges first. The tag stays on its commit whatever way the pull request is merged.
+16. The branch reaches main by an ordinary pull request that adds the one file. If the lock's own pull request is still open, that one merges first. The branch of a later correction stands on the one before, so the pull request of that one merges first, and then this one adds the one file. The tag stays on its commit whatever way the pull request is merged.
 17. `check-cycles` accepts `lock-r<k>.md` only with the tag of that name, only when it is the tag's file, and never lets it change or go away.
 18. `score` of N reads the last correction of N and N+1. `count` and `monitor` read the last one of the open cycle. `check-engine-release` works with corrected locks. So a correction of N-1 or of N, before or after N-1 is scored, blocks neither.
 19. A correction is used only when the whole chain is right: numbers 1 to k with no gap, each commit's parent the one before and only its own file added, the private record giving the public file again byte for byte, and every fixed field equal to the original. Otherwise the score of N is refused when it is a lock of N or N+1, with the words of today. For the previous cycle the report compares with the original record and says so, as today.
@@ -71,8 +89,9 @@ This pull request holds `monitor`, `relock`, `note` and three corrections of the
 
 New in `src/open_evaluation/`, each with its test file:
 
-- `lock_correction.py`: `LockCorrection(cycle, number, corrects, corrected_at, reason, after_first_score, lock)`, the set of fields that can change, `render_correction(correction, before)`, `read_corrections(store, cycle)` and `lock_in_force(store, cycle)`.
+- `lock_correction.py`: `LockCorrection(cycle, number, corrects, corrected_at, reason, first_score, lock)`, the set of fields that can change, `render_correction(correction, before)`, `read_corrections(store, cycle)` and `lock_in_force(store, cycle)`.
 - `relock.py`: the command.
+- `reason_rules.py`: the known codes and the joined hash lists that a reason or a note is checked with, for `relock` and `note`.
 - `monitor.py`: `MonitorRun` with its `Checkpoint`s, `read_monitoring(store, cycle)`, `run_monitor` and the command.
 - `notes.py`: `Note`, `read_notes(store, cycle)`, `add_note` and the command.
 - `monitoring_report.py`: the words of criterion 24.
@@ -80,12 +99,14 @@ New in `src/open_evaluation/`, each with its test file:
 Edited:
 
 - `records.py`: `corrections/cycle-NN/`, `monitoring/cycle-NN/` and `notes/cycle-NN/`, with the same rules as the other records (private, checked against links, written once, a pending correction under its commit).
+- `commits.py`: the parents of a commit, and whether it only adds one file.
 - `lock_record.py`: the sections of the text after its first lines become a function of their own, for the correction's file. No byte of `lock.md` changes.
+- `lock.py`: its checks of the lock tags and of the flags in section 9 become functions that `relock` calls too. What it refuses, and its words, stay.
 - `score_sources.py`: `CycleLocks` gets the corrections. `_check_uncorrected` goes away for the reading of the chain. The refusal keeps the words "which this version cannot read".
 - `score.py`: criteria 18 to 27.
 - `deviations.py`: new fields with defaults: `PreviousWindow.has_result`, `OtherRun.ended`, and on `Deviations` the corrections and the reasons.
 - `cycle_result.py`, `cycle_report.py`: the same in words. The part on monitoring is a heading of level 3 inside "Deviations", before "Other runs of this cycle", with no list items when nothing happened. The list of `##` headings is fixed by a test on main.
-- `score_export.py`: `PreviousWindow.has_result`.
+- `score_export.py`: `PreviousWindow.has_result`, and `known_codes(store, cycle)`, which goes on without a deleted export.
 - `count.py`: the lock in force. Its output can only gain the hint to run `monitor` if no test on main fixes the output. Otherwise the README says it.
 - `release.py`: a check of the installed engine against an `EngineLock`.
 - `check_cycles.py`: criterion 17.
@@ -96,7 +117,7 @@ Not touched: `METHOD.md`, `release.json`, `checks/`, `reports/`, `preregistratio
 ## Order of work
 
 1. `records.py`, `lock_correction.py`, and the split in `lock_record.py`. The tests of the fixed forms stay green.
-2. `relock.py`. The base is `read_base` of `score_sources.py`, so a corrected record is right by the check that `score` makes (`differences`). The release's wheel must have the sha256 of `release.json` at the tag, its files the digest of the installed engine, and its published set the locked fingerprint, read in a process of its own as `candidate.py` does. `after_first_score` is true when origin has the score tag or the log has a locked run. The refs are read again just before the push.
+2. `relock.py`. The base is `read_base` of `score_sources.py`, so a corrected record is right by the check that `score` makes (`differences`). The release's wheel must have the sha256 of `release.json` at the tag, its files the digest of the installed engine, and its published set the locked fingerprint, read in a process of its own as `candidate.py` does. `first_score` is `public` when origin has the score tag, else `started` when the log has a locked run, else `not_started`. Only `public` says that the published result stands. The refs are read again just before the push.
 3. `score_sources.py`, `count.py`, `score.py`, `check_cycles.py`: reading corrections.
 4. `monitor.py`. It uses `parse_matches`, `eligible`, `predict`, `metrics` and `two_way_interval` as they are, so that #31 and later changes of the reader reach it with no work here. It does not call `build_cycle_data`, which predicts the candidate.
 5. `notes.py`.
