@@ -147,7 +147,7 @@ Every table is also a CSV file with full precision: `rows.csv`, `differences.csv
 
 A deviation run pushes nothing. Its report goes to `cycles/NN/deviation-<k>/` in a commit on a local branch `score/cycle-NN-deviation-<k>`, with k one above the highest on main, on local and remote branches and in the run log. The score tag is read again before that commit, because the report says whether there is a locked result.
 
-A reason that a person gives (`--deviation`, and `--late-reason` of `lock`) is refused when it holds a code of any export that the records name for the cycle, anything in the form of a code, or a forbidden term. A deviation's reason is held to the hash list of the lock too, because the locked run shows it later. Without this, one bad reason could stop the locked run for good.
+A reason that a person gives (`--deviation`, and `--late-reason` of `lock`) is refused when it holds a code of any export that the records name for the cycle, anything in the form of a code, or a forbidden term. After an S, a word counts as a submitter's code when it follows a dash, or when it follows other marks and holds a digit, so that "U.S. Thanksgiving week" passes. A deviation's reason is held to the hash list of the lock too, because the locked run shows it later. Without this, one bad reason could stop the locked run for good.
 
 `score.json` is pushed before the read-through because section 9 says that a ship counts from the score run and must not wait for a merge. It holds only numbers, hashes and fixed words.
 

@@ -14,18 +14,23 @@ _EVENT = re.compile(f"E{_GROUP * 2}")
 _CLUB = re.compile(f"C{_GROUP * 2}")
 _MATCH = re.compile(f"M{_GROUP * 3}")
 _SUBMITTER = re.compile("S-(?:[-_]*[0-9A-Za-z]){8,}[-_]*")
-_ANY_CODE = re.compile(f"[PECM](?:{_GROUP}){{2,3}}|S-[-_0-9A-Za-z]{{8,}}")
+_ANY_CODE = re.compile(f"[PECM](?:{_GROUP}){{2,3}}|S-(?:[-_]*+[0-9A-Za-z]){{8}}[-_0-9A-Za-z]*")
 # The forms again, in capitals and with any separators. A letter after an apostrophe is
 # the end of a word such as "it's". Without a separator after its first letter, a form is
 # only taken for a code when it holds a digit, because "character" has the form too.
 _START = "(?<![^\\W_])(?<![^\\W_]['\u2019])"
 _END = "(?![^\\W_])"
+_DASH = "[-_\u2010-\u2015\u2212]"
 _CHARS = "[0-9A-HJKMNP-TV-Z]{4}"
 _LOOSE_CODE = re.compile(
     f"{_START}(?:"
     f"[PECM][\\W_]+{_CHARS}[\\W_]*{_CHARS}(?:[\\W_]*{_CHARS})?{_END}"
     f"|(?=[A-Z]*[0-9])(?:[PEC](?:{_CHARS}){{2}}|M(?:{_CHARS}){{3}}){_END}"
-    "|S[\\W_]+(?:[-_]*[0-9A-Z]){8})"
+    # A submitter's code can be any word. After a dash that is enough. After other marks,
+    # as in "U.S. Championships", the word must hold a digit too. The possessive repeats
+    # keep a long line of marks from being tried again and again.
+    f"|S(?:{_DASH}++(?:{_DASH}*+[0-9A-Z]){{8}}"
+    f"|[\\W_]++(?=(?:{_DASH}*+[A-Z])*+{_DASH}*+[0-9])(?:{_DASH}*+[0-9A-Z]){{8}}))"
 )
 
 
