@@ -72,8 +72,11 @@ def test_every_match_of_the_window_is_in_the_mix_whatever_its_format() -> None:
 
 
 def submitted(count: int, wins: int) -> list[MatchRecord]:
-    """Matches of the window that team A won, submitted by the winners or by the losers."""
-    records = records_of(engine_match(number, day=11 + number % 20) for number in range(count))
+    """Matches of the window that team A won, each submitted by a winner or a loser of its own."""
+    records = records_of(
+        engine_match(n, day=11 + n % 20, a=(4 * n + 1, 4 * n + 2), b=(4 * n + 3, 4 * n + 4))
+        for n in range(count)
+    )
     return [
         record
         if number < wins

@@ -10,6 +10,7 @@ import io
 from collections import Counter
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from typing import Literal
 
 from open_engine import Match, MatchType
 
@@ -28,11 +29,15 @@ SUBMITTERS_FILE = "submitters.csv"
 class SubmittingTeam:
     """The matches that one of their players submitted, and the share that this team won.
 
-    The share is None with fewer than 20 matches.
+    The share is None with fewer than 20 matches. withheld tells why there is none
+    although there are enough of them. "submitters": they come from fewer than 20 players,
+    and the share could be about one of them. "few_apart": 1 to 19 matches are either in
+    here or scored, but not both, and the bins of the scored set would give their results.
     """
 
     matches: int
     share_won: float | None
+    withheld: Literal["submitters", "few_apart"] | None = None
 
 
 @dataclass(frozen=True)
@@ -72,7 +77,7 @@ def build_play_checks(
     kinds = Counter(record.match.match_type for record in window)
     return PlayChecks(
         match_types={kind.value: kinds[kind] for kind in MatchType},
-        submitting_team=_submitting_team(window),
+        submitting_team=_submitting_team(window, data.scored),
         submitters=_spread(submitter_counts(window)),
         connectivity=_connectivity(data.ledger),
         withheld_chains=_withheld_chains(data, withheld),
@@ -98,13 +103,21 @@ def submitters_csv(records: Iterable[MatchRecord]) -> bytes:
     return out.getvalue().encode()
 
 
-def _submitting_team(window: Iterable[MatchRecord]) -> SubmittingTeam:
-    won = [
-        team_a_won(record.match) == (record.submitter_team == "A")
+def _submitting_team(window: Iterable[MatchRecord], scored: Iterable[Match]) -> SubmittingTeam:
+    found = [
+        record
         for record in window
         if record.submitted_via is SubmittedVia.USER and record.submitter_team is not None
     ]
-    return SubmittingTeam(len(won), sum(won) / len(won) if len(won) >= MIN_MATCHES else None)
+    if len(found) < MIN_MATCHES:
+        return SubmittingTeam(len(found), None)
+    if len({record.submitter for record in found}) < MIN_MATCHES:
+        return SubmittingTeam(len(found), None, "submitters")
+    apart = {record.match.match_id for record in found} ^ {match.match_id for match in scored}
+    if 0 < len(apart) < MIN_MATCHES:
+        return SubmittingTeam(len(found), None, "few_apart")
+    won = sum(team_a_won(record.match) == (record.submitter_team == "A") for record in found)
+    return SubmittingTeam(len(found), won / len(found))
 
 
 def _spread(counts: Mapping[str, int]) -> SubmitterSpread | None:

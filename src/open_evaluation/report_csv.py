@@ -118,8 +118,18 @@ def _count(table: str, measure: str, count: int, group: str = "") -> Cells:
     return (table, group, None, measure, count, *[None] * 9)
 
 
-def _value(table: str, measure: str, count: int, value: float | None, group: str = "") -> Cells:
-    hidden = FEW if count and value is None else None
+def _value(
+    table: str,
+    measure: str,
+    count: int,
+    value: float | None,
+    group: str = "",
+    *,
+    hidden: str | None = None,
+) -> Cells:
+    """A value with its count. Without one, it is hidden for this reason or as a small group."""
+    if hidden is None and count and value is None:
+        hidden = FEW
     return (table, group, None, measure, count, value, *[None] * 7, hidden)
 
 
@@ -156,7 +166,8 @@ def _play(result: CycleResult) -> Iterator[Cells]:
     for kind, count in checks.match_types.items():
         yield _count("match_type_mix", "matches", count, kind)
     team = checks.submitting_team
-    yield _value("submitting_team", "share_won", team.matches, team.share_won)
+    hidden = None if team.withheld is None else WITHHELD
+    yield _value("submitting_team", "share_won", team.matches, team.share_won, hidden=hidden)
     spread = checks.submitters
     yield _spread("submitters", "matches", None if spread is None else spread.matches)
     yield _spread("submitters", "share_of_matches", None if spread is None else spread.share)

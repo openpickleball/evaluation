@@ -12,9 +12,11 @@ from .information import (
     ALL,
     DEFAULTS,
     LOCKED,
+    MIN_MATCHES,
     BinTable,
     Measure,
 )
+from .play_checks import SubmittingTeam
 from .quartiles import MIN_MEMBERS, Quartiles
 from .report_numbers import (
     FEW_MATCHES,
@@ -398,7 +400,6 @@ def self_submitted(result: CycleResult) -> list[str]:
         if result.submitter_check == "found"
         else "nothing unusual"
     )
-    share = FEW_MATCHES if team.share_won is None else percent(team.share_won)
     blocks = [
         heading(2, "Self-submitted play"),
         paragraph(
@@ -414,8 +415,7 @@ def self_submitted(result: CycleResult) -> list[str]:
         bullets(
             (
                 f"Matches submitted by a user who played in them: {team.matches}. Share won by "
-                f"the submitting team: {share}. Well above one half means that winners submit "
-                "more often than losers.",
+                f"the submitting team: {_share_won(team)}.",
                 _submitters(result),
                 "The maintainer looked at the private list of matches per submitter and found "
                 f"{unusual}.",
@@ -475,6 +475,24 @@ def self_submitted(result: CycleResult) -> list[str]:
         )
     )
     return blocks
+
+
+def _share_won(team: SubmittingTeam) -> str:
+    """The share with what it means, or why it is left out."""
+    if team.share_won is not None:
+        share = percent(team.share_won)
+        return f"{share}. Well above one half means that winners submit more often than losers"
+    if team.withheld == "submitters":
+        return (
+            f"withheld, because fewer than {MIN_MATCHES} different players submitted them, and "
+            "the share could show how often one of them wins"
+        )
+    if team.withheld == "few_apart":
+        return (
+            "withheld, because these are almost the same matches as the scored ones. The share "
+            "and the results above could then give away who won a few matches"
+        )
+    return FEW_MATCHES
 
 
 def _submitters(result: CycleResult) -> str:
