@@ -348,11 +348,12 @@ def _declined(data: CycleData, every: Iterable[Match]) -> Declined | None:
     return Declined(candidate=sides.count((True, False)), locked=sides.count((False, True)))
 
 
-def _declined_parts(data: CycleData, every: Iterable[Match]) -> Iterator[int]:
-    """How many each side alone declined, with enough earlier matches and without."""
-    enough = {match.match_id for match in data.eligible_window}
-    for scored in (True, False):
-        found = _declined(data, [one for one in every if (one.match_id in enough) is scored])
+def _declined_parts(
+    data: CycleData, every: Iterable[Match], fewest: Mapping[str, int]
+) -> Iterator[int]:
+    """How many each side alone declined of each experience group. The last is the scored set's."""
+    for matches in _by_experience(every, fewest).values():
+        found = _declined(data, matches)
         if found is not None:
             yield from (found.candidate, found.locked)
 
@@ -367,15 +368,15 @@ def _no_burn_in(
 
     It is a total of the experience groups, and the scored set is public. So with a small
     group of newer players only the count is given: that group would follow from the rest.
-    The same goes for a few matches that only one side declined, in the scored set or
-    outside it. The scored set has a table of its own, so a reader can tell the two apart.
+    The same goes for a few matches of one group that only one side declined. Each group
+    and the scored set have a table of their own, so a reader can tell the groups apart.
     """
     candidate = data.candidate
     if data.plan.rule != "parameter-set" or candidate is None:
         return
     common = [m for m in every if m.match_id in data.locked and m.match_id in candidate]
     newer = list(_by_experience(common, fewest).values())[:-1]
-    small = (*_declined_parts(data, every), *map(len, newer))
+    small = (*_declined_parts(data, every, fewest), *map(len, newer))
     withheld = any(0 < count < MIN_MATCHES for count in small)
     locked = _only(engine_values(common, data.locked), "brier", "log_loss")
     other = _only(engine_values(common, candidate), "brier", "log_loss")
