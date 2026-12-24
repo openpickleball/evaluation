@@ -28,10 +28,11 @@ from .score_sources import MAIN, CycleNames
 from .typed_json import encode
 
 # The bias, its interval and every share have one of these forms: a decimal number, one with
-# an exponent, or a percentage. No other word that holds the same letters is one.
+# an exponent, or a percentage. No text needs a word for a percentage, so none can hold one,
+# with a number or without. Another word with the same letters can stay.
 _FIGURE = re.compile(
     r"[.,][0-9]|(?<![a-z0-9])[0-9]+e[+-]?[0-9]+(?![a-z0-9])"
-    r"|%|[0-9]\s*percent|(?<![a-z])(?:per[\s-]*cents?|pct)(?![a-z])",
+    r"|%|(?<![a-z])(?:per[\s-]*cent(?:s|ages?)?|pcts?)(?![a-z])",
     re.IGNORECASE,
 )
 

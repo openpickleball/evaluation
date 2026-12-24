@@ -6,11 +6,14 @@ names the export that its command read, so the records say why one is held.
 Nothing here is ever replaced, and only an unfinished lock or correction is ever removed.
 """
 
+import contextlib
+import errno
 import hashlib
 import os
 import re
 import shutil
 import tempfile
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path, PurePosixPath
@@ -342,21 +345,29 @@ class Records:
         """The finished corrections of a cycle's lock record, by number and in order."""
         found = {
             int(match[1]): path
-            for path in _listed(self._checked(self._corrections(cycle)))
+            for path in self._correction_files(cycle)
             if (match := _CORRECTION.fullmatch(path.name))
         }
-        return {number: found[number].read_bytes() for number in sorted(found)}
+        kept = {}
+        for number in sorted(found):
+            with _refusal_named(found[number]):
+                kept[number] = found[number].read_bytes()
+        return kept
 
     def correction_at(self, cycle: int, number: int, commit: str) -> bytes | None:
         """The record of a correction whose tag on origin names this commit, or None.
 
         A relock that stopped after its push left it unfinished, under that commit.
         """
-        self._checked(self._corrections(cycle))
+        self._correction_files(cycle)
         final = self._corrections(cycle) / f"r{number}.json"
         # The final one is tried again, because another process can finish it in between.
         for path in (final, self._pending_correction(cycle, number, commit), final):
-            if (data := _read_if_there(path)) is not None:
+            with _refusal_named(path):
+                data = _read_if_there(path)
+                if data is None and path.is_symlink():
+                    raise FileNotFoundError(errno.ENOENT, "a broken link")
+            if data is not None:
                 return data
         return None
 
@@ -371,10 +382,7 @@ class Records:
 
     def pending_corrections(self, cycle: int) -> list[tuple[int, str]]:
         """The number and the commit of each unfinished correction of a cycle, in order."""
-        found = (
-            _PENDING_CORRECTION.fullmatch(path.name)
-            for path in _listed(self._checked(self._corrections(cycle)))
-        )
+        found = (_PENDING_CORRECTION.fullmatch(path.name) for path in self._correction_files(cycle))
         return sorted((int(match[1]), match[2]) for match in found if match)
 
     def pending_correction(self, cycle: int, number: int, commit: str) -> bytes:
@@ -478,6 +486,17 @@ class Records:
             raise RecordsError(f"{folder} and {self.data} must be separate folders")
         return folder
 
+    def _correction_files(self, cycle: int) -> list[Path]:
+        """All that the folder of a cycle's corrections holds, or nothing when it was never made."""
+        folder = self._corrections(cycle)
+        with _refusal_named(folder):
+            files = _listed(self._checked(folder))
+            if not files:
+                # Without the rights to a folder, some versions of Python see none there.
+                with contextlib.suppress(FileNotFoundError):
+                    folder.lstat()
+        return files
+
     def _keep(self, path: Path, data: bytes) -> None:
         """Write the file, or check that the one already there is the same."""
         self._checked(path.parent)
@@ -525,6 +544,16 @@ def _listed(folder: Path) -> list[Path]:
     """What a folder holds, or nothing when it was never made."""
     _check_folder(folder)
     return sorted(folder.iterdir()) if folder.is_dir() else []
+
+
+@contextlib.contextmanager
+def _refusal_named(path: Path) -> Iterator[None]:
+    """Give a RecordsError when the disk refuses a name that is there. It is no missing record."""
+    try:
+        yield
+    except OSError as error:
+        why = error.strerror or type(error).__name__
+        raise RecordsError(f"{path} cannot be read: {why}. Is its disk there?") from None
 
 
 def _check_folder(folder: Path) -> None:
