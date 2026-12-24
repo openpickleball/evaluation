@@ -358,8 +358,8 @@ def test_an_even_share_makes_team_a_the_favourite(uneven: CycleData) -> None:
 
 @pytest.mark.parametrize("rule", ["parameter-set", "feature"])
 def test_a_parameter_set_is_also_compared_with_no_burn_in(rule: str) -> None:
-    # The window's first five matches are the burn-in, and day 10 is before the window.
-    ledger = [engine_match(number, day=10 + number) for number in range(7)]
+    # The burn-in is before the window, which has two matches, and one has no candidate.
+    ledger = [engine_match(number, day=6 + number) for number in range(8)]
     data = cycle_with(
         ledger,
         plan=replace(NO_CANDIDATE, rule=rule),
@@ -369,10 +369,10 @@ def test_a_parameter_set_is_also_compared_with_no_burn_in(rule: str) -> None:
     if rule == "feature":
         assert table == {}
         return
-    assert table["all", "Locked release", "brier"] == close(5, 0.04)
-    assert table["all", "Candidate", "brier"] == close(5, 0.01)
+    assert table["all", "Locked release", "brier"] == close(2, 0.04)
+    assert table["all", "Candidate", "brier"] == close(2, 0.01)
     # Positive favours the candidate, as in the criteria.
-    assert table["all", "Locked release minus candidate", "brier"] == close(5, 0.03)
+    assert table["all", "Locked release minus candidate", "brier"] == close(2, 0.03)
     assert table["all", "Locked release minus candidate", "log_loss"][1] > 0
     assert len(table) == 6
 
