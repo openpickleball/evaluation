@@ -139,6 +139,8 @@ After a ship, move the pin and `release.json` to it in a pull request of its own
 
 `--deviation "the reason"` runs the cycle on something else than its lock fixed, or runs it again after its result. The reason is public. It cannot hold a code or a forbidden term. Such a run is refused when nothing differs from the lock and the cycle has no result yet. Its report is on a local branch `score/cycle-NN-deviation-K`, nothing is pushed, and its first lines say what differs.
 
+`METHOD.md`, section 14, has both results of such a cycle published. When the two are not built on exactly the same matches, a reader who has both can work out the results of a few matches, or even of one. So the command compares the matches behind every result with those of the cycle's earlier reports. When any of them differ, or when a report cannot be compared, for example because another machine made it, the command prints a warning and the report has it at its top. **Then ask the maintainer before you publish the second report.** The warning does not hide anything: both reports still show all their results. The lists that are compared are in the private `published-sets.json` of each run and never leave the records folder.
+
 ### The format of `score.json`
 
 | Field | What it holds |
@@ -190,7 +192,7 @@ A cycle is scored by the code of its own lock. That code also reads files that n
 
 `tests/test_fixed_forms.py` holds the exact text of `lock.md` and of the private records.
 
-The locked code also refuses a cycle that has a corrected lock (a tag `cycle-NN-lock-r1` and so on). Support for corrected locks has to be merged before the first cycle locks, because a cycle that locks without it can get no locked result once its lock, or that of the next cycle, is corrected.
+The locked code also refuses a cycle that has a corrected lock (a tag `cycle-NN-lock-r1` and so on), or whose next cycle has one. A corrected lock of the previous cycle stops nothing: the report names it and says that the original record was compared. Support for corrected locks has to be merged before the first cycle locks, because a cycle that locks without it can get no locked result once its lock, or that of the next cycle, is corrected.
 
 ## An engine release after evidence
 
@@ -205,7 +207,7 @@ When the outcome is `evidence`, a published engine release that repeats the cand
 
 ## The exports that are kept
 
-`open-eval exports --records DIR --repo .` lists each export in the private records folder, with every count, lock, score run and fitted value that names it. It deletes nothing, and it does not say that an export can be deleted (`METHOD.md`, section 14).
+`open-eval exports --records DIR --repo .` lists each export in the private records folder, with every count, lock, score run and fitted value that names it. It deletes nothing, and it does not say that an export can be deleted (`METHOD.md`, section 14). The report of a cycle says which matches of every earlier window were voided or corrected since the previous cycle's scoring export. Without that export it can only say that nothing was compared.
 
 ## The check of a pull request
 
