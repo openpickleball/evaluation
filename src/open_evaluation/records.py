@@ -200,6 +200,21 @@ class Records:
             _kept_if_there(folder / counts_file(counts_sha256), counts_sha256)
         return matches, withheld
 
+    def kept_matches(self, data_version: str, matches_sha256: str) -> bytes:
+        """The matches of a kept export. Raises MissingExportError when they were deleted.
+
+        A count can have no withheld matches, so this does not ask for them.
+        """
+        folder = self._checked(self.root / "exports" / data_version)
+        try:
+            matches = _kept(folder / MATCHES_FILE, matches_sha256)
+        except MissingExportError:
+            _check_deleted(folder / MATCHES_FILE)
+            raise
+        if matches_sha256[:12] != data_version:
+            raise RecordsError(f"{folder} holds another data version")
+        return matches
+
     def write_count(self, cycle: int, day: date, record: bytes) -> None:
         _write_new(self._checked(self._counts(cycle)) / f"{day.isoformat()}.json", record)
 
@@ -210,6 +225,26 @@ class Records:
             for path in _listed(self._checked(self._counts(cycle)))
             if _COUNT.fullmatch(path.name)
         ]
+
+    def write_monitoring(self, cycle: int, day: date, record: bytes) -> Path:
+        """Keep what monitoring found at the count of a day, and give the file's path."""
+        folder = self._checked(self._monitoring(cycle))
+        path = folder / f"{day.isoformat()}.json"
+        _write_new(path, record)
+        self._flush_names(folder)
+        return path
+
+    def monitoring(self, cycle: int) -> dict[date, bytes]:
+        """The monitoring records of a cycle by the dates of their counts, in order."""
+        found = {}
+        for path in _listed(self._checked(self._monitoring(cycle))):
+            if _COUNT.fullmatch(path.name):
+                try:
+                    day = date.fromisoformat(path.stem)
+                except ValueError:
+                    raise RecordsError(f"{path} is not named after a date") from None
+                found[day] = path.read_bytes()
+        return found
 
     def locked_cycles(self) -> list[int]:
         """The cycles with a finished lock."""
@@ -428,6 +463,9 @@ class Records:
     def _counts(self, cycle: int) -> Path:
         return self.root / "counts" / f"cycle-{cycle_label(cycle)}"
 
+    def _monitoring(self, cycle: int) -> Path:
+        return self.root / "monitoring" / f"cycle-{cycle_label(cycle)}"
+
     def _scores(self, cycle: int) -> Path:
         return self.root / "scores" / f"cycle-{cycle_label(cycle)}"
 
@@ -457,6 +495,16 @@ def _kept(path: Path, sha256: str) -> bytes:
     if hashlib.sha256(data).hexdigest() != sha256:
         raise RecordsError(f"{path} is not the file that the record names")
     return data
+
+
+def _check_deleted(path: Path) -> None:
+    """Refuse to call a file of an export deleted when its disk may only be away for now."""
+    folder = path.parent
+    if not folder.parent.is_dir():
+        raise RecordsError(f"{folder.parent} cannot be read as a folder. Is its disk there?")
+    for part in (folder, path):
+        if part.is_symlink() and not part.exists():
+            raise RecordsError(f"{part} cannot be read: it is a broken link. Is its disk there?")
 
 
 def _kept_if_there(path: Path, sha256: str) -> bytes | None:

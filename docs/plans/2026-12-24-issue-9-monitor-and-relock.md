@@ -45,7 +45,7 @@ This pull request holds `monitor`, `relock`, `note` and three corrections of the
 
 ### Monitor
 
-1. `open-eval monitor --records DIR` handles every count of the newest locked cycle that has no monitoring record yet, in order, from cycle 1 on. It reads the export that the count kept, so nobody chooses the data, and a monitoring run that was forgotten can be made up with the same result. It has no clock guard, because the count had it.
+1. `open-eval monitor --records DIR` handles every count of every locked cycle that has no monitoring record yet, up to the count that sets the stop, oldest first, from cycle 1 on. A cycle is left alone, and the command says so, once a locked or deviation run of it has written its report. The newest cycle is not enough: on a closing Monday the next cycle locks in the same session, before the last count is monitored. It reads the export that the count kept, so nobody chooses the data, and a monitoring run that was forgotten can be made up with the same result. It has no clock guard, because the count had it.
 2. It scores the locked release only: the installed engine has the version, the installed-files digest and the parameter fingerprint of the lock record in force, or it refuses. It never predicts with a candidate or with `Config()`.
 3. The scored set so far is what `score` would call scored, with the ledger cut at the earlier of the count's date and the stop. No later match affects anything.
 4. Each run records privately: every metric of section 5 with its two-way interval, and the reliability and point-share tables.
@@ -53,7 +53,7 @@ This pull request holds `monitor`, `relock`, `note` and three corrections of the
 6. The alarm needs both conditions, on the two-way interval of `favourite_bias`.
 7. Output goes to the records folder only. The terminal shows the counts done, the checkpoints looked at, whether an alarm went off, and the path. It shows no metric.
 8. An alarm changes nothing: no stop, no ship, no rule.
-9. An export that is not kept any more gives a record that says so, and the next count goes on. One that this version cannot read stops the command with nothing recorded for it, so newer code can do it later.
+9. An export that is not kept any more gives a record that says so, and the next count goes on. One that this version cannot read stops its cycle with nothing recorded for it, so newer code can do it later. The other cycles go on, and the command ends with the refusal. An export whose folder is away or behind a broken link is not taken for a deleted one: the command stops and records nothing for it.
 
 ### Relock
 
@@ -92,7 +92,8 @@ New in `src/open_evaluation/`, each with its test file:
 - `lock_correction.py`: `LockCorrection(cycle, number, corrects, corrected_at, reason, first_score, lock)`, the set of fields that can change, `render_correction(correction, before)`, `read_corrections(store, cycle)` and `lock_in_force(store, cycle)`.
 - `relock.py`: the command.
 - `reason_rules.py`: the known codes and the joined hash lists that a reason or a note is checked with, for `relock` and `note`.
-- `monitor.py`: `MonitorRun` with its `Checkpoint`s, `read_monitoring(store, cycle)`, `run_monitor` and the command.
+- `monitor_record.py`: `MonitorRun` with its `Checkpoint`s, the rule of the alarm, `counts_to_monitor(store, cycle)` and `read_monitoring(store, cycle)`. It is apart from `monitor.py` so that the report can read it without an import cycle.
+- `monitor.py`: `run_monitor` and the command.
 - `notes.py`: `Note`, `read_notes(store, cycle)`, `add_note` and the command.
 - `monitoring_report.py`: the words of criterion 24.
 
@@ -109,6 +110,7 @@ Edited:
 - `score_export.py`: `PreviousWindow.has_result`, and `known_codes(store, cycle)`, which goes on without a deleted export.
 - `count.py`: the lock in force. Its output can only gain the hint to run `monitor` if no test on main fixes the output. Otherwise the README says it.
 - `release.py`: a check of the installed engine against an `EngineLock`.
+- `information.py`: `bin_rows` becomes public, for `monitor`.
 - `check_cycles.py`: criterion 17.
 - `cli.py`, `cycles/README.md`, `README.md` (layout rows).
 

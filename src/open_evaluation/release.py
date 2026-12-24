@@ -11,12 +11,17 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from importlib import metadata
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import open_engine
 from open_engine import Config, ConfigError
 
 from . import OpenEvalError
 from .typed_json import JsonError, decode
+
+# lock_record imports this module by way of cycle_plan.
+if TYPE_CHECKING:
+    from .lock_record import EngineLock
 
 DISTRIBUTION = "openpickleball-engine"
 
@@ -88,11 +93,7 @@ def check_engine(release: Release, uv_lock: Path) -> EngineRecord:
 
 def check_engine_against(release: Release, uv_lock: bytes, where: str) -> EngineRecord:
     """check_engine for a uv.lock with these bytes. where names it in a message."""
-    installed = metadata.version(DISTRIBUTION)
-    if installed != release.engine_version:
-        raise EngineMismatchError(
-            f"the installed engine is version {installed}, not {release.engine_version}"
-        )
+    _check_version(release.engine_version)
     # Installers write this file for every source other than the package index.
     if metadata.distribution(DISTRIBUTION).read_text("direct_url.json") is not None:
         raise EngineMismatchError("the installed engine is not from the package index")
@@ -101,18 +102,44 @@ def check_engine_against(release: Release, uv_lock: bytes, where: str) -> Engine
         raise EngineMismatchError(
             f"{where} has the engine wheel sha256 {wheel}, not {release.wheel_sha256}"
         )
-    try:
-        fingerprint = Config.published(release.parameter_set).parameter_fingerprint()
-    except ConfigError:
-        raise EngineMismatchError(
-            f"the installed engine has no parameter set {release.parameter_set}"
-        ) from None
-    if fingerprint != release.parameter_fingerprint:
-        raise EngineMismatchError(
-            f"parameter set {release.parameter_set} has the fingerprint {fingerprint}, "
-            f"not {release.parameter_fingerprint}"
-        )
+    _published(release.parameter_set, release.parameter_fingerprint)
     return EngineRecord(release, _checked_files())
+
+
+def check_installed(engine: "EngineLock") -> Config:
+    """The parameters of a locked release, once the installed engine is that release.
+
+    A lock names the digest of the installed files, so this needs no uv.lock.
+    """
+    _check_version(engine.version)
+    cfg = _published(engine.parameter_set, engine.parameter_fingerprint)
+    digest = _checked_files()
+    if digest != engine.installed_files_sha256:
+        raise EngineMismatchError(
+            f"the files of the installed engine have the digest {digest}, "
+            f"not {engine.installed_files_sha256}"
+        )
+    return cfg
+
+
+def _check_version(version: str) -> None:
+    installed = metadata.version(DISTRIBUTION)
+    if installed != version:
+        raise EngineMismatchError(f"the installed engine is version {installed}, not {version}")
+
+
+def _published(name: str, fingerprint: str) -> Config:
+    """The installed engine's parameter set with this name, once it has the fingerprint."""
+    try:
+        cfg = Config.published(name)
+    except ConfigError:
+        raise EngineMismatchError(f"the installed engine has no parameter set {name}") from None
+    found = cfg.parameter_fingerprint()
+    if found != fingerprint:
+        raise EngineMismatchError(
+            f"parameter set {name} has the fingerprint {found}, not {fingerprint}"
+        )
+    return cfg
 
 
 def _locked_wheel(uv_lock: bytes, where: str, version: str) -> str:
