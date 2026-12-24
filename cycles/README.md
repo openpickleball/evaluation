@@ -7,6 +7,11 @@ Each cycle of [`METHOD.md`](../METHOD.md) has a folder here, named with its numb
 | `plan.md` | The cycle's rule and its reasons, in words | A pull request that merges before the lock, or `open-eval lock` |
 | `cycle.json` | The same rule in a form that the code reads | The same |
 | `lock.md` | What the lock fixed: hashes, dates and counts only | `open-eval lock` |
+| `score.json` | The one result of the cycle: its criteria, its outcome and the hashes of its report | `open-eval score` |
+| `report.md` | The report, for readers. Its figures are `reliability.svg` and `differences.svg` | The same |
+| `rows.csv`, `differences.csv`, `reliability.csv`, `point-share.csv`, `information.csv`, `chains.csv` | The numbers of the report, unrounded | The same |
+| `deviation-1/`, `deviation-2/` and so on | The report of a run that is not the locked one. It is evidence only and decides nothing | `open-eval score --deviation` |
+| `engine-release.json` | That a published engine release repeats the candidate that this cycle tested | `open-eval check-engine-release` |
 
 `open-eval lock` pushes a branch `lock/cycle-NN` and a tag `cycle-NN-lock` together. The tag is the lock and never moves. The branch reaches main by a pull request. The push has no terminal, so git and ssh cannot ask for a login or a passphrase there. A configured askpass program can still ask, but the push is stopped at 10:00 UTC either way, as long as `open-eval lock` itself is running. Use an SSH agent or a stored credential for `origin`.
 
@@ -20,6 +25,11 @@ While `open-eval lock` runs, do not suspend it with Ctrl-Z, kill it, close its t
 ## When a plan is used
 
 A plan is used only when both of its files are on main when the cycle locks. Otherwise the cycle locks with the standard plan of `METHOD.md`, Appendix A. It also does when the plan is stale (its candidate was built on another release than the one in `release.json`), or when a candidate in this repository fails its parity test. A `cycle.json` that is not valid stops the lock.
+
+`open-eval lock` also refuses a few things that CI does not see, so a merged plan can still stop the lock:
+
+- a `reason` in `cycle.json` that holds a code of the lock's export. CI has no export to compare with
+- the wheel of an `engine` candidate that needs another package outside an extra, that holds files outside `open_engine` and its `.dist-info` folder, or that imports another engine. CI does not have the wheel
 
 A plan for a cycle that has locked is never merged as that cycle's plan. Its candidate can go into a later cycle's plan.
 
@@ -77,7 +87,7 @@ A later change to the package changes this hash, so the plan has to be updated w
 
 A candidate that changes a parameter value, or adds a parameter, needs the rule `parameter-set`. Any other one uses `feature` (`METHOD.md`, section 9).
 
-- `engine` and `parameters`: the candidate changes a value when its `parameter_fingerprint` is not the one in `built_on`. An engine that renames or removes a setting also has another fingerprint, so it needs `parameter-set` too, even if it changes no value. This is the strict side. A candidate of kind `parameters` with the same fingerprint changes nothing and is refused.
+- `engine` and `parameters`: the candidate changes a value when its `parameter_fingerprint` is not the one in `built_on`. An engine that renames or removes a setting also has another fingerprint, so it needs `parameter-set` too, even if it changes no value. This is the strict side. A candidate of kind `parameters` with the same fingerprint changes nothing and is refused. So is one of kind `engine` with the version, wheel and fingerprint of `built_on`.
 - `in_repository`: the code that registers the candidate says whether its setting is a parameter value.
 
 ### Example
@@ -105,6 +115,118 @@ A candidate that changes a parameter value, or adds a parameter, needs the rule 
 }
 ```
 
+## Scoring a cycle
+
+A cycle is scored once, from exactly what its lock fixed. This needs the lock of the next cycle, because that lock fixes the stopping date. Cycles are scored in order: from cycle 2 on, the cycle before needs its result on `origin`, or, when it can get none, the report of a deviation on main. The export is made at exactly 12:00 UTC on the export day (`METHOD.md`, section 2, "When a match is final"). The command refuses an earlier one. One after 12:00 can still be scored, but the report publishes it as a deviation.
+
+1. Get the export: `matches.csv`, `withheld.csv` and `window_counts.json`, in a folder outside every checkout.
+2. Make a checkout of the lock, for example for cycle 1: `git fetch --tags && git worktree add ../score-01 cycle-01-lock`. Go to that folder and run `uv sync --locked`.
+3. Run `uv run open-eval score --repo . --data DIR --records DIR --cycle 1`. An `engine` candidate also needs `--candidate-wheel`. This computes no result. It writes the matches per submitter to the private records folder and says where.
+4. Look at that list (`METHOD.md`, section 13). Then run the same command with `--submitter-check nothing-found` or `--submitter-check found`. The command refuses this answer when no run wrote the list for the same `matches.csv`. A deviation on another export needs a look of its own, with the same `--deviation`.
+5. The command computes everything, then pushes a branch `score/cycle-NN` and a tag `cycle-NN-score` together, with `score.json` only. **From that moment the result counts**, a ship included, and it cannot be taken back.
+6. The report is on the local branch `score/cycle-NN`. Read it through. The command prints how to read it, push it and open its pull request, with `Refs #9` in the description. The other files must keep the hashes that `score.json` names, but the words of `report.md` can still change. To change them, run `git switch score/cycle-NN`, edit `report.md` and run `git commit -as` before you push. Two things need such an edit: give the reason of a missed Monday, a late export or a missed expiry run, because no command records one and `METHOD.md`, section 14, asks for it. And if an earlier cycle has no result, correct the sentence that says its result "stays as it was". No command checks the edited text for codes of players, matches, events, clubs or submitters again, and CI checks it for forbidden terms only. So make sure yourself that it holds no code.
+
+After a ship, move the pin and `release.json` to it in a pull request of its own. No cycle is scored until that pull request is merged.
+
+### When something goes wrong
+
+- **The push failed, or its end is not known.** Run the same command again. If the result did not reach `origin`, it computes the same numbers from the same export and tries again. If it did, it only finishes the report branch.
+- **The command stopped after the push.** Run it again on the same machine. It computes nothing and finishes the report branch.
+- **"Another run of cycle N was logged."** Another run started on this machine meanwhile, in another checkout for example. Nothing was pushed. Run the same command again: the new report names that run.
+- **"Main, a lock or a result moved on origin", or "it is now another day in UTC".** Something merged while the command ran, or it ran past midnight UTC. Nothing was pushed. Run the same command again.
+- **"There is a branch score/cycle-NN"**, and the cycle has no result. See what is on that branch, then delete it.
+- **"Cycle N already has its result."** Another machine published it, or this one did and its report is on main. A further run needs `--deviation`.
+- **The export changed.** A locked run needs the export of the cycle's first logged run. A refused run and a look for a deviation do not count as that run, so after a refusal a corrected export is still possible, until a deviation has run. The records folder keeps that export, and the message names its files. Put them in a folder under their first names.
+
+### A run that is not the locked one
+
+`--deviation "the reason"` runs the cycle on something else than its lock fixed, or runs it again after its result. The reason is public. It cannot hold a code or a forbidden term. Before the cycle has a result, such a run is only possible when a run of the locked code has failed on the same three files of the export, with a known cause (`METHOD.md`, section 14). So run the locked code first on that export, at the tag `cycle-NN-lock` and without `--deviation`. These count, when they are in the private log of the same machine:
+
+- a locked run that started, and that an error ended before its report. Its folder has a `failure.txt` with the kind of the error
+- a locked run that was refused because the locked code cannot read the export, or cannot make every part of the candidate's report. It is logged with the kind `refused` and the cause in `refusal`
+
+A run that wrote its report and failed later, for example at the push, does not count: repeat it. Repeat a run too that you stopped, or that ended without a `failure.txt` because the system killed it. A mistake that you can correct does not count either, such as a missing wheel, a wrong option, a cut-off `window_counts.json`, or files that do not belong together or are for another window or time. The report says which run failed and why.
+
+A match with a `win_by` other than 2, or with a `cap`, is such an export that cannot be read. `count` and `lock` take the match without a message, and `score` then refuses the whole export and logs it. A later pull request settles the rule for these matches.
+
+Two more rules keep the numbers of a deviation from choosing the export of the result:
+
+- once the locked code has listed the submitters or has started on one export, no deviation runs on another export before the result
+- after a deviation, a locked run is possible on the same export only. It is the result, and its report names the deviation, its reason, and that it came before the result
+
+Its report is on a local branch `score/cycle-NN-deviation-K`, nothing is pushed, and its first lines say what differs.
+
+`METHOD.md`, section 14, has both results of such a cycle published. When the two are not built on exactly the same matches, a reader who has both can work out the results of a few matches, or even of one. So the command compares the matches behind every result with those of the cycle's reports that are finished at that moment. When any of them differ, or when a report cannot be compared, for example because another machine made it, the command prints a warning and the report has it at its top. **Then ask the maintainer before you publish the second report.** Two runs that end at the same time can miss each other: when a deviation finishes while a locked run is ending, each may have been compared before the other's report was there, and then neither has the warning. So when two runs of a cycle overlapped, ask the maintainer as if the warning were there. The warning does not hide anything: both reports still show all their results. The lists that are compared are in the private `published-sets.json` of each run and never leave the records folder.
+
+### The format of `score.json`
+
+| Field | What it holds |
+| --- | --- |
+| `format`, `cycle` | `1`, and the cycle's number |
+| `lock_commit` | The commit of the tag `cycle-NN-lock` |
+| `decided_at` | When the result was made, in UTC, just before its push |
+| `data_version`, `matches_sha256` | The export that was scored |
+| `scored_matches` | How many matches were scored |
+| `criteria` | One entry for each criterion of the cycle's rule, in the order of the report: `name`, `passed`, and the `brier` and `log_loss` intervals that it was decided on, with `bar`, `estimate`, `low` and `high`. Differences are the locked release minus the candidate. `passed` is `null` when no change caps applied. Empty for the rule `none` |
+| `outcome` | `no_candidate`, `does_not_ship`, `superseded`, `evidence` or `ships` |
+| `locked_release` | The four fields of `release.json` at the lock |
+| `ship` | The same four fields of the release that ships, or `null` |
+| `candidate_predictions_sha256` | The hash of the private file with the candidate's predictions, or `null` without a candidate |
+| `files` | The sha256 of each file of the report, as the command wrote it |
+
+### The format of `window_counts.json`
+
+The export writes this file with `matches.csv` and `withheld.csv`. It holds counts only.
+
+| Field | What it holds |
+| --- | --- |
+| `format` | `1` |
+| `exported_at` | When the export was made, with its UTC offset |
+| `matches_sha256`, `withheld_sha256` | The hashes of the two files beside it. `withheld_sha256` can be `null` in the form, for an export without `withheld.csv`. Such an export is refused, because `METHOD.md`, section 2, requires that file. When the rest of the file is valid, the refusal is not logged. With an unknown or a missing field as well, the file counts as one that this version cannot read, and that is logged |
+| `window_start`, `stopping_date` | The window that the counts are for |
+| `unconfirmed_window_matches` | Chains that nobody ever confirmed: `state`, `submitted_via` (`user` or `app`), `has_event`, `chains` |
+| `corrected_window_chains` | Chains that were corrected at least once and do count |
+| `disputed_window_chains` | Chains that had a dispute and do not count: `state`, `chains` |
+| `expiry_runs` | The times of the daily expiry job's runs in the 48 hours before the export |
+| `overdue_window_matches` | Matches of the window that a run of that job would have settled |
+| `withheld_window_chains` | Optional: left out or `null` when the file does not give them. The withheld chains of the window: `state`, `chains`, each state once. They must agree with `withheld.csv`, which the report uses |
+
+### What a report is written in
+
+`report.md` uses a small part of Markdown, so that other tools can read it: headings from `#` to `###`, paragraphs, lists with `- `, tables with `|`, images on a line of their own, and bold and code inside a line. Text from a plan or from a deviation's reason is put on one line and escaped, so it can only be text. An address in it is broken with a space, and `@` becomes `(at)`.
+
+### The parts for a candidate
+
+A cycle with a candidate also needs a summary of the rating shifts and results by match type, club and rating band. A parameter set needs the check of the change caps too. This package cannot make these parts yet. Until it can, CI refuses a plan with a candidate, and a locked cycle that has one gets no locked result. Each part is a function that takes the cycle's data and gives a `Section`, registered in `BUILDERS` of `src/open_evaluation/candidate_sections.py`.
+
+## What later code must keep
+
+A cycle is scored by the code of its own lock. That code also reads files that newer code writes, and a field or a word that it does not know stops it. So once a cycle has locked, these can never change:
+
+- the text of `lock.md` and the fields of the private `lock.json`, because a cycle is scored with the lock of the next one
+- the fields of the private count records, because newer code can write the last counts of a window that is still open
+- the fields of `release.json`, `score.json` and `window_counts.json`, and the columns and allowed values of `matches.csv` and `withheld.csv`, because the locked code reads the release on main, the results of other cycles and the newest export
+- the fields of the private `run.json` of a score run, because a later deviation on newer code reads the runs of the locked code, and the locked code reads those of a deviation
+
+`tests/test_fixed_forms.py` holds the exact text of `lock.md` and of the private records.
+
+The locked code also refuses a cycle that has a corrected lock (a tag `cycle-NN-lock-r1` and so on), or whose next cycle has one. A corrected lock of the previous cycle stops nothing: the report names it and says that the original record was compared. Support for corrected locks has to be merged before the first cycle locks, because a cycle that locks without it can get no locked result once its lock, or that of the next cycle, is corrected.
+
+## An engine release after evidence
+
+When the outcome is `evidence`, a published engine release that repeats the candidate's predictions can ship without a new cycle.
+
+1. Open a pull request that moves the pin, `uv.lock` and `release.json` to the release. The report of the cycle has to be on main before it, or in the same pull request.
+2. In a clean checkout of it, run `uv sync --locked` and `uv run open-eval check-engine-release --repo . --records DIR --cycle N`, on the machine with the records of the locked run.
+3. If every expected share and win probability agrees within 1e-12, the command writes `cycles/NN/engine-release.json`. Commit it in the same pull request. If not, it writes nothing and exits with 1, and the release can only be the candidate of a later cycle.
+4. Run the `cycles` job again just before the merge. A ship that was decided since its last run stops this pull request, and a new tag does not start the job by itself.
+
+`engine-release.json` holds `format` (`1`), `cycle`, `release` (the four fields of `release.json`), `score_commit` (the commit of the tag `cycle-NN-score`), `data_version`, `matches` (how many matches both sides predicted) and `largest_difference`.
+
+## The exports that are kept
+
+`open-eval exports --records DIR --repo .` lists each export in the private records folder, with every count, lock, score run and fitted value that names it. It deletes nothing, and it does not say that an export can be deleted (`METHOD.md`, section 14). Two kinds are needed to finish a cycle: the export that it locked on, and every export that a logged run of `score` for it has read. Without one of them `score` stops. `check-engine-release` needs the scoring export of its cycle. The report of a cycle also says how many matches of every earlier window no longer count, and how many count only now, since the previous cycle's scoring export. When that export is gone, or this version cannot read it, the report can only say that nothing was compared. The same goes for a window whose lock record is gone.
+
 ## The check of a pull request
 
 CI runs `open-eval check-cycles` on each pull request. It fails when:
@@ -114,5 +236,12 @@ CI runs `open-eval check-cycles` on each pull request. It fails when:
 - the plan of a cycle that has not locked names a package source, a candidate or a fingerprint that this repository does not have, unless the plan is stale. The wheel, version and fingerprint of an `engine` candidate are checked only at the lock, because CI does not have the wheel
 - `plan.md`, `cycle.json` or `lock.md` of a locked cycle is not the file that the cycle's tag holds
 - there is a `lock.md` for a cycle with no tag
+- the plan of a cycle that has not locked has a candidate whose report this package cannot make yet
+- a folder has files of a report without the tag `cycle-NN-score`, a `score.json` that is not the tag's, or a file that is missing, is not named in `score.json`, or has another hash than it names. The words of `report.md` can differ until it is on main, and `report.pdf` and `engine-release.json` need no name in `score.json`
+- a published file of a report changes or goes away, or the folder of a published deviation gains another file than `report.pdf`
+- `release.json` changes after the first lock, unless it moves to a decided ship that is not merged yet, or comes with a new `engine-release.json`
+- a file in `cycles/`, or `release.json`, is a symbolic link or a submodule, or has a name that differs from another one only in case
+
+The check needs the tags and the newest main. Before you run it on your own machine, run `git fetch --tags origin main` and merge `origin/main` into your branch. CI checks the merge with main, but on your machine a branch that is behind main looks as if it took away what main has gained.
 
 The check runs when a pull request changes. One that was checked before a lock and not since keeps its old result, so it has to be closed by hand.

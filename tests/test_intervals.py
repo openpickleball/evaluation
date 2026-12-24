@@ -5,7 +5,7 @@ import statistics
 import subprocess
 import sys
 from collections import defaultdict
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from pathlib import Path
@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from open_evaluation.intervals import (
+    RESAMPLES,
     Interval,
     IntervalError,
     date_interval,
@@ -20,7 +21,7 @@ from open_evaluation.intervals import (
     two_way_interval,
 )
 
-type IntervalFunction = Callable[[Sequence[Played], Sequence[float]], Interval]
+type IntervalFunction = Callable[..., Interval]
 
 INTERVALS = [two_way_interval, date_interval]
 
@@ -118,6 +119,19 @@ def test_the_hash_seed_does_not_matter() -> None:
         for hash_seed in ("0", "1")
     ]
     assert printed[0] == printed[1] != ""
+
+
+@pytest.mark.parametrize("interval", INTERVALS)
+def test_the_number_of_resamples_is_the_methods_unless_it_is_given(
+    interval: IntervalFunction,
+) -> None:
+    matches, values = season()
+    assert RESAMPLES == 2000
+    assert interval(matches, values, RESAMPLES) == interval(matches, values)
+    # One resample has one mean, which is then both ends.
+    alone = interval(matches, values, 1)
+    assert alone.low == alone.high
+    assert interval(matches, values, resamples=50) != interval(matches, values)
 
 
 @pytest.mark.parametrize("interval", INTERVALS)

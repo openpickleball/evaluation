@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Everything that the report of one score run says, before it is put into words."""
+
+from dataclasses import dataclass
+from datetime import date, datetime
+from typing import Literal
+
+from .candidate_sections import Section
+from .criteria import Decision
+from .cycle_data import CycleData
+from .deviations import Deviations, FailedAttempt
+from .information import Information
+from .lock_record import LockRecord
+from .play_checks import PlayChecks
+from .published_sets import Compared
+from .release import Release
+from .rows import Comparison, Table
+from .window import Stop
+from .window_counts import WindowCounts
+
+SubmitterCheck = Literal["found", "nothing-found"]
+
+
+@dataclass(frozen=True)
+class CycleResult:
+    """One score run of a cycle.
+
+    differences says in words what differs from the lock. It is empty for a locked run,
+    and for a deviation that only runs the score again. locked_result_exists is for a
+    deviation. changes are the short ids of the commits between the two locks that
+    touched the method or the code. release is what the run scored, which is the
+    locked release unless a deviation changed it. previous_corrected are the tags that
+    correct previous_lock, which is always the original one. compared is how the matches
+    behind the results compare with those of the cycle's other reports. failed_attempt is
+    why there can be a deviation before any locked result.
+    """
+
+    kind: Literal["locked", "deviation"]
+    deviation_number: int | None
+    deviation_reason: str | None
+    differences: tuple[str, ...]
+    locked_result_exists: bool
+    lock: LockRecord
+    previous_lock: LockRecord | None
+    changes: tuple[str, ...]
+    release: Release
+    data: CycleData
+    table: Table
+    comparison: Comparison | None
+    decision: Decision | None
+    sections: tuple[Section, ...]
+    missing: tuple[str, ...]
+    information: Information
+    checks: PlayChecks
+    submitter_check: SubmitterCheck
+    stopped: Stop
+    export_due: datetime
+    deviations: Deviations
+    run_date: date
+    previous_corrected: tuple[str, ...] = ()
+    compared: Compared = Compared()
+    failed_attempt: FailedAttempt | None = None
+
+    def __post_init__(self) -> None:
+        has_candidate = self.data.plan.candidate is not None
+        if (self.comparison is not None) != has_candidate:
+            raise ValueError("a comparison belongs to a cycle with a candidate, and to no other")
+        if self.kind == "deviation":
+            if self.deviation_number is None or self.deviation_reason is None:
+                raise ValueError("a deviation needs its number and its reason")
+        elif self.differences:
+            raise ValueError("nothing differs from the lock in a locked run")
+        elif has_candidate and (self.decision is None or not self.decision.criteria):
+            raise ValueError("the locked run of a cycle with a candidate needs its decision")
+
+    @property
+    def counts(self) -> WindowCounts:
+        return self.checks.counts
+
+    @property
+    def is_deviation(self) -> bool:
+        return self.kind == "deviation"
+
+    @property
+    def run_name(self) -> str:
+        """What the CSV files and the figures call this run."""
+        return f"deviation {self.deviation_number}" if self.is_deviation else "locked"

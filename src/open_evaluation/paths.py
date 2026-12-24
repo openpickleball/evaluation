@@ -38,10 +38,11 @@ def git(
     """The output of a git command run in folder.
 
     Every GIT_ variable is removed, because one such as GIT_DIR would make git
-    answer for another repository. With index, git uses that file and leaves the
-    checkout's own index alone. With timeout, git has that many seconds and
-    no terminal, so git and ssh cannot ask for a login there. A configured
-    askpass program can still ask, within the same time.
+    answer for another repository. Git's replace refs are ignored, because one
+    would show another object for a commit that a check names. With index, git
+    uses that file and leaves the checkout's own index alone. With timeout, git
+    has that many seconds and no terminal, so git and ssh cannot ask for a login
+    there. A configured askpass program can still ask, within the same time.
 
     A failure raises GitError with the words of git and ssh. They can repeat the
     user part of a remote's address, which can be a token. It is removed from
@@ -50,6 +51,7 @@ def git(
     """
     env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
     env["LC_ALL"] = "C"
+    env["GIT_NO_REPLACE_OBJECTS"] = "1"
     if index is not None:
         env["GIT_INDEX_FILE"] = str(index)
     try:

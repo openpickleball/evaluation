@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""How a report shows numbers, and what it says where it has none."""
+
+from .information import MIN_MATCHES, Measure
+from .intervals import Interval
+from .rows import Estimate
+
+NO_INTERVAL = "no interval"
+NO_MATCHES = "no matches"
+FEW_MATCHES = f"fewer than {MIN_MATCHES} matches"
+WITHHELD = "withheld"
+
+METRICS = {
+    "brier": "Brier score",
+    "log_loss": "Log loss",
+    "accuracy": "Accuracy",
+    "share_mse": "Point-share mean squared error",
+    "share_mae": "Point-share mean absolute error",
+    "favourite_bias": "Favourite-side point-share bias",
+}
+SIGNED_METRICS = frozenset({"favourite_bias"})
+
+
+def number(value: float, *, signed: bool = False) -> str:
+    """Four decimals. A number that rounds to zero has no sign."""
+    text = f"{value:+.4f}" if signed else f"{value:.4f}"
+    return text if float(text) else "0.0000"
+
+
+def percent(share: float) -> str:
+    return f"{100 * share:.1f}%"
+
+
+def interval(found: Interval | None, *, signed: bool = False) -> str:
+    if found is None:
+        return NO_INTERVAL
+    return f"[{number(found.low, signed=signed)}, {number(found.high, signed=signed)}]"
+
+
+def value(one: Estimate, *, signed: bool = False) -> str:
+    return NO_MATCHES if one.value is None else number(one.value, signed=signed)
+
+
+def two_way(one: Estimate, *, signed: bool = False) -> str:
+    """The value with its two-way interval, in one cell."""
+    if one.value is None:
+        return NO_MATCHES
+    link = " " if one.two_way is not None else ", "
+    return f"{value(one, signed=signed)}{link}{interval(one.two_way, signed=signed)}"
+
+
+def by_date(one: Estimate, *, signed: bool = False) -> str:
+    return NO_MATCHES if one.value is None else interval(one.by_date, signed=signed)
+
+
+def measure(found: Measure, *, signed: bool = False) -> str:
+    """The value and its two-way interval, or why the group has none."""
+    if found.withheld:
+        return WITHHELD
+    if found.estimate.matches and found.estimate.value is None:
+        return FEW_MATCHES
+    return two_way(found.estimate, signed=signed)
+
+
+def count(many: int, one: str, more: str | None = None) -> str:
+    """A number with its noun, for example "1 match" and "2 matches"."""
+    return f"{many} {one if many == 1 else more or f'{one}s'}"

@@ -8,7 +8,19 @@ command could not be run as asked.
 import argparse
 from typing import NoReturn
 
-from . import OpenEvalError, __version__, check_cycles, count, lock, standin, terms, validate
+from . import (
+    OpenEvalError,
+    __version__,
+    check_cycles,
+    count,
+    engine_release,
+    held_exports,
+    lock,
+    score,
+    standin,
+    terms,
+    validate,
+)
 from .output import complain, one_line
 from .simulations import command as simulate
 
@@ -18,18 +30,25 @@ class _Parser(argparse.ArgumentParser):
         super().error(one_line(message))
 
 
-def main(argv: list[str] | None = None) -> int:
+def build_parser() -> argparse.ArgumentParser:
     parser = _Parser(prog="open-eval", description="Evaluate the OPEN reference rating engine.")
     parser.add_argument("--version", action="version", version=f"open-eval {__version__}")
     commands = parser.add_subparsers(title="commands", required=True, metavar="command")
     check_cycles.register(commands)
     count.register(commands)
+    engine_release.register(commands)
+    held_exports.register(commands)
     lock.register(commands)
+    score.register(commands)
     simulate.register(commands)
     standin.register(commands)
     terms.register(commands)
     validate.register(commands)
-    args = parser.parse_args(argv)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
     try:
         return args.run(args)
     except OpenEvalError as error:

@@ -19,8 +19,10 @@ from open_evaluation.terms import (
     check_text,
     find_forbidden,
     load_hashes,
+    readings,
     scan_repo,
     term_hash,
+    words,
 )
 
 HASHES = frozenset({term_hash("zebra crossing"), term_hash("quokka"), term_hash("one two three")})
@@ -514,3 +516,11 @@ def test_a_text_file_that_starts_like_a_pdf_is_also_checked_as_text(
         "notes.md: forbidden term on line 2",
         "raw.pdf: this PDF could not be read",
     ]
+
+
+def test_ascii_text_has_one_reading_because_it_holds_no_mark() -> None:
+    every = "".join(map(chr, range(128)))
+    text = f"{every} co2 a+b x^2 `y` {every}"
+    # With one mark in it, the text is read both ways, and only the mark tells them apart.
+    [first, second] = readings(f"{text} \u00a9")
+    assert list(readings(text)) == [list(words(text))] == [first[: len(second)]] == [second]

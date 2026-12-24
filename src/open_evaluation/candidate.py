@@ -5,6 +5,7 @@ import email
 import hashlib
 import io
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -33,19 +34,31 @@ from .source import Package
 from .standin import generate
 
 _ENGINE_FOLDER = "open_engine/"
+_METADATA = re.compile(r"[^/]+\.dist-info/METADATA")
 _LABELS = ("version", "params_version")  # they name a Config and change no rating
 _PARITY_SEED = 1
-# Runs with the engine in the folder that is its first argument.
-_FINGERPRINT_SCRIPT = """\
+# A Requires-Dist that no installer follows unless an extra is asked for: one or more
+# simple comparisons joined with "and", and one of them names an extra.
+_COMPARISON = re.compile(
+    r"""[a-z_]+\s*(?:===?|!=|~=|<=?|>=?)\s*(?:'[^']*'|"[^"]*")""",
+)
+_NAMES_EXTRA = re.compile(r"""extra\s*==\s*(?:'[^']+'|"[^"]+")""")
+# The start of every script that runs an engine from the folder in its first argument.
+# It ends with the candidate's Config in cfg.
+ENGINE_SCRIPT = """\
 import json, sys
+from pathlib import Path
 sys.path.insert(0, sys.argv[1])
+import open_engine
 from open_engine import Config
+if not Path(open_engine.__file__).resolve().is_relative_to(Path(sys.argv[1]).resolve()):
+    sys.exit("open_engine was not imported from the candidate's folder")
 cfg = Config.published(sys.argv[2])
 changes = json.loads(sys.argv[3])
 if changes:
     cfg = Config.from_dict({**cfg.to_dict(), "params_version": None, **changes})
-print(cfg.parameter_fingerprint())
 """
+_FINGERPRINT_SCRIPT = f"{ENGINE_SCRIPT}print(cfg.parameter_fingerprint())\n"
 
 
 class CandidateError(OpenEvalError):
@@ -95,7 +108,7 @@ def check_candidate_rule(candidate: Candidate, rule: Rule) -> None:
     cycle.json says enough about the other kinds, so its reader checks theirs.
     """
     if isinstance(candidate, InRepositoryCandidate):
-        check_rule(rule, _registered(candidate).changes_parameter)
+        check_rule(rule, registered(candidate).changes_parameter)
 
 
 def candidate_lock(
@@ -116,7 +129,7 @@ def candidate_lock(
             )
         case InRepositoryCandidate():
             _check_package(candidate, package)
-            _registered(candidate)
+            registered(candidate)
             return replace(
                 release_lock(locked),
                 kind="in_repository",
@@ -141,7 +154,7 @@ def parity_holds(candidate: InRepositoryCandidate, release: Release) -> bool:
 
     It runs on the synthetic stand-in, so it reads no outcome of any window.
     """
-    entry = _registered(candidate)
+    entry = registered(candidate)
     ledger = [record.match for record in generate(_PARITY_SEED)]
     cfg = Config.published(release.parameter_set)
     expected = predict(ledger, cfg)
@@ -152,13 +165,33 @@ def parity_holds(candidate: InRepositoryCandidate, release: Release) -> bool:
         return False
 
 
-def _registered(candidate: InRepositoryCandidate) -> InRepository:
+def registered(candidate: InRepositoryCandidate) -> InRepository:
+    """The code of the candidate. Raises CandidateError when this package has none by its name."""
     if candidate.name not in IN_REPOSITORY:
         raise CandidateError(f"this package has no candidate named {candidate.name}")
     return IN_REPOSITORY[candidate.name]
 
 
 def _engine_lock(candidate: EngineCandidate, wheel: Path | None) -> EngineLock:
+    with tempfile.TemporaryDirectory() as name:
+        files = unpack_engine(candidate, wheel, Path(name))
+        fingerprint = _checked_fingerprint(candidate, Path(name))
+    return EngineLock(
+        kind="engine",
+        version=candidate.engine_version,
+        wheel_sha256=candidate.wheel_sha256,
+        package_sha256=None,
+        installed_files_sha256=files_digest(files),
+        parameter_set=candidate.parameter_set,
+        parameter_fingerprint=fingerprint,
+    )
+
+
+def unpack_engine(candidate: EngineCandidate, wheel: Path | None, folder: Path) -> dict[str, bytes]:
+    """Unpack the candidate's wheel into folder. Returns the files of its package folder.
+
+    Raises CandidateError unless the bytes that are unpacked are the ones in the plan.
+    """
     if wheel is None:
         raise CandidateError("the plan's candidate is an engine, so --candidate-wheel is needed")
     data = wheel.read_bytes()
@@ -167,22 +200,12 @@ def _engine_lock(candidate: EngineCandidate, wheel: Path | None) -> EngineLock:
         raise CandidateError(
             f"{wheel} has the wheel sha256 {digest}, not {candidate.wheel_sha256} as in the plan"
         )
-    with tempfile.TemporaryDirectory() as name:
-        version, files = _unpack(data, wheel, Path(name))
-        if version != candidate.engine_version:
-            raise CandidateError(
-                f"{wheel} is version {version}, not {candidate.engine_version} as in the plan"
-            )
-        fingerprint = _checked_fingerprint(candidate, Path(name))
-    return EngineLock(
-        kind="engine",
-        version=version,
-        wheel_sha256=digest,
-        package_sha256=None,
-        installed_files_sha256=files_digest(files),
-        parameter_set=candidate.parameter_set,
-        parameter_fingerprint=fingerprint,
-    )
+    version, files = _unpack(data, wheel, folder)
+    if version != candidate.engine_version:
+        raise CandidateError(
+            f"{wheel} is version {version}, not {candidate.engine_version} as in the plan"
+        )
+    return files
 
 
 def _unpack(data: bytes, wheel: Path, folder: Path) -> tuple[str, dict[str, bytes]]:
@@ -195,16 +218,27 @@ def _unpack(data: bytes, wheel: Path, folder: Path) -> tuple[str, dict[str, byte
                 for info in archive.infolist()
                 if not info.is_dir()
             }
-            archive.extractall(folder)
     except zipfile.BadZipFile:
         raise refusal from None
-    described = [name for name in contents if name.endswith(".dist-info/METADATA")]
+    described = [name for name in contents if _METADATA.fullmatch(name)]
     # Without its own open_engine, the script below would read the installed one.
     if len(described) != 1 or f"{_ENGINE_FOLDER}__init__.py" not in contents:
         raise refusal
     metadata = email.message_from_bytes(contents[described[0]])
     if metadata["Name"] != DISTRIBUTION or not metadata["Version"]:
         raise refusal
+    # It runs from its folder with nothing installed beside it.
+    if not all(_only_for_an_extra(str(line)) for line in metadata.get_all("Requires-Dist", [])):
+        raise CandidateError(
+            f"{wheel} needs another package outside an extra, and a candidate must run alone"
+        )
+    # The folder is first on the path, so any other file could replace this package's
+    # code or a module of Python itself.
+    allowed = (_ENGINE_FOLDER, described[0].removesuffix("METADATA"))
+    if not all(name.startswith(allowed) and ".." not in name.split("/") for name in contents):
+        raise CandidateError(f"{wheel} holds files outside open_engine and its .dist-info folder")
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        archive.extractall(folder)
     files = {
         name.removeprefix(_ENGINE_FOLDER): content
         for name, content in contents.items()
@@ -213,15 +247,29 @@ def _unpack(data: bytes, wheel: Path, folder: Path) -> tuple[str, dict[str, byte
     return metadata["Version"], files
 
 
+def check_labels(parameters: Mapping[str, Any]) -> None:
+    """Raise CandidateError when the parameters hold a label, which no fingerprint shows."""
+    labels = [label for label in _LABELS if label in parameters]
+    if labels:
+        raise CandidateError(f"candidate.parameters must not hold {', '.join(labels)}")
+
+
+def _only_for_an_extra(requirement: str) -> bool:
+    """Whether a Requires-Dist is only for an extra. Any marker that is not simple gives False."""
+    _, _, marker = requirement.partition(";")
+    parts = re.split(r"\s+and\s+", marker.strip())
+    return all(_COMPARISON.fullmatch(part) for part in parts) and any(
+        _NAMES_EXTRA.fullmatch(part) for part in parts
+    )
+
+
 def _checked_fingerprint(candidate: EngineCandidate | ParametersCandidate, folder: Path) -> str:
     """The fingerprint of the candidate's settings, from the engine in folder.
 
     A process of its own reads it, so that two engines never mix in this one.
     """
     changes = candidate.parameters or {}
-    labels = [label for label in _LABELS if label in changes]
-    if labels:
-        raise CandidateError(f"candidate.parameters must not hold {', '.join(labels)}")
+    check_labels(changes)
     # -I keeps the current folder and the environment out, and -B writes nothing.
     command = [sys.executable, "-I", "-B", "-c", _FINGERPRINT_SCRIPT]
     arguments = [str(folder), candidate.parameter_set, json.dumps(changes)]

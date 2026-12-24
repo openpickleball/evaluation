@@ -1,0 +1,884 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The public report of one score run: report.md with its tables, figures and CSV files.
+
+A locked run reports the sentences of METHOD.md section 9 word for word. A deviation
+has the same numbers, and no sentence that says what follows from them.
+"""
+
+import json
+from collections.abc import Iterable, Mapping
+from datetime import UTC, datetime
+
+from . import OpenEvalError
+from .candidate_sections import DESCRIPTIONS
+from .criteria import GAIN_BAR, NON_INFERIORITY_BAR
+from .cycle_figures import draw_figures
+from .cycle_plan import (
+    REASON_TEXTS,
+    Candidate,
+    EngineCandidate,
+    InRepositoryCandidate,
+    ParametersCandidate,
+    cycle_label,
+)
+from .cycle_result import CycleResult
+from .deviations import Deviations, FailedAttempt, PreviousWindow, RunKind
+from .information import LOCKED, TUNED_ELO
+from .information_report import bias, calibration, information_only, self_submitted
+from .published_sets import Compared
+from .report_csv import csv_files
+from .report_numbers import METRICS, by_date, count, interval, percent, two_way, value
+from .report_text import (
+    bold,
+    bullets,
+    code,
+    document,
+    escape_outside,
+    heading,
+    paragraph,
+    table,
+)
+from .rows import SHARE_METRICS, WIN_METRICS, Estimate, Row
+from .score_record import SCORE_FILE
+from .window import TARGET
+
+REPORT_FILE = "report.md"
+# The other files that can be in a cycle's folder.
+_TAKEN = (SCORE_FILE, "plan.md", "cycle.json", "lock.md", "report.pdf", "engine-release.json")
+_CANDIDATE_METRICS = ("brier", "log_loss", "accuracy")
+# METHOD.md section 14 asks for a reason, and no record has a place for these ones.
+_NO_REASON = "No reason is recorded"
+_CAN_BE_MISSING = (
+    "So matches of a scored window that were voided or corrected later can be missing here."
+)
+_RUNS: Mapping[RunKind, str] = {
+    "submitters": "a look at the private list of matches per submitter, which computes no result",
+    "locked": "a run on what the lock fixed",
+    "deviation": "a deviation run",
+    "refused": "a run on what the lock fixed that was refused before it computed anything",
+}
+_REFUSALS: Mapping[str, str] = {
+    "missing-parts": "it cannot make every part of the report that the plan needs",
+    "unreadable-export": "it cannot read the export",
+}
+
+
+class ReportError(OpenEvalError):
+    """The parts of a report do not fit together."""
+
+
+def render(result: CycleResult) -> dict[str, str]:
+    """Every file of the report by name. None is checked or written here."""
+    chances = result.information.reliability[0]
+    status = (
+        f"Deviation run {result.deviation_number}, evidence only" if result.is_deviation else None
+    )
+    files = {
+        REPORT_FILE: document(_blocks(result)),
+        **csv_files(result),
+        **draw_figures(chances, result.table.rows, status),
+    }
+    # Some disks take two names that differ only in case for the same file.
+    taken = {name.casefold() for name in (*files, *_TAKEN)}
+    for section in result.sections:
+        for name, text in section.files.items():
+            if name.casefold() in taken:
+                raise ReportError(
+                    f"the section {section.title} gives the file {name}, and that name is taken"
+                )
+            taken.add(name.casefold())
+            files[name] = text
+    return files
+
+
+def _blocks(result: CycleResult) -> list[str]:
+    blocks = [
+        *_status(result),
+        *_privacy(result.compared),
+        *_summary(result),
+        *_criteria(result),
+        *_candidate(result),
+        *_baselines(result),
+        *calibration(result),
+        *bias(result),
+    ]
+    for section in result.sections:
+        blocks += [heading(2, section.title), section.body.strip()]
+    return [
+        *blocks,
+        *information_only(result),
+        *self_submitted(result),
+        *_scored(result),
+        *_deviations(result),
+        *_changes(result),
+        *_limitations(result),
+    ]
+
+
+def _status(result: CycleResult) -> list[str]:
+    label = cycle_label(result.lock.cycle)
+    tag = code(f"cycle-{label}-lock")
+    run = f", deviation run {result.deviation_number}" if result.is_deviation else ""
+    blocks = [heading(1, f"Cycle {label}{run}: evaluation report")]
+    if result.missing:
+        parts = "; ".join(DESCRIPTIONS[part] for part in result.missing)
+        blocks.append(
+            paragraph(
+                bold("This report is not complete."),
+                f"These parts are missing, because the code cannot make them yet: {parts}.",
+            )
+        )
+    if not result.is_deviation:
+        return [
+            *blocks,
+            paragraph(
+                bold("Status: locked result."),
+                f"Cycle {label} was scored on {result.run_date}, from exactly what its lock fixed "
+                f"before the window opened (the tag {tag}). This is the cycle's one result.",
+            ),
+        ]
+    exists = (
+        "The locked result of this cycle exists, and it stands. This run does not replace it."
+        if result.locked_result_exists
+        else "No locked result of this cycle exists."
+    )
+    blocks += [
+        paragraph(
+            bold("Status: deviation run, evidence only."),
+            f"This run of {result.run_date} is not the cycle's locked result. It decides nothing, "
+            f"and nothing ships because of it. {exists}",
+        ),
+        paragraph(
+            f"The reason given for this run: {escape_outside(result.deviation_reason or '')}"
+        ),
+    ]
+    if result.failed_attempt is not None and not result.locked_result_exists:
+        blocks.append(paragraph(_failed_attempt(result.failed_attempt)))
+    if _is_other_release(result):
+        blocks.append(
+            paragraph(
+                "In this report, the locked release is the release that this run scored, and not "
+                "the one that the lock fixed."
+            )
+        )
+    if not result.differences:
+        return [
+            *blocks,
+            paragraph(f"Nothing that the lock fixed was changed (the tag {tag}). It is a rerun."),
+        ]
+    return [
+        *blocks,
+        paragraph(f"What differs from the lock (the tag {tag}):"),
+        bullets(escape_outside(one) for one in result.differences),
+    ]
+
+
+def _failed_attempt(found: FailedAttempt) -> str:
+    """Why a deviation came before any locked result (METHOD.md, section 14)."""
+    if found.refused:
+        why = f"The locked code refused, because {_REFUSALS[found.cause]}."
+    else:
+        why = f"It started and ended without a report, by an error of the kind {code(found.cause)}."
+    return (
+        f"The locked code was tried first, in run {found.number} at {_time(found.started_at)} on "
+        f"the data version {code(found.data_version)}. {why}"
+    )
+
+
+def _privacy(compared: Compared) -> list[str]:
+    """The warning that two reports of a cycle can tell more than one. It gives no size."""
+    if not (compared.differs or compared.unknown):
+        return []
+    found = []
+    if compared.differs:
+        found.append("This report and another one of this cycle are not built on the same matches.")
+    if compared.unknown:
+        found.append(
+            "Another report of this cycle could not be compared with this one, so it is not known "
+            "whether both are built on the same matches."
+        )
+    return [
+        paragraph(
+            bold("Privacy warning."),
+            *found,
+            "Read side by side, two such reports can show the results of matches that neither "
+            "shows alone.",
+        )
+    ]
+
+
+def _is_other_release(result: CycleResult) -> bool:
+    """Whether the run scored another release than the lock's, by METHOD.md section 9."""
+    ran, locked = result.release, result.lock.locked_release
+    return (ran.engine_version, ran.wheel_sha256, ran.parameter_fingerprint) != (
+        locked.version,
+        locked.wheel_sha256,
+        locked.parameter_fingerprint,
+    )
+
+
+def _summary(result: CycleResult) -> list[str]:
+    data, release = result.data, result.release
+    blocks = [
+        heading(2, "In plain language"),
+        paragraph(
+            "OPEN gives every player a rating and uses it to predict who wins a match. This "
+            "report checks those predictions on doubles matches that players, organizers and "
+            f"partner apps submitted and that were played from {data.window_start} to "
+            f"{data.stop}. The engine that was checked is version "
+            f"{code(release.engine_version)} with the settings {code(release.parameter_set)}. "
+            "Every prediction for a match uses only matches played before it.",
+        ),
+    ]
+    if result.is_deviation:
+        blocks.append(
+            paragraph(
+                "This was not the planned run of the cycle, so its numbers are evidence only. "
+                "They decide nothing."
+            )
+        )
+    accuracy = _row(result, LOCKED).metrics["accuracy"]
+    if accuracy.value is None:
+        problem = (
+            f"{count(len(data.scored), 'match was', 'matches were')} scored, but none that every "
+            "method in the comparison predicted"
+            if data.scored
+            else "No match could be scored"
+        )
+        blocks.append(
+            paragraph(f"{problem}, so this report cannot say how good the predictions are.")
+        )
+    else:
+        blocks += [_favourites(result, accuracy), _against_elo(result)]
+    return [*blocks, _tested(result)]
+
+
+def _favourites(result: CycleResult, accuracy: Estimate) -> str:
+    assert accuracy.value is not None
+    scored, common = len(result.data.scored), accuracy.matches
+    sentences = [f"{count(scored, 'match was', 'matches were')} scored."]
+    if common != scored:
+        sentences.append(
+            f"The numbers here are for the {common} that every method in the comparison predicted."
+        )
+    sentences.append(
+        f"The favourite won {percent(accuracy.value)} of the time. A coin flip gets 50%."
+    )
+    if any(result.data.locked[one.match_id].win_probability == 0.5 for one in result.table.common):
+        sentences.append("A match with no favourite counts as half.")
+    if accuracy.two_way is not None:
+        # The interval's formula can end outside what a share can be. The tables keep that.
+        low, high = (
+            percent(min(max(end, 0.0), 1.0))
+            for end in (accuracy.two_way.low, accuracy.two_way.high)
+        )
+        sentences.append(
+            f"With this many matches, the true figure could plausibly be from {low} to {high}."
+        )
+    return paragraph(*sentences)
+
+
+def _against_elo(result: CycleResult) -> str:
+    """The engine against Elo, in words that go no further than the interval does."""
+    engine, elo = _row(result, LOCKED), _row(result, TUNED_ELO)
+    found = elo.differences["brier"].two_way
+    if found is None:
+        verdict = "There are too few matches to say which of the two predicted better."
+    elif found.low > 0:
+        verdict = "The engine was ahead of Elo, by more than chance alone would easily explain."
+    elif found.high < 0:
+        verdict = "The engine was behind Elo, by more than chance alone would easily explain."
+    else:
+        verdict = (
+            "There is no clear difference between the two: a gap of this size, in either "
+            "direction, can be chance."
+        )
+    setting = (
+        "Elo was tuned on the matches before this cycle."
+        if result.table.tuned["Elo"].fitted.tuned
+        else "Elo ran at its default settings, because the cycle's history is too small to tune it."
+    )
+    return paragraph(
+        "The main measure is the Brier score. It says how far the predicted chances were from "
+        "what happened, so lower is better, and always saying 50% scores 0.25. The engine "
+        f"scored {value(engine.metrics['brier'])}. Elo, a well-known simpler rating method, "
+        f"scored {value(elo.metrics['brier'])}. {verdict} {setting} The comparison is not fully "
+        "even, because the engine also sees the points of each game and Elo sees only who won."
+    )
+
+
+def _tested(result: CycleResult) -> str:
+    if result.data.plan.candidate is None:
+        return paragraph("This cycle tested no change to the engine.")
+    start = "This cycle also tested a change to the engine, called the candidate."
+    if result.is_deviation:
+        return paragraph(
+            start, "Its numbers are below. A deviation run does not say what follows from them."
+        )
+    decision = result.decision
+    assert decision is not None and decision.outcome_sentence is not None
+    return paragraph(
+        start,
+        decision.outcome_sentence,
+        "The next section reports each criterion of that rule in its own sentence.",
+    )
+
+
+def _row(result: CycleResult, name: str) -> Row:
+    return next(row for row in result.table.rows if row.name == name)
+
+
+def _criteria(result: CycleResult) -> list[str]:
+    plan, comparison = result.data.plan, result.comparison
+    title = heading(2, "Criteria")
+    if comparison is None:
+        return [
+            title,
+            paragraph(
+                f"The rule of this cycle is {code(plan.rule)}. It tests no candidate, so there is "
+                "no criterion and nothing is decided."
+            ),
+        ]
+    blocks = [title, paragraph(f"The rule of this cycle is {code(plan.rule)}.")]
+    if result.is_deviation:
+        blocks.append(
+            paragraph(
+                "This is a deviation run. It gives the numbers that the criteria use and no "
+                "result sentence."
+            )
+        )
+    else:
+        assert result.decision is not None and result.decision.outcome_sentence is not None
+        for one in result.decision.criteria:
+            outside = () if one.outside is None else (escape_outside(one.outside),)
+            blocks.append(paragraph(one.sentence, *outside))
+        blocks += [
+            paragraph("The outcome under the rule:"),
+            paragraph(bold(result.decision.outcome_sentence)),
+        ]
+    tests = [("Not worse, in Brier score", "brier", NON_INFERIORITY_BAR)]
+    if plan.rule == "parameter-set":
+        tests = [
+            ("Better, in Brier score", "brier", GAIN_BAR),
+            ("Better, in log loss", "log_loss", GAIN_BAR),
+            *tests,
+        ]
+    if result.is_deviation:
+        bar = (
+            "In a locked run the lower end would have to be above the bar, and an end exactly at "
+            "the bar would not be enough."
+        )
+        gain = "would be enough for the gain criterion, and the third row would have to pass too."
+    else:
+        bar = "The lower end must be above the bar. An end exactly at the bar is not enough."
+        gain = "is enough for the gain criterion, and the third row must pass too."
+    blocks += [
+        paragraph(
+            "The numbers are the locked release minus the candidate, with the two-way 95% "
+            f"interval. {bar} The unrounded numbers count, not the ones shown.",
+            *([f"One of the first two rows {gain}"] if len(tests) > 1 else []),
+        ),
+        table(
+            ("Test", "Difference", "Two-way interval", "Bar for the lower end"),
+            [
+                (
+                    name,
+                    value(comparison.differences[metric], signed=True),
+                    interval(comparison.differences[metric].two_way, signed=True),
+                    f"{bar:g}",
+                )
+                for name, metric, bar in tests
+            ],
+        ),
+    ]
+    if result.is_deviation:
+        blocks += _plain_facts(result)
+    return blocks
+
+
+def _plain_facts(result: CycleResult) -> list[str]:
+    """What the criteria without a number rest on, for a run that has no sentence for them."""
+    plan = result.data.plan
+    if plan.rule == "feature":
+        return [paragraph(f"The reason in the plan: {escape_outside(plan.reason or '')}")]
+    caps = next((one.caps for one in result.sections if one.caps is not None), None)
+    texts = {
+        "within": "within",
+        "broken": "broken",
+        "none": "none, because there were no caps at the lock",
+        None: "none, because this code cannot make that check yet",
+    }
+    return [paragraph(f"Result of the change-cap check: {texts[caps]}.")]
+
+
+def _candidate(result: CycleResult) -> list[str]:
+    comparison, plan = result.comparison, result.data.plan
+    if comparison is None or plan.candidate is None:
+        return []
+    facts = _describe(plan.candidate)
+    if plan.fitted_value is not None:
+        fitted = plan.fitted_value
+        facts.append(
+            f"Value fitted before the lock: {escape_outside(fitted.name)} = {fitted.value:g}, on "
+            f"the export {escape_outside(fitted.data_version)} of {fitted.cutoff}"
+        )
+    if plan.reason is not None and plan.rule != "feature":
+        facts.append(f"The plan's reason: {escape_outside(plan.reason)}")
+    return [
+        heading(2, "The candidate against the locked release"),
+        bullets(facts),
+        paragraph(
+            "Both sides are compared on the same matches, match by match. The difference is the "
+            "locked release minus the candidate, so a positive difference favours the candidate. "
+            f"The two-way interval {'is' if result.is_deviation else 'decides and is'} "
+            "conservative. The date interval is too narrow, because players recur across dates."
+        ),
+        table(
+            ("Measure", "Locked release", "Candidate"),
+            [
+                (METRICS[one], two_way(comparison.locked[one]), two_way(comparison.candidate[one]))
+                for one in _CANDIDATE_METRICS
+            ],
+        ),
+        table(
+            ("Difference", "Locked release minus candidate", "Two-way interval", "Date interval"),
+            [
+                (
+                    METRICS[name],
+                    value(one, signed=True),
+                    interval(one.two_way, signed=True),
+                    by_date(one, signed=True),
+                )
+                for name, one in comparison.differences.items()
+            ],
+        ),
+        bullets(
+            (
+                f"Scored matches that both predicted: {len(comparison.common)}",
+                f"Scored matches that the candidate declined: {comparison.candidate_declined}",
+                "Eligible matches of the window that the candidate predicted and the locked "
+                f"release declined: {comparison.locked_declined}",
+            )
+        ),
+        paragraph(
+            "A candidate that declines many matches could look better by leaving out hard ones, "
+            "so these counts belong to the comparison."
+        ),
+    ]
+
+
+def _describe(candidate: Candidate) -> list[str]:
+    """What the plan says that the candidate is. All of it is text from outside."""
+    match candidate:
+        case EngineCandidate():
+            facts = {
+                "Engine": candidate.source,
+                "Engine version": candidate.engine_version,
+                "Parameter set": candidate.parameter_set,
+                "Changed parameters": _json(candidate.parameters),
+                "Parameter fingerprint": candidate.parameter_fingerprint,
+            }
+        case ParametersCandidate():
+            facts = {
+                "Engine": "the locked release, with other parameter values",
+                "Parameter set": candidate.parameter_set,
+                "Changed parameters": _json(candidate.parameters),
+                "Parameter fingerprint": candidate.parameter_fingerprint,
+            }
+        case InRepositoryCandidate():
+            facts = {
+                "Code in this repository": candidate.name,
+                "Setting": _json(candidate.setting),
+                "Package version": candidate.package_version,
+            }
+    return [f"{name}: {escape_outside(text)}" for name, text in facts.items()]
+
+
+def _json(values: Mapping[str, object] | None) -> str:
+    return "none, the set as published" if values is None else json.dumps(values, sort_keys=True)
+
+
+def _baselines(result: CycleResult) -> list[str]:
+    rows = result.table.rows
+    blocks = [
+        heading(2, "The locked release against the baselines"),
+        paragraph(
+            f"Matches: {len(result.table.common)}. Every row is scored on the same ones, which are "
+            "the scored matches that every row could predict."
+        ),
+        paragraph(
+            bold("Not a fully even comparison."),
+            "Only the engine sees the points of each game. The baselines see who won and nothing "
+            "else, so a lead of the engine can come partly from that. The other way round, "
+            "the tuned baselines are fitted on this cycle's own history when it is large enough, "
+            f"while the engine's settings ({code(result.release.parameter_set)}) were fitted once "
+            "and are never refitted in a cycle.",
+        ),
+        paragraph(
+            bold("How to read the tables."),
+            "Lower is better for the Brier score and log loss, and higher is better for accuracy. "
+            "A difference is the row minus the locked release, match by match. In Brier score and "
+            "log loss a positive difference favours the locked release. In accuracy a positive "
+            "difference favours the row. When an interval holds zero, the data show no "
+            "clear difference.",
+        ),
+        paragraph(
+            "There are two 95% intervals. The two-way interval resamples dates and players. It is "
+            "conservative, so it is more often too wide than too narrow. The date interval "
+            "resamples dates only. It is too narrow, because players recur across dates. A coin "
+            "flip scores the same on every match, so its own intervals have no width."
+        ),
+        paragraph(
+            "The numbers in the tables are rounded. Where this report says ahead, behind or no "
+            "clear difference, it goes by the unrounded ones, which are in "
+            f"{code('differences.csv')}."
+        ),
+        paragraph(
+            "The settings are the values that a method ran with. Tuned means that they were "
+            "chosen because they predicted the cycle's history best, and calibrated means that "
+            "the predicted chances were then made bolder or more careful, by the factor a, to fit "
+            "that history. The note says so when the history was too small for either."
+        ),
+        table(
+            ("Row", "Settings", "Note"),
+            [(row.name, row.settings or "none", row.note or "none") for row in rows],
+        ),
+    ]
+    for metric in WIN_METRICS:
+        blocks += [heading(3, METRICS[metric]), _metric_table(rows, metric)]
+        if metric == "log_loss":
+            blocks.append(
+                paragraph("Log loss is not defined for a call of 1 or 0, which can be fully wrong.")
+            )
+    shares = [name for name in SHARE_METRICS if name != "favourite_bias"]
+    return [
+        *blocks,
+        heading(3, "Share of the points"),
+        paragraph(
+            "The engine also predicts which share of a match's points each team wins. The "
+            "baselines do not. Lower is better."
+        ),
+        table(
+            ("Row", *(METRICS[name] for name in shares)),
+            [
+                (row.name, *(two_way(row.metrics[name]) for name in shares))
+                for row in rows
+                if set(shares) <= row.metrics.keys()
+            ],
+        ),
+    ]
+
+
+def _metric_table(rows: Iterable[Row], metric: str) -> str:
+    return table(
+        (
+            "Row",
+            f"{METRICS[metric]}, two-way interval",
+            "Date interval",
+            "Row minus locked release, two-way interval",
+            "Date interval",
+        ),
+        [(row.name, *_metric_cells(row, metric)) for row in rows],
+    )
+
+
+def _metric_cells(row: Row, metric: str) -> tuple[str, ...]:
+    if metric not in row.metrics:
+        return ("not defined",) * 4
+    score = (two_way(row.metrics[metric]), by_date(row.metrics[metric]))
+    if metric not in row.differences:
+        return (*score, "reference", "reference")
+    found = row.differences[metric]
+    return (*score, two_way(found, signed=True), by_date(found, signed=True))
+
+
+def _time(moment: datetime) -> str:
+    return f"{moment.astimezone(UTC):%Y-%m-%d %H:%M} UTC"
+
+
+def _scored(result: CycleResult) -> list[str]:
+    data, release, stopped = result.data, result.release, result.stopped
+    play = result.information.window
+    if stopped.reached:
+        cause = f"the count reached {TARGET} eligible matches on that date"
+    else:
+        cause = f"12 months had passed with fewer than {TARGET} eligible matches"
+    tuned = result.table.tuned["Elo"].fitted.tuned
+    return [
+        heading(2, "What was scored"),
+        bullets(
+            (
+                f"Engine version: {code(release.engine_version)}",
+                f"Wheel sha256: {code(release.wheel_sha256)}",
+                f"Parameter set: {code(release.parameter_set)}, fingerprint "
+                f"{code(release.parameter_fingerprint)}",
+                f"Window: {data.window_start} to {data.stop}, both days included. It ended "
+                f"because {cause}, as the run of {stopped.set_on} on data version "
+                f"{code(stopped.data_version)} found",
+                f"Export: {_time(result.counts.exported_at)}, data version "
+                f"{code(result.counts.matches_sha256[:12])}. It was due at "
+                f"{_time(result.export_due)}",
+                f"Matches of any kind up to the stopping date: {len(data.records)}. Matches after "
+                f"it, which nothing here has read: {data.rows_after_stop}",
+            )
+        ),
+        paragraph(
+            "A match is eligible when it is doubles with side-out scoring and each of its four "
+            "players has at least 5 earlier matches in its rating format."
+        ),
+        bullets(
+            (
+                f"Matches of any kind in the window: {len(data.window)}",
+                f"Eligible matches in the window: {len(data.eligible_window)}",
+                "Flag: eligible matches of the window that the locked release declined: "
+                f"{data.disagreements}",
+                f"Scored matches: {len(data.scored)}",
+                f"Singles matches in the window, not scored: {play.singles}",
+                f"Rally matches in the window, not scored: {play.rally}",
+                f"Tournaments in the window: {play.tournaments}, with "
+                f"{count(play.tournament_matches, 'match', 'matches')}",
+                f"Eligible matches of the history: {data.history_eligible}. The baselines "
+                f"{'were' if tuned else 'were not'} tuned on them",
+            )
+        ),
+    ]
+
+
+def _deviations(result: CycleResult) -> list[str]:
+    found = _found_deviations(result.deviations)
+    present = [text for text in found.values() if text is not None]
+    absent = ", ".join(name for name, text in found.items() if text is None)
+    if result.is_deviation:
+        about = (
+            "These are the departures from the schedule and changes in the data. What differs "
+            "from the lock is listed at the top. This run is evidence only."
+        )
+        none = "No other deviation was found."
+    else:
+        about = (
+            "These depart from the schedule or touch the data. They leave what the lock fixed as "
+            "it was, so the result stands with them."
+        )
+        none = "No deviation was found."
+    blocks = [heading(2, "Deviations"), paragraph(about)]
+    if present:
+        blocks.append(bullets(present))
+        if absent:
+            blocks.append(paragraph(f"Looked for and not found: {absent}."))
+    else:
+        blocks.append(paragraph(f"{none} Looked for: {absent}."))
+    if result.deviations.previous_window is None:
+        blocks.append(paragraph(_not_compared(result)))
+    elif left_out := result.deviations.windows_left_out:
+        blocks.append(paragraph(_windows_left_out(left_out)))
+    runs = result.deviations.other_runs
+    blocks.append(heading(3, "Other runs of this cycle"))
+    if not runs:
+        return [*blocks, paragraph("The private log holds no other run of this cycle.")]
+    # The log has only runs that started before this one.
+    before = [] if result.is_deviation else [one for one in runs if one.kind == "deviation"]
+    return [
+        *blocks,
+        bullets(
+            f"Run {one.number}, {_time(one.started_at)}: {_RUNS[one.kind]}"
+            + ("" if one.reason is None else f". Reason: {escape_outside(one.reason)}")
+            for one in runs
+        ),
+        *(
+            paragraph(f"Run {one.number} was a deviation that came before this result.")
+            for one in before
+        ),
+    ]
+
+
+def _not_compared(result: CycleResult) -> str:
+    before = result.previous_lock
+    if before is None:
+        return "There is no earlier window to look back at."
+    older = ", and neither were the older ones" if before.cycle > 1 else ""
+    why = (
+        "this version cannot read the export that it was scored on"
+        if result.deviations.previous_unreadable
+        else "no export that it was scored on is there"
+    )
+    return (
+        f"The window of the previous cycle was not compared{older}, because {why}. "
+        f"{_CAN_BE_MISSING}"
+    )
+
+
+def _windows_left_out(cycles: tuple[int, ...]) -> str:
+    """Which older windows have no days to compare."""
+    labels = " and ".join(map(cycle_label, cycles))
+    subject = (
+        f"The window of cycle {labels} was"
+        if len(cycles) == 1
+        else f"The windows of cycles {labels} were"
+    )
+    return (
+        f"{subject} not compared, because a lock record that gives its days is missing or cannot "
+        f"be used. {_CAN_BE_MISSING}"
+    )
+
+
+def _found_deviations(found: Deviations) -> dict[str, str | None]:
+    """What to say of each kind of deviation, by its name. None when there was none."""
+    texts: dict[str, str | None] = {
+        "missed Monday counts": None,
+        "a late lock": None,
+        "the standard plan": None,
+        "rows dated after the lock date at the lock": None,
+        "a late export": None,
+        "missed runs of the daily expiry job": None,
+        "history matches added or removed since the lock": None,
+    }
+    if found.missed_mondays:
+        days = ", ".join(map(str, found.missed_mondays))
+        texts["missed Monday counts"] = (
+            f"Missed Monday counts: {len(found.missed_mondays)} ({days}). The next scheduled "
+            f"count applied. {_NO_REASON}"
+        )
+    if found.late_lock is not None:
+        late = found.late_lock
+        reason = "none was recorded" if late.reason is None else escape_outside(late.reason)
+        texts["a late lock"] = (
+            f"Late lock: the count of {late.stop_set_on} ended the previous cycle, and this cycle "
+            f"locked on {late.lock_date}. Play between the previous window and the lock is "
+            f"history that no cycle tests. Reason: {reason}"
+        )
+    if found.standard_plan_reason is not None:
+        texts["the standard plan"] = (
+            "The cycle locked with the standard plan, which tests no candidate, because "
+            f"{REASON_TEXTS[found.standard_plan_reason]}"
+        )
+    if found.rows_after_lock_date:
+        texts["rows dated after the lock date at the lock"] = (
+            "Rows dated after the lock date in the lock's data, which the lock left out: "
+            f"{found.rows_after_lock_date}"
+        )
+    if found.late_export is not None:
+        late = found.late_export
+        texts["a late export"] = (
+            f"Late export: it was due at {_time(late.due)} and made at "
+            f"{_time(late.exported_at)}. {_NO_REASON}"
+        )
+    if found.missed_expiry_days:
+        days = ", ".join(map(str, found.missed_expiry_days))
+        texts["missed runs of the daily expiry job"] = (
+            f"The daily job that ends old disputes and duplicate holds did not run on {days}. "
+            f"Matches of the window that it would have settled: {found.overdue_window_matches}. "
+            f"{_NO_REASON}"
+        )
+    if found.history_added or found.history_removed:
+        texts["history matches added or removed since the lock"] = (
+            f"History matches since the lock: {found.history_added} added and "
+            f"{found.history_removed} removed. Ratings and tuned baselines use the history of the "
+            "final export"
+        )
+    previous = found.previous_window
+    if previous is not None:
+        name = "changes to the previous window after its export"
+        texts[name] = _window_changes(previous, "its export")
+        since = f"the export of cycle {cycle_label(previous.cycle)}"
+        for one in found.older_windows:
+            name = f"changes to the window of cycle {cycle_label(one.cycle)} after {since}"
+            texts[name] = _window_changes(one, since)
+    return texts
+
+
+def _window_changes(found: PreviousWindow, since: str) -> str | None:
+    if not (found.no_longer_counted or found.newly_counted):
+        return None
+    return (
+        f"The window of cycle {cycle_label(found.cycle)} since {since}: "
+        f"{found.no_longer_counted} of its matches no longer count and {found.newly_counted} "
+        "count only now. A corrected match is in both numbers. That cycle's result stays as it "
+        "was"
+    )
+
+
+def _changes(result: CycleResult) -> list[str]:
+    now, before = result.lock, result.previous_lock
+    title = heading(2, "Changes since the previous cycle")
+    if before is None:
+        return [title, paragraph("This is the first cycle, so there is no earlier lock.")]
+    hashes = {
+        f"The method ({code('METHOD.md')})": (now.method_sha256, before.method_sha256),
+        f"The evaluation code ({code('src/open_evaluation/')})": (
+            now.package_sha256,
+            before.package_sha256,
+        ),
+        f"The engine release ({code('release.json')})": (
+            now.release_json_sha256,
+            before.release_json_sha256,
+        ),
+    }
+    blocks = [
+        title,
+        paragraph(
+            f"Between the lock of cycle {cycle_label(before.cycle)} and the lock of cycle "
+            f"{cycle_label(now.cycle)}:"
+        ),
+        bullets(
+            f"{name}: {'changed' if new != old else 'not changed'}"
+            for name, (new, old) in hashes.items()
+        ),
+    ]
+    if result.previous_corrected:
+        tags = ", ".join(map(code, result.previous_corrected))
+        original = code(f"cycle-{cycle_label(before.cycle)}-lock")
+        blocks.append(
+            paragraph(
+                f"The lock of cycle {cycle_label(before.cycle)} was corrected ({tags}). "
+                f"The comparison here is with its original record, {original}."
+            )
+        )
+    if result.changes:
+        commits = ", ".join(map(code, result.changes))
+        blocks.append(paragraph(f"Commits that touched the method or the code: {commits}."))
+    else:
+        blocks.append(paragraph("No commit touched the method or the code."))
+    return blocks
+
+
+def _limitations(result: CycleResult) -> list[str]:
+    """METHOD.md, "Limitations first", in short. A line that this cycle makes untrue is left out."""
+    items = [
+        "Players, organizers and partner apps choose what they submit, so the matches are not a "
+        "random sample of play. Some matches count with no player's confirmation. Fabricated or "
+        "one-sided submissions can get through, and no check here can prove that a match was "
+        "played as it was reported.",
+        "A match with an open or expired dispute is not scored, and a match that nobody confirmed "
+        "never counts. So a match can be missing for a reason that is tied to its result.",
+        "Groups of players who rarely meet others are rated against each other only. A closed "
+        "group is rated level with everyone else, whatever its strength.",
+        "Every player starts at 3.5, so the engine predicts worst for new players.",
+        "The win probability treats every point as independent, which fits side-out scoring only "
+        "roughly. One calibration value corrects the overall sharpness and nothing else.",
+        "Within a day, the order of play comes from what was submitted and can be wrong.",
+        "The same players recur across dates, so matches are not independent. The two-way "
+        "interval allows for this and errs wide. Neither interval is exact.",
+        "This is a replay of the final list of matches. Players saw ratings from the matches that "
+        "were submitted at the time, and those can differ.",
+        "Play between a stopping date and the next lock is history that no cycle tests.",
+        f"A cycle of about {TARGET} matches cannot show a small difference. In an earlier "
+        "simulation of that size, the interval of a Brier score difference reached about 0.014 to "
+        "each side.",
+    ]
+    if not result.table.tuned["Elo"].fitted.tuned:
+        items.append(
+            "The baselines ran at their default settings, because the history is too small to tune "
+            "them. A tuned baseline might do better."
+        )
+    if result.release.parameter_set == "v1":
+        items.append(
+            f"The settings {code('v1')} were fitted on the league and tournament play of one club, "
+            "not on matches submitted through OPEN."
+        )
+    if result.comparison is not None:
+        items.append(
+            "When the data do not show that a candidate is good enough, that does not show that "
+            "it is worse. With this few matches, a candidate has to look clearly better to be "
+            "shown not to be worse."
+        )
+    return [heading(2, "Limitations"), bullets(items)]

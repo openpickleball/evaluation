@@ -2,17 +2,22 @@
 """Check the cycle folders of a pull request before it merges.
 
 A plan that is not valid would stop its lock, and a change to what a cycle
-locked would show another plan than the one that ran (METHOD.md section 8).
+locked would show another plan than the one that ran (METHOD.md section 8). A
+report that changed after its score would show another result than the one that
+counts, and a release that no cycle tested must not become the current one
+(section 9). Everything is read from the commits and tags of this repository.
 """
 
 import argparse
+import hashlib
 import os
 import re
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
 
 from . import OpenEvalError
 from .candidate import candidate_lock, check_candidate_rule, is_stale
+from .candidate_sections import DESCRIPTIONS, missing
 from .cycle_plan import (
     Candidate,
     CyclePlanError,
@@ -21,15 +26,35 @@ from .cycle_plan import (
     cycle_label,
     parse_cycle_plan,
 )
+from .engine_release import (
+    ENGINE_RELEASE_FILE,
+    EngineReleaseError,
+    check_can_follow,
+    parse_engine_release,
+)
 from .output import complain, say
 from .paths import checkout_top, git
-from .release import check_engine, read_release
+from .release import Release, ReleaseFileError, check_engine, parse_release, read_release
+from .releases import (
+    RELEASE_FILE,
+    ReleasesError,
+    ScoredCycle,
+    local_score_records,
+    unmerged_ships,
+)
+from .score_record import SCORE_FILE
 from .source import files_at, package_at
 
 CYCLES = "cycles"
 PROBLEM_FOUND = 1
 _PLAN_FILES = ("plan.md", "cycle.json")
 _LOCKED_FILES = (*_PLAN_FILES, "lock.md")
+_REPORT_FILE = "report.md"
+_PDF_FILE = "report.pdf"
+# What a scored cycle can have beside the files that its score.json names.
+_OTHER_FILES = (SCORE_FILE, _PDF_FILE, ENGINE_RELEASE_FILE)
+_DEVIATION_FILE = re.compile("(deviation-[1-9][0-9]*)/.+")
+_REGULAR_MODES = ("100644", "100755")
 _CYCLE_FILE = re.compile(f"{CYCLES}/([0-9]{{2,}})/.+")
 
 
@@ -37,20 +62,84 @@ def check_cycles(repo: Path, base: str) -> list[str]:
     """The problems of the cycle folders at the checked-out commit, against the commit base."""
     top = checkout_top(repo)
     files = files_at(top, "HEAD", CYCLES)
+    base_commit = _commit(top, base)
+    published = files_at(top, base_commit, CYCLES)
     changed = _changed_files(top, base)
-    problems = [
+    problems = [*_entry_problems(top)]
+    problems += [
         f"{name}: only README.md and the cycle folders 01, 02 and so on belong in {CYCLES}"
         for name in files
         if name != f"{CYCLES}/README.md" and _cycle_of(name) is None
     ]
     # A deleted folder is in no commit's files, so the changed names count too.
     for cycle in sorted({cycle for name in (*files, *changed) if (cycle := _cycle_of(name))}):
-        tag = f"refs/tags/cycle-{cycle_label(cycle)}-lock"
-        locked = bool(git(top, "for-each-ref", tag))
+        locked = _is_locked(top, cycle)
         if locked:
-            problems += _changes_after_lock(top, tag, cycle, files, changed)
+            problems += _changes_after_lock(top, _lock_tag(cycle), cycle, files, changed)
         problems += _plan_problems(top, cycle, files, locked)
+        problems += _report_problems(top, cycle, files)
+        problems += _changes_after_publishing(cycle, files, published)
+    new_records = {
+        cycle: data
+        for name, data in files.items()
+        if name not in published
+        and (cycle := _cycle_of(name)) is not None
+        and name == _engine_release_name(cycle)
+    }
+    problems += _release_problems(top, base_commit, new_records)
     return problems
+
+
+def _entry_problems(top: Path) -> Iterator[str]:
+    """What is wrong with the names and kinds of the entries that this check reads.
+
+    The text of a link or a submodule can change with no change of the entry itself, so
+    neither can hold something that was published. Some disks take two names that differ
+    only in case for the same file, and a checkout there has only one of them.
+    """
+    listed = _tree(top, "-r", "HEAD", "--", CYCLES, RELEASE_FILE)
+    for name, mode in listed.items():
+        if mode not in _REGULAR_MODES:
+            yield f"{name}: only a regular file can be here, and no link or submodule"
+    for name in _tree(top, "HEAD"):
+        for own in (CYCLES, RELEASE_FILE):
+            if name != own and name.casefold() == own.casefold():
+                yield f"{name}: this name differs only in case from {own}"
+    for name, other in _alike(listed):
+        yield f"{name}: this name differs only in case from {other}"
+
+
+def _tree(top: Path, *args: str) -> dict[str, str]:
+    """The mode of each entry that git ls-tree lists, by its name."""
+    listed = git(top, "ls-tree", "-z", "--full-tree", *args)
+    entries = (entry.partition(b"\t") for entry in listed.split(b"\0") if entry)
+    return {os.fsdecode(name): os.fsdecode(info.split()[0]) for info, _, name in entries}
+
+
+def _alike(names: Iterable[str]) -> Iterator[tuple[str, str]]:
+    """The names and the folders in them that differ only in case from one before them."""
+    first: dict[str, str] = {}
+    for name in names:
+        parts = name.split("/")
+        for end in range(1, len(parts) + 1):
+            path = "/".join(parts[:end])
+            other = first.setdefault(path.casefold(), path)
+            if other != path:
+                yield path, other
+                break
+
+
+def _commit(top: Path, revision: str) -> str:
+    name = f"{revision}^{{commit}}"
+    return git(top, "rev-parse", "--verify", "--end-of-options", name).decode().strip()
+
+
+def _is_locked(top: Path, cycle: int) -> bool:
+    return bool(git(top, "for-each-ref", _lock_tag(cycle)))
+
+
+def _lock_tag(cycle: int) -> str:
+    return f"refs/tags/cycle-{cycle_label(cycle)}-lock"
 
 
 def _cycle_of(name: str) -> int | None:
@@ -102,13 +191,161 @@ def _plan_problems(
         yield f"{name}: {error}"
 
 
+def _in_folder(cycle: int, files: Mapping[str, bytes]) -> dict[str, bytes]:
+    """The files of a cycle by their names in its folder, without those that a lock fixes."""
+    prefix = f"{CYCLES}/{cycle_label(cycle)}/"
+    names = {name: name.removeprefix(prefix) for name in files if name.startswith(prefix)}
+    return {short: files[name] for name, short in names.items() if short not in _LOCKED_FILES}
+
+
+def _changes_after_publishing(
+    cycle: int, files: Mapping[str, bytes], published: Mapping[str, bytes]
+) -> Iterator[str]:
+    now, before = _in_folder(cycle, files), _in_folder(cycle, published)
+    folder = f"{CYCLES}/{cycle_label(cycle)}"
+    for name, data in before.items():
+        if now.get(name) != data:
+            yield (
+                f"{folder}/{name}: this file is published, so it can neither "
+                "change nor go away. A later run is a deviation in a folder of its own"
+            )
+    deviations = {found[1] for name in before if (found := _DEVIATION_FILE.fullmatch(name))}
+    for name in sorted(now.keys() - before.keys()):
+        found = _DEVIATION_FILE.fullmatch(name)
+        if found and found[1] in deviations and name != f"{found[1]}/{_PDF_FILE}":
+            yield (
+                f"{folder}/{name}: the report of this deviation is published, so its folder can "
+                f"only gain {_PDF_FILE}"
+            )
+
+
+def _report_problems(top: Path, cycle: int, files: Mapping[str, bytes]) -> Iterator[str]:
+    """What the folder holds of a score that its score tag does not have in the same form."""
+    label = cycle_label(cycle)
+    folder = f"{CYCLES}/{label}"
+    found = {
+        name: data
+        for name, data in _in_folder(cycle, files).items()
+        if not _DEVIATION_FILE.fullmatch(name)
+    }
+    if not found:
+        return
+    try:
+        scored = local_score_records(top, cycle).get(cycle)
+    except ReleasesError as error:
+        yield f"{folder}: {error}"
+        return
+    if scored is None:
+        for name in found:
+            yield (
+                f"{folder}/{name}: there is no tag cycle-{label}-score, so the folder can only "
+                "have the plan, the lock and folders deviation-1, deviation-2 and so on. If the "
+                "cycle was scored, git fetch --tags gets the tag"
+            )
+        return
+    record = f"{folder}/{SCORE_FILE}"
+    if SCORE_FILE not in found:
+        yield f"{folder}: has files of a report and no {SCORE_FILE}"
+    elif files[record] != files_at(top, scored.commit, record)[record]:
+        yield f"{record}: this is not the file that the tag cycle-{label}-score holds"
+    named = scored.record.files
+    for name in sorted(found.keys() - named.keys() - set(_OTHER_FILES)):
+        yield f"{folder}/{name}: the {SCORE_FILE} of the cycle does not name this file"
+    if found.keys().isdisjoint(named):
+        return
+    for name, digest in named.items():
+        if name not in found:
+            yield f"{folder}/{name}: {SCORE_FILE} names it, and it is not there"
+        # Reading the report through can lead to other words, and the pull request shows them.
+        elif name != _REPORT_FILE and hashlib.sha256(found[name]).hexdigest() != digest:
+            yield f"{folder}/{name}: the sha256 is not the one that {SCORE_FILE} names"
+
+
+def _engine_release_name(cycle: int) -> str:
+    return f"{CYCLES}/{cycle_label(cycle)}/{ENGINE_RELEASE_FILE}"
+
+
+def _release_problems(top: Path, base: str, new_records: Mapping[int, bytes]) -> Iterator[str]:
+    """What is wrong with a change of the release after the first lock (METHOD.md section 9).
+
+    new_records has each engine-release.json that base does not have, by its cycle.
+    """
+    if not git(top, "for-each-ref", "refs/tags/cycle-*-lock"):
+        return
+    before, after = (files_at(top, commit, RELEASE_FILE) for commit in (base, "HEAD"))
+    current, release = _release_in(before), _release_in(after)
+    changed = before != after and (release is None or release != current)
+    if changed and release is None:
+        yield f"{RELEASE_FILE}: this holds no release, and a cycle is locked"
+        return
+    if not changed and not new_records:
+        return
+    try:
+        records = local_score_records(top)
+    except ReleasesError as error:
+        yield f"{RELEASE_FILE}: {error}"
+        return
+    # The check of the folder names a record whose cycle has no score.
+    new_records = {cycle: data for cycle, data in new_records.items() if cycle in records}
+    waiting = unmerged_ships(top, base, records)
+    if not changed or release in [records[cycle].record.ship for cycle in waiting]:
+        reason = "is the pin of a ship" if changed else "does not change"
+        for cycle in new_records:
+            yield (
+                f"{_engine_release_name(cycle)}: {RELEASE_FILE} {reason}, and this file only "
+                "goes with a release that repeats a candidate"
+            )
+        return
+    if waiting:
+        yield (
+            f"{RELEASE_FILE}: the ship that cycle {waiting[0]} decided is not merged, and this "
+            "is another release"
+        )
+        return
+    if not new_records:
+        yield (
+            f"{RELEASE_FILE}: a cycle is locked, so the release only moves to that of a decided "
+            "ship, or to one that repeats a candidate, with the file that "
+            "open-eval check-engine-release writes. If a ship was decided, its score tag is not "
+            "here: run git fetch --tags"
+        )
+    for cycle, data in new_records.items():
+        try:
+            _check_engine_release(data, cycle, records[cycle], release, current)
+        except EngineReleaseError as error:
+            yield f"{_engine_release_name(cycle)}: {error}"
+
+
+def _release_in(files: Mapping[str, bytes]) -> Release | None:
+    try:
+        return parse_release(files[RELEASE_FILE], RELEASE_FILE)
+    except (KeyError, ReleaseFileError):
+        return None
+
+
+def _check_engine_release(
+    data: bytes, cycle: int, scored: ScoredCycle, release: Release, current: Release | None
+) -> None:
+    """Raise EngineReleaseError unless the record is of this release and this cycle's score."""
+    record = parse_engine_release(data, cycle)
+    if record.release != release:
+        raise EngineReleaseError(f"this is the record of another release than {RELEASE_FILE} has")
+    if record.score_commit != scored.commit:
+        raise EngineReleaseError("score_commit is not the commit of the cycle's score tag")
+    if record.data_version != scored.record.data_version:
+        raise EngineReleaseError("data_version is not the one that the cycle was scored on")
+    if current is None:
+        raise EngineReleaseError(f"the {RELEASE_FILE} before this change holds no release")
+    check_can_follow(release, scored, current)
+
+
 def _check_candidate(top: Path, candidate: Candidate, rule: Rule) -> None:
     """Raise when the lock would refuse the candidate for what is in this repository.
 
     An engine's wheel is not here, so only its lock can check it. The lock
     replaces a stale plan and never reads its candidate.
     """
-    release = read_release(top / "release.json")
+    release = read_release(top / RELEASE_FILE)
     if isinstance(candidate, EngineCandidate) or is_stale(candidate, release):
         return
     check_candidate_rule(candidate, rule)
@@ -116,9 +353,41 @@ def _check_candidate(top: Path, candidate: Candidate, rule: Rule) -> None:
     candidate_lock(candidate, engine, package_at(top, "HEAD"), None)
 
 
+def plans_that_must_wait(repo: Path) -> list[str]:
+    """The plans whose candidate this package could not report on once the cycle is scored.
+
+    A lock would fix this code, so such a cycle could never have a locked result. A
+    plan that is not valid is left to check_cycles.
+    """
+    top = checkout_top(repo)
+    files = files_at(top, "HEAD", CYCLES)
+    release = _release_in(files_at(top, "HEAD", RELEASE_FILE))
+    problems = []
+    for cycle in sorted({cycle for name in files if (cycle := _cycle_of(name))}):
+        name = f"{CYCLES}/{cycle_label(cycle)}/cycle.json"
+        if name not in files or _is_locked(top, cycle):
+            continue
+        try:
+            plan = parse_cycle_plan(files[name], cycle)
+        except CyclePlanError:
+            continue
+        parts = missing(plan.rule)
+        if parts and (release is None or not is_stale(plan.candidate, release)):
+            listed = "; ".join(DESCRIPTIONS[part] for part in parts)
+            problems.append(
+                f"{name}: a cycle with a candidate has to wait, because this package cannot make "
+                f"these parts of its report yet: {listed}"
+            )
+    return problems
+
+
 def register(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     parser = commands.add_parser(
-        "check-cycles", help="check the cycle plans, and that no locked cycle's plan is changed"
+        "check-cycles",
+        help="check the plans and reports of the cycles, and any change of release.json",
+        description="Check the plans and reports of the cycles, and any change of release.json. "
+        "The lock and score tags of this repository decide, and nothing is asked of the remote. "
+        "Run git fetch --tags first.",
     )
     parser.add_argument("--repo", type=Path, required=True, help="a folder in the checkout")
     parser.add_argument(
@@ -128,7 +397,7 @@ def register(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") ->
 
 
 def _run(args: argparse.Namespace) -> int:
-    problems = check_cycles(args.repo, args.base)
+    problems = [*check_cycles(args.repo, args.base), *plans_that_must_wait(args.repo)]
     for problem in problems:
         complain(problem)
     if problems:

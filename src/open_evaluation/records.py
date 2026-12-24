@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The private records folder: the exports that were read, and each count and lock.
+"""The private records folder: the exports that were read, and each count, lock and score run.
 
-METHOD.md section 14 keeps an export while any rule can still use it. Each count
-and lock record names the export it read, so the records say why one is held.
+METHOD.md section 14 keeps an export while any rule can still use it. Each record
+names the export that its command read, so the records say why one is held.
 Nothing here is ever replaced, and only an unfinished lock is ever removed.
 """
 
@@ -13,22 +13,31 @@ import shutil
 import tempfile
 from dataclasses import dataclass
 from datetime import date
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from . import OpenEvalError
 from .cycle_plan import cycle_label
 from .dataset import MATCHES_FILE, data_version
 from .paths import private_path
+from .window_counts import COUNTS_FILE
 from .withheld import WITHHELD_FILE
 
 LOCK_FILE = "lock.json"
 HISTORY_FILE = "history.csv"
+RUN_FILE = "run.json"
+_DATA_VERSION = re.compile("[0-9a-f]{12}")
 _COUNT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}\.json")
 _LOCKED = re.compile("cycle-([0-9]{2,})")
+_CYCLE = re.compile(r"cycle-([0-9]{2,})(\.pending-.+)?")
+_RUN = re.compile("run-([1-9][0-9]*)")
 
 
 class RecordsError(OpenEvalError):
     """The records folder does not hold what is needed, or cannot be used."""
+
+
+class MissingExportError(RecordsError):
+    """A record names an export that is not kept any more."""
 
 
 class ExistingRecordError(RecordsError):
@@ -37,10 +46,14 @@ class ExistingRecordError(RecordsError):
 
 @dataclass(frozen=True)
 class Export:
-    """The bytes of an export, read once so that every use sees the same ones."""
+    """The bytes of an export, read once so that every use sees the same ones.
+
+    Only the export that a cycle is scored on has its counts read.
+    """
 
     matches: bytes
     withheld: bytes | None
+    counts: bytes | None = None
 
     @property
     def matches_sha256(self) -> str:
@@ -51,25 +64,59 @@ class Export:
         return None if self.withheld is None else hashlib.sha256(self.withheld).hexdigest()
 
     @property
+    def counts_sha256(self) -> str | None:
+        return None if self.counts is None else hashlib.sha256(self.counts).hexdigest()
+
+    @property
     def data_version(self) -> str:
         return data_version(self.matches)
 
 
 def read_export(data: Path) -> Export:
     """The export in a data folder. Raises PrivatePathError if any of it is inside a checkout."""
-    folder = private_path(data)
-    # Both files are checked before either is read, because one can be a symlink.
-    matches = private_path(folder / MATCHES_FILE)
-    link = folder / WITHHELD_FILE
-    withheld = private_path(link)
-    # A broken link is an error, not a folder without the file.
-    present = link.exists() or link.is_symlink()
+    matches, withheld = _private_files(data, MATCHES_FILE, WITHHELD_FILE)
+    present = _is_there(data / WITHHELD_FILE)
     return Export(matches.read_bytes(), withheld.read_bytes() if present else None)
 
 
-def open_records(records: Path, data: Path) -> "Records":
-    """The records folder, which is outside every checkout and apart from the data folder."""
-    root, exports = private_path(records), private_path(data)
+def read_scoring_export(data: Path) -> Export:
+    """The export that a cycle is scored on, which has its counts too."""
+    matches, withheld, counts = _private_files(data, MATCHES_FILE, WITHHELD_FILE, COUNTS_FILE)
+    missing = [name for name in (WITHHELD_FILE, COUNTS_FILE) if not _is_there(data / name)]
+    if missing:
+        raise RecordsError(f"{data} has no {' and '.join(missing)}, so the export is not complete")
+    return Export(matches.read_bytes(), withheld.read_bytes(), counts.read_bytes())
+
+
+def _private_files(data: Path, *names: str) -> list[Path]:
+    """The paths of these files, all checked before any is read, because one can be a symlink."""
+    folder = private_path(data)
+    return [private_path(folder / name) for name in names]
+
+
+def _is_there(path: Path) -> bool:
+    """Whether the name is taken. A broken link is an error to read, not a missing file."""
+    return path.exists() or path.is_symlink()
+
+
+def withheld_file(sha256: str) -> str:
+    """What the withheld matches with this hash are called beside their export."""
+    return f"withheld-{sha256[:12]}.csv"
+
+
+def counts_file(sha256: str) -> str:
+    return f"window_counts-{sha256[:12]}.json"
+
+
+def open_records(records: Path, data: Path | None = None) -> "Records":
+    """The records folder, which is outside every checkout and apart from the data folder.
+
+    A command that reads no data folder gives none.
+    """
+    root = private_path(records)
+    if data is None:
+        return Records(root)
+    exports = private_path(data)
     if root.is_relative_to(exports) or exports.is_relative_to(root):
         raise RecordsError(f"{records} and {data} must be separate folders")
     return Records(root, exports)
@@ -90,8 +137,46 @@ class Records:
         self._keep(folder / MATCHES_FILE, export.matches)
         if export.withheld is not None:
             # Two exports can hold the same matches and different withheld ones.
-            version = data_version(export.withheld)
-            self._keep(folder / f"withheld-{version}.csv", export.withheld)
+            self._keep(folder / withheld_file(export.withheld_sha256), export.withheld)
+        if export.counts is not None:
+            self._keep(folder / counts_file(export.counts_sha256), export.counts)
+
+    def exports(self) -> dict[str, frozenset[str]]:
+        """The file names of each kept export, by data version."""
+        return {
+            folder.name: frozenset(path.name for path in _listed(self._checked(folder)))
+            for folder in _listed(self._checked(self.root / "exports"))
+            if _DATA_VERSION.fullmatch(folder.name)
+        }
+
+    def cycles(self) -> list[int]:
+        """Every cycle that has a count, a lock, an unfinished lock or a run."""
+        names = (
+            path.name
+            for part in ("counts", "locks", "scores")
+            for path in _listed(self._checked(self.root / part))
+        )
+        return sorted({int(found[1]) for name in names if (found := _CYCLE.fullmatch(name))})
+
+    def kept_export(
+        self,
+        data_version: str,
+        matches_sha256: str,
+        withheld_sha256: str,
+        counts_sha256: str | None = None,
+    ) -> Export:
+        """The export with these hashes, as it was kept. That of a lock has no counts."""
+        folder = self._checked(self.root / "exports" / data_version)
+        export = Export(
+            _kept(folder / MATCHES_FILE, matches_sha256),
+            _kept(folder / withheld_file(withheld_sha256), withheld_sha256),
+            None
+            if counts_sha256 is None
+            else _kept(folder / counts_file(counts_sha256), counts_sha256),
+        )
+        if export.data_version != data_version:
+            raise RecordsError(f"{folder} holds data version {export.data_version}")
+        return export
 
     def write_count(self, cycle: int, day: date, record: bytes) -> None:
         _write_new(self._checked(self._counts(cycle)) / f"{day.isoformat()}.json", record)
@@ -114,6 +199,13 @@ class Records:
             return (self._lock(cycle) / LOCK_FILE).read_bytes()
         except FileNotFoundError:
             raise RecordsError(f"{self.root} has no lock record of cycle {cycle}") from None
+
+    def history(self, cycle: int) -> bytes:
+        """The matches that a cycle's lock fixed as its history."""
+        try:
+            return (self._lock(cycle) / HISTORY_FILE).read_bytes()
+        except FileNotFoundError:
+            raise RecordsError(f"{self.root} has no history of cycle {cycle}") from None
 
     def write_pending(self, cycle: int, commit: str, record: bytes, history: bytes) -> None:
         """Keep a lock that is not public yet, under the commit that its tag will name.
@@ -147,11 +239,69 @@ class Records:
             self.drop_pending(cycle, commit)
             return
         pending.rename(final)
-        _flush_folder(final.parent)
+        _flush(final.parent)
 
     def drop_pending(self, cycle: int, commit: str) -> None:
         """Remove an unfinished lock, once its cycle has a finished one."""
         shutil.rmtree(self._checked(self._pending(cycle, commit)), ignore_errors=True)
+
+    def add_run(self, cycle: int, record: bytes, expected: int | None = None) -> int:
+        """Log a score run before it computes anything, and give its number, from 1.
+
+        With expected, only that number is given, because the record was made for it.
+        """
+        run = max(self.runs(cycle), default=0) + 1
+        taken = ExistingRecordError(
+            f"another process logged a run of cycle {cycle} just now. Run score again."
+        )
+        if expected is not None and run != expected:
+            raise taken
+        folder = self.run_folder(cycle, run)
+        try:
+            _write_new(folder / RUN_FILE, record)
+        except ExistingRecordError:
+            raise taken from None
+        _flush(folder.parent)
+        return run
+
+    def runs(self, cycle: int) -> dict[int, bytes]:
+        """The records of a cycle's logged runs, in order. A folder without one is no run."""
+        found = {
+            int(match[1]): path / RUN_FILE
+            for path in _listed(self._checked(self._scores(cycle)))
+            if (match := _RUN.fullmatch(path.name)) and _is_there(path / RUN_FILE)
+        }
+        return {run: found[run].read_bytes() for run in sorted(found)}
+
+    def write_run_file(self, cycle: int, run: int, name: str, data: bytes) -> None:
+        """Keep a file of a logged run. The name can hold a subfolder."""
+        path = self._run_path(cycle, run, name)
+        if not _is_there(self.run_folder(cycle, run) / RUN_FILE):
+            raise RecordsError(f"{self.root} has no record of run {run} of cycle {cycle}")
+        _write_new(path, data)
+
+    def run_file(self, cycle: int, run: int, name: str) -> bytes:
+        try:
+            return self._run_path(cycle, run, name).read_bytes()
+        except FileNotFoundError:
+            raise RecordsError(f"run {run} of cycle {cycle} has no {name}") from None
+
+    def flush_run(self, cycle: int, run: int) -> None:
+        """Have the disk hold every file of a run, also those that others wrote in its folder."""
+        folder = self.run_folder(cycle, run)
+        for path in (*folder.rglob("*"), folder):
+            _flush(path)
+
+    def run_folder(self, cycle: int, run: int) -> Path:
+        return self._checked(self._scores(cycle) / f"run-{run}")
+
+    def _run_path(self, cycle: int, run: int, name: str) -> Path:
+        inside = PurePosixPath(name)
+        if not inside.parts or inside.is_absolute() or ".." in inside.parts:
+            raise RecordsError(f"{name!r} must be a path inside the run folder")
+        path = self.run_folder(cycle, run) / inside
+        self._checked(path.parent)
+        return path
 
     def _checked(self, folder: Path) -> Path:
         """The folder, once no link leads from it into a checkout or into the export.
@@ -176,6 +326,9 @@ class Records:
     def _counts(self, cycle: int) -> Path:
         return self.root / "counts" / f"cycle-{cycle_label(cycle)}"
 
+    def _scores(self, cycle: int) -> Path:
+        return self.root / "scores" / f"cycle-{cycle_label(cycle)}"
+
     def _lock(self, cycle: int) -> Path:
         return self.root / "locks" / f"cycle-{cycle_label(cycle)}"
 
@@ -185,6 +338,17 @@ class Records:
 
 def _listed(folder: Path) -> list[Path]:
     return sorted(folder.iterdir()) if folder.is_dir() else []
+
+
+def _kept(path: Path, sha256: str) -> bytes:
+    """The bytes of a kept file, once they are the ones that a record names."""
+    try:
+        data = path.read_bytes()
+    except FileNotFoundError:
+        raise MissingExportError(f"{path} is not there, and a record needs it") from None
+    if hashlib.sha256(data).hexdigest() != sha256:
+        raise RecordsError(f"{path} is not the file that the record names")
+    return data
 
 
 def _write_new(path: Path, data: bytes) -> None:
@@ -204,7 +368,7 @@ def _write_new(path: Path, data: bytes) -> None:
         raise ExistingRecordError(f"{path} is already there") from None
     finally:
         temporary.unlink()
-    _flush_folder(path.parent)
+    _flush(path.parent)
 
 
 def _make_folder(folder: Path) -> None:
@@ -215,9 +379,9 @@ def _make_folder(folder: Path) -> None:
     folder.mkdir(mode=0o700, exist_ok=True)
 
 
-def _flush_folder(folder: Path) -> None:
-    """Have the disk hold the folder's new names, so that a crash cannot lose one."""
-    handle = os.open(folder, os.O_RDONLY)
+def _flush(path: Path) -> None:
+    """Have the disk hold a file, or a folder's new names, so that a crash cannot lose them."""
+    handle = os.open(path, os.O_RDONLY)
     try:
         os.fsync(handle)
     finally:

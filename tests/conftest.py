@@ -9,6 +9,7 @@ from open_engine import Match, MatchType, RatingFormat
 
 if TYPE_CHECKING:
     from lock_repo import Place
+    from score_repo import ScorePlace
 
 
 def git(folder: Path, *args: str) -> str:
@@ -122,3 +123,47 @@ def place(lock_template: "Place", tmp_path: Path) -> "Place":
     from lock_repo import copy_place
 
     return copy_place(lock_template, tmp_path)
+
+
+@pytest.fixture(scope="session")
+def scoring_template(
+    lock_template: "Place", tmp_path_factory: pytest.TempPathFactory
+) -> "ScorePlace":
+    """The repository with two locked cycles that scoring copies."""
+    from score_repo import build_scoring
+
+    return build_scoring(lock_template, tmp_path_factory.mktemp("scoring"))
+
+
+@pytest.fixture(scope="session")
+def scored_template(
+    scoring_template: "ScorePlace", tmp_path_factory: pytest.TempPathFactory
+) -> "ScorePlace":
+    """The repository of scoring_template once its first cycle has its result."""
+    from score_repo import copy_scoring
+
+    place = copy_scoring(scoring_template, tmp_path_factory.mktemp("scored"))
+    place.score()
+    return place
+
+
+@pytest.fixture
+def no_flush(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Do not wait for the disk. The tests of the records themselves do not use this."""
+    monkeypatch.setattr("os.fsync", lambda handle: None)
+
+
+@pytest.fixture
+def scored_place(scored_template: "ScorePlace", tmp_path: Path, no_flush: None) -> "ScorePlace":
+    """A repository of the test's own whose first cycle has its result."""
+    from score_repo import copy_scoring
+
+    return copy_scoring(scored_template, tmp_path)
+
+
+@pytest.fixture
+def scoring(scoring_template: "ScorePlace", tmp_path: Path, no_flush: None) -> "ScorePlace":
+    """A repository of the test's own whose first cycle, with no candidate, can be scored."""
+    from score_repo import copy_scoring
+
+    return copy_scoring(scoring_template, tmp_path)

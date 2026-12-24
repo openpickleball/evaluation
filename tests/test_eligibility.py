@@ -5,7 +5,7 @@ import pytest
 from open_engine import Config, GameFormat, Match, MatchType, RatingFormat, ScoringType
 
 from conftest import engine_match, match_id
-from open_evaluation.eligibility import eligible
+from open_evaluation.eligibility import eligible, with_fewest_earlier
 
 CFG = Config.published("v1")
 
@@ -92,3 +92,30 @@ def test_a_category_match_also_counts_for_overall_doubles() -> None:
     ledger += [engine_match(6, day=6), engine_match(7, day=7, rating_format=men)]
     assert eligible_ids(ledger) == [match_id(6)]
     assert eligible_ids(ledger, replace(CFG, category_feeds_parent=False)) == []
+
+
+def earlier_counts(ledger: list[Match], cfg: Config = CFG) -> list[int]:
+    return [fewest for _, fewest in with_fewest_earlier(ledger, cfg)]
+
+
+def test_the_player_with_the_fewest_earlier_matches_counts() -> None:
+    ledger = [engine_match(number, day=number) for number in range(1, 4)]
+    ledger += [engine_match(4, day=4, b=(3, 5)), engine_match(5, day=5, b=(3, 5))]
+    assert earlier_counts(ledger) == [0, 1, 2, 0, 1]
+    assert earlier_counts(ledger[::-1]) == [0, 1, 2, 0, 1]
+
+
+def test_earlier_matches_are_those_of_the_rating_format() -> None:
+    kinds = [
+        RatingFormat.MIXED_DOUBLES,
+        RatingFormat.DOUBLES,
+        RatingFormat.DOUBLES_MEN,
+        RatingFormat.MIXED_DOUBLES,
+        RatingFormat.DOUBLES,
+    ]
+    ledger = [
+        engine_match(number, day=number, rating_format=kind) for number, kind in enumerate(kinds)
+    ]
+    # Every category match is also an earlier match in overall doubles, and not the reverse.
+    assert earlier_counts(ledger) == [0, 1, 0, 1, 4]
+    assert earlier_counts(ledger, replace(CFG, category_feeds_parent=False)) == [0, 0, 0, 1, 1]

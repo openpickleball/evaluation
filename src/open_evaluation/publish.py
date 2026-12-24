@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Write public texts, after the identifier and wording checks of METHOD.md section 15."""
 
+import re
 from collections.abc import Collection, Iterable, Mapping
 from pathlib import Path
 
 from . import OpenEvalError
+from .codes import is_club, is_event, is_match, is_player, is_submitter, looks_like_code
 from .dataset import MatchRecord
 from .paths import resolve
 from .terms import check_text, readings, words
@@ -39,6 +41,13 @@ def input_codes(
     return frozenset(code for code in codes if code is not None)
 
 
+def codes_of_any_file(data: bytes) -> frozenset[str]:
+    """Every code in a file whose rows cannot be read, by the form of the codes alone."""
+    tokens = set(re.findall(r"[-\w]+", data.decode(errors="replace")))
+    kinds = (is_player, is_match, is_event, is_club, is_submitter)
+    return frozenset(token for token in tokens if any(is_code(token) for is_code in kinds))
+
+
 def _squash(text: str) -> str:
     return "".join(word for word, _ in words(text))
 
@@ -71,6 +80,18 @@ def check_no_codes(text: str, codes: Collection[str], where: str) -> None:
     if count:
         noun = "code" if count == 1 else "codes"
         raise IdentifierError(f"{where}: holds {count} {noun} from the input")
+
+
+def check_reason(text: str, codes: Collection[str], hashes: Collection[str], where: str) -> None:
+    """Refuse a reason that a report could not show.
+
+    The known codes are not all of them: a later export can hold more. So anything in the
+    form of a code is refused too.
+    """
+    check_no_codes(text, codes, where)
+    if looks_like_code(text):
+        raise IdentifierError(f"{where}: holds text in the form of a code. Write it without that")
+    check_text(text, where, hashes)
 
 
 def write_public_texts(

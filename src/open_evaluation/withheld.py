@@ -3,7 +3,8 @@
 
 import csv
 import io
-from collections.abc import Collection, Mapping
+from collections import Counter
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
@@ -68,6 +69,12 @@ def parse_withheld(data: bytes, counted: Collection[str]) -> list[WithheldMatch]
         return match
 
     return parse_rows(data, WITHHELD_FILE, COLUMNS, parse_row)
+
+
+def chains_between(rows: Iterable[WithheldMatch], first: date, last: date) -> Counter[ChainState]:
+    """The withheld chains with a match on one of these days, each once, by their state."""
+    states = {row.chain_id: row.status_at_export for row in rows if first <= row.played_on <= last}
+    return Counter(states.values())
 
 
 def _chain_starts(data: bytes) -> set[str] | None:

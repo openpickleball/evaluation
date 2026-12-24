@@ -45,7 +45,9 @@ def changed_fingerprint(changes: dict[str, Any]) -> str:
     return replace(CFG, params_version=None, **changes).parameter_fingerprint()
 
 
-def make_wheel(path: Path, version: str = "1.1.0", edit: str = "") -> Path:
+def make_wheel(
+    path: Path, version: str = "1.1.0", edit: str = "", requires: Sequence[str] = ()
+) -> Path:
     """A wheel with the installed engine's files, another version, and more code at the end."""
     with zipfile.ZipFile(path, "w") as wheel:
         for file in sorted(ENGINE_FOLDER.rglob("*")):
@@ -58,7 +60,8 @@ def make_wheel(path: Path, version: str = "1.1.0", edit: str = "") -> Path:
         info = f"openpickleball_engine-{version}.dist-info"
         wheel.writestr(
             f"{info}/METADATA",
-            f"Metadata-Version: 2.4\nName: openpickleball-engine\nVersion: {version}\n",
+            f"Metadata-Version: 2.4\nName: openpickleball-engine\nVersion: {version}\n"
+            + "".join(f"Requires-Dist: {requirement}\n" for requirement in requires),
         )
     return path
 
@@ -159,6 +162,48 @@ def test_a_file_that_is_no_engine_wheel_is_refused(tmp_path: Path) -> None:
     for path in (text, empty):
         with pytest.raises(CandidateError, match="not a wheel of the engine"):
             candidate_lock(engine_candidate(path), LOCKED, PACKAGE, path)
+
+
+@pytest.mark.parametrize("folder", ["csv/", "/", "../"])
+def test_the_description_of_a_wheel_is_at_its_top(folder: str, tmp_path: Path) -> None:
+    path = tmp_path / "engine.whl"
+    with zipfile.ZipFile(path, "w") as file:
+        file.writestr("open_engine/__init__.py", "")
+        file.writestr(
+            f"{folder}engine.dist-info/METADATA", "Name: openpickleball-engine\nVersion: 1.1.0\n"
+        )
+    with pytest.raises(CandidateError, match="not a wheel of the engine"):
+        candidate_lock(engine_candidate(path), LOCKED, PACKAGE, path)
+
+
+@pytest.mark.parametrize(
+    "requirement",
+    [
+        "numpy",
+        "numpy>=2; python_version < '3.13'",
+        "numpy; extra == 'dev' or python_version > '3'",
+        "numpy; python_version > '3' and (extra == 'dev' or python_version > '3')",
+        "numpy; extra != 'dev'",
+        # Without an extra, an installer reads the name of the extra as empty.
+        "numpy; extra == ''",
+        "numpy @ https://example.org/numpy.whl",
+    ],
+)
+def test_an_engine_that_needs_another_package_is_refused(requirement: str, tmp_path: Path) -> None:
+    # It would run without that package, or with whatever version this environment has.
+    path = make_wheel(tmp_path / "engine.whl", requires=["pytest; extra == 'dev'", requirement])
+    with pytest.raises(CandidateError, match="needs another package"):
+        candidate_lock(engine_candidate(path), LOCKED, PACKAGE, path)
+
+
+def test_an_engine_can_name_packages_for_an_extra(tmp_path: Path) -> None:
+    requires = [
+        "pytest>=8; extra == 'dev'",
+        'ruff ; extra=="dev"',
+        "mypy; python_version >= '3.12' and extra == 'dev'",
+    ]
+    path = make_wheel(tmp_path / "engine.whl", requires=requires)
+    assert candidate_lock(engine_candidate(path), LOCKED, PACKAGE, path).version == "1.1.0"
 
 
 def test_changed_parameters_run_on_the_locked_engine() -> None:
