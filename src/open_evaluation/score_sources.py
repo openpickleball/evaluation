@@ -29,11 +29,11 @@ from .cycle_plan import (
 from .export_day import export_time
 from .lock_record import EngineLock, LockRecord, render_lock
 from .paths import git
-from .records import Records
+from .records import Records, RecordsError
 from .release import EngineRecord, check_engine_against, parse_release
 from .source import PACKAGE_FOLDER, Package, files_at, package_at, running_package
 from .terms import HASH_LIST, MissingHashListError, parse_hashes
-from .typed_json import decode
+from .typed_json import JsonError, decode
 from .window import Stop
 
 MAIN = "refs/heads/main"
@@ -92,7 +92,8 @@ class CycleLocks:
 
     missed_mondays are those of the cycle's weekly counts, up to the last one. previous is
     the original lock of the cycle before, and previous_corrected the tags that correct it.
-    older_windows are the windows of the cycles before the previous one, oldest first.
+    older_windows are the windows of the cycles before the previous one, oldest first, and
+    windows_left_out those of these cycles whose days no usable lock record gives.
     """
 
     commit: str
@@ -103,6 +104,7 @@ class CycleLocks:
     missed_mondays: tuple[date, ...]
     older_windows: tuple[OlderWindow, ...]
     previous_corrected: tuple[str, ...] = ()
+    windows_left_out: tuple[int, ...] = ()
 
     @property
     def export_due(self) -> datetime:
@@ -178,29 +180,49 @@ def read_locks(top: Path, refs: Mapping[str, str], store: Records, cycle: int) -
             f"the lock of cycle {cycle + 1} and the last count of cycle {cycle} do not have the "
             f"same stopping date. One of the two in {store.root} was changed"
         )
+    previous = _read_lock(top, refs, store, cycle - 1) if cycle > 1 else None
+    older = _older_windows(top, refs, store, previous)
     return CycleLocks(
         commit=refs[names.lock_tag],
         lock=lock,
         following=following,
-        previous=_read_lock(top, refs, store, cycle - 1) if cycle > 1 else None,
+        previous=previous,
         stopped=following.previous,
         missed_mondays=counts[-1].missed_mondays,
         # Only comparisons in the report read that lock, so a correction refuses nothing here.
         previous_corrected=_corrected_tags(refs, CycleNames(cycle - 1)),
-        older_windows=_older_windows(top, refs, store, cycle),
+        older_windows=tuple(older.values()),
+        windows_left_out=tuple(
+            one for one in range(1, 0 if previous is None else previous.cycle) if one not in older
+        ),
     )
 
 
 def _older_windows(
+    top: Path, refs: Mapping[str, str], store: Records, previous: LockRecord | None
+) -> dict[int, OlderWindow]:
+    """The windows before the previous cycle's, by cycle, without those that no record gives.
+
+    Each lock fixes the start of its own window and the stop of the one before.
+    """
+    if previous is None:
+        return {}
+    locks = [_read_old_lock(top, refs, store, one) for one in range(1, previous.cycle)]
+    return {
+        lock.cycle: OlderWindow(lock.cycle, lock.window_start, following.previous.played_on)
+        for lock, following in pairwise([*locks, previous])
+        if lock is not None and following is not None and following.previous is not None
+    }
+
+
+def _read_old_lock(
     top: Path, refs: Mapping[str, str], store: Records, cycle: int
-) -> tuple[OlderWindow, ...]:
-    """Each lock fixes the start of its own window and the stop of the one before."""
-    locks = [_read_lock(top, refs, store, one) for one in range(1, cycle)]
-    return tuple(
-        OlderWindow(lock.cycle, lock.window_start, following.previous.played_on)
-        for lock, following in pairwise(locks)
-        if following.previous is not None
-    )
+) -> LockRecord | None:
+    """The lock of a cycle long ago. Only a comparison needs it, so its loss stops no score."""
+    try:
+        return _read_lock(top, refs, store, cycle)
+    except (RecordsError, JsonError, ScoreError):
+        return None
 
 
 def _corrected_tags(refs: Mapping[str, str], names: CycleNames) -> tuple[str, ...]:

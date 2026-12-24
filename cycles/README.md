@@ -207,7 +207,7 @@ When the outcome is `evidence`, a published engine release that repeats the cand
 
 ## The exports that are kept
 
-`open-eval exports --records DIR --repo .` lists each export in the private records folder, with every count, lock, score run and fitted value that names it. It deletes nothing, and it does not say that an export can be deleted (`METHOD.md`, section 14). The report of a cycle says which matches of every earlier window were voided or corrected since the previous cycle's scoring export. Without that export it can only say that nothing was compared.
+`open-eval exports --records DIR --repo .` lists each export in the private records folder, with every count, lock, score run and fitted value that names it. It deletes nothing, and it does not say that an export can be deleted (`METHOD.md`, section 14). The report of a cycle says which matches of every earlier window were voided or corrected since the previous cycle's scoring export. When that export is gone, or this version cannot read it, the report can only say that nothing was compared. The same goes for a window whose lock record is gone.
 
 ## The check of a pull request
 

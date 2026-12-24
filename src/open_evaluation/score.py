@@ -553,6 +553,8 @@ def _compute(
             previous_window=previous_window(run.earlier, run.found, run.locks),
             other_runs=run.other_runs,
             older_windows=older_windows(run.earlier, run.found, run.locks),
+            previous_unreadable=run.earlier.unreadable,
+            windows_left_out=run.locks.windows_left_out,
         ),
         run_date=run.started_at.date(),
         previous_corrected=run.locks.previous_corrected,
