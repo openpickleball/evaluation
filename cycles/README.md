@@ -26,6 +26,11 @@ While `open-eval lock` runs, do not suspend it with Ctrl-Z, kill it, close its t
 
 A plan is used only when both of its files are on main when the cycle locks. Otherwise the cycle locks with the standard plan of `METHOD.md`, Appendix A. It also does when the plan is stale (its candidate was built on another release than the one in `release.json`), or when a candidate in this repository fails its parity test. A `cycle.json` that is not valid stops the lock.
 
+`open-eval lock` also refuses a few things that CI does not see, so a merged plan can still stop the lock:
+
+- a `reason` in `cycle.json` that holds a code of the lock's export. CI has no export to compare with
+- the wheel of an `engine` candidate that needs another package outside an extra, that holds files outside `open_engine` and its `.dist-info` folder, or that imports another engine. CI does not have the wheel
+
 A plan for a cycle that has locked is never merged as that cycle's plan. Its candidate can go into a later cycle's plan.
 
 ## The format of `cycle.json`
@@ -112,14 +117,14 @@ A candidate that changes a parameter value, or adds a parameter, needs the rule 
 
 ## Scoring a cycle
 
-A cycle is scored once, from exactly what its lock fixed. This needs the lock of the next cycle, because that lock fixes the stopping date. It can start at 12:00 UTC on the export day (`METHOD.md`, section 2, "When a match is final").
+A cycle is scored once, from exactly what its lock fixed. This needs the lock of the next cycle, because that lock fixes the stopping date. The export is made at exactly 12:00 UTC on the export day (`METHOD.md`, section 2, "When a match is final"). The command refuses an earlier one. One after 12:00 can still be scored, but the report publishes it as a deviation.
 
 1. Get the export: `matches.csv`, `withheld.csv` and `window_counts.json`, in a folder outside every checkout.
 2. Make a checkout of the lock, for example for cycle 1: `git fetch --tags && git worktree add ../score-01 cycle-01-lock`. Go to that folder and run `uv sync --locked`.
 3. Run `uv run open-eval score --repo . --data DIR --records DIR --cycle 1`. An `engine` candidate also needs `--candidate-wheel`. This computes no result. It writes the matches per submitter to the private records folder and says where.
 4. Look at that list (`METHOD.md`, section 13). Then run the same command with `--submitter-check nothing-found` or `--submitter-check found`.
 5. The command computes everything, then pushes a branch `score/cycle-NN` and a tag `cycle-NN-score` together, with `score.json` only. **From that moment the result counts**, a ship included, and it cannot be taken back.
-6. The report is on the local branch `score/cycle-NN`. Read it through. The command prints how to read it, push it and open its pull request, with `Refs #9` in the description. The other files must keep the hashes that `score.json` names, but the words of `report.md` can still change. To change them, run `git switch score/cycle-NN`, edit `report.md` and run `git commit -s` on it before you push. No command checks the edited text for codes of players, matches, events, clubs or submitters again, and CI checks it for forbidden terms only. So make sure yourself that it holds no code.
+6. The report is on the local branch `score/cycle-NN`. Read it through. The command prints how to read it, push it and open its pull request, with `Refs #9` in the description. The other files must keep the hashes that `score.json` names, but the words of `report.md` can still change. To change them, run `git switch score/cycle-NN`, edit `report.md` and run `git commit -as` before you push. No command checks the edited text for codes of players, matches, events, clubs or submitters again, and CI checks it for forbidden terms only. So make sure yourself that it holds no code.
 
 After a ship, move the pin and `release.json` to it in a pull request of its own. No cycle is scored until that pull request is merged.
 
@@ -217,6 +222,6 @@ CI runs `open-eval check-cycles` on each pull request. It fails when:
 - `release.json` changes after the first lock, unless it moves to a decided ship that is not merged yet, or comes with a new `engine-release.json`
 - a file in `cycles/`, or `release.json`, is a symbolic link or a submodule
 
-The check needs the tags. Before you run it on your own machine, run `git fetch --tags`.
+The check needs the tags and the newest main. Before you run it on your own machine, run `git fetch --tags origin main` and merge `origin/main` into your branch. CI checks the merge with main, but on your machine a branch that is behind main looks as if it took away what main has gained.
 
 The check runs when a pull request changes. One that was checked before a lock and not since keeps its old result, so it has to be closed by hand.
