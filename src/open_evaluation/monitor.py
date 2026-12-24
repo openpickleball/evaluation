@@ -178,8 +178,8 @@ def _monitor(
             "export itself is wrong, so that no newer code will read it, move the folder "
             f"{store.export_folder(count.data_version)} out of the exports folder and keep it. "
             "Then run monitor, which records that this export was not kept and goes on, and "
-            "move the folder back. That record is final. The folder has to be back before the "
-            "next lock or score, which can need it"
+            "move the folder back at once, before any note or relock and before the next lock or "
+            "score, because each of them can need it. That record is final"
         ) from None
     metrics: tuple[MonitoredMetric, ...] = ()
     reliability: tuple[MonitoredBin, ...] = ()
