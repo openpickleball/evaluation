@@ -34,15 +34,14 @@ def deviate(place: ScorePlace) -> Callable[[], None]:
     return run
 
 
-@pytest.mark.parametrize("moment", ["build_cycle_data", "score_record_bytes"])
 def test_a_deviation_during_the_locked_run_is_named_by_the_result(
-    moment: str, scoring: ScorePlace, monkeypatch: pytest.MonkeyPatch
+    scoring: ScorePlace, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     scoring.fail_locked()
     other = deviate(scoring)
     before = scoring.remote()
     with monkeypatch.context() as patch, pytest.raises(ScoreError, match=AGAIN):
-        patch.setattr(score, moment, once(other, getattr(score, moment)))
+        patch.setattr(score, "build_cycle_data", once(other, score.build_cycle_data))
         scoring.score()
     assert scoring.remote() == before
     scored = scoring.score()
@@ -53,13 +52,15 @@ def test_a_deviation_during_the_locked_run_is_named_by_the_result(
     assert f"Run {number} was a deviation that came before this result." in text
 
 
+# At the second moment the report is written, and only the commit and the push are left.
+@pytest.mark.parametrize("moment", ["build_table", "score_record_bytes"])
 def test_a_look_during_the_locked_run_is_named_too(
-    scoring: ScorePlace, monkeypatch: pytest.MonkeyPatch
+    moment: str, scoring: ScorePlace, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     before = scoring.remote()
     scoring.look()
     with monkeypatch.context() as patch, pytest.raises(ScoreError, match=AGAIN):
-        patch.setattr(score, "build_table", once(scoring.look, score.build_table))
+        patch.setattr(score, moment, once(scoring.look, getattr(score, moment)))
         scoring.score()
     assert scoring.remote() == before
     scored = scoring.score()
