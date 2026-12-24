@@ -5,21 +5,26 @@ import hashlib
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
-from pathlib import Path
 
 from open_engine import Match
 
 from .dataset import InputError, MatchRecord, parse_matches, parse_rows, parse_schedule_cells
 from .deviations import PreviousWindow
 from .lock_record import LockRecord
+from .play_checks import SUBMITTERS_FILE
 from .publish import codes_of_any_file, input_codes
-from .records import HISTORY_FILE, Export, MissingExportError, Records, read_scoring_export
-from .run_record import RunRecord, first_scoring_run, read_run_records
+from .records import HISTORY_FILE, Export, MissingExportError, Records
+from .run_record import RunRecord, first_run, first_scoring_run, read_run_records
 from .schedule import SCHEDULE_COLUMNS, codes_in, parse_schedule
 from .score_record import ScoreRecord
 from .score_sources import CycleLocks, ScoreError
 from .typed_json import decode
-from .window_counts import WindowCounts, check_disputed, parse_window_counts
+from .window_counts import (
+    UnreadableCountsError,
+    WindowCounts,
+    check_disputed,
+    parse_window_counts,
+)
 from .withheld import WithheldMatch, parse_withheld
 
 
@@ -67,30 +72,43 @@ def parse_export(export: Export) -> ScoringExport:
 
 
 def read_export_for(
-    data: Path, locks: CycleLocks, now: datetime
+    export: Export, locks: CycleLocks, now: datetime
 ) -> tuple[ScoringExport, WindowCounts]:
-    """The export in the data folder, once it is one that this cycle can be scored on now."""
-    export = read_scoring_export(data)
+    """The rows and the counts, once the export is one that this cycle can be scored on now.
+
+    The counts come first. They name the other two files, so a file that was mixed up or
+    exported at a wrong time is told from one that this version cannot read.
+    """
+    try:
+        counts = parse_window_counts(
+            export.counts or b"", export, locks.lock.window_start, locks.stopped.played_on
+        )
+    except UnreadableCountsError as error:
+        if error.exported_at is not None and error.exported_at.utcoffset() is not None:
+            _check_time(error.exported_at, locks, now)
+        raise
+    _check_time(counts.exported_at, locks, now)
     found = parse_export(export)
-    counts = parse_window_counts(
-        export.counts or b"", export, locks.lock.window_start, locks.stopped.played_on
-    )
     check_disputed(counts, found.withheld)
-    if counts.exported_at < locks.export_due:
+    return found, counts
+
+
+def _check_time(exported_at: datetime, locks: CycleLocks, now: datetime) -> None:
+    if exported_at < locks.export_due:
         raise ScoreError(
-            f"exported_at is {counts.exported_at}, and that is before the time of the export, "
+            f"exported_at is {exported_at}, and that is before the time of the export, "
             f"{locks.export_due:%Y-%m-%d %H:%M} UTC. Export again"
         )
-    if counts.exported_at > now:
-        raise ScoreError(f"exported_at is {counts.exported_at}, and that is after this clock")
-    return found, counts
+    if exported_at > now:
+        raise ScoreError(f"exported_at is {exported_at}, and that is after this clock")
 
 
 def check_same_export(store: Records, runs: Mapping[int, RunRecord], export: Export) -> None:
     """Refuse another export than the one of the cycle's first logged run."""
-    if not runs:
+    kept_run = first_run(runs)
+    if kept_run is None:
         return
-    number, first = next(iter(runs.items()))
+    number, first = kept_run
     if not first.is_of(export):
         kept = store.root / "exports" / first.data_version
         raise ScoreError(
@@ -99,6 +117,18 @@ def check_same_export(store: Records, runs: Mapping[int, RunRecord], export: Exp
             f"withheld-{first.withheld_sha256[:12]}.csv as withheld.csv, and "
             f"window_counts-{first.counts_sha256[:12]}.json as window_counts.json"
         )
+
+
+def check_looked(store: Records, cycle: int, runs: Mapping[int, RunRecord], export: Export) -> None:
+    """Refuse the answer of a look (METHOD.md section 13) at a list that was never written."""
+    for number, run in runs.items():
+        listed = store.run_folder(cycle, number) / SUBMITTERS_FILE
+        if run.matches_sha256 == export.matches_sha256 and listed.is_file():
+            return
+    raise ScoreError(
+        "no list of the matches per submitter was written for this export, so nobody can have "
+        "looked at it. Run the same command without --submitter-check first"
+    )
 
 
 def read_earlier(store: Records, cycle: int, result: ScoreRecord | None) -> Earlier:
@@ -121,7 +151,7 @@ def read_earlier(store: Records, cycle: int, result: ScoreRecord | None) -> Earl
     kept = _still_kept(store, before)
     scored = None if kept is None else _read_if_possible(kept)
     # A run that does not stand for the result still read codes.
-    read = kept or _still_kept(store, first_scoring_run(runs))
+    read = kept or _still_kept(store, first_scoring_run(runs) or next(iter(runs.values()), None))
     codes = {match.match_id for match in history}.union(
         *(match.team_a + match.team_b for match in history),
         _lock_codes(store, lock),

@@ -93,9 +93,11 @@ def test_the_command_asks_for_the_maintainer_before_a_second_report_is_published
     scoring: ScorePlace, run: Run
 ) -> None:
     check = ("--submitter-check", "nothing-found")
+    scoring.look()
     _, out, _ = run(scoring, *check)
     assert "maintainer agrees" not in out
     scoring.write_export((*HISTORY, LATE, *WINDOW, *more(600, 20, new=False)))
+    scoring.look(deviation="A corrected export.")
     _, out, _ = run(scoring, *check, "--deviation", "A corrected export.")
     [line] = [one for one in out.splitlines() if one.startswith("WARNING")]
     assert "maintainer agrees" in line
@@ -108,6 +110,7 @@ def test_a_report_that_cannot_be_compared_warns_too(scoring: ScorePlace, run: Ru
     # The result is another machine's.
     shutil.rmtree(scoring.records / "scores")
     check = ("--submitter-check", "nothing-found")
+    scoring.look(deviation="To see it again.")
     _, out, _ = run(scoring, *check, "--deviation", "To see it again.")
     [line] = [one for one in out.splitlines() if one.startswith("WARNING")]
     assert "could not be compared" in line
@@ -121,6 +124,7 @@ def test_a_result_after_another_machines_report_warns_each_time_that_it_is_finis
 ) -> None:
     scoring.merge({"cycles/01/deviation-1/report.md": "Evidence.\n"}, pull=False)
     check = ("--submitter-check", "nothing-found")
+    scoring.look()
     for _ in range(2):
         _, out, _ = run(scoring, *check)
         [line] = [one for one in out.splitlines() if one.startswith("WARNING")]

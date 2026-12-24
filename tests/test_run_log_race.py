@@ -44,10 +44,11 @@ def test_a_run_on_another_export_after_the_checks_stops_the_locked_run(
 def test_two_deviations_never_get_one_number(
     scoring: ScorePlace, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    scoring.fail_locked()
     change_method(scoring)
     # The other run comes at the last moment: after the log was read for the last time.
     other = once(lambda: scoring.score(deviation="The other."), Records.keep_export)
     monkeypatch.setattr(Records, "keep_export", other)
     with pytest.raises(OpenEvalError, match="Run score again"):
         scoring.score(deviation="This one.")
-    assert [run.deviation_number for run in scoring.runs().values()] == [1]
+    assert [run.deviation_number for run in scoring.runs().values()] == [None, None, 1]

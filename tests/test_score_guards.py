@@ -12,7 +12,6 @@ import pytest
 from conftest import git, match_id, player, withheld_row
 from lock_repo import FakeClock
 from open_evaluation import OpenEvalError, score
-from open_evaluation.dataset import InputError
 from open_evaluation.lock_record import LockRecord
 from open_evaluation.paths import PrivatePathError
 from open_evaluation.publish import IdentifierError
@@ -345,11 +344,6 @@ def test_an_export_without_all_its_files_is_refused(
 ) -> None:
     (scoring.data / name).unlink()
     refused(name, RecordsError)
-
-
-def test_an_export_that_cannot_be_read_is_not_logged(scoring: ScorePlace, refused: Refused) -> None:
-    scoring.write_export((*HISTORY, WINDOW[0] | {"games": "x"}))
-    refused("games", InputError)
 
 
 def test_counts_of_another_window_are_refused(scoring: ScorePlace, refused: Refused) -> None:

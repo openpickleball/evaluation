@@ -71,9 +71,9 @@ def test_a_failed_push_leaves_nothing_public_and_is_repeated_with_the_same_numbe
     assert {k: after[k] for k in after if k != "records"} == {
         k: before[k] for k in before if k != "records"
     }
-    first = score.parse_score_record(scoring.store.run_file(1, 1, "report/score.json"), 1)
+    first = score.parse_score_record(scoring.store.run_file(1, 2, "report/score.json"), 1)
     second = scoring.score(clock=FakeClock(NOW + timedelta(days=3)))
-    assert second.run == 2
+    assert second.run == 3
     assert numbers(first) == numbers(second.record)
     assert scoring.public_record() == second.record
 
@@ -95,7 +95,7 @@ def test_a_push_with_an_unknown_result_is_settled_by_a_second_run(
         fail_push(patch, push=pushed, ask=False)
         scoring.score()
     scored = scoring.score()
-    assert scored.run == (1 if pushed else 2)
+    assert scored.run == (2 if pushed else 3)
     assert len(scoring.runs()) == scored.run
     assert scoring.public_record() == scored.record
 
@@ -146,7 +146,7 @@ def test_a_crash_after_the_push_is_finished_without_computing(
     # No time guard: the push fixed the result. The checkout can be anywhere.
     crashed.to_main()
     scored = crashed.score(clock=stop, submitter_check=None)
-    assert (scored.run, scored.record) == (1, crashed.public_record())
+    assert (scored.run, scored.record) == (2, crashed.public_record())
     assert crashed.remote() == refs
     assert crashed.state()["records"] == log
     assert git(crashed.repo, "rev-parse", f"{BRANCH}^").strip() == refs[SCORE_TAG]
@@ -185,7 +185,7 @@ def test_a_report_branch_with_other_content_is_never_replaced(crashed: ScorePlac
 
 
 def test_a_report_that_changed_in_the_run_folder_is_not_published(crashed: ScorePlace) -> None:
-    path = crashed.store.run_folder(1, 1) / "report/report.md"
+    path = crashed.store.run_folder(1, 2) / "report/report.md"
     path.write_text(path.read_text() + "More.\n")
     before = crashed.state()
     with pytest.raises(ScoreError, match="report.md.*score.json names"):

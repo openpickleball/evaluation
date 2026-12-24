@@ -27,7 +27,7 @@ def test_a_locked_run_is_repeated_with_the_same_resamples_only(
         fail_push(patch, push=False, ask=True)
         scoring.score()
     before = scoring.state()
-    with pytest.raises(ScoreError, match=f"run 1.*{FEW} resamples"):
+    with pytest.raises(ScoreError, match=f"run 2.*{FEW} resamples"):
         scoring.score(resamples=FEW + 1)
     assert scoring.state() == before
     scoring.score()
@@ -52,6 +52,7 @@ def test_a_result_that_appears_during_a_deviation_stops_its_report(
         git(scoring.origin, "update-ref", SCORE_TAG, MAIN)
         return real(*args)
 
+    scoring.fail_locked()
     change_method(scoring)
     monkeypatch.setattr(score, "build_table", late)
     with pytest.raises(ScoreError, match="result of cycle 1.*Run score again"):
@@ -62,6 +63,7 @@ def test_a_result_that_appears_during_a_deviation_stops_its_report(
 def test_the_printed_commands_work_from_any_folder(
     scoring: ScorePlace, run: Run, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
+    scoring.look()
     monkeypatch.chdir(scoring.folder)
     relative = ScorePlace(Path())
     monkeypatch.setattr(ScorePlace, "assert_local", lambda self: None)

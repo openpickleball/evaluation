@@ -18,7 +18,7 @@ from test_score_record import EVIDENCE, NO_CANDIDATE, SHIPPED
 __all__ = ["engine_template", "evidence", "evidence_template", "installed"]  # fixtures
 
 FIELD = "candidate_predictions_sha256"
-KEPT = "scores/cycle-01/run-1/predictions-candidate.csv"
+KEPT = "scores/cycle-01/run-2/predictions-candidate.csv"
 
 
 def public(place: ScorePlace) -> dict[str, object]:

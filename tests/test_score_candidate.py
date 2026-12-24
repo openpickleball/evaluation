@@ -244,10 +244,20 @@ def test_the_decision_reads_the_two_way_interval(
 def test_a_locked_run_waits_for_the_parts_of_its_report(
     options: dict[str, object], parameters: ScorePlace
 ) -> None:
-    check_refused(parameters, ScoreError, "rating-shift summary.*change caps", **options)
+    before = parameters.state()
+    with pytest.raises(ScoreError, match="rating-shift summary.*change caps"):
+        parameters.score(**options)
+    state = parameters.state()
+    # Only the refusal is logged, because it lets newer code report on the cycle.
+    assert [run.kind for run in parameters.runs().values()] == ["refused"]
+    assert {k: state[k] for k in state if k != "records"} == {
+        k: before[k] for k in before if k != "records"
+    }
 
 
 def test_a_deviation_says_that_its_report_is_not_complete(parameters: ScorePlace) -> None:
+    with pytest.raises(ScoreError, match="cannot make these parts"):
+        parameters.score()
     (parameters.repo / "METHOD.md").write_text("Another method.\n")
     git(parameters.repo, "commit", "-qam", "Change the method")
     scored = parameters.score(deviation="Why.")
@@ -265,9 +275,9 @@ def test_an_index_that_does_not_answer_stops_the_run_before_it_is_logged(
         raise PackageIndexError("PyPI did not say")
 
     options = {"candidate_wheel": wheel_of(engine), "index": silent}
-    check_refused(engine, PackageIndexError, "did not say", **options)
     # The look at the submitters does not need it.
-    engine.score(submitter_check=None, **options)
+    engine.look(**options)
+    check_refused(engine, PackageIndexError, "did not say", **options)
 
 
 @pytest.mark.usefixtures("built")
@@ -277,6 +287,7 @@ def test_a_release_that_the_record_cannot_name_stops_the_run_before_it_is_logged
     ship = Release("1.1.0", "4" * 64, "a set with spaces", "5" * 16)
     monkeypatch.setattr(score, "shipping_release", lambda *args: ship)
     options = {"candidate_wheel": wheel_of(engine)}
+    engine.look(**options)
     check_refused(engine, ScoreRecordError, "ship.parameter_set", **options)
 
 
@@ -301,8 +312,12 @@ def test_a_private_file_with_a_name_that_is_taken_is_refused(
     with pytest.raises(ScoreError, match="Invented b.*is taken"):
         parameters.score()
     assert parameters.remote() == before
-    folder = parameters.store.run_folder(1, 1)
-    assert {path.name for path in folder.iterdir()} == {"run.json", "submitters.csv"}
+    folder = parameters.store.run_folder(1, 2)
+    assert {path.name for path in folder.iterdir()} == {
+        "run.json",
+        "submitters.csv",
+        "failure.txt",
+    }
 
 
 # Code in this repository.
@@ -324,6 +339,8 @@ def test_a_fixed_candidate_in_the_package_runs_as_a_deviation(
         "built_on": asdict(read_release(lock_template.repo / "release.json")),
     }
     place = build_scoring(lock_template, tmp_path, plan("feature", candidate, "Why."))
+    with pytest.raises(ScoreError, match="cannot make these parts"):
+        place.score()
     (place.repo / "src/open_evaluation/extra.py").write_text("# fixed\n")
     git(place.repo, "add", ".")
     git(place.repo, "commit", "-qm", "Fix the candidate")

@@ -36,7 +36,8 @@ from .criteria import Criterion, Decision, decide
 from .cycle_data import build_cycle_data
 from .cycle_report import REPORT_FILE, render
 from .cycle_result import CycleResult, SubmitterCheck
-from .deviations import OtherRun, RunKind, find_deviations
+from .dataset import InputError
+from .deviations import FailedAttempt, OtherRun, RefusalCause, RunKind, find_deviations
 from .engine_run import CANDIDATE_PREDICTIONS, predictions_csv
 from .information import build_information
 from .intervals import RESAMPLES, Interval
@@ -47,7 +48,7 @@ from .paths import GitError, PrivatePathError, checkout_top, git, private_path
 from .play_checks import SUBMITTERS_FILE, build_play_checks, submitters_csv
 from .publish import check_no_codes, check_reason, write_public_texts
 from .published_sets import Compared, MatchSets, recorded_sets
-from .records import RUN_FILE, Records, open_records
+from .records import RUN_FILE, Export, Records, open_records, read_scoring_export
 from .release import Release, same_release
 from .releases import (
     ScoredCycle,
@@ -57,10 +58,11 @@ from .releases import (
     unmerged_ships,
 )
 from .rows import Comparison, build_table, compare_candidate
-from .run_record import RunRecord, read_run_records
+from .run_record import RunRecord, first_run, read_run_records
 from .score_export import (
     Earlier,
     ScoringExport,
+    check_looked,
     check_same_export,
     history_changes,
     older_windows,
@@ -93,10 +95,13 @@ from .score_sources import (
 from .source import files_at, running_package
 from .terms import HASH_LIST, check_text, parse_hashes
 from .typed_json import encode
-from .window_counts import WindowCounts
+from .window_counts import UnreadableCountsError, WindowCounts
 
 _REPORT = "report"  # the folder of the public files, inside the folder of a run
 _LOCKED_PREDICTIONS = "predictions-locked.csv"
+_FAILURE = "failure.txt"  # the kind of error that ended a locked run before its report
+# These errors mean that this code cannot read an export, and not that a wrong one was given.
+_UNREADABLE = (InputError, UnreadableCountsError)
 _REFS = (MAIN, "refs/tags/cycle-*", "refs/heads/score/*")
 
 
@@ -168,6 +173,7 @@ class _Run:
     codes: frozenset[str]
     changes: tuple[str, ...]
     log: Mapping[int, RunRecord]
+    failed_attempt: FailedAttempt | None
     resamples: int
 
     @property
@@ -203,7 +209,8 @@ def run_score(
 
     deviation is the reason for a run that is not the locked one. Without a
     submitter_check nothing is scored: the list to look at is written. A refusal leaves
-    the checkout, its refs, the remote and the records as they were.
+    the checkout, its refs, the remote and the records as they were, but for one: when the
+    locked code cannot read the export or make the report, that attempt is logged.
     """
     store = open_records(records, data)
     _check_temporary_folder()
@@ -218,6 +225,7 @@ def run_score(
     run = _prepare(top, store, names, refs, now, data, candidate_wheel, deviation, look, resamples)
     if submitter_check is None:
         return _list_submitters(run)
+    check_looked(store, cycle, run.log, run.found.export)
     if run.is_deviation:
         return _score_deviation(run, submitter_check)
     ship = _release_to_ship(run, index)
@@ -262,7 +270,7 @@ def _prepare(
     look: bool,
     resamples: int,
 ) -> _Run:
-    """Read all that the run needs. Nothing here writes, so every refusal changes nothing."""
+    """Read all that the run needs. Nothing here writes, but for the log of a failed attempt."""
     if reason is not None and not (reason.strip() and _can_be_written(reason)):
         raise ScoreError("--deviation needs the reason for the run, as plain text")
     locks = read_locks(top, refs, store, names.cycle)
@@ -284,14 +292,26 @@ def _prepare(
         )
     if differs:
         differs = (*differs, f"The commit that ran is {base.commit}")
-    found, counts = read_export_for(data, locks, now)
     log = read_run_records(store, names.cycle)
-    if reason is None or look:
-        check_same_export(store, log, found.export)
-        if reason is None and not look:
+    export = read_scoring_export(data)
+    if reason is None:
+        check_same_export(store, log, export)
+    try:
+        found, counts = read_export_for(export, locks, now)
+    except _UNREADABLE:
+        if reason is None:
+            _log_refusal(store, names, base, export, now, log, "unreadable-export")
+        raise
+    if reason is None:
+        if parts := missing(base.plan.rule):
+            _log_refusal(store, names, base, export, now, log, "missing-parts")
+            raise ScoreError(_missing_parts(names.cycle, parts))
+        if not look:
             _check_same_resamples(log, resamples)
-    elif (changed := _other_export(names, remote, log, found)) is not None:
-        differs = (*differs, changed)
+    elif not look:
+        changed = _other_export(names, remote, log, found)
+        differs = differs if changed is None else (*differs, changed)
+    attempt = _failed_attempt(store, names, log, locks.commit, export)
     before = remote.scored.get(names.cycle - 1)
     earlier = read_earlier(store, names.cycle, None if before is None else before.record)
     run = _Run(
@@ -311,9 +331,18 @@ def _prepare(
         codes=found.codes | earlier.codes,
         changes=changes_between(top, locks.previous, locks.lock),
         log=log,
+        failed_attempt=attempt,
         resamples=resamples,
     )
     _check_outside_texts(run)
+    if run.is_deviation and attempt is None and not run.result_exists:
+        raise ScoreError(
+            f"cycle {names.cycle} has no locked result, and the private log has no run of the "
+            "locked code that failed on this export with a known cause. METHOD.md, section 14, "
+            "allows a deviation before the result only then. Check out the tag "
+            f"cycle-{names.label}-lock and run score on this export without --deviation. A run "
+            "that was stopped does not count, so run it again"
+        )
     return run
 
 
@@ -376,19 +405,63 @@ def _check_locked_run(
     for name in (SCORE_FILE, REPORT_FILE):
         if f"{names.folder}/{name}" in remote.main_files:
             raise ScoreError(f"main already has {names.folder}/{name}, and origin has no score tag")
-    parts = missing(base.plan.rule)
-    if parts:
-        listed = "; ".join(DESCRIPTIONS[part] for part in parts)
-        raise ScoreError(
-            f"the locked code cannot make these parts of the report of cycle {cycle}: {listed}. "
-            "So it has no locked run. A deviation on newer code can report on it"
-        )
     if cycle > 1 and cycle - 1 not in remote.scored and not _has_deviation(top, remote, cycle - 1):
         raise ScoreError(
             f"cycle {cycle - 1} has no result on origin and no deviation report on main. "
             "Score it first"
         )
     check_release("locked_release", base.engine.release)
+
+
+def _missing_parts(cycle: int, parts: Sequence[str]) -> str:
+    listed = "; ".join(DESCRIPTIONS[part] for part in parts)
+    return (
+        f"the locked code cannot make these parts of the report of cycle {cycle}: {listed}. "
+        "So it has no locked run. A deviation on newer code can report on it"
+    )
+
+
+def _failed_attempt(
+    store: Records,
+    names: CycleNames,
+    log: Mapping[int, RunRecord],
+    locked: str,
+    export: Export,
+) -> FailedAttempt | None:
+    """The last run of the locked code that failed on this export, with what stopped it.
+
+    There is none when any of its runs wrote a report: one that was not pushed can be
+    repeated, so what the lock fixed works. Nor does a run count that left no error,
+    because somebody stopped it or the system did.
+    """
+    found = None
+    for number, run in log.items():
+        if run.commit != locked or run.kind not in ("locked", "refused"):
+            continue
+        folder = store.run_folder(names.cycle, number)
+        if (folder / _REPORT / REPORT_FILE).exists():
+            return None
+        failure = folder / _FAILURE
+        cause = run.refusal or (failure.read_text() if failure.is_file() else None)
+        if cause and run.is_of(export):
+            refused = run.refusal is not None
+            found = FailedAttempt(number, run.started_at, run.data_version, cause, refused)
+    return found
+
+
+def _log_refusal(
+    store: Records,
+    names: CycleNames,
+    base: Base,
+    export: Export,
+    now: datetime,
+    log: Mapping[int, RunRecord],
+    cause: RefusalCause,
+) -> None:
+    """Log that the locked code cannot do this run. The cause is a fixed word and holds no code."""
+    record = _record(base, export, now, kind="refused", refusal=cause)
+    store.keep_export(export)
+    store.add_run(names.cycle, encode(record), expected=max(log, default=0) + 1)
 
 
 def _has_deviation(top: Path, remote: _Remote, cycle: int) -> bool:
@@ -402,11 +475,11 @@ def _other_export(
 ) -> str | None:
     """What to say when a deviation reads another export than the cycle's result or first run."""
     export = found.export
-    result, first = remote.scored.get(names.cycle), next(iter(log.values()), None)
+    result, first = remote.scored.get(names.cycle), first_run(log)
     if result is not None and result.record.matches_sha256 != export.matches_sha256:
         other, version = "result", result.record.data_version
-    elif first is not None and not first.is_of(export):
-        other, version = "first run", first.data_version
+    elif first is not None and not first[1].is_of(export):
+        other, version = "first run", first[1].data_version
     else:
         return None
     text = (
@@ -449,6 +522,28 @@ def _release_to_ship(run: _Run, index: PackageIndex) -> Release | None:
 # The run.
 
 
+def _record(
+    base: Base, export: Export, now: datetime, kind: RunKind, **fields: object
+) -> RunRecord:
+    """The record of a run of this package on this export."""
+    record = RunRecord(
+        kind=kind,
+        started_at=now,
+        reason=None,
+        deviation_number=None,
+        commit=base.commit,
+        package_version=base.package.version,
+        package_sha256=base.package.sha256,
+        data_version=export.data_version,
+        matches_sha256=export.matches_sha256,
+        withheld_sha256=export.withheld_sha256 or "",
+        counts_sha256=export.counts_sha256 or "",
+        submitter_check=None,
+        resamples=None,
+    )
+    return replace(record, **fields)
+
+
 def _start(run: _Run, kind: RunKind, submitter_check: SubmitterCheck | None) -> tuple[int, int]:
     """Log the run before it computes anything. Gives its number, and that of its deviation."""
     if read_run_records(run.store, run.names.cycle) != run.log:
@@ -456,24 +551,19 @@ def _start(run: _Run, kind: RunKind, submitter_check: SubmitterCheck | None) -> 
             f"another run of cycle {run.names.cycle} was logged while this one was checked. "
             "Run score again"
         )
-    package, export = run.base.package, run.found.export
+    export = run.found.export
     deviation = None
     if kind == "deviation":
         used = deviation_numbers(run.top, run.remote.refs, run.remote.main_files, run.names)
         used |= {one.deviation_number for one in run.log.values() if one.deviation_number}
         deviation = max(used, default=0) + 1
-    record = RunRecord(
-        kind=kind,
-        started_at=run.started_at,
+    record = _record(
+        run.base,
+        export,
+        run.started_at,
+        kind,
         reason=run.reason,
         deviation_number=deviation,
-        commit=run.base.commit,
-        package_version=package.version,
-        package_sha256=package.sha256,
-        data_version=export.data_version,
-        matches_sha256=export.matches_sha256,
-        withheld_sha256=export.withheld_sha256 or "",
-        counts_sha256=export.counts_sha256 or "",
         submitter_check=submitter_check,
         resamples=None if kind == "submitters" else run.resamples,
     )
@@ -559,6 +649,7 @@ def _compute(
         run_date=run.started_at.date(),
         previous_corrected=run.locks.previous_corrected,
         compared=_compare_reports(run, sets),
+        failed_attempt=run.failed_attempt,
     )
     return result, sets
 
@@ -649,6 +740,7 @@ def _private_files(result: CycleResult) -> dict[str, bytes]:
         RUN_FILE,
         SUBMITTERS_FILE,
         SETS_FILE,
+        _FAILURE,
         _LOCKED_PREDICTIONS,
         CANDIDATE_PREDICTIONS,
         _REPORT,
@@ -678,8 +770,14 @@ def _score_locked(
     clock: Clock,
 ) -> Scored:
     number, _ = _start(run, "locked", submitter_check)
-    result, sets = _compute(run, submitter_check, ship=ship)
-    texts, private = _write_files(run, number, result, sets)
+    try:
+        result, sets = _compute(run, submitter_check, ship=ship)
+        texts, private = _write_files(run, number, result, sets)
+    except Exception as error:
+        # Only the kind of the error: its message can hold the code of a match.
+        kind = type(error).__name__
+        run.store.write_run_file(run.names.cycle, number, _FAILURE, kind.encode())
+        raise
     decision = result.decision
     assert decision is not None
 
