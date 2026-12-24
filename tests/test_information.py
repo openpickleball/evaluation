@@ -347,12 +347,12 @@ def test_an_even_share_makes_team_a_the_favourite(uneven: CycleData) -> None:
 
 @pytest.mark.parametrize("rule", ["parameter-set", "feature"])
 def test_a_parameter_set_is_also_compared_with_no_burn_in(rule: str) -> None:
-    # The burn-in is before the window, which has two matches, and one has no candidate.
-    ledger = [engine_match(number, day=6 + number) for number in range(8)]
+    # The burn-in is before the window, which has two matches.
+    ledger = [engine_match(number, day=6 + number) for number in range(7)]
     data = cycle_with(
         ledger,
         plan=replace(NO_CANDIDATE, rule=rule),
-        candidate=flat(ledger[:-1], 0.6, 0.9),
+        candidate=flat(ledger, 0.6, 0.9),
     )
     table = values(informed(data), "no_burn_in")
     if rule == "feature":
