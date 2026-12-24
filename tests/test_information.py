@@ -267,27 +267,16 @@ def test_the_months_by_hand() -> None:
     found = informed(cycle_with(ledger))
     table = values(found, "month")
     side = "Locked release"
-    # The first five matches are the burn-in.
-    assert table["2027-02", side, "brier"] == close(25, (24 * 0.04 + 0.64) / 25)
-    assert table["2027-02", side, "accuracy"] == close(25, 24 / 25)
-    assert table["2027-03, history", side, "brier"] == close(20, 0.04)
-    assert table["2027-03, window", side, "brier"] == close(20, 0.04)
+    assert table["2027-03", side, "brier"] == close(20, 0.04)
     assert table["2027-04", side, "brier"] == close(20, 0.04)
-    assert found.months == {
-        "2027-02": "history",
-        "2027-03, history": "history",
-        "2027-03, window": "window",
-        "2027-04": "window",
-    }
-    assert list(found.months) == sorted(found.months)
-    assert len(table) == 8
+    assert len(table) == 4
 
 
 def test_a_month_leaves_out_what_the_locked_release_declined() -> None:
     ledger = [engine_match(number, day=11 + number % 3) for number in range(30)]
     data = cycle_with(ledger, locked=without(flat(ledger, 0.6, 0.8), match_id(29)))
     table = values(informed(data), "month")
-    assert table["2027-03, window", "Locked release", "brier"][0] == 24
+    assert table["2027-03", "Locked release", "brier"][0] == 24
 
 
 @pytest.fixture
@@ -390,7 +379,7 @@ def test_the_settling_and_stability_of_a_few_players_are_not_given() -> None:
 def test_a_cycle_with_no_match_at_all_has_every_part() -> None:
     found = informed(cycle_of([]))
     assert found.window == WindowPlay(0, 0, 0, 0)
-    assert found.months == {}
+    assert values(found, "month") == {}
     assert found.tournament_days == 0
     assert all(one.bins == () and one.matches == 0 for one in found.reliability)
     assert {one.estimate for one in found.measures} == {Estimate(0, None, None, None)}
