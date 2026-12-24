@@ -57,7 +57,7 @@ The scoring export has a third private file, `window_counts.json`, beside `match
 | --- | --- |
 | `format` | `1` |
 | `exported_at` | The time of the database snapshot that all three files come from, with its UTC offset |
-| `matches_sha256`, `withheld_sha256` | The sha256 of the two files it belongs to. The form allows `null` for `withheld_sha256`. Such a file is refused for now, and it is not logged as a failed attempt |
+| `matches_sha256`, `withheld_sha256` | The sha256 of the two files it belongs to. The form allows `null` for `withheld_sha256`. Such a file is refused for now. It is not logged as a failed attempt when the rest of it is valid. With an unknown or missing field as well, it is logged as unreadable |
 | `window_start`, `stopping_date` | The window that the counts are for, both days included |
 | `unconfirmed_window_matches` | A list of `state`, `submitted_via` (`user` or `app`), `has_event` (true or false) and `chains`. A combination with no chain is left out |
 | `corrected_window_chains` | One whole number |
@@ -187,13 +187,16 @@ From the count records: missed Mondays. From the lock record: a late lock with i
 - **The tag ruleset** lets only an administrator create a tag, as for a lock.
 - **A decision between CI and a merge.** CI checks an engine-release pull request when it changes. A ship decided after that check and before the merge is not seen. The pull request's own change to `release.json` conflicts in git once another pin is merged.
 - **Outside text in public files.** Reasons pass the identifier and wording checks and are escaped.
-- **Accepted limits.** They are rare, and each one stops a cycle or delays it. None gives a wrong result.
+- **Accepted limits.** None gives a wrong result. Most are rare.
   - A locked run that the system always kills leaves no recorded cause, so the cycle gets neither a result nor a deviation. A later version can add a rule, since a deviation runs newer code.
   - Disputed chains whose counts never balance have the same effect: every export is refused as a mistake that can be corrected.
   - A passing error, such as a full disk, counts as a failure of the locked code and opens the deviation on that export.
   - A lock of cycle N-1 that is corrected before N-1 is scored blocks cycle N until the third pull request.
   - A deviation that is logged between the last read of the log and the push, or on another machine, whose log this one cannot see, is not named by the report of the result.
   - After a deviation on an export that the locked code cannot read, a corrected export gives no result. The cycle has the deviation as evidence only.
+  - When a deviation finishes while a locked run is ending, each may have been compared before the other's report existed. Then neither has the warning about two results on different matches.
+  - `count` and `lock` accept a match with `win_by` 1 or a `cap` without a message. `score` refuses the whole export and logs it as unreadable, which opens a deviation on that export. A later pull request settles the rule.
+  - The comparison with no burn-in was withheld in 59 of 135 simulated windows of about 415 scored matches, each time because the group 0 had 1 to 19 matches. It is also withheld when only the scored group is divided into a small part.
 - **Not done:** no automatic deletion, no PDF, no monitoring, no relock, no rating shifts, segments or change caps, no simulation of a plan's expected half-width.
 
 ## Proof

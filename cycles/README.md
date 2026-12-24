@@ -145,6 +145,8 @@ After a ship, move the pin and `release.json` to it in a pull request of its own
 
 A run that wrote its report and failed later, for example at the push, does not count: repeat it. Repeat a run too that you stopped, or that ended without a `failure.txt` because the system killed it. A mistake that you can correct does not count either, such as a missing wheel, a wrong option, a cut-off `window_counts.json`, or files that do not belong together or are for another window or time. The report says which run failed and why.
 
+A match with a `win_by` other than 2, or with a `cap`, is such an export that cannot be read. `count` and `lock` take the match without a message, and `score` then refuses the whole export and logs it. A later pull request settles the rule for these matches.
+
 Two more rules keep the numbers of a deviation from choosing the export of the result:
 
 - once the locked code has listed the submitters or has started on one export, no deviation runs on another export before the result
@@ -152,7 +154,7 @@ Two more rules keep the numbers of a deviation from choosing the export of the r
 
 Its report is on a local branch `score/cycle-NN-deviation-K`, nothing is pushed, and its first lines say what differs.
 
-`METHOD.md`, section 14, has both results of such a cycle published. When the two are not built on exactly the same matches, a reader who has both can work out the results of a few matches, or even of one. So the command compares the matches behind every result with those of the cycle's earlier reports. When any of them differ, or when a report cannot be compared, for example because another machine made it, the command prints a warning and the report has it at its top. **Then ask the maintainer before you publish the second report.** The warning does not hide anything: both reports still show all their results. The lists that are compared are in the private `published-sets.json` of each run and never leave the records folder.
+`METHOD.md`, section 14, has both results of such a cycle published. When the two are not built on exactly the same matches, a reader who has both can work out the results of a few matches, or even of one. So the command compares the matches behind every result with those of the cycle's reports that are finished at that moment. When any of them differ, or when a report cannot be compared, for example because another machine made it, the command prints a warning and the report has it at its top. **Then ask the maintainer before you publish the second report.** Two runs that end at the same time can miss each other: when a deviation finishes while a locked run is ending, each may have been compared before the other's report was there, and then neither has the warning. So when two runs of a cycle overlapped, ask the maintainer as if the warning were there. The warning does not hide anything: both reports still show all their results. The lists that are compared are in the private `published-sets.json` of each run and never leave the records folder.
 
 ### The format of `score.json`
 
@@ -178,7 +180,7 @@ The export writes this file with `matches.csv` and `withheld.csv`. It holds coun
 | --- | --- |
 | `format` | `1` |
 | `exported_at` | When the export was made, with its UTC offset |
-| `matches_sha256`, `withheld_sha256` | The hashes of the two files beside it. `withheld_sha256` can be `null` in the form, for an export without `withheld.csv`. Such an export is refused, because `METHOD.md`, section 2, requires that file |
+| `matches_sha256`, `withheld_sha256` | The hashes of the two files beside it. `withheld_sha256` can be `null` in the form, for an export without `withheld.csv`. Such an export is refused, because `METHOD.md`, section 2, requires that file. When the rest of the file is valid, the refusal is not logged. With an unknown or a missing field as well, the file counts as one that this version cannot read, and that is logged |
 | `window_start`, `stopping_date` | The window that the counts are for |
 | `unconfirmed_window_matches` | Chains that nobody ever confirmed: `state`, `submitted_via` (`user` or `app`), `has_event`, `chains` |
 | `corrected_window_chains` | Chains that were corrected at least once and do count |
