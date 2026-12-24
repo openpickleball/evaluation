@@ -336,7 +336,8 @@ def test_text_in_the_form_of_a_code_is_refused(ready: ScorePlace) -> None:
 
 
 def test_a_deleted_export_refuses_nothing(ready: ScorePlace) -> None:
-    shutil.rmtree(ready.records / "exports")
+    for folder in (ready.records / "exports").iterdir():
+        shutil.rmtree(folder)
     refused(ready, IdentifierError, "holds 1 code", text=f"{spaced(1)} was late.")
     assert write(ready, text=f"{spaced(9001)} was late.") == 1
 

@@ -156,7 +156,8 @@ def test_a_deleted_export_of_the_lock_does_not_stop_a_correction(wrong: ScorePla
 
 
 def test_a_correction_needs_no_export_at_all(wrong: ScorePlace) -> None:
-    shutil.rmtree(wrong.records / "exports")
+    for folder in (wrong.records / "exports").iterdir():
+        shutil.rmtree(folder)
     assert match_id(9001) not in known_codes(wrong.store, 1)
     check_known(wrong, 1)
     correct(wrong)
@@ -172,7 +173,8 @@ def test_a_deleted_export_of_one_run_does_not_hide_the_others(wrong: ScorePlace)
 
 
 def test_a_code_of_a_deleted_export_is_refused_by_its_form(wrong: ScorePlace) -> None:
-    shutil.rmtree(wrong.records / "exports")
+    for folder in (wrong.records / "exports").iterdir():
+        shutil.rmtree(folder)
     with pytest.raises(IdentifierError, match="form of a code"):
         correct(wrong, reason=f"The match {match_id(9001)} was wrong.")
 
