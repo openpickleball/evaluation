@@ -129,7 +129,8 @@ def _criteria(
 
 def _is_above(interval: Interval | None, bar: float) -> bool:
     """Whether the lower bound clears the bar."""
-    return interval is not None and interval.low > bar
+    # A numpy number compares to its own kind of bool, which is never the False that is looked for.
+    return interval is not None and bool(interval.low > bar)
 
 
 def _non_inferiority(brier: Interval | None) -> Criterion:
