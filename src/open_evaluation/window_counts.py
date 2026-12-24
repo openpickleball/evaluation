@@ -71,13 +71,26 @@ class DisputedChains:
 
 
 @dataclass(frozen=True)
+class WithheldChains:
+    """The chains of one state that withheld.csv lists."""
+
+    state: State
+    chains: int
+
+
+@dataclass(frozen=True)
 class WindowCounts:
-    """The counts of an export for the window from window_start to stopping_date."""
+    """The counts of an export for the window from window_start to stopping_date.
+
+    withheld_window_chains is None when the file does not give them, and the only field
+    that it can leave out. Those counts and a withheld_sha256 of null are for exports
+    without withheld.csv, which METHOD.md does not allow yet.
+    """
 
     format: int
     exported_at: datetime
     matches_sha256: str
-    withheld_sha256: str
+    withheld_sha256: str | None
     window_start: date
     stopping_date: date
     unconfirmed_window_matches: tuple[UnconfirmedChains, ...]
@@ -85,6 +98,7 @@ class WindowCounts:
     disputed_window_chains: tuple[DisputedChains, ...]
     expiry_runs: tuple[datetime, ...]
     overdue_window_matches: int
+    withheld_window_chains: tuple[WithheldChains, ...] | None = None
 
 
 def parse_window_counts(
@@ -103,7 +117,7 @@ def parse_window_counts(
         # Another format has other fields, so it is named before they are looked at.
         if found.get("format", FORMAT) != FORMAT:
             raise JsonError(f"format must be {FORMAT}")
-        counts = read(WindowCounts, found)
+        counts = read(WindowCounts, {"withheld_window_chains": None} | found)
     except JsonError as error:
         problem = _wrong_part(found, export, window_start, stop)
         if problem is not None:
@@ -140,6 +154,21 @@ def check_disputed(counts: WindowCounts, withheld: Iterable[WithheldMatch]) -> N
             )
 
 
+def check_withheld(counts: WindowCounts, withheld: Iterable[WithheldMatch]) -> None:
+    """Refuse counts of withheld chains that are not those of withheld.csv, state by state."""
+    if counts.withheld_window_chains is None:
+        return
+    listed = Counter({one.state: one.chains for one in counts.withheld_window_chains})
+    there = chains_between(withheld, counts.window_start, counts.stopping_date)
+    for state in sorted(listed.keys() | there.keys()):
+        if listed[state] != there[state]:
+            raise WindowCountsError(
+                f"{COUNTS_FILE}: withheld_window_chains has {listed[state]} with the state "
+                f"{state}, and withheld.csv has {there[state]} in the window. Export all files "
+                "again."
+            )
+
+
 def _wrong_part(
     found: Mapping[str, object], export: "Export", window_start: date, stop: date
 ) -> str | None:
@@ -171,6 +200,11 @@ def _moment(value: object) -> datetime | None:
 def _wrong_export(counts: WindowCounts, export: "Export") -> str | None:
     if counts.matches_sha256 != export.matches_sha256:
         return "matches_sha256 is not that of the matches.csv beside it. Export all files again."
+    if counts.withheld_sha256 is None:
+        return (
+            "withheld_sha256 is null, and withheld.csv is required (METHOD.md, section 2). "
+            "Export all files again with it."
+        )
     if counts.withheld_sha256 != export.withheld_sha256:
         return "withheld_sha256 is not that of the withheld.csv beside it. Export all files again."
     return None
@@ -186,10 +220,12 @@ def _wrong_window(counts: WindowCounts, window_start: date, stop: date) -> str |
 
 def _wrong_count(counts: WindowCounts) -> str | None:
     unconfirmed, disputed = counts.unconfirmed_window_matches, counts.disputed_window_chains
+    withheld = counts.withheld_window_chains or ()
     combinations = [(row.state, row.submitted_via, row.has_event) for row in unconfirmed]
     for name, rows, keys in (
         ("unconfirmed_window_matches", unconfirmed, combinations),
         ("disputed_window_chains", disputed, [row.state for row in disputed]),
+        ("withheld_window_chains", withheld, [row.state for row in withheld]),
     ):
         repeated = _first_repeated(keys)
         if repeated is not None:
