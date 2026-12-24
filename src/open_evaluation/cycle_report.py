@@ -221,7 +221,11 @@ def _favourites(result: CycleResult, accuracy: Estimate) -> str:
     if any(result.data.locked[one.match_id].win_probability == 0.5 for one in result.table.common):
         sentences.append("A match with no favourite counts as half.")
     if accuracy.two_way is not None:
-        low, high = percent(accuracy.two_way.low), percent(accuracy.two_way.high)
+        # The interval's formula can end outside what a share can be. The tables keep that.
+        low, high = (
+            percent(min(max(end, 0.0), 1.0))
+            for end in (accuracy.two_way.low, accuracy.two_way.high)
+        )
         sentences.append(
             f"With this many matches, the true figure could plausibly be from {low} to {high}."
         )
