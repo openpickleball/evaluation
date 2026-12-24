@@ -26,6 +26,10 @@ This pull request holds `monitor`, `relock`, `note` and three corrections of the
 | A correction that is private only | A finished one with no tag on origin is a wrong chain. An unfinished (pending) one never blocks anything: before its push landed it does not count, and once its tag is on origin at the commit it is kept under, `score` reads it with every check of a finished one. `count` and `monitor` read no origin, so for them the record before it stands until `relock` finishes it, and their refusal of an engine says so. A finished one of an earlier cycle with no tag on origin is kept apart from the tags that a report names |
 | Deleted exports and the reason of a correction | `relock` goes on. It checks the reason with the codes of the locked history and of every named export that is still kept, and refuses anything in the form of a code. A kept file that is not the one its record names is still refused |
 | A release that needs another package at run time | `relock` runs the release's wheel alone, as it does a candidate's, so it refuses such a release. No release so far needs one |
+| A correction of an earlier lock that only the private records have | The report says that origin does not have it and that the original record was used. It gives no tag, because nobody could find it |
+| A recorded reason for something that did not happen | The report leaves it out, and its words are not checked |
+| A text that a report may not show any more | A note is refused, and a later note counts instead. The reason of a correction is public and fixed, so it is left out for the name of its file |
+| A run that failed after it wrote its report | It is one that failed. A `failure.txt` that does not hold the name of a kind of error is refused |
 | Who can correct a lock | Only the code of that lock, at its tag. `score` checks the record with that same code, so it can always use a correction that this code made |
 
 ### Which checks of `lock` a correction makes
@@ -75,9 +79,9 @@ This pull request holds `monitor`, `relock`, `note` and three corrections of the
 22. `open-eval note --records DIR --repo DIR --cycle N --about missed-monday|late-export|missed-expiry|alarm --text TEXT` keeps a reason or a finding privately. `missed-monday` needs one or more `--date`, each a missed Monday of the cycle. `alarm` needs `--checkpoint`, one whose alarm went off. The text passes `check_reason`. A later note on the same thing counts instead of the earlier one, and all are kept.
 23. The report gives the recorded reason for each missed Monday, the late export and the missed expiry runs. Without one it says "No reason is recorded", as today, and `score` names the missing ones with the command that records them, already at the look at the submitters.
 24. The report has a part on monitoring: which counts were monitored, which checkpoints were looked at, each alarm with its finding, or that none went off, and any count that was not monitored. `score` with `--submitter-check` is refused while an alarm has no finding.
-25. The list of other runs says of a locked run that it failed, with the kind of the error, or that it has no report and no recorded error.
+25. The list of other runs says of a locked run that it failed, with the kind of the error, or that it had no report and no recorded error when this run started.
 26. For an earlier window whose cycle has no locked result, the report does not say that its result stays. It says that the cycle has no locked result and that the report of its deviation stays as it was.
-27. Just before the push, `score` reads the log, the notes and the monitoring records again, and pushes nothing when any of them changed.
+27. Just before the push, `score` reads origin's refs, the log with the end of each run and whether its report and its published sets are there, the notes and the monitoring records again, and pushes nothing when any of them changed. The refs are main, every `cycle-*` tag and every `score/*` branch, because the privacy warning depends on the branches of deviations too. A deviation is never pushed, so this look is for a locked run only. A deviation looks again at the score tag of its cycle and at nothing else, so its report can lack what arrived while it ran. When a locked run is refused here, its report is written and `monitor` leaves the cycle alone, so the refusal names the counts that are still not monitored.
 
 ### General
 
@@ -96,7 +100,8 @@ New in `src/open_evaluation/`, each with its test file:
 - `monitor.py`: `run_monitor` and the command.
 - `notes.py`: `Note`, `read_notes(store, cycle)` and the reason or the finding in force for each thing. It is apart from `note.py` so that the report can read it without an import cycle.
 - `note.py`: `add_note` and the command.
-- `monitoring_report.py`: the words of criterion 24.
+- `monitoring_report.py`: the words of criterion 24, written from a type that has only what may be public.
+- `note_subjects.py`: what a report needs a note for, and the command that records it, for the look, the score and their refusals.
 
 Edited:
 
@@ -106,7 +111,7 @@ Edited:
 - `lock.py`: its checks of the lock tags and of the flags in section 9 become functions that `relock` calls too. What it refuses, and its words, stay.
 - `score_sources.py`: `CycleLocks` gets the corrections. `_check_uncorrected` goes away for the reading of the chain. The refusal keeps the words "which this version cannot read".
 - `score.py`: criteria 18 to 27.
-- `deviations.py`: new fields with defaults: `PreviousWindow.has_result`, `OtherRun.ended`, and on `Deviations` the corrections and the reasons.
+- `deviations.py`: new fields with defaults: `PreviousWindow.has_result`, `OtherRun.ended`, and on `Deviations` the corrections (also those not read, and the cycles of those without a tag) and the reasons.
 - `cycle_result.py`, `cycle_report.py`: the same in words. The part on monitoring is a heading of level 3 inside "Deviations", before "Other runs of this cycle", with no list items when nothing happened. The list of `##` headings is fixed by a test on main.
 - `score_export.py`: `PreviousWindow.has_result`, and `known_codes(store, cycle)`, which goes on without a deleted export.
 - `count.py`: the lock in force. Its output can only gain the hint to run `monitor` if no test on main fixes the output. Otherwise the README says it.

@@ -14,7 +14,8 @@ import shlex
 import tempfile
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
+from functools import cached_property
 from pathlib import Path, PurePosixPath
 from typing import get_args
 
@@ -37,16 +38,30 @@ from .cycle_data import build_cycle_data
 from .cycle_report import REPORT_FILE, render
 from .cycle_result import CycleResult, SubmitterCheck
 from .dataset import InputError
-from .deviations import FailedAttempt, OtherRun, RefusalCause, RunKind, find_deviations
+from .deviations import (
+    Deviations,
+    Ended,
+    FailedAttempt,
+    OtherRun,
+    RefusalCause,
+    ReportedCorrection,
+    RunKind,
+    find_deviations,
+)
 from .engine_run import CANDIDATE_PREDICTIONS, predictions_csv
 from .information import build_information
 from .intervals import RESAMPLES, Interval
 from .lock import cycle_number
+from .lock_correction import CorrectedLock
+from .monitor_record import MonitorRun, counts_to_monitor, read_monitoring
+from .monitoring_report import Monitoring, summarize
+from .note_subjects import NoteSubject, note_subjects
+from .notes import Note, read_notes
 from .output import say
 from .package_index import PackageIndex, ask_pypi
 from .paths import GitError, PrivatePathError, checkout_top, git, private_path
 from .play_checks import SUBMITTERS_FILE, build_play_checks, submitters_csv
-from .publish import check_no_codes, check_reason, write_public_texts
+from .publish import IdentifierError, check_no_codes, check_reason, write_public_texts
 from .published_sets import Compared, MatchSets, recorded_sets
 from .records import RUN_FILE, Export, Records, open_records, read_scoring_export
 from .release import Release, same_release
@@ -93,7 +108,7 @@ from .score_sources import (
     read_locks,
 )
 from .source import files_at, running_package
-from .terms import HASH_LIST, check_text, parse_hashes
+from .terms import HASH_LIST, ForbiddenTermError, check_text, parse_hashes
 from .typed_json import encode
 from .window_counts import UnreadableCountsError, WindowCounts
 
@@ -107,11 +122,17 @@ _REFS = (MAIN, "refs/tags/cycle-*", "refs/heads/score/*")
 
 @dataclass(frozen=True)
 class SubmittersListed:
-    """A run that only wrote the private list of matches per submitter."""
+    """A run that only wrote the private list of matches per submitter.
+
+    missing_notes are what the report needs a note for and has none, and to_monitor the
+    dates of the counts that open-eval monitor can still do.
+    """
 
     cycle: int
     run: int
     path: Path
+    missing_notes: tuple[NoteSubject, ...] = ()
+    to_monitor: tuple[date, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -121,7 +142,8 @@ class Scored:
     record is the public record of a locked run, and None for a deviation. criteria are
     empty for a deviation, and for a run that an earlier one had left unfinished. tagged
     is the commit that the score tag names. compared says whether the report can be read
-    side by side with the cycle's other ones.
+    side by side with the cycle's other ones. missing_notes are what the report has no reason
+    for. They are not known for a run that an earlier one had left unfinished.
     """
 
     cycle: int
@@ -135,6 +157,7 @@ class Scored:
     criteria: tuple[Criterion, ...] = ()
     outcome_sentence: str | None = None
     compared: Compared = Compared()
+    missing_notes: tuple[NoteSubject, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -146,6 +169,18 @@ class _Remote:
     current: Release
     main_files: Mapping[str, bytes]
     scored: Mapping[int, ScoredCycle]
+
+
+@dataclass(frozen=True)
+class _Kept:
+    """What the private records of the cycle hold at one moment and its report depends on."""
+
+    log: Mapping[int, RunRecord]
+    other_runs: tuple[OtherRun, ...]
+    # The files that the privacy warning goes by: each run that has one, and its name.
+    written: frozenset[tuple[int, str]]
+    notes: tuple[Note, ...]
+    monitored: tuple[MonitorRun, ...]
 
 
 @dataclass(frozen=True)
@@ -172,7 +207,8 @@ class _Run:
     earlier: Earlier
     codes: frozenset[str]
     changes: tuple[str, ...]
-    log: Mapping[int, RunRecord]
+    kept: _Kept
+    monitoring: Monitoring
     failed_attempt: FailedAttempt | None
     resamples: int
 
@@ -185,11 +221,18 @@ class _Run:
         return self.names.score_tag in self.remote.refs
 
     @property
-    def other_runs(self) -> tuple[OtherRun, ...]:
-        return tuple(
-            OtherRun(number, run.started_at, run.kind, run.reason)
-            for number, run in self.log.items()
-        )
+    def log(self) -> Mapping[int, RunRecord]:
+        return self.kept.log
+
+    @cached_property
+    def deviations(self) -> Deviations:
+        """The one place that decides them, for a look and for a score."""
+        return _find_deviations(self)
+
+    @property
+    def missing_notes(self) -> tuple[NoteSubject, ...]:
+        subjects = note_subjects(self.deviations, self.monitoring)
+        return tuple(subject for subject, text in subjects if text is None)
 
 
 def run_score(
@@ -292,7 +335,11 @@ def _prepare(
         )
     if differs:
         differs = (*differs, f"The commit that ran is {base.commit}")
-    log = read_run_records(store, names.cycle)
+    kept = _read_kept(store, names.cycle)
+    log = kept.log
+    monitoring = summarize(counts_to_monitor(store, names.cycle), kept.monitored, kept.notes)
+    if not look:
+        _check_findings(top, store, names.cycle, monitoring)
     export = read_scoring_export(data)
     if reason is None:
         check_same_export(store, log, export)
@@ -330,7 +377,8 @@ def _prepare(
         earlier=earlier,
         codes=found.codes | earlier.codes,
         changes=changes_between(top, locks),
-        log=log,
+        kept=kept,
+        monitoring=monitoring,
         failed_attempt=attempt,
         resamples=resamples,
     )
@@ -346,6 +394,64 @@ def _prepare(
     if run.is_deviation and not run.result_exists:
         _check_no_other_export(names, log, locks.commit, export)
     return run
+
+
+def _read_kept(store: Records, cycle: int, leave_out: int | None = None) -> _Kept:
+    """Read the records of the cycle, without the run that asks."""
+    log = read_run_records(store, cycle)
+    if leave_out is not None:
+        del log[leave_out]
+    others = tuple(
+        OtherRun(number, run.started_at, run.kind, run.reason, _ended(store, cycle, number, run))
+        for number, run in log.items()
+    )
+    written = frozenset(
+        (number, name)
+        for number in log
+        for name in (f"{_REPORT}/{REPORT_FILE}", SETS_FILE)
+        if (store.run_folder(cycle, number) / name).exists()
+    )
+    return _Kept(log, others, written, read_notes(store, cycle), read_monitoring(store, cycle))
+
+
+def _ended(store: Records, cycle: int, number: int, run: RunRecord) -> Ended | None:
+    """How a locked run ended, when that is not with a report alone."""
+    if run.kind != "locked":
+        return None
+    error = _recorded_error(store, cycle, number)
+    return None if error is None and _has_report(store, cycle, number) else Ended(error)
+
+
+def _has_report(store: Records, cycle: int, number: int) -> bool:
+    return (store.run_folder(cycle, number) / _REPORT / REPORT_FILE).exists()
+
+
+def _recorded_error(store: Records, cycle: int, number: int) -> str | None:
+    """The kind of the error that ended a run. It goes into a report, so it must be a name."""
+    path = store.run_folder(cycle, number) / _FAILURE
+    if not path.is_file():
+        return None
+    kind = path.read_bytes().decode(errors="replace")
+    if not (kind.isascii() and kind.isidentifier()):
+        raise ScoreError(
+            f"{path} has to hold the kind of the error that ended run {number} of cycle {cycle}, "
+            "such as ValueError, and nothing else. When nobody knows the cause, remove the file "
+            "by hand"
+        )
+    return kind
+
+
+def _check_findings(top: Path, store: Records, cycle: int, monitoring: Monitoring) -> None:
+    """Refuse a report that could not say what the investigation of an alarm found."""
+    for look in monitoring.looks:
+        if look.alarm and look.finding is None:
+            subject = NoteSubject("alarm", checkpoint=look.checkpoint)
+            raise ScoreError(
+                f"{subject.words} of cycle {cycle} went off, and no finding is recorded. The "
+                "report has to say what the investigation found (METHOD.md, section 12), so "
+                "nothing was scored. Record it, then run score again: "
+                f"{subject.command(top, store.root, cycle)}"
+            )
 
 
 def _check_same_resamples(log: Mapping[int, RunRecord], resamples: int) -> None:
@@ -465,11 +571,9 @@ def _failed_attempt(
     for number, run in log.items():
         if run.commit != locked or run.kind not in ("locked", "refused"):
             continue
-        folder = store.run_folder(names.cycle, number)
-        if (folder / _REPORT / REPORT_FILE).exists():
+        if _has_report(store, names.cycle, number):
             return None
-        failure = folder / _FAILURE
-        cause = run.refusal or (failure.read_text() if failure.is_file() else None)
+        cause = run.refusal or _recorded_error(store, names.cycle, number)
         if cause and run.is_of(export):
             refused = run.refusal is not None
             found = FailedAttempt(number, run.started_at, run.data_version, cause, refused)
@@ -532,6 +636,16 @@ def _check_outside_texts(run: _Run) -> None:
     for where, text in reasons.items():
         if text is not None:
             check_reason(text, run.codes, run.base.hashes, where)
+    for subject, text in note_subjects(run.deviations, run.monitoring):
+        if text is None:
+            continue
+        try:
+            check_reason(text, run.codes, run.base.hashes, f"the note on {subject.words}")
+        except (IdentifierError, ForbiddenTermError) as error:
+            command = subject.command(run.top, run.store.root, run.names.cycle)
+            raise type(error)(
+                f"{error}. A later note on the same thing counts instead of it: {command}"
+            ) from None
     # This one is public and fixed, so words that only look like a code must not stop the cycle.
     if run.base.plan.reason is not None:
         check_no_codes(run.base.plan.reason, run.codes, "the reason in the plan")
@@ -611,7 +725,72 @@ def _start(run: _Run, kind: RunKind, submitter_check: SubmitterCheck | None) -> 
 def _list_submitters(run: _Run) -> SubmittersListed:
     number, _ = _start(run, "submitters", None)
     folder = run.store.run_folder(run.names.cycle, number)
-    return SubmittersListed(run.names.cycle, number, folder / SUBMITTERS_FILE)
+    return SubmittersListed(
+        cycle=run.names.cycle,
+        run=number,
+        path=folder / SUBMITTERS_FILE,
+        missing_notes=run.missing_notes,
+        to_monitor=_to_monitor(run),
+    )
+
+
+def _to_monitor(run: _Run) -> tuple[date, ...]:
+    """The counts that monitor would do now. It leaves a cycle alone once a report is written."""
+    cycle = run.names.cycle
+    if any(_has_report(run.store, cycle, number) for number in run.log):
+        return ()
+    return _not_monitored(run.store, cycle, run.kept.monitored)
+
+
+def _not_monitored(
+    store: Records, cycle: int, monitored: tuple[MonitorRun, ...]
+) -> tuple[date, ...]:
+    return tuple(count.run_date for count in counts_to_monitor(store, cycle)[len(monitored) :])
+
+
+def _find_deviations(run: _Run) -> Deviations:
+    locks, scored = run.locks, run.remote.scored
+    added, removed = history_changes(run.earlier, run.found.records, locks.lock.lock_date)
+    return find_deviations(
+        lock=locks.lock,
+        counts=run.counts,
+        export_due=locks.export_due,
+        missed_mondays=locks.missed_mondays,
+        history_added=added,
+        history_removed=removed,
+        previous_window=previous_window(run.earlier, run.found, locks, scored),
+        other_runs=run.kept.other_runs,
+        older_windows=older_windows(run.earlier, run.found, locks, scored),
+        previous_unreadable=run.earlier.unreadable,
+        windows_left_out=locks.windows_left_out,
+        corrections=[_reported_correction(run, step) for step in locks.corrections],
+        unread_corrections=locks.unread_corrections,
+        # By cycle and once each, without the tags, which nobody can find.
+        untagged_corrections=sorted({one.cycle for one in locks.untagged_corrections}),
+        notes=run.kept.notes,
+    )
+
+
+def _reported_correction(run: _Run, step: CorrectedLock) -> ReportedCorrection:
+    """A correction as the report can show it.
+
+    Its reason is public and fixed. So one that a later hash list or export forbids is left
+    out, and never stops the score.
+    """
+    correction = step.correction
+    reason: str | None = correction.reason
+    try:
+        check_reason(correction.reason, run.codes, run.base.hashes, "the reason of a correction")
+    except (IdentifierError, ForbiddenTermError):
+        reason = None
+    return ReportedCorrection(
+        cycle=correction.cycle,
+        number=correction.number,
+        corrected_at=correction.corrected_at,
+        changed=step.changed,
+        first_score=correction.first_score,
+        reason=reason,
+    )
 
 
 def _compute(
@@ -638,7 +817,6 @@ def _compute(
         sections = build_sections(data)
         information = build_information(data, table, resamples)
         checks = build_play_checks(data, run.found.withheld, run.counts)
-    added, removed = history_changes(run.earlier, run.found.records, lock.lock_date)
     result = CycleResult(
         kind="locked" if deviation is None else "deviation",
         deviation_number=deviation,
@@ -660,23 +838,12 @@ def _compute(
         submitter_check=submitter_check,
         stopped=run.locks.stopped,
         export_due=run.locks.export_due,
-        deviations=find_deviations(
-            lock=lock,
-            counts=run.counts,
-            export_due=run.locks.export_due,
-            missed_mondays=run.locks.missed_mondays,
-            history_added=added,
-            history_removed=removed,
-            previous_window=previous_window(run.earlier, run.found, run.locks),
-            other_runs=run.other_runs,
-            older_windows=older_windows(run.earlier, run.found, run.locks),
-            previous_unreadable=run.earlier.unreadable,
-            windows_left_out=run.locks.windows_left_out,
-        ),
+        deviations=run.deviations,
         run_date=run.started_at.date(),
         previous_corrected=run.locks.previous_corrected,
         compared=_compare_reports(run, sets),
         failed_attempt=run.failed_attempt,
+        monitoring=run.monitoring,
     )
     return result, sets
 
@@ -815,14 +982,6 @@ def _score_locked(
             f"the report names {result.run_date} as the day of the score, and it is now another "
             "day in UTC. Nothing was pushed. Run score again"
         )
-    # The decision was made on what origin had at the start. So it has to have the same now.
-    if _deciding_refs(remote_refs(run.top, *_REFS), names) != _deciding_refs(
-        run.remote.refs, names
-    ):
-        raise ScoreError(
-            "main, a lock or a result moved on origin while the score ran, and nothing was "
-            "pushed. Run score again"
-        )
     predicted = private.get(CANDIDATE_PREDICTIONS)
     record = ScoreRecord(
         format=FORMAT,
@@ -851,38 +1010,62 @@ def _score_locked(
         )
     # Written before the push, so that this machine can always tell its own result.
     store.write_run_file(names.cycle, number, f"{_REPORT}/{SCORE_FILE}", data)
-    _check_log_is_complete(run, number)
+    _check_nothing_changed(run, number)
     _push(run.top, names, commit)
     scored = _finish(run.top, store, names, commit, number, run.codes, run.base.hashes)
-    return replace(scored, criteria=decision.criteria, outcome_sentence=decision.outcome_sentence)
+    return replace(
+        scored,
+        criteria=decision.criteria,
+        outcome_sentence=decision.outcome_sentence,
+        missing_notes=run.missing_notes,
+    )
 
 
-def _check_log_is_complete(run: _Run, number: int) -> None:
-    """Refuse to push a result whose report leaves out a run that was logged meanwhile.
+def _check_nothing_changed(run: _Run, number: int) -> None:
+    """Refuse to push a result that was not made from what origin and the records hold now.
 
-    This is the last step before the push. A mere look stops it too: the report lists every
-    run, so there is no kind of which it could say nothing. A repeat names them all.
+    This is the last step before the push. A mere look or a note that the report would not
+    show stops it too, so there is one rule for all. A repeat has everything but the counts
+    that were not monitored: this run has written its report, and that ends the monitoring.
     """
-    log = read_run_records(run.store, run.names.cycle)
-    del log[number]
-    if log != run.log:
+    cycle, kept = run.names.cycle, run.kept
+    # First, because another locked run that was quicker changes the log as well.
+    if remote_refs(run.top, *_REFS) != run.remote.refs:
         raise ScoreError(
-            f"another run of cycle {run.names.cycle} was logged while this one was computed, and "
-            "the report does not name it. Nothing was pushed. Run score again"
+            "main, a cycle's tag or a score branch moved on origin while the score ran, and "
+            f"nothing was pushed. Run score again{_too_late_to_monitor(run)}"
         )
+    now = _read_kept(run.store, cycle, leave_out=number)
+    if now.log != kept.log:
+        change = f"another run of cycle {cycle} was logged"
+    elif (now.other_runs, now.written) != (kept.other_runs, kept.written):
+        change = f"another run of cycle {cycle} ended"
+    elif now.notes != kept.notes:
+        change = f"a note on cycle {cycle} was written"
+    elif now.monitored != kept.monitored:
+        change = f"a count of cycle {cycle} was monitored"
+    else:
+        return
+    raise ScoreError(
+        f"{change} while this one was computed, and the report does not have it. Nothing was "
+        f"pushed. Run score again{_too_late_to_monitor(run)}"
+    )
+
+
+def _too_late_to_monitor(run: _Run) -> str:
+    """What to add to a refusal that comes after the report was written, if a count waits."""
+    cycle = run.names.cycle
+    waiting = _not_monitored(run.store, cycle, read_monitoring(run.store, cycle))
+    if not waiting:
+        return ""
+    return (
+        f". The next report will call these counts not monitored: {', '.join(map(str, waiting))}. "
+        "A run has written its report, and monitor then leaves the cycle alone"
+    )
 
 
 def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
-
-
-def _deciding_refs(refs: Mapping[str, str], names: CycleNames) -> dict[str, str]:
-    """The refs that a decision or its push depends on: main, every tag and the own branch."""
-    return {
-        name: commit
-        for name, commit in refs.items()
-        if name in (MAIN, names.branch) or name.startswith("refs/tags/")
-    }
 
 
 def _push(top: Path, names: CycleNames, commit: str) -> None:
@@ -1104,6 +1287,7 @@ def _score_deviation(run: _Run, submitter_check: SubmitterCheck) -> Scored:
         record=None,
         tagged=None,
         compared=result.compared,
+        missing_notes=run.missing_notes,
     )
 
 
@@ -1146,7 +1330,7 @@ def _run(args: argparse.Namespace) -> int:
         deviation=args.deviation,
     )
     if isinstance(done, SubmittersListed):
-        lines = _say_listed(done)
+        lines = _say_listed(done, args.repo, args.records)
     elif done.record is None:
         lines = _say_deviation(done)
     else:
@@ -1156,14 +1340,44 @@ def _run(args: argparse.Namespace) -> int:
     if isinstance(done, Scored):
         for line in _privacy_warning(done.compared):
             say(line)
+        for subject in done.missing_notes:
+            say(
+                f"The report says that no reason is recorded for {subject.words}. Only a report "
+                "that is made after a note can give one: "
+                f"{_note_command(subject, args.repo, args.records, done.cycle)}"
+            )
         for line in _next_commands(done, args.repo):
             say(line)
     return 0
 
 
-def _say_listed(listed: SubmittersListed) -> Iterator[str]:
+def _note_command(subject: NoteSubject, repo: Path, records: Path, cycle: int) -> str:
+    """The command with whole paths, so that it works from any folder."""
+    return subject.command(repo.resolve(), records.resolve(), cycle)
+
+
+def _say_listed(listed: SubmittersListed, repo: Path, records: Path) -> Iterator[str]:
     yield f"The matches per submitter of cycle {listed.cycle} are in {listed.path}"
     yield "No result was computed."
+    if listed.to_monitor:
+        yield (
+            "Counts of the cycle that are not monitored yet: "
+            f"{', '.join(map(str, listed.to_monitor))}. Monitor them before the score, because "
+            "the report says which counts were: "
+            f"{shlex.join(['open-eval', 'monitor', '--records', str(records.resolve())])}"
+        )
+    for subject in listed.missing_notes:
+        command = _note_command(subject, repo, records, listed.cycle)
+        if subject.about == "alarm":
+            yield (
+                f"No finding is recorded for {subject.words}. score is refused until there is "
+                f"one: {command}"
+            )
+        else:
+            yield (
+                f"No reason is recorded for {subject.words}. Record it before the score, so that "
+                f"the report can give it: {command}"
+            )
     yield (
         "Look at the list (METHOD.md, section 13). Then run the same command again with "
         "--submitter-check found or --submitter-check nothing-found."

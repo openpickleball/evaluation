@@ -10,7 +10,9 @@ from datetime import date, datetime
 from typing import Literal
 
 from .cycle_plan import StandardReason
+from .lock_correction import FirstScore
 from .lock_record import LockRecord
+from .notes import Note, late_export_reason, missed_expiry_reason, monday_reason
 from .window_counts import WindowCounts, missed_expiry_days
 
 RunKind = Literal["submitters", "locked", "deviation", "refused"]
@@ -34,11 +36,15 @@ class LateExport:
 
 @dataclass(frozen=True)
 class PreviousWindow:
-    """How the matches of an earlier cycle's window changed since the previous cycle's export."""
+    """How the matches of an earlier cycle's window changed since the previous cycle's export.
+
+    has_result says whether that cycle has a locked result on origin.
+    """
 
     cycle: int
     no_longer_counted: int
     newly_counted: int
+    has_result: bool = True
 
 
 @dataclass(frozen=True)
@@ -57,13 +63,61 @@ class FailedAttempt:
 
 
 @dataclass(frozen=True)
+class Ended:
+    """That a locked run failed with an error of this kind.
+
+    With None, it had no report and no recorded error when this run started.
+    """
+
+    error: str | None
+
+
+@dataclass(frozen=True)
 class OtherRun:
-    """Another run of this cycle in the private log. The reason is text from outside."""
+    """Another run of this cycle in the private log. The reason is text from outside.
+
+    ended is None for a locked run with a report and no recorded error, and for every
+    other kind of run.
+    """
 
     number: int
     started_at: datetime
     kind: RunKind
     reason: str | None
+    ended: Ended | None = None
+
+
+@dataclass(frozen=True)
+class ReportedCorrection:
+    """A correction of the lock record of this cycle or of an earlier one.
+
+    changed are the names of the values that it changed. reason is None when a rule or a
+    code that came later forbids its text, which its public file still has.
+    """
+
+    cycle: int
+    number: int
+    corrected_at: datetime
+    changed: tuple[str, ...]
+    first_score: FirstScore
+    reason: str | None
+
+
+@dataclass(frozen=True)
+class MondayReason:
+    """The recorded reason of these missed Mondays."""
+
+    dates: tuple[date, ...]
+    text: str
+
+
+@dataclass(frozen=True)
+class Reasons:
+    """The recorded reasons of the deviations that no other record explains."""
+
+    missed_mondays: tuple[MondayReason, ...] = ()
+    late_export: str | None = None
+    missed_expiry: str | None = None
 
 
 @dataclass(frozen=True)
@@ -75,6 +129,12 @@ class Deviations:
     order, and are empty when there is none or none was compared. previous_unreadable says
     that the previous cycle's export is there and this version cannot read it, and
     windows_left_out are the cycles of older windows whose days no lock record gives.
+
+    corrections are those of this cycle's lock and of every earlier one, in order.
+    unread_corrections are the tags on origin of those that this run could not use, and
+    untagged_corrections the earlier cycles of which only the private records have one.
+    These have no tag here, because nobody could find it. reasons are only of deviations
+    that are here too.
     """
 
     missed_mondays: tuple[date, ...]
@@ -91,6 +151,16 @@ class Deviations:
     older_windows: tuple[PreviousWindow, ...] = ()
     previous_unreadable: bool = False
     windows_left_out: tuple[int, ...] = ()
+    corrections: tuple[ReportedCorrection, ...] = ()
+    unread_corrections: tuple[str, ...] = ()
+    untagged_corrections: tuple[int, ...] = ()
+    reasons: Reasons = Reasons()
+
+    @property
+    def unexplained_mondays(self) -> tuple[date, ...]:
+        """The missed Mondays without a recorded reason."""
+        explained = {day for one in self.reasons.missed_mondays for day in one.dates}
+        return tuple(day for day in self.missed_mondays if day not in explained)
 
 
 def find_deviations(
@@ -106,17 +176,22 @@ def find_deviations(
     older_windows: Sequence[PreviousWindow] = (),
     previous_unreadable: bool = False,
     windows_left_out: Sequence[int] = (),
+    corrections: Sequence[ReportedCorrection] = (),
+    unread_corrections: Sequence[str] = (),
+    untagged_corrections: Sequence[int] = (),
+    notes: Sequence[Note] = (),
 ) -> Deviations:
     """The deviations that the lock and the export's counts show, with those given."""
     exported = counts.exported_at
     late_export = exported.replace(second=0, microsecond=0) > export_due
+    missed_expiry = tuple(missed_expiry_days(counts))
     return Deviations(
         missed_mondays=tuple(missed_mondays),
         late_lock=_late_lock(lock),
         standard_plan_reason=lock.standard_plan_reason,
         rows_after_lock_date=lock.rows_after_lock_date,
         late_export=LateExport(export_due, exported) if late_export else None,
-        missed_expiry_days=tuple(missed_expiry_days(counts)),
+        missed_expiry_days=missed_expiry,
         overdue_window_matches=counts.overdue_window_matches,
         history_added=history_added,
         history_removed=history_removed,
@@ -125,7 +200,26 @@ def find_deviations(
         older_windows=tuple(older_windows),
         previous_unreadable=previous_unreadable,
         windows_left_out=tuple(windows_left_out),
+        corrections=tuple(corrections),
+        unread_corrections=tuple(unread_corrections),
+        untagged_corrections=tuple(untagged_corrections),
+        # A note can be on something that did not happen, and the report says nothing of that.
+        reasons=Reasons(
+            missed_mondays=_monday_reasons(notes, missed_mondays),
+            late_export=late_export_reason(notes) if late_export else None,
+            missed_expiry=missed_expiry_reason(notes) if missed_expiry else None,
+        ),
     )
+
+
+def _monday_reasons(notes: Sequence[Note], days: Sequence[date]) -> tuple[MondayReason, ...]:
+    """The reasons of these Mondays. Those with the same text are put together."""
+    found: dict[str, list[date]] = {}
+    for day in days:
+        text = monday_reason(notes, day)
+        if text is not None:
+            found.setdefault(text, []).append(day)
+    return tuple(MondayReason(tuple(together), text) for text, together in found.items())
 
 
 def _late_lock(lock: LockRecord) -> LateLock | None:

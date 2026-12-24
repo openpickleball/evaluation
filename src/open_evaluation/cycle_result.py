@@ -11,6 +11,7 @@ from .cycle_data import CycleData
 from .deviations import Deviations, FailedAttempt
 from .information import Information
 from .lock_record import LockRecord
+from .monitoring_report import Monitoring
 from .play_checks import PlayChecks
 from .published_sets import Compared
 from .release import Release
@@ -33,7 +34,8 @@ class CycleResult:
     the original record when this machine cannot use the corrections. previous_corrected
     then has their tags, and is empty otherwise. compared is how the matches
     behind the results compare with those of the cycle's other reports. failed_attempt is
-    why there can be a deviation before any locked result.
+    why there can be a deviation before any locked result. monitoring is what the public may
+    know of the monitoring of the open window.
     """
 
     kind: Literal["locked", "deviation"]
@@ -61,6 +63,7 @@ class CycleResult:
     previous_corrected: tuple[str, ...] = ()
     compared: Compared = Compared()
     failed_attempt: FailedAttempt | None = None
+    monitoring: Monitoring = Monitoring()
 
     def __post_init__(self) -> None:
         has_candidate = self.data.plan.candidate is not None

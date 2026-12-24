@@ -2,7 +2,7 @@
 """The export that a cycle is scored on, and what changed in it since earlier ones."""
 
 import hashlib
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
 
@@ -265,19 +265,23 @@ def history_changes(
 
 
 def previous_window(
-    earlier: Earlier, found: ScoringExport, locks: CycleLocks
+    earlier: Earlier, found: ScoringExport, locks: CycleLocks, scored: Collection[int]
 ) -> PreviousWindow | None:
-    """How the previous cycle's window changed since the export that it was scored on."""
+    """How the previous cycle's window changed since the export that it was scored on.
+
+    scored are the cycles that have a locked result on origin.
+    """
     before, stop = locks.previous, locks.lock.previous
     if earlier.scored is None or before is None or stop is None:
         return None
     then = earlier.scored.window_ids(before.window_start, stop.played_on)
     now = found.window_ids(before.window_start, stop.played_on)
-    return PreviousWindow(before.cycle, len(then - now), len(now - then))
+    has_result = before.cycle in scored
+    return PreviousWindow(before.cycle, len(then - now), len(now - then), has_result)
 
 
 def older_windows(
-    earlier: Earlier, found: ScoringExport, locks: CycleLocks
+    earlier: Earlier, found: ScoringExport, locks: CycleLocks, scored: Collection[int]
 ) -> tuple[PreviousWindow, ...]:
     """How the windows before the previous one changed since the previous cycle's export.
 
@@ -290,5 +294,6 @@ def older_windows(
     for window in locks.older_windows:
         then = earlier.scored.window_ids(window.start, window.stop)
         now = found.window_ids(window.start, window.stop)
-        changes.append(PreviousWindow(window.cycle, len(then - now), len(now - then)))
+        has_result = window.cycle in scored
+        changes.append(PreviousWindow(window.cycle, len(then - now), len(now - then), has_result))
     return tuple(changes)
