@@ -5,13 +5,15 @@ The file belongs to one export and one window, and it says so itself. The counts
 of another export or window are refused, because nothing in the counts would show it.
 """
 
-from collections.abc import Hashable, Sequence
+from collections import Counter
+from collections.abc import Hashable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from typing import TYPE_CHECKING, Literal
 
 from . import OpenEvalError
 from .typed_json import JsonError, load, read
+from .withheld import WithheldMatch, chains_between
 
 if TYPE_CHECKING:
     # The records take the file's name from here.
@@ -95,6 +97,25 @@ def parse_window_counts(
         if problem is not None:
             raise WindowCountsError(f"{COUNTS_FILE}: {problem}")
     return counts
+
+
+def check_disputed(counts: WindowCounts, withheld: Iterable[WithheldMatch]) -> None:
+    """Refuse disputed chains that are neither withheld nor unconfirmed.
+
+    METHOD.md section 2 has every one in one of the two, with the same state, and the
+    report says so.
+    """
+    there: Counter[str] = Counter()
+    there.update(chains_between(withheld, counts.window_start, counts.stopping_date))
+    for row in counts.unconfirmed_window_matches:
+        there[row.state] += row.chains
+    for one in counts.disputed_window_chains:
+        if one.chains > there[one.state]:
+            raise WindowCountsError(
+                f"{COUNTS_FILE}: disputed_window_chains has {one.chains} with the state "
+                f"{one.state}, and only {there[one.state]} chains with that state are withheld "
+                "or unconfirmed. Export all files again."
+            )
 
 
 def _wrong_export(counts: WindowCounts, export: "Export") -> str | None:

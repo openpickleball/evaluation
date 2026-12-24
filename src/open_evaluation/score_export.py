@@ -19,7 +19,7 @@ from .schedule import SCHEDULE_COLUMNS, codes_in, parse_schedule
 from .score_record import ScoreRecord
 from .score_sources import CycleLocks, ScoreError
 from .typed_json import decode
-from .window_counts import WindowCounts, parse_window_counts
+from .window_counts import WindowCounts, check_disputed, parse_window_counts
 from .withheld import WithheldMatch, parse_withheld
 
 
@@ -73,6 +73,7 @@ def read_export_for(
     counts = parse_window_counts(
         export.counts or b"", export, locks.lock.window_start, locks.stopped.played_on
     )
+    check_disputed(counts, found.withheld)
     if counts.exported_at < locks.export_due:
         raise ScoreError(
             f"exported_at is {counts.exported_at}, and that is before the time of the export, "

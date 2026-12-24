@@ -61,7 +61,7 @@ The scoring export has a third private file, `window_counts.json`, beside `match
 | `window_start`, `stopping_date` | The window that the counts are for, both days included |
 | `unconfirmed_window_matches` | A list of `state`, `submitted_via` (`user` or `app`), `has_event` (true or false) and `chains`. A combination with no chain is left out |
 | `corrected_window_chains` | One whole number |
-| `disputed_window_chains` | A list of `state` and `chains` |
+| `disputed_window_chains` | A list of `state` and `chains`. An export is refused when it has more of them in a state than withheld and unconfirmed chains together |
 | `expiry_runs` | The times at which the daily expiry job completed in the 48 hours before `exported_at` |
 | `overdue_window_matches` | Matches of the window that a run of that job at `exported_at` would have settled |
 

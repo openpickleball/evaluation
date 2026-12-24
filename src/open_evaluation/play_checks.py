@@ -19,7 +19,7 @@ from .dataset import MatchRecord, SubmittedVia
 from .information import MIN_MATCHES
 from .quartiles import Quartiles, quartiles
 from .window_counts import WindowCounts
-from .withheld import ChainState, WithheldMatch
+from .withheld import ChainState, WithheldMatch, chains_between
 
 SUBMITTERS_FILE = "submitters.csv"
 
@@ -140,10 +140,5 @@ def _connectivity(ledger: Iterable[Match]) -> Connectivity:
 
 def _withheld_chains(data: CycleData, withheld: Iterable[WithheldMatch]) -> dict[str, int]:
     """The withheld chains with a match in the window, each once, by their state at export."""
-    states = {
-        row.chain_id: row.status_at_export
-        for row in withheld
-        if data.window_start <= row.played_on <= data.stop
-    }
-    found = Counter(states.values())
+    found = chains_between(withheld, data.window_start, data.stop)
     return {state.value: found[state] for state in ChainState}
