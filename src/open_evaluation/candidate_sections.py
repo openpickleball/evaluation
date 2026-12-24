@@ -42,7 +42,9 @@ class Section:
     caps: CapResult | None = None
 
 
-# The builder of each part, by the names in DESCRIPTIONS.
+# The builder of each part, by the names in DESCRIPTIONS. Each gets the predictions of any
+# candidate, and candidate_cfg for one with parameters only: see CycleData. A part that
+# needs the ratings of another candidate has to refuse without them, never use cfg.
 BUILDERS: dict[str, Callable[[CycleData], Section]] = {}
 
 
