@@ -36,8 +36,10 @@ _LOOSE_CODE = re.compile(
 # it too, as in "event 2027". So it must hold a digit. With other marks than dashes it must
 # be that of a match, with a digit in two of its groups. A word with a year after it, as in
 # "check-2026", is left out, unless dashes join it to the rest of a match's code. So is
-# "match", which numbers often follow.
+# "match", which numbers often follow. A word of letters alone before two plain numbers that
+# do not start with 0, as in "makes 1600, 1700", is a count and no code, unless dashes join it.
 _YEAR = f"[A-Z]{{5}}[\\W_]+(?:19|20)[0-9]{{2}}{_END}"
+_COUNTS = f"[A-Z]{{5}}(?:[\\W_]+[1-9][0-9]{{3}}){{2}}{_END}"
 _WHOLE_MATCH = f"M{_CHARS}{_DASH}+{_CHARS}{_DASH}+{_CHARS}{_END}"
 _JOINED = f"{_START}(?!MATCH{_END})"
 _DASHED_CODE = re.compile(
@@ -45,7 +47,7 @@ _DASHED_CODE = re.compile(
     f"|(?!{_YEAR})[PECM]{_CHARS}{_DASH}*{_CHARS}(?:{_DASH}*{_CHARS})?{_END})"
 )
 _SPACED_CODE = re.compile(
-    f"{_JOINED}(?!{_YEAR})M({_CHARS})[\\W_]*({_CHARS})[\\W_]*({_CHARS}){_END}"
+    f"{_JOINED}(?!{_YEAR}|{_COUNTS})M({_CHARS})[\\W_]*({_CHARS})[\\W_]*({_CHARS}){_END}"
 )
 _DIGIT = re.compile("[0-9]")
 
