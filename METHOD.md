@@ -273,7 +273,7 @@ The baselines are tuned and calibrated on each cycle's own history, while the en
 
 ### The lock date
 
-From cycle 2 on, a cycle locks in the same session as the scheduled run that set the previous cycle's stopping date. Cycle 1 locks under step 1 below. A lock date L may be fixed only before 10:00 UTC on date L. Before then no place on earth (the latest offset is UTC+14) has begun date L+1, so no match of the new window can have been played before the lock. A lock's history holds only matches dated on or before L. Rows in the lock's data dated after L are left out of it, and their number is recorded and reported; they never stop the lock, because a wrong date on one submitted match should not hold up a cycle.
+From cycle 2 on, a cycle locks in the same session as the scheduled run that set the previous cycle's stopping date. Cycle 1 locks under step 1 below. A lock date L may be fixed only before 10:00 UTC on date L, and the lock counts only when it is published before then. Before then no place on earth (the latest offset is UTC+14) has begun date L+1, so no match of the new window can have been played before the lock. A lock's history holds only matches dated on or before L. Rows in the lock's data dated after L are left out of it, and their number is recorded and reported; they never stop the lock, because a wrong date on one submitted match should not hold up a cycle.
 
 The lock computes no metric and reads no outcome. So a match dated L that is played after the lock is harmless: it is history, like every match dated on or before L.
 
@@ -282,6 +282,10 @@ v3 also required a day with no play and the maintainer's local date to equal the
 A lock is taken from a clean, merged state: the method, the cycle plan and the code it fixes are exactly as merged, or generated from Appendix A (nothing unmerged or uncommitted), and a cycle has only one lock. So nothing that has not been reviewed and merged is ever locked.
 
 If a cycle cannot lock in the session of the run that set the previous stopping date, it locks in the next scheduled Monday session instead, and L is that date. This is a reported deviation (section 14), listed with its reason. It keeps the 10:00 UTC rule rather than locking late in the day.
+
+A lock that is published at or after 10:00 UTC on its lock date never counts, whatever the reason and however few minutes it is late. The export gives no times of play, so nobody could show that no match of its window had been played. The time is the one at which GitHub's public activity log shows that the branch `lock/cycle-NN` was first created, because the lock pushes that branch and its tag together. When it was first created at another commit than the tag's, the lock does not count. The score run checks it before it computes anything. While GitHub gives no time, the lock does not count until it does.
+
+A lock that does not count uses up its cycle number, because its tag can neither move nor be used again. That cycle is declared ended without a result, with the public reason "locked late" (section 14), and its window is no window. The same plan locks under the next number, at the next scheduled Monday session: its `cycle.json` differs only in the cycle's number and, when the release or the code changed meanwhile, in what names them. A value fitted for it does not have to be fitted again because of the added week. This lock waits until that plan is merged, so that a late lock never drops a candidate. It keeps the stopping date of the last cycle that counts, and the next report names the cycle that was locked late.
 
 If no plan for the cycle is merged when it locks, it locks with rule `none` (the locked release only), using the standard plan of Appendix A. A missing plan never holds up the lock, and no candidate is chosen after the window opens. A plan for a cycle that has already locked is never merged as that cycle's plan, and its candidate waits for a later cycle, because a plan merged after its lock would describe a test that never ran.
 
@@ -293,7 +297,7 @@ A cycle that locks while a decided ship's pin and `release.json` change is not y
 
 ### Order of lock, wait and score
 
-1. Cycle 1 locks at the first scheduled Monday session, before 10:00 UTC, at which all of these hold: the backend export exists, submitted matches have started to arrive, the evaluation code, `release.json` and the wording check's hash list (section 15) are merged, and both rules in section 9 marked as the maintainer's default, flagged for the owner to confirm, have been confirmed by the owner and their flag text removed, or the rules changed. Its history is every match dated on or before its lock date. Its stopping date and the next lock follow the weekly count like every other cycle's.
+1. Cycle 1 locks at the first scheduled Monday session, before 10:00 UTC, at which all of these hold: the backend export exists, submitted matches have started to arrive, and the evaluation code, `release.json` and the wording check's hash list (section 15) are merged. The owner confirmed the last two open rules of section 9 on 2026-12-24. Its history is every match dated on or before its lock date. Its stopping date and the next lock follow the weekly count like every other cycle's.
 2. When the weekly count sets cycle N's stopping date, cycle N+1 locks in the same session.
 3. At 12:00 UTC on export day (section 2, "When a match is final"), the data are exported.
 4. Cycle N is scored on that export, from what its lock fixed (section 14), including any correction of a lock record made before its first locked score run; a correction after that run creates no new result. Its baselines are tuned and calibrated then, on its history (section 6). Changes merged for later cycles do not touch it.
@@ -307,7 +311,7 @@ A cycle with no candidate still locks, is scored and publishes its report. The r
 
 ### Folders
 
-Each cycle has a public folder `cycles/NN/` holding its `plan.md` (the cycle's rule, written before the lock), `cycle.json` beside it (the same rule in machine-readable form, as issue #9 names it), `lock.md` (the public lock summary: hashes, dates and counts only), `report.md`, `report.pdf`, and aggregate CSVs and figures. `report.md` is the source of truth; the PDF is rendered from it with the same figures and leads with a plain-language summary, then the criteria, then tables, then limitations.
+Each cycle has a public folder `cycles/NN/` holding its `plan.md` (the cycle's rule, written before the lock), `cycle.json` beside it (the same rule in machine-readable form, as issue #9 names it), `lock.md` (the public lock summary: hashes, dates and counts only), `ended.json` when the cycle ended without a result (section 14), `report.md`, `report.pdf`, and aggregate CSVs and figures. `report.md` is the source of truth; the PDF is rendered from it with the same figures and leads with a plain-language summary, then the criteria, then tables, then limitations.
 
 ### Power
 
@@ -339,9 +343,9 @@ The candidate ships when all of these pass. Because the gain criterion can pass 
 
 ### Which rule a candidate uses
 
-A parameter value change is a change to any existing parameter's value, or a new parameter. A candidate that makes one, alone or together with code, must pass the parameter-set rule: the gain bar, the -0.005 Brier bar and the change caps. So a weaker-partner team weight ([issue #14](https://github.com/openpickleball/evaluation/issues/14)) and any refit of `k_min` or `k_max` fall under the parameter-set rule. A candidate that changes code with no parameter value changed uses the feature rule. A new parameter value changes every rating, so it has to show a gain; a code change that keeps the values is judged on not being worse. This rule is the maintainer's default, flagged for the owner to confirm.
+A parameter value change is a change to any existing parameter's value, or a new parameter. A candidate that makes one, alone or together with code, must pass the parameter-set rule: the gain bar, the -0.005 Brier bar and the change caps. So a weaker-partner team weight ([issue #14](https://github.com/openpickleball/evaluation/issues/14)) and any refit of `k_min` or `k_max` fall under the parameter-set rule. A candidate that changes code with no parameter value changed uses the feature rule. A new parameter value changes every rating, so it has to show a gain; a code change that keeps the values is judged on not being worse. The owner confirmed this rule on 2026-12-24.
 
-One candidate is tested per cycle. Where a candidate has a value to choose (for example issue #14's weight `w`, or a value from issue #16's `win_weight` grid), the value is fitted before the lock, by a rule written in the cycle plan, and only the chosen value is tested. The fit uses a Monday export named in the plan, and every match dated on or before that export's date. The plan records the export's data version, and its date as the cutoff. That export must be no more than 28 days old when the plan merges; otherwise the plan is refit on a newer export before merging, so the fit is at most 28 days behind the play available when the plan merges. That export is kept under the retention rule of section 14, so the fit can be reproduced. If the export would pass 18 months before the cycle's report, the value is fitted again on a newer export before the lock. The cycle's final history is not available until after its lock, so the fit cannot wait for it. That export can include the previous cycle's window, not yet scored. The fitted value is published in the plan before the lock, so it may reflect outcomes of the still-open window N-1, but never of the window it is used in. This is the one exception to the rule that no interim result is published (section 12): the value is a single setting, not a score, and the alternative, fitting on older play only, would test a value further from current play. This does not affect the previous cycle's own result, because its candidate and rule were locked earlier. Testing several values on one window would give each of them a chance to pass by luck. A cycle plan may list other values as information only. The one-candidate rule is the maintainer's default, flagged for the owner to confirm; the timing of the fit was approved by the owner on 2026-12-05.
+One candidate is tested per cycle. Where a candidate has a value to choose (for example issue #14's weight `w`, or a value from issue #16's `win_weight` grid), the value is fitted before the lock, by a rule written in the cycle plan, and only the chosen value is tested. The fit uses a Monday export named in the plan, and every match dated on or before that export's date. The plan records the export's data version, and its date as the cutoff. That export must be no more than 28 days old when the plan merges; otherwise the plan is refit on a newer export before merging, so the fit is at most 28 days behind the play available when the plan merges. That export is kept under the retention rule of section 14, so the fit can be reproduced. If the export would pass 18 months before the cycle's report, the value is fitted again on a newer export before the lock. The cycle's final history is not available until after its lock, so the fit cannot wait for it. That export can include the previous cycle's window, not yet scored. The fitted value is published in the plan before the lock, so it may reflect outcomes of the still-open window N-1, but never of the window it is used in. This is the one exception to the rule that no interim result is published (section 12): the value is a single setting, not a score, and the alternative, fitting on older play only, would test a value further from current play. This does not affect the previous cycle's own result, because its candidate and rule were locked earlier. Testing several values on one window would give each of them a chance to pass by luck. A cycle plan may list other values as information only. The owner confirmed the one-candidate rule on 2026-12-24, and approved the timing of the fit on 2026-12-05.
 
 ### What changed from v3's criteria
 
@@ -490,11 +494,11 @@ A lock fixes, before the window opens, everything that decides the cycle's resul
 - each engine's version, wheel sha256, installed-files digest and parameter fingerprint (for a candidate built in this repository, its package source sha256 in place of a wheel);
 - the window start (the calendar date L+1), the lock time and lock date L (UTC), and the data version of the export it read;
 - the history's match count, first and last date and sha256 as they stand at the lock;
-- from cycle 2 on, the previous cycle's stopping date and the data version of the weekly run that set it.
+- from cycle 2 on, the previous cycle's stopping date and the data version of the weekly run that set it. The previous cycle is the last one whose lock counts (section 8, "The lock date").
 
 These are recorded publicly in `cycles/NN/lock.md` (hashes, dates and counts only), and the lock is identified by a permanent reference, a repository tag, that later changes to the repository cannot move. So anyone can check, after the report, that what was scored is what was fixed before the window opened.
 
-The history will change after the lock: matches dated on or before L keep arriving as late confirmations, and some are cancelled. Under this schedule that is expected, so it is a reported deviation only (below): the report gives the number of history matches added and removed since the lock, and the result stands.
+The history will change after the lock: matches dated on or before L keep arriving as late confirmations, and some are cancelled. Under this schedule that is expected, so it is a reported deviation only (below): the report gives the number of history matches added and removed since the lock, and the result stands. When the export of the lock has been deleted by then ("Retention" below), the report says so and that they were not counted.
 
 ### Scoring
 
@@ -502,13 +506,27 @@ Each window is scored once, from what its lock fixed, on the export of section 2
 
 If a run on what the lock fixed cannot succeed without changing it (for example, the locked code fails on the real export), the fault is fixed and the window is run as a result-changing deviation. That result is published as evidence only, with no ship sentence, and the report says plainly that no locked result exists. The candidate is retested in the next cycle that can lock it. A result from changed code was not fixed in advance, so it cannot decide a ship.
 
+Once such a deviation has shown results, an export that is corrected later cannot give the cycle an official result. Otherwise somebody could choose, after seeing results, which export counts. The locked code can still give the result on the same export that the deviation read, and on no other.
+
+### A cycle that ends without a result
+
+When the run on what the lock fixed can never finish, or when its lock was published too late to count (section 8, "The lock date"), the maintainer can declare that the cycle ended without a result. The declaration is a file in the cycle's public folder, `cycles/NN/ended.json`, with the reason in plain words, and it counts from the moment it is merged. It never changes or goes away. The next cycle can then be scored, and its report gives the declaration and its reason.
+
+A cycle that has its result cannot be declared ended. A result that somebody has seen and does not like is no reason: once a run on what the lock fixed has made its report, a declaration does not count, and that run is finished and published. After the declaration the cycle gets no official result any more. A deviation run can still report on it as evidence, unless its lock was too late to count.
+
 A later run never replaces the first result: it is published beside it as a result-changing deviation. Every run is logged privately.
 
 ### Retention
 
-Every export, lock-time match list and scoring export is kept privately while any rule of this method can still use it: a weekly count, a lock, a pre-lock fit, a rerun, a count of deviations, or an engine-release parity check (section 9). After that it must be deleted, with everything made from it that holds a code: a weekly export that nothing else uses once the next count is recorded, and any other 90 days after the report of the last cycle that used it. None is kept more than 18 months after the export, even if a rule could still use it. Until then every published number and every later check can be reproduced; deleting them afterwards keeps no more private data than the method needs.
+Every export, lock-time match list and scoring export is kept privately for a fixed time, and must then be deleted, with everything made from it that holds a code:
 
-A cycle uses the export of its lock, the export of each count that set its stopping date or reached a monitoring checkpoint, every export that a run of its score read, the export that its fitted value was made on, and the export that the cycle before it was scored on. Its report is the last one that it published, a deviation's included. Each deletion is recorded privately, so that a deleted export is not taken for a missing one. When a limit takes an export that a report would compare with, the report says what was not compared. The offline backup follows the same limits.
+- a weekly export that nothing else uses is kept until the next count is recorded;
+- any other is kept until every cycle that uses it has its official result, with its report published, or is declared ended without one, and then for 90 days more. The 90 days start with the cycle's last report, or with the declaration when that came later. When the score of the cycle ran again on that export after that, they start with that run;
+- none is kept more than 18 months after the export, even if a rule could still use it.
+
+So a report on a deviation alone does not start the 90 days: the export stays for the official result that can still come. Within these times the published numbers can be reproduced, and the checks of this method can be made: a rerun, a count of deviations, an engine-release parity check (section 9). Deleting the exports afterwards keeps no more private data than the method needs.
+
+A cycle uses the export of its lock, the export of each count that set its stopping date or reached a monitoring checkpoint, every export that a run of its score read, the export that its fitted value was made on, and the export that the cycle before it was scored on. A cycle whose lock was too late to count is not taken as the one before. A cycle's last report is the last one that it published, a deviation's included. Each deletion is recorded privately, so that a deleted export is not taken for a missing one. When a limit takes an export that a report would compare with, the report says what was not compared. The offline backup follows the same limits.
 
 ### Deviations
 
@@ -524,11 +542,12 @@ There are two kinds of deviation. Each is reported with its reason.
 - a missed run of the backend's daily expiry job in the 48 hours before an export, with the number of matches it affected, which may be 0 (section 2);
 - an export later than 12:00 UTC on export day;
 - a window match voided or corrected after the window's export, whether before or after the score run (section 2);
-- a window match left out after its export because a player in it was removed for being under 13;
+- a window match left out after its export because a player in it was removed for being under 13. The export does not say why a match is gone, so these have no count of their own and are in the counts of matches that no longer count;
 - history matches added or removed after the lock;
+- a cycle before this one that was declared ended without a result (above);
 - a correction of a lock record (below).
 
-Each is reported with its counts and its effect, and the result stands. These are things the schedule and the data can do to any cycle; voiding a result for them would let ordinary delays or late edits decide which cycles count.
+Each is reported with its effect, and with its counts as far as the exports that are still kept give them, and the result stands. These are things the schedule and the data can do to any cycle; voiding a result for them would let ordinary delays or late edits decide which cycles count.
 
 A lock record that was already wrong at lock time (it does not match the files and engines as they stood when the lock was taken) may be corrected. The correction changes nothing that was tested: not the plan, the candidate, the method, the code, the engines, the lock date, the window start or the history record. It is published beside the original record with its reason, and scoring uses the corrected record. A correction made after the first locked score run creates no new result: the result already published stands. A correction keeps a clerical error from voiding a cycle, and its limits keep it from becoming a way to change what was tested after the window opened.
 
