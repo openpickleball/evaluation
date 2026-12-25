@@ -111,11 +111,13 @@ def test_a_declaration_beside_a_finished_run_starts_no_days(kept: Kept) -> None:
     assert "no report" in reason(kept, AT_FIRST_LOCK, DECLARED + timedelta(days=91))
 
 
-def test_a_late_lock_starts_them_also_beside_a_finished_run(kept: Kept) -> None:
+def test_a_declaration_of_a_late_lock_beside_a_finished_run_starts_none_either(
+    kept: Kept,
+) -> None:
     take_the_result_away(kept)
     finish_the_run(kept)
     kept.publish(ended(1), DECLARED)
-    assert is_due(kept, AT_FIRST_LOCK, DECLARED + timedelta(days=91))
+    assert "no report" in reason(kept, AT_FIRST_LOCK, DECLARED + timedelta(days=91))
 
 
 def test_a_declaration_beside_a_result_changes_nothing(kept: Kept) -> None:

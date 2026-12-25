@@ -170,11 +170,11 @@ def test_a_deviation_on_main_does_not_stand_for_a_finished_run(unpublished: Scor
     refused(unpublished, "has made its report.*Score cycle 1 again", 2, clock=second_clock())
 
 
-def test_a_run_that_failed_after_it_wrote_its_report_is_not_finished(killed: ScorePlace) -> None:
+def test_a_run_that_failed_after_it_wrote_its_report_is_finished(killed: ScorePlace) -> None:
     killed.store.write_run_file(1, len(killed.runs()), "report/report.md", b"A report.")
     killed.store.write_run_file(1, len(killed.runs()), "failure.txt", b"OSError")
     killed.merge(ended(1, REASON), pull=False)
-    assert REASON in second_report(killed)
+    refused(killed, f"{FILE}.*does not count.*Score cycle 1 again", 2, clock=second_clock())
 
 
 def test_the_result_stands_when_both_came_at_the_same_moment(scored_place: ScorePlace) -> None:
