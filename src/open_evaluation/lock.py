@@ -46,6 +46,7 @@ from .ended import LOCKED_LATE, ended_file, late_cycles, read_ended
 from .lock_correction import read_lock
 from .lock_record import EngineLock, History, LockRecord, render_lock
 from .lock_times import (
+    ANSWER_WAIT,
     LockTimeError,
     LockTimes,
     NotOnGitHubError,
@@ -70,8 +71,7 @@ MAIN = "refs/heads/main"
 _HASHES = HASH_LIST.as_posix()
 _LOCK_TAG = re.compile("refs/tags/cycle-([0-9]{2,})-lock")
 _SECTION_9 = re.compile(r"^## 9\. .*?(?=^## |\Z)", re.MULTILINE | re.DOTALL)
-# How long a question to GitHub may hold up a session.
-_WAIT = 5.0  # seconds
+_WAIT = ANSWER_WAIT  # for a question to GitHub, which must not use up the session
 _FLAG = "flagged for the owner to confirm"
 
 

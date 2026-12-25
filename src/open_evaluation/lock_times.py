@@ -23,8 +23,11 @@ from .clock import CLOSING_HOUR
 from .commits import origin_address
 from .cycle_plan import cycle_label
 from .package_index import PackageIndexError, own_opener
+from .paths import GitError
 
 _TIMEOUT = 30.0  # seconds
+# How long the question may hold up a command that has more to do.
+ANSWER_WAIT = 5.0  # seconds
 _KIND = "branch_creation"
 # The first event decides, so one page is enough.
 _QUESTION = f"activity_type={_KIND}&direction=asc&per_page=100"
@@ -99,7 +102,7 @@ def parse_activity(data: bytes, ref: str, commit: str) -> datetime:
         if not isinstance(events, list):
             raise TypeError("not a list")
         found = [(_time_of(one), _is_creation(one, ref), _commit_of(one)) for one in events]
-    except (ValueError, TypeError, KeyError, RecursionError):
+    except (ValueError, TypeError, KeyError, RecursionError, OverflowError):
         raise LockTimeError(
             "GitHub's answer is not of the expected form, so nothing can be read from it"
         ) from None
@@ -179,7 +182,11 @@ def published_in_time(
     Raises UncountedLockError when it never counts, and LockTimeError when nothing shows it.
     """
     ref = f"refs/heads/lock/cycle-{cycle_label(cycle)}"
-    published = ask(origin_address(top), ref, commit)
+    try:
+        address = origin_address(top)
+    except GitError as error:
+        raise LockTimeError(f"origin has no address: {error}") from error
+    published = ask(address, ref, commit)
     if is_late(published, lock_date):
         raise UncountedLockError(
             f"GitHub shows that the lock of cycle {cycle} was published at "

@@ -5,12 +5,15 @@ lock.md is rendered from the record alone. So the private record can be checked
 against the public file at any time by rendering it again.
 """
 
+import re
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Literal
 
 from .cycle_plan import REASON_TEXTS, Rule, StandardReason, cycle_label
 from .window import TARGET, Stop
+
+_LOCK_DATE = re.compile("^- Lock date L: ([0-9]{4}-[0-9]{2}-[0-9]{2})$", re.MULTILINE)
 
 
 @dataclass(frozen=True)
@@ -79,6 +82,14 @@ _KINDS = {
     "parameters": "the locked release with other parameter values",
     "in_repository": "code in this repository",
 }
+
+
+def lock_date_in(text: str) -> date:
+    """The lock date in a lock.md. Raises ValueError when it has none."""
+    found = _LOCK_DATE.search(text)
+    if found is None:
+        raise ValueError("no lock date")
+    return date.fromisoformat(found[1])
 
 
 def render_lock(record: LockRecord) -> str:
