@@ -10,7 +10,7 @@ import argparse
 import calendar
 import hashlib
 import re
-from collections.abc import Collection, Iterator, Mapping
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
@@ -81,6 +81,13 @@ _FROM_MACHINE = f"{_FROM_BACKUP}, or copy it here from another machine that made
 
 class RetentionError(OpenEvalError):
     """What can be deleted cannot be told for sure, or something has to be done first."""
+
+
+class RecordAndLockError(RetentionError, MonitoringRecordError):
+    """A count or its record cannot be used, and the lock of its cycle is away too.
+
+    It says all that there is to do, so the general way out does not follow it.
+    """
 
 
 @dataclass(frozen=True)
@@ -393,7 +400,7 @@ def _check_records(store: Records, tagged: Collection[int], published: Collectio
         elif cycle in published and not store.runs(cycle):
             missing = "score run"
         elif cycle not in locked:
-            _check_no_lock(store, cycle)
+            _check_no_lock(store, cycle, tagged, published)
         if missing is not None:
             raise RetentionError(
                 f"{store.root} has no {missing} of cycle {cycle}, and there was one. "
@@ -401,18 +408,45 @@ def _check_records(store: Records, tagged: Collection[int], published: Collectio
             )
 
 
-def _check_no_lock(store: Records, cycle: int) -> None:
+def _check_no_lock(
+    store: Records, cycle: int, tagged: Collection[int], published: Collection[int]
+) -> None:
     """Refuse a cycle without a finished lock when a folder shows that there was one."""
     folders = store.shown_locked(cycle)
-    if folders:
-        # A lost count is named first, by its day.
-        _check_counts_there(store, cycle)
-        them = "that folder" if len(folders) == 1 else "those folders"
-        raise RetentionError(
-            f"{store.root} has no lock of cycle {cycle}, and there was one, judging by "
-            f"{' and '.join(map(str, folders))}. Is its disk there? {_FROM_MACHINE}. If cycle "
-            f"{cycle} never locked, delete {them} by hand"
+    if not folders:
+        return
+    # Its tag is on origin, so the unfinished lock is that of the tag.
+    if cycle in tagged:
+        lock = (
+            f"the lock of cycle {cycle} is unfinished in {store.root}, and origin has its tag. "
+            f"Run open-eval lock for cycle {cycle} again, which finishes it"
         )
+    else:
+        lock = _lock_away(store, cycle, folders, max((*tagged, *published), default=0))
+    try:
+        _check_counts_there(store, cycle)
+    except RecordsError as error:
+        raise RecordAndLockError(f"{error}. Also, {lock}") from None
+    raise RetentionError(lock)
+
+
+def _lock_away(store: Records, cycle: int, folders: Sequence[Path], last_public: int) -> str:
+    """What to do about a lock that is away. Nothing that can be a record is given up."""
+    away = (
+        f"{store.root} has no lock of cycle {cycle}, and there was one, judging by "
+        f"{' and '.join(map(str, folders))}. Is its disk there? {_FROM_MACHINE}"
+    )
+    # Cycles lock in order, so a later public one shows that this one locked.
+    if cycle <= last_public:
+        return away
+    those = "that folder is" if len(folders) == 1 else "those folders are"
+    if store.pending(cycle) or any(map(store.holds_record, folders)):
+        return (
+            f"{away}. If cycle {cycle} never locked, {those} "
+            "not of these records, and can be moved out of the records folder"
+        )
+    them = "that folder" if len(folders) == 1 else "those folders"
+    return f"{away}. If cycle {cycle} never locked, delete {them} by hand"
 
 
 def _read_named(store: Records, origin: _Origin) -> dict[str, _Named]:
