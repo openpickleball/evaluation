@@ -67,14 +67,15 @@ Each one removes a cause that the review found. Where this section and the text 
   | --- | --- | --- |
   | In time | refuses | accepts |
   | Late, or first created at another commit | accepts | refuses: the reason has to be `locked late` |
-  | No answer for now: network, time-out, 403, 429, 5xx | refuses: run the check again | refuses: run the check again |
-  | No answer ever: not on github.com, 404, redirect, no such event, another form | refuses: not proven | accepts, and prints that nothing shows the time |
+  | No clear answer, for whatever cause | refuses: run the check again | accepts, and ends with a WARNING: nothing shows the time, the declaration is final once merged, run the check again before the merge |
+
+  The owner approved this form. An earlier one told an answer that can still come from one that never can. A checkout without `origin` counts as no clear answer. `check-cycles` waits as long as `lock` does, 5 seconds.
 
 - **B. `locked late` does not count beside a finished run.** `METHOD.md` section 14 has no exception, and a locked run only starts once GitHub showed the lock in time.
 - **C. A finished run is a locked run with `report/report.md`**, whatever else is there. The run writes its private files and the other public files first, and `report.md` after them, in one step.
-- **D. A run in flight when the declaration is merged writes no report.** Just before it writes its files, it reads the declarations on origin's main again, by the same rule, and refuses when its own cycle is among them. Neither this refusal nor a lost connection there counts as a failed attempt of the locked code.
-- **E. Each window is compared since the export of the last report that covered it.** That is the export of the first cycle, from the window's own on and before this one, that has a public report: a score tag, or a `report.md` of a deviation on main. Without one it is the window's own export. When that export is gone, the next one that is still kept stands for it, and the report says which changes were not compared. Exports are not held longer for this, because section 14 does not allow it.
-- **F. The next report gives the alarms of an ended cycle**, as section 12 asks: the date, the checkpoint and the finding, or that no finding was recorded, for each cycle that was declared ended for another reason than `locked late` since the last public report. It gives no figure. Damaged or lost records of that cycle never stop the score: the report says that they cannot be read.
+- **D. A run in flight when the declaration is merged writes no report.** Just before it writes its files, it reads the declarations on origin's main again, by the same rule, and refuses when its own cycle is among them. One beside an earlier finished run does not count, so the repeat goes on. Neither this refusal nor a lost connection there counts as a failed attempt of the locked code.
+- **E. Each window is compared since the export of the last report that covered it.** That is the export of the last cycle, from the window's own on and before this one, that has a public report: a score tag, or a `report.md` of a deviation on main. Without one it is the window's own export. When that export is gone, the next one that is still kept stands for it, and the report says which changes were not compared. Exports are not held longer for this, because section 14 does not allow it.
+- **F. The next report gives the alarms of an ended cycle**, as section 12 asks: the date, the checkpoint and the finding, or that no finding was recorded, for each cycle that was declared ended for another reason than `locked late` since the last public report. It gives no figure. Damaged or lost records of that cycle never stop the score: the report says that they cannot be read. A cycle without an alarm, or without a monitored count, is named too. A finding that this report cannot show is left out, as the reason of a correction is.
 - **G. The plan that a lock replaced by the standard plan is read from the commit before it.** The export of its fitted value stays while the lock is the newest one or is declared `locked late`. `cycles/README.md` says where to copy such a plan from.
 - **H. The lock after a late one refuses a stale plan** when the late lock had not found it stale, and when the same plan is valid with the present release in `built_on`. In every other case the standard plan locks, as section 8 says.
 - **I. Two sentences of the report are true again:** the one that there is no earlier lock, when cycle 1 locked late, and "It is a rerun", when nothing ran before.
@@ -108,6 +109,18 @@ New tests come first and are frozen: the declaration, the answers of GitHub in t
 | `retention_repo.py`, `Kept.report`: `test_retention` (14), `test_retention_checkpoints` (10), `test_retention_doubts` (1), `test_retention_exact_names` (1), `test_retention_open_cycle` (2), `test_retention_ways_out` (2) | A report came onto main without a result | Setup only: the result comes first, with its score tag, as in a real cycle | Coordinator |
 | `score_repo.py`, `ScorePlace.score`, and the local options in `test_monitoring_stays_private.py`, `test_reasons_in_report.py`, `test_score_command.py` and `test_submitter_look.py`: `test_check_branches` (1), `test_corrected_cycles` (28), `test_corrected_previous_lock` (3), `test_correction_chain` (5), `test_corrections_in_report` (6), `test_corrections_long_ago` (4), `test_deleted_exports` (10), `test_disputed_chains` (3), `test_early_deviation` (14), `test_ended_runs` (10), `test_engine_release` (24), `test_export_order` (12), `test_known_reports` (5), `test_log_before_push` (4), `test_monitor` (1), `test_monitoring_stays_private` (5), `test_old_lock_records` (4), `test_older_windows` (2), `test_one_sided_confirmation` (3), `test_operator_words` (2), `test_prediction_hash` (4), `test_previous_result` (2), `test_reason_codes` (19), `test_reasons_in_report` (22), `test_refused_corrections` (19), `test_refused_counts` (5), `test_release_after_a_late_run` (1), `test_relock` (5), `test_replaced_commits` (1), `test_run_log_race` (2), `test_score` (19), `test_score_candidate` (19), `test_score_command` (5), `test_score_deviation` (14), `test_score_guards` (45), `test_score_moments` (4), `test_score_retry` (15), `test_score_snapshot` (19), `test_score_standin` (1), `test_submitter_look` (3), `test_two_reports` (8), `test_under_13` (2), `test_unfinished_corrections` (11), `test_unreadable_previous` (3), `test_whole_cycle` (1), `test_window_without_result` (1), `test_withheld_counts` (3), `test_wrong_record_deviation` (8) | `score` ran without a question to GitHub | Setup only: `in_time` stands in for GitHub's log | Coordinator |
 
+## Changed tests that are new on this branch
+
+These were frozen too. Each came out of the freeze only for this edit.
+
+| Test | Before | After | Approved by |
+| --- | --- | --- | --- |
+| `test_retention_ended.py::test_a_late_lock_starts_them_also_beside_a_finished_run` | A declaration `locked late` counts beside a finished run | `test_a_declaration_of_a_late_lock_beside_a_finished_run_starts_none_either`: it does not count, and the exports stay (cause B) | Owner |
+| `test_ended_cycles_scored.py::test_a_run_that_failed_after_it_wrote_its_report_is_not_finished` | The declaration counts, and the next cycle is scored | `test_a_run_that_failed_after_it_wrote_its_report_is_finished`: it does not count, and the next score is refused (cause C) | Owner |
+| `test_retention_ended.py`: `test_the_days_start_with_the_declaration`, `test_a_report_after_the_declaration_starts_them_again`, `test_a_run_after_the_declaration_starts_them_again` | The helper on main leaves a `report.md` in a run that has to be an unfinished one | Setup only: the test removes that file (cause C) | Coordinator |
+
+The new tests of this round are `test_declaration_proof.py` (A, and the time of J), `test_declared_meanwhile.py` (B, C, D), `test_windows_after_ended_cycles.py` (E), `test_alarms_of_ended_cycles.py` (F), `test_replaced_plans.py` (G, H), `test_replaced_plan_of_a_late_lock.py` (G) and `test_true_sentences.py` (I, J).
+
 ## Proof
 
 The counts in the last two rows are the cases that fail with the new code and the old helpers, 30 and 407. Everything else on main passes unchanged.
@@ -139,3 +152,13 @@ Each defect was put into the production code alone, with the changed tests as th
 | The same | A `lock.md` on main proves no lock (`_check_records` without `merged`) | `test_that_of_a_later_cycle_proves_it` (2): the command ends well |
 
 In the same way, 30 defects in the new code were each caught by a new test. One of them, a `report.md` on main without a score tag that started the days, was caught by none at first, so `test_a_report_without_a_result_on_origin_starts_no_days` was added.
+
+### After the first review
+
+The three tests whose setup changed for cause C:
+
+1. As they were frozen, they failed once the code of C was in: the reason said that the cycle "has no report of its result on main", or "has no report on main", instead of the day.
+2. With the edit they pass.
+3. With the edit and a planted defect they fail again, on the same assertions. The defect was in `_read_origin` of `retention.py`: the line `over[cycle] = max(day, reports.get(cycle, day))` became `reports.get(cycle, day)`, so the 90 days did not start with the declaration.
+
+28 more defects were planted, at least one for each of the causes A to J, except for the calendar time and the list of files in J, whose tests failed before the code. 27 were caught at once. One was not: that only the newest lock, and not one declared `locked late`, holds the export of a replaced plan. `test_replaced_plan_of_a_late_lock.py` was added for it, and catches it.
