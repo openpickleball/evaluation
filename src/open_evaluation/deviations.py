@@ -37,15 +37,20 @@ class LateExport:
 
 @dataclass(frozen=True)
 class PreviousWindow:
-    """How the matches of an earlier cycle's window changed since the previous cycle's export.
+    """How the matches of an earlier cycle's window changed since an earlier export.
 
-    has_result says whether that cycle has a locked result on origin.
+    has_result says whether that cycle has a locked result on origin. since is the cycle that
+    was scored on that export, and None means the previous one. instead_of is the cycle whose
+    export should have been compared, when it is gone or unreadable and a later one stands for
+    it.
     """
 
     cycle: int
     no_longer_counted: int
     newly_counted: int
     has_result: bool = True
+    since: int | None = None
+    instead_of: int | None = None
 
 
 @dataclass(frozen=True)
@@ -139,9 +144,10 @@ class Deviations:
 
     overdue_window_matches belongs to the missed expiry days. previous_window is None
     when there was no earlier window to compare. older_windows are those before it, in
-    order, and are empty when there is none or none was compared. previous_unreadable says
-    that the previous cycle's export is there and this version cannot read it, and
-    windows_left_out are the cycles of older windows whose days no lock record gives.
+    order, without windows_not_compared, the cycles of those for which no export is there.
+    previous_unreadable says that the previous cycle's export is there and this version
+    cannot read it, and windows_left_out are the cycles of older windows whose days no lock
+    record gives.
     The two history numbers are None once the history of the lock was deleted, and
     history_deleted is the rule that had it deleted.
 
@@ -167,6 +173,7 @@ class Deviations:
     older_windows: tuple[PreviousWindow, ...] = ()
     previous_unreadable: bool = False
     windows_left_out: tuple[int, ...] = ()
+    windows_not_compared: tuple[int, ...] = ()
     corrections: tuple[ReportedCorrection, ...] = ()
     unread_corrections: tuple[str, ...] = ()
     untagged_corrections: tuple[int, ...] = ()
@@ -194,6 +201,7 @@ def find_deviations(
     older_windows: Sequence[PreviousWindow] = (),
     previous_unreadable: bool = False,
     windows_left_out: Sequence[int] = (),
+    windows_not_compared: Sequence[int] = (),
     corrections: Sequence[ReportedCorrection] = (),
     unread_corrections: Sequence[str] = (),
     untagged_corrections: Sequence[int] = (),
@@ -220,6 +228,7 @@ def find_deviations(
         older_windows=tuple(older_windows),
         previous_unreadable=previous_unreadable,
         windows_left_out=tuple(windows_left_out),
+        windows_not_compared=tuple(windows_not_compared),
         corrections=tuple(corrections),
         unread_corrections=tuple(unread_corrections),
         untagged_corrections=tuple(untagged_corrections),

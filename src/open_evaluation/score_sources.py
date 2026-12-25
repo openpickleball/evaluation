@@ -228,6 +228,11 @@ def previous_cycle(cycle: int, late: Collection[int]) -> int | None:
     return max((one for one in range(1, cycle) if one not in late), default=None)
 
 
+def first_counting(cycle: int, late: Collection[int]) -> int | None:
+    """The first cycle before this one whose lock counts."""
+    return next((one for one in range(1, cycle) if one not in late), None)
+
+
 def read_locks(
     top: Path,
     refs: Mapping[str, str],

@@ -720,10 +720,17 @@ def _deviations(result: CycleResult) -> list[str]:
             blocks.append(paragraph(f"Looked for and not found: {absent}."))
     else:
         blocks.append(paragraph(f"{none} Looked for: {absent}."))
-    if result.deviations.previous_window is None:
+    found_changes = result.deviations
+    if found_changes.previous_window is None:
         blocks.append(paragraph(_not_compared(result)))
-    elif left_out := result.deviations.windows_left_out:
-        blocks.append(paragraph(_windows_left_out(left_out)))
+    windows = [found_changes.previous_window, *found_changes.older_windows]
+    if any(windows) and found_changes.windows_left_out:
+        blocks.append(paragraph(_windows_left_out(found_changes.windows_left_out)))
+    blocks += [
+        paragraph(_part_not_compared(one))
+        for one in windows
+        if one is not None and one.instead_of is not None
+    ]
     runs = result.deviations.other_runs
     blocks += [*monitoring_blocks(result.monitoring), heading(3, "Other runs of this cycle")]
     if not runs:
@@ -832,15 +839,34 @@ def _not_compared(result: CycleResult) -> str:
     before = result.previous_lock
     if before is None:
         return "There is no earlier window to look back at."
-    older = ", and neither were the older ones" if before.cycle > 1 else ""
-    why = (
-        "this version cannot read the export that it was scored on"
-        if result.deviations.previous_unreadable
-        else "no export that it was scored on is there"
-    )
+    found = result.deviations
+    older = ""
+    if found.older_windows:
+        # A later export stands for one that is gone, so these are the last ones before it.
+        if missing := found.windows_not_compared:
+            labels = " and ".join(map(cycle_label, missing))
+            older = f", and neither was that of cycle {labels}"
+    elif found.windows_not_compared or found.windows_left_out:
+        older = ", and neither were the older ones"
+    if found.previous_unreadable:
+        why = "this version cannot read the export that it was scored on"
+    elif any(one.cycle == before.cycle for one in found.ended_before):
+        why = "no export that a run of it read is there"
+    else:
+        why = "no export that it was scored on is there"
     return (
         f"The window of the previous cycle was not compared{older}, because {why}. "
         f"{_CAN_BE_MISSING}"
+    )
+
+
+def _part_not_compared(found: PreviousWindow) -> str:
+    """Which changes no report has, because the export that they would show against is gone."""
+    first, second = cycle_label(found.instead_of), cycle_label(found.since)
+    return (
+        f"The changes to the window of cycle {cycle_label(found.cycle)} between the export of "
+        f"cycle {first} and that of cycle {second} were not compared, because the first is not "
+        f"there or cannot be read. {_CAN_BE_MISSING}"
     )
 
 
@@ -927,10 +953,11 @@ def _found_deviations(found: Deviations) -> dict[str, str | None]:
     if previous is not None:
         name = "changes to the previous window after its export"
         texts[name] = _window_changes(previous, "its export")
-        since = f"the export of cycle {cycle_label(previous.cycle)}"
-        for one in found.older_windows:
-            name = f"changes to the window of cycle {cycle_label(one.cycle)} after {since}"
-            texts[name] = _window_changes(one, since)
+    for one in found.older_windows:
+        since = one.since if previous is None or one.since is not None else previous.cycle
+        after = "its export" if since == one.cycle else f"the export of cycle {cycle_label(since)}"
+        name = f"changes to the window of cycle {cycle_label(one.cycle)} after {after}"
+        texts[name] = _window_changes(one, after)
     return texts
 
 

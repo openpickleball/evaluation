@@ -12,7 +12,7 @@ import hashlib
 import re
 import shlex
 import tempfile
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
@@ -90,10 +90,9 @@ from .score_export import (
     check_looked,
     check_same_export,
     history_changes,
-    older_windows,
-    previous_window,
     read_earlier,
     read_export_for,
+    window_changes,
 )
 from .score_record import (
     FORMAT,
@@ -113,6 +112,7 @@ from .score_sources import (
     changes_between,
     deviation_numbers,
     differences,
+    first_counting,
     previous_cycle,
     published_deviations,
     read_base,
@@ -429,9 +429,17 @@ def _prepare(
         changed = _other_export(names, remote, log, found)
         differs = differs if changed is None else (*differs, changed)
     attempt = _failed_attempt(store, names, log, locks.commit, export)
-    previous = previous_cycle(names.cycle, late)
-    before = None if previous is None else remote.scored.get(previous)
-    earlier = read_earlier(store, names.cycle, None if before is None else before.record, late)
+    # Without any public report, each window is compared with the export of its own cycle.
+    reported = _last_reported(top, remote, names.cycle, late)
+    since = reported or first_counting(names.cycle, late)
+    before = None if reported is None else remote.scored.get(reported)
+    earlier = read_earlier(
+        store,
+        names.cycle,
+        None if before is None else before.record,
+        late,
+        since,
+    )
     run = _Run(
         top=top,
         store=store,
@@ -734,6 +742,14 @@ def _has_deviation(top: Path, remote: _Remote, cycle: int) -> bool:
     return any(report.fullmatch(name) for name in files_at(top, remote.main, folder))
 
 
+def _last_reported(top: Path, remote: _Remote, cycle: int, late: Collection[int]) -> int | None:
+    """The last cycle before this one with a public report: of its result, or of a deviation."""
+    earlier = (one for one in range(cycle - 1, 0, -1) if one not in late)
+    return next(
+        (one for one in earlier if one in remote.scored or _has_deviation(top, remote, one)), None
+    )
+
+
 def _other_export(
     names: CycleNames, remote: _Remote, log: Mapping[int, RunRecord], found: ScoringExport
 ) -> str | None:
@@ -883,6 +899,7 @@ def _not_monitored(
 def _find_deviations(run: _Run) -> Deviations:
     locks, scored = run.locks, run.remote.scored
     changes = history_changes(run.earlier, run.found.records, locks.lock.lock_date)
+    windows = window_changes(run.earlier, run.found, locks, scored)
     added, removed = (None, None) if changes is None else changes
     deleted = run.earlier.history_deleted
     return find_deviations(
@@ -893,11 +910,12 @@ def _find_deviations(run: _Run) -> Deviations:
         history_added=added,
         history_removed=removed,
         history_deleted=None if deleted is None else deleted.rule,
-        previous_window=previous_window(run.earlier, run.found, locks, scored),
+        previous_window=windows.previous,
         other_runs=run.kept.other_runs,
-        older_windows=older_windows(run.earlier, run.found, locks, scored),
+        older_windows=windows.older,
         previous_unreadable=run.earlier.unreadable,
         windows_left_out=locks.windows_left_out,
+        windows_not_compared=windows.not_compared,
         corrections=[_reported_correction(run, step) for step in locks.corrections],
         unread_corrections=locks.unread_corrections,
         # By cycle and once each, without the tags, which nobody can find.
@@ -1415,7 +1433,7 @@ def _finish_earlier(
     fetch(top, names.lock_tag)
     listed = files_at(top, run.commit, HASH_LIST.as_posix())
     hashes = parse_hashes(listed.get(HASH_LIST.as_posix(), b""), HASH_LIST.as_posix())
-    codes = read_earlier(store, cycle, None, late).codes
+    codes = read_earlier(store, cycle, None, late, first_counting(cycle, late)).codes
     return _finish(top, store, names, tagged, number, codes, hashes)
 
 
