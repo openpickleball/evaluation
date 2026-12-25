@@ -419,7 +419,7 @@ def _prepare(
     differs = differences(base, locks.lock)
     record_is_wrong = _record_is_wrong(locks, base, differs)
     if reason is None:
-        _check_no_result_waits(top, store, remote, previous_cycle(names.cycle, late), ended)
+        _check_no_result_waits(top, store, remote, previous_cycle(names.cycle, ended))
         _check_locked_run(top, names, remote, locks, base, differs, ended)
     elif not differs and names.score_tag not in refs and names.cycle not in ended:
         if record_is_wrong:
@@ -677,12 +677,10 @@ def _check_locked_run(
     for name in (SCORE_FILE, REPORT_FILE):
         if f"{names.folder}/{name}" in remote.main_files:
             raise ScoreError(f"main already has {names.folder}/{name}, and origin has no score tag")
-    previous = previous_cycle(cycle, late_cycles(ended))
+    # Also behind cycles that were declared ended, because each result has to be published.
+    previous = previous_cycle(cycle, ended)
     if not (
-        previous is None
-        or previous in remote.scored
-        or previous in ended
-        or _has_deviation(top, remote.main, previous)
+        previous is None or previous in remote.scored or _has_deviation(top, remote.main, previous)
     ):
         raise ScoreError(
             f"cycle {previous} has no result on origin and no deviation report on main. "
@@ -696,10 +694,12 @@ def _check_no_result_waits(
     store: Records,
     remote: _Remote,
     previous: int | None,
-    ended: Mapping[int, EndedCycle],
 ) -> None:
-    """Refuse while the cycle before has a result on this machine that is not published."""
-    if previous is None or previous in remote.scored or previous in ended:
+    """Refuse while the cycle before has a result on this machine that is not published.
+
+    previous is the last cycle that was not declared ended.
+    """
+    if previous is None or previous in remote.scored:
         return
     run = finished_run(store, previous)
     if run is None:
@@ -709,7 +709,9 @@ def _check_no_result_waits(
     beside = f" {name} on main does not count beside it." if declared else ""
     raise ScoreError(
         f"run {run} on what the lock of cycle {previous} fixed has made its report, and that "
-        f"result is not public.{beside} Score cycle {previous} again, which publishes it"
+        f"result is not public.{beside} Score cycle {previous} again, which publishes it. Do that "
+        "before its export is 18 months old. The export then goes, and without a change to the "
+        "method no later cycle can be scored"
     )
 
 

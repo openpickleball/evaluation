@@ -81,6 +81,12 @@ Each one removes a cause that the review found. Where this section and the text 
 - **I. Two sentences of the report are true again:** the one that there is no earlier lock, when cycle 1 locked late, and "It is a rerun", when nothing ran before.
 - **J.** A time that no calendar has is an unclear answer. `check-cycles` names `ended.json` among the files of a cycle without a result. The check of an engine release reads late cycles as `score` does.
 
+## The third round
+
+- **Found** by the verifier of this change, who reproduced it: `score` looked only at the cycle just before. With cycle 2 declared ended, cycle 3 was scored although cycle 1 was still open, even when cycle 1 had a finished run whose push failed.
+- **Fix:** both checks, for a cycle without a result and for a finished run that is not public, go back to the last cycle that is not declared ended, for whatever reason it was declared. The refusal for a finished run says that it has to be published before its export is 18 months old. `test_open_cycles.py` tests this.
+- **Approved** by the coordinating session, not by the owner.
+
 ## Known limits
 
 - A repository that is renamed, private or not on github.com cannot prove the time of a lock.
@@ -88,7 +94,8 @@ Each one removes a cause that the review found. Where this section and the text 
 - The check for a finished run needs the machine with the private log.
 - A damaged `run.json` of a cycle that was declared ended stops `score`, `lock` and `delete-exports` until the right file is back, because it can hide a finished run. The message does not name the file, as with any damaged run log before. `cycles/README.md` says where to look. Nothing is deleted or published meanwhile.
 - A declaration that is merged in the seconds between the last look at main and the writing of `report.md` does not count, and the result stands.
-- A finished run whose push failed needs its export to be repeated, and 18 months after the export that is gone. The cycle can then neither get its result nor be declared ended.
+- A finished run whose push failed must be published before its export is 18 months old, or no later cycle can be scored without a change to the method. The run needs that export to be repeated. Once it is gone, the cycle can neither get its result nor be declared ended. The refusal and `cycles/README.md` say so. They give no date, because the rule for the first day of an export is part of `delete-exports`.
+- When the private `scores` folder is lost and a declaration was merged beside a finished run, which the guide forbids, `delete-exports` lists the export of that cycle's lock from the 91st day on. The scoring export stays, so the result can still be made, and its report says that the changes to the history were not counted. The coordinating session accepted this.
 - A finding that is recorded after the report of a deviation of an ended cycle is in no later report, unless another deviation of it runs.
 - After a late lock, the code of a candidate in this repository can change. The pull request shows it.
 
@@ -128,7 +135,7 @@ The new tests of this round are `test_declaration_proof.py` (A, and the time of 
 
 ## Proof
 
-The counts in the last two rows are the cases that fail with the new code and the old helpers, 27 and 410. Everything else on main passes unchanged.
+The counts in the last two rows are the cases that fail with the new code and the old helpers, 27 and 410. `test_without_delete_the_command_only_lists` has a row of its own and is not in the 27. Everything else on main passes unchanged.
 
 Before the new code was there, the new tests failed on the missing modules. With the two new modules alone they failed on the missing parameter `lock_times` and on the old rules.
 
@@ -138,12 +145,12 @@ One read-only question to GitHub about a branch of this repository showed that t
 
 ### Planted defects
 
-Each defect was put into the production code alone, with the changed tests as they are now, and taken out again.
+Each defect was put into the production code alone, with the changed tests as they are now, and taken out again. The table names the tests of the changed groups. Other tests can fail too.
 
 | Kind of edit | Defect | What failed |
 | --- | --- | --- |
 | Comparison without `warnings` | `Records.finish` deletes the monitoring records of the cycle | `test_retention_advice.py::test_the_records_of_an_unfinished_lock_stay` (2): the two readings differ |
-| The same | `read_retention` remembers a refusal, and adds a line to `stuck` in later readings | `test_a_cycle_that_locked_needs_its_lock_back` (2), `test_its_own_lock_file_proves_it` (5), `test_with_the_count_back_it_works_as_before`: the two readings differ |
+| The same | `read_retention` remembers a refusal, and adds a line to `stuck` in later readings. The defect wraps `_read_origin` and `_read_named` | `test_a_cycle_that_locked_needs_its_lock_back` (2), `test_its_own_lock_file_proves_it` (5), `test_with_the_count_back_it_works_as_before`: the two readings differ |
 | `in_time` in local options | `run_score` prints the monitoring records | `test_no_figure_of_monitoring_reaches_the_public_or_the_terminal`: figures in the output |
 | The same | The call of `_check_findings` is gone | `test_the_refusal_of_an_alarm_comes_before_that_of_the_export`: another refusal |
 | The same | `_say_listed` names no missing note | `test_the_printed_commands_record_what_is_missing`: an empty list |
@@ -154,7 +161,7 @@ Each defect was put into the production code alone, with the changed tests as th
 | Score tag made by the helper | `DAYS_AFTER_REPORT` is 91 | `test_retention.py::test_the_export_of_a_cycle_stays_through_the_90th_day_after_its_report` |
 | The same | A cycle with its result and report starts no days | `test_retention.py::test_each_export_is_due_by_the_rule_that_holds_it` |
 | Score tag deleted in a test | An export whose `window_counts.json` no run names can go | `test_a_scoring_export_that_no_run_names_stays` |
-| The same | A `lock.md` on main proves no lock (`_check_records` without `merged`) | `test_that_of_a_later_cycle_proves_it` (2): the command ends well |
+| The same | A `lock.md` on main proves no lock (`_check_records` without `merged`) | `test_that_of_a_later_cycle_proves_it` (2): in one case the command ends well. The other, `[counts]`, still refuses, with another message |
 
 In the same way, 30 defects in the new code were each caught by a new test. One of them, a `report.md` on main without a score tag that started the days, was caught by none at first, so `test_a_report_without_a_result_on_origin_starts_no_days` was added.
 
