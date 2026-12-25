@@ -11,7 +11,7 @@ import pytest
 from conftest import git
 from open_evaluation import records
 from open_evaluation.retention import RetentionError
-from retention_repo import EARLY, LATER, NEWEST, Kept, run_command
+from retention_repo import EARLY, LAST, LATER, NEWEST, Kept, run_command
 from test_retention import kept, kept_template
 
 __all__ = ["kept", "kept_template"]  # fixtures
@@ -30,6 +30,7 @@ def cleared(kept: Kept) -> Kept:
         shutil.rmtree(part / "cycle-02", ignore_errors=True)
     for repository in (kept.repo, kept.origin):
         git(repository, "tag", "-d", "cycle-02-lock")
+    kept.publish({"cycles/02/lock.md": None}, LAST)
     # Older than the last count that is left, so the next-count rule would take it.
     kept.written_on(NEWEST, EARLY)
     return kept
@@ -51,7 +52,7 @@ def refused(capsys: pytest.CaptureFixture[str]) -> Callable[..., str]:
             assert place.state() == before
         error = shown.err
         assert all(str(folder) in error for folder in folders) and "backup" in error
-        assert f"If cycle {cycle} never locked" in error and "by hand" in error
+        assert f"If cycle {cycle} never locked" in error and "moved out" in error
         return error
 
     return check
