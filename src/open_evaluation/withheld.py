@@ -78,12 +78,12 @@ def _gives_a_few(data: CycleData, factor: Callable[[Match], int]) -> bool:
     return 0 < left < MIN_MATCHES
 
 
-def shown_systems(data: CycleData) -> list[frozenset[str]]:
-    """The scored matches of each system that has numbers."""
+def shown_systems(data: CycleData) -> dict[str, frozenset[str]]:
+    """The scored matches of each system that has numbers, by its name."""
     hidden = counts_only(data)
     systems = {DEFAULTS: data.default, CANDIDATE: data.candidate}
-    return [
-        frozenset(match.match_id for match in data.scored if match.match_id in predicted)
+    return {
+        name: frozenset(match.match_id for match in data.scored if match.match_id in predicted)
         for name, predicted in systems.items()
         if predicted is not None and name not in hidden
-    ]
+    }

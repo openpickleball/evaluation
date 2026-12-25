@@ -20,7 +20,7 @@ from .dataset import MatchRecord, SubmittedVia
 from .published_sets import publishes
 from .quartiles import Quartiles, quartiles
 from .window_counts import State, WindowCounts
-from .withheld import shown_systems
+from .withheld import DEFAULTS, shown_systems
 
 SUBMITTERS_FILE = "submitters.csv"
 
@@ -33,12 +33,14 @@ class SubmittingTeam:
     although there are enough of them. "submitters": they come from fewer than 20 players,
     and the share could be about one of them. "few_apart": 1 to 19 matches are either in
     here or in the scored set, the common set or that of the candidate, but not in both, and
-    the results of that set would give theirs.
+    the results of that set would give theirs. "few_declined": the same goes for the scored
+    matches that the engine's defaults declined. The bins of all scored matches less those of
+    the common set are theirs.
     """
 
     matches: int
     share_won: float | None
-    withheld: Literal["submitters", "few_apart"] | None = None
+    withheld: Literal["submitters", "few_apart", "few_declined"] | None = None
 
 
 @dataclass(frozen=True)
@@ -115,9 +117,12 @@ def _submitting_team(window: Iterable[MatchRecord], data: CycleData) -> Submitti
     if len({record.submitter for record in found}) < MIN_MATCHES:
         return SubmittingTeam(len(found), None, "submitters")
     codes = {record.match.match_id for record in found}
-    others = [frozenset(match.match_id for match in data.scored), *shown_systems(data)]
-    if any(0 < len(codes ^ other) < MIN_MATCHES for other in others):
+    scored = frozenset(match.match_id for match in data.scored)
+    systems = shown_systems(data)
+    if any(0 < len(codes ^ other) < MIN_MATCHES for other in (scored, *systems.values())):
         return SubmittingTeam(len(found), None, "few_apart")
+    if 0 < len(codes ^ (scored - systems.get(DEFAULTS, scored))) < MIN_MATCHES:
+        return SubmittingTeam(len(found), None, "few_declined")
     won = sum(team_a_won(record.match) == (record.submitter_team == "A") for record in found)
     return SubmittingTeam(len(found), won / len(found))
 

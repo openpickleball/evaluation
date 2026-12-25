@@ -396,7 +396,7 @@ def _months(data: CycleData, resamples: int) -> Iterator[Measure]:
     for match in sorted(data.scored, key=lambda one: one.played_on):
         months[f"{match.played_on:%Y-%m}"].append(match)
     withheld = _withheld_months(months, _shown_kinds(data.scored))
-    if any(len(one) < len(data.scored) for one in shown_systems(data)):
+    if any(len(one) < len(data.scored) for one in shown_systems(data).values()):
         withheld = months
     for month, matches in months.items():
         values = _only(engine_values(matches, data.locked), "brier", "accuracy")

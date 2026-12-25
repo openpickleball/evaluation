@@ -528,6 +528,12 @@ def _share_won(team: SubmittingTeam) -> str:
             "withheld, because these are almost the same matches as those of a table above. The "
             "share and that table could then give away who won a few matches"
         )
+    if team.withheld == "few_declined":
+        return (
+            "withheld, because these are almost the same matches as those that the engine's "
+            "defaults declined. The share and the tables above could then give away who won a "
+            "few matches"
+        )
     return FEW_MATCHES
 
 

@@ -202,8 +202,8 @@ def _or_none(
 
 
 def withheld_estimate(matches: int) -> Estimate:
-    """The count alone, for a system that gets counts only."""
-    return Estimate(matches, None, None, None, withheld=True)
+    """The count alone, for a system that gets counts only. No matches have no number to hide."""
+    return Estimate(matches, None, None, None, withheld=matches > 0)
 
 
 def build_table(data: CycleData, resamples: int = RESAMPLES) -> Table:

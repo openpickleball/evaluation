@@ -61,6 +61,7 @@ from .report_text import (
 from .rows import SHARE_METRICS, WIN_METRICS, Comparison, Estimate, Row
 from .score_record import SCORE_FILE
 from .window import TARGET
+from .withheld import DEFAULTS
 
 REPORT_FILE = "report.md"
 # The other files that can be in a cycle's folder, beside the corrections of its lock.
@@ -199,12 +200,13 @@ def _status(result: CycleResult) -> list[str]:
             )
         )
     if not result.is_deviation:
+        only = f"This is the cycle's one {'locked run' if result.data.too_few else 'result'}."
         return [
             *blocks,
             paragraph(
                 bold("Status: locked result."),
                 f"Cycle {label} was scored on {result.run_date}, from exactly what its lock fixed "
-                f"before the window opened (the tag {tag}). This is the cycle's one result.",
+                f"before the window opened (the tag {tag}). {only}",
             ),
         ]
     exists = (
@@ -305,7 +307,9 @@ def _summary(result: CycleResult) -> list[str]:
     if result.is_deviation:
         blocks.append(
             paragraph(
-                "This was not the planned run of the cycle, so its numbers are evidence only. "
+                "This was not the planned run of the cycle. It decides nothing."
+                if data.too_few
+                else "This was not the planned run of the cycle, so its numbers are evidence only. "
                 "They decide nothing."
             )
         )
@@ -397,7 +401,8 @@ def _tested(result: CycleResult) -> str:
         start = "The plan of this cycle has a change to the engine to test, called the candidate."
     if result.is_deviation:
         if result.comparison is not None and result.comparison.withheld:
-            return paragraph(start, "Its numbers are withheld. The next section says why.")
+            numbers = "Its numbers are withheld." if result.comparison.common else "It has none."
+            return paragraph(start, numbers, "The next section says why.")
         return paragraph(
             start, "Its numbers are below. A deviation run does not say what follows from them."
         )
@@ -419,6 +424,8 @@ def _row(result: CycleResult, name: str) -> Row:
 def _why_withheld(comparison: Comparison) -> str:
     """Why a candidate gets counts only (METHOD.md, section 7)."""
     predicted, declined = len(comparison.common), comparison.candidate_declined
+    if not predicted:
+        return "The candidate has no numbers, because it predicted none of the scored matches."
     if predicted < MIN_MATCHES:
         why = f"it predicted fewer than {MIN_MATCHES} of the scored matches"
     elif 0 < declined < MIN_MATCHES:
@@ -625,23 +632,36 @@ def _json(values: Mapping[str, object] | None) -> str:
     return "none, the set as published" if values is None else json.dumps(values, sort_keys=True)
 
 
+def _matches_of_the_rows(result: CycleResult) -> list[str]:
+    """The matches of the table, and why the engine's defaults have counts only if they do."""
+    row, many = _row(result, DEFAULTS), len(result.table.common)
+    predicted = row.metrics["brier"].matches
+    if predicted == many:
+        return [
+            paragraph(
+                f"Matches: {many}. Every row is scored on the same ones, which are "
+                "the scored matches that every row could predict."
+            )
+        ]
+    why = "Its numbers, beside those of the other tables, would give the results of a few matches."
+    return [
+        paragraph(
+            f"Matches: {many}, all the scored matches. Every row is scored on them but {row.name}, "
+            "which has counts only."
+        ),
+        paragraph(
+            f"{row.name}: {'numbers withheld' if predicted else 'no numbers'}. {row.note} Its row "
+            "takes no match out of the others.",
+            *([why] if predicted else []),
+        ),
+    ]
+
+
 def _baselines(result: CycleResult) -> list[str]:
     rows = result.table.rows
     blocks = [
         heading(2, "The locked release against the baselines"),
-        paragraph(
-            f"Matches: {len(result.table.common)}. Every row is scored on the same ones, which are "
-            "the scored matches that every row could predict."
-        ),
-        *(
-            paragraph(
-                f"{row.name}: numbers withheld. {row.note} Its row takes no match out of the "
-                "others. Its numbers, beside those of the other tables, would give the results "
-                "of a few matches."
-            )
-            for row in rows
-            if any(one.withheld for one in row.metrics.values())
-        ),
+        *_matches_of_the_rows(result),
         paragraph(
             bold("Not a fully even comparison."),
             "Only the engine sees the points of each game. The baselines see who won and nothing "
@@ -783,7 +803,7 @@ def _scored(result: CycleResult) -> list[str]:
 
 
 def _deviations(result: CycleResult) -> list[str]:
-    found = _found_deviations(result.deviations)
+    found = _found_deviations(result.deviations, tables=not result.data.too_few)
     corrections = list(_corrections(result.deviations))
     present = [
         *(text for text in found.values() if text is not None),
@@ -1027,7 +1047,7 @@ def _some_are_gone(found: Deviations) -> bool:
     return bool(found.history_removed) or any(one and one.no_longer_counted for one in windows)
 
 
-def _found_deviations(found: Deviations) -> dict[str, str | None]:
+def _found_deviations(found: Deviations, *, tables: bool) -> dict[str, str | None]:
     """What to say of each kind of deviation, by its name. None when there was none."""
     texts: dict[str, str | None] = {
         "missed Monday counts": None,
@@ -1082,10 +1102,10 @@ def _found_deviations(found: Deviations) -> dict[str, str | None]:
             f"{RULES[found.history_deleted]} (`METHOD.md`, section 14)"
         )
     elif found.history_added or found.history_removed:
+        used = "Ratings and tuned baselines use" if tables else "The locked release used"
         texts["history matches added or removed since the lock"] = (
             f"History matches since the lock: {found.history_added} added and "
-            f"{found.history_removed} removed. Ratings and tuned baselines use the history of the "
-            "final export"
+            f"{found.history_removed} removed. {used} the history of the final export"
         )
     previous = found.previous_window
     if previous is not None:
