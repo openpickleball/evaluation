@@ -6,7 +6,7 @@ from datetime import date, timedelta
 import pytest
 
 from open_evaluation.cli import main
-from open_evaluation.monitor_record import read_monitoring
+from open_evaluation.monitor_record import MonitoringRecordError, read_monitoring
 from retention_repo import (
     AT_SECOND_LOCK,
     EARLY,
@@ -65,11 +65,15 @@ def test_a_checkpoint_of_a_cycle_without_a_report_holds_its_export(kept: Kept) -
     assert rules(kept, LATER)[NEXT.data_version] == "next-count"
 
 
-def test_a_look_counts_when_the_record_of_its_count_is_gone(kept: Kept) -> None:
+def test_a_look_is_refused_when_the_record_of_its_count_is_gone(kept: Kept) -> None:
     kept.monitored_as(1, EARLY, 100)
     kept.written_on(WEEKLY, EARLY)
     (kept.store.counts_folder(1) / f"{EARLY}.json").unlink()
-    held_through_day_90(kept, "checkpoint 100 was reached at the count of 2027-03-08")
+    before = kept.state()
+    with pytest.raises(MonitoringRecordError, match="2027-03-08 of cycle 1.*no record of its"):
+        kept.read(HELD_UNTIL)
+    assert run_command(kept, HELD_UNTIL + DAY, "--delete") == 2
+    assert kept.state() == before
 
 
 # The stopping date.

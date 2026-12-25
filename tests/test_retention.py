@@ -426,6 +426,7 @@ def test_a_lock_that_stopped_after_its_push_is_no_reason_to_refuse(kept: Kept) -
     commit = git(kept.repo, "rev-parse", "cycle-02-lock").strip()
     locks = kept.store.root / "locks"
     shutil.rmtree(kept.store.root / "counts/cycle-02")
+    shutil.rmtree(kept.store.root / "monitoring/cycle-02")
     (locks / "cycle-02").rename(locks / f"cycle-02.pending-{commit}")
     assert reason(kept, AT_SECOND_LOCK) == "an unfinished lock of cycle 2 names it"
 

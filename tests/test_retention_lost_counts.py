@@ -25,7 +25,6 @@ __all__ = ["kept", "kept_template"]  # fixtures
 THIRD, FOURTH = date(2027, 3, 29), date(2027, 4, 5)
 NO_REPORT = "cycle 2 uses it and has no report on main"
 UNKNOWN = "no record shows whether the count of 2027-03-29 "
-EITHER = f"{UNKNOWN}set the stopping date or reached a checkpoint"
 
 
 @pytest.fixture
@@ -41,17 +40,24 @@ def lose_the_count(place: Kept) -> None:
     (place.store.counts_folder(2) / f"{THIRD}.json").unlink()
 
 
+def refused(place: Kept, today: date = LATER) -> None:
+    """The command deletes nothing at all."""
+    before = place.state()
+    with pytest.raises(MonitoringRecordError, match="2027-03-29 of cycle 2.*no record of its"):
+        place.read(today)
+    assert run_command(place, today, "--delete") == 2
+    assert place.state() == before
+
+
 @pytest.mark.parametrize("export_kept", [True, False])
-def test_a_record_without_its_count_holds_the_export(lost: Kept, export_kept: bool) -> None:
+def test_a_record_without_its_count_is_refused(lost: Kept, export_kept: bool) -> None:
     lost.monitored_as(2, THIRD, export_kept=export_kept)
     lose_the_count(lost)
-    assert reason(lost, OTHER) == f"{NO_REPORT}: {EITHER}"
-    # The others are ordinary ones still.
-    assert rules(lost, LATER)[NEWEST.data_version] == "next-count"
+    refused(lost)
     lost.run(2, an_export(13), SCORED)
     lost.report(2, REPORTED)
-    assert reason(lost, OTHER, HELD_UNTIL).endswith(f"through {HELD_UNTIL}: {EITHER}")
-    assert rules(lost, HELD_UNTIL + timedelta(days=1))[OTHER.data_version] == "after-report"
+    refused(lost, HELD_UNTIL)
+    refused(lost, HELD_UNTIL + timedelta(days=1))
 
 
 def test_a_record_of_another_export_than_its_count_holds_both(lost: Kept) -> None:
@@ -62,13 +68,13 @@ def test_a_record_of_another_export_than_its_count_holds_both(lost: Kept) -> Non
         assert reason(lost, export) == f"{NO_REPORT}: {UNKNOWN}reached a checkpoint"
 
 
-def test_a_look_without_its_count_is_known_to_the_later_ones(lost: Kept) -> None:
+def test_a_look_without_its_count_is_refused(lost: Kept) -> None:
     lost.monitored_as(2, THIRD, 100)
     lost.monitored_as(2, FOURTH, scored=150)
     lose_the_count(lost)
-    assert "checkpoint 100 was reached at the count of 2027-03-29" in reason(lost, OTHER)
+    refused(lost)
     lost.count(2, an_export(11), date(2027, 4, 12))
-    assert rules(lost, LATER)[an_export(10).data_version] == "next-count"
+    refused(lost)
 
 
 def test_a_damaged_record_without_its_count_is_refused(
