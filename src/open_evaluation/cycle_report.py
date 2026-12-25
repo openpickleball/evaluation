@@ -205,10 +205,12 @@ def _status(result: CycleResult) -> list[str]:
             )
         )
     if not result.differences:
-        return [
-            *blocks,
-            paragraph(f"Nothing that the lock fixed was changed (the tag {tag}). It is a rerun."),
-        ]
+        # A failed run that computed nothing is one too, because this one repeats it.
+        repeats = result.locked_result_exists or any(
+            run.kind == "locked" for run in result.deviations.other_runs
+        )
+        same = f"Nothing that the lock fixed was changed (the tag {tag})."
+        return [*blocks, paragraph(f"{same} It is a rerun." if repeats else same)]
     return [
         *blocks,
         paragraph(f"What differs from the lock (the tag {tag}):"),
@@ -951,7 +953,15 @@ def _changes(result: CycleResult) -> list[str]:
     now, before = result.lock, result.previous_lock
     title = heading(2, "Changes since the previous cycle")
     if before is None:
-        return [title, paragraph("This is the first cycle, so there is no earlier lock.")]
+        first = now.cycle == 1
+        return [
+            title,
+            paragraph(
+                "This is the first cycle, so there is no earlier lock."
+                if first
+                else "No lock before this one counts, so there is none to compare with."
+            ),
+        ]
     hashes = {
         f"The method ({code('METHOD.md')})": (now.method_sha256, before.method_sha256),
         f"The evaluation code ({code('src/open_evaluation/')})": (
