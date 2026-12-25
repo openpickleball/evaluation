@@ -46,7 +46,7 @@ New tests come first, are committed red and are then frozen. Expected numbers ar
 
 ## Changed tests on main
 
-Tests on main count as frozen. The owner approved these nine on 2026-12-25.
+Tests on main count as frozen. The owner approved these ten on 2026-12-25. The coordinating session relayed the approval of the last one.
 
 | Test | Before | After |
 | --- | --- | --- |
@@ -59,11 +59,6 @@ Tests on main count as frozen. The owner approved these nine on 2026-12-25.
 | `test_information::test_the_experience_groups_have_only_matches_that_all_three_predict` | All sides drop to 19 | The same when the locked release declines. When `Config()` declines, only its own count is 19 |
 | `test_published_sets::test_every_result_has_its_matches_among_the_recorded_sets` | The candidate lacks 10 predictions | It lacks 20. The assertions stay |
 | `test_sets_apart::test_no_combination_of_the_published_sets_gives_away_a_few_matches` | Its model follows the old rule | Its model follows the new rule, worked out in the test and not with `counts_only` |
-
-One more expected value has to change with its example. The owner has not approved it yet, and the pull request waits for that:
-
-| Test | Before | After |
-| --- | --- | --- |
 | `test_information::test_a_parameter_set_is_also_compared_with_no_burn_in[parameter-set]` | 7 matches, 2 of them in the window. Three assertions expect the count 2 | 25 matches, 20 of them in the window. The three expect 20. The values and the sign stay |
 
 Setup only, confirmed by the coordinating session, with no assertion changed and one planted defect for each kind of edit:
@@ -84,7 +79,7 @@ The review found the numbers and the verdicts right. It found these faults, and 
 | The locked report of such a cycle called itself "the cycle's one result" | It is "the cycle's one locked run" |
 | For a system that predicted none of the scored matches, the report said that its numbers would give the results of a few matches | It says that there are no numbers, and why |
 
-One changed test counted as setup only at first. Its expected count changes with its example, so it is listed apart above and waits for the owner.
+One changed test counted as setup only at first. Its expected count changes with its example, so it is now in the table of approved tests.
 
 Known limits, left as they are:
 
