@@ -200,15 +200,13 @@ def _status(result: CycleResult) -> list[str]:
             )
         )
     if not result.is_deviation:
-        only = "result"
-        if result.data.too_few:
-            only = "finished locked run" if _has_other_locked_run(result) else "locked run"
         return [
             *blocks,
             paragraph(
                 bold("Status: locked result."),
                 f"Cycle {label} was scored on {result.run_date}, from exactly what its lock fixed "
-                f"before the window opened (the tag {tag}). This is the cycle's one {only}.",
+                f"before the window opened (the tag {tag}).",
+                *_only_one(result),
             ),
         ]
     exists = (
@@ -237,7 +235,9 @@ def _status(result: CycleResult) -> list[str]:
         )
     if not result.differences:
         # A failed run that computed nothing is one too, because this one repeats it.
-        repeats = result.locked_result_exists or _has_other_locked_run(result)
+        repeats = result.locked_result_exists or any(
+            run.kind == "locked" for run in result.deviations.other_runs
+        )
         same = f"Nothing that the lock fixed was changed (the tag {tag})."
         return [*blocks, paragraph(f"{same} It is a rerun." if repeats else same)]
     return [
@@ -247,8 +247,19 @@ def _status(result: CycleResult) -> list[str]:
     ]
 
 
-def _has_other_locked_run(result: CycleResult) -> bool:
-    return any(run.kind == "locked" for run in result.deviations.other_runs)
+def _only_one(result: CycleResult) -> Iterator[str]:
+    """What the locked run is the only one of.
+
+    A report without a result cannot call itself the one result. It says nothing after a run
+    that made its report too, or that was stopped, because nobody knows how that one ended.
+    """
+    others = [run for run in result.deviations.other_runs if run.kind in ("locked", "refused")]
+    if not result.data.too_few:
+        yield "This is the cycle's one result."
+    elif not others:
+        yield "This is the cycle's one locked run."
+    elif all(run.kind == "refused" or (run.ended and run.ended.error) for run in others):
+        yield "This is the cycle's one finished locked run."
 
 
 def _failed_attempt(found: FailedAttempt) -> str:
