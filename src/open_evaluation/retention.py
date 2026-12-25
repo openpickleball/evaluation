@@ -21,7 +21,7 @@ from . import OpenEvalError
 from .clock import Clock, utc_now
 from .commits import CheckoutError, check_addresses, fetch, origin_address, remote_refs
 from .count import CountRun, read_runs
-from .cycle_plan import CyclePlanError, cycle_label, parse_cycle_plan
+from .cycle_plan import CyclePlanError, FittedValue, cycle_label, parse_cycle_plan
 from .dataset import MATCHES_FILE
 from .ended import EndedError, ended_file, late_cycles, read_ended
 from .held_exports import locks_of
@@ -51,6 +51,7 @@ from .score_sources import (
     CorrectedLockError,
     CycleNames,
     ScoreError,
+    planned_at,
     read_chain,
     read_public_lock,
 )
@@ -306,13 +307,19 @@ def _read_origin(top: Path, store: Records) -> _Origin:
         value = parse_cycle_plan(files[name], cycle).fitted_value
         if value is not None:
             fitted.add((cycle, value.data_version))
+    ended = read_ended(top, main, refs, store)
+    late = late_cycles(ended)
+    # The next lock takes the place of a late one with the plan that was merged for it. The
+    # newest lock can still turn out to be late.
+    for cycle in {*late, *([max(tags)] if tags else [])}:
+        value = _replaced_value(top, tags[cycle][1], cycle)
+        if value is not None:
+            fitted.add((cycle, value.data_version))
     reports = {}
     for cycle in sorted(reported):
         day = last_report(top, main, cycle)
         if day is not None:
             reports[cycle] = day
-    ended = read_ended(top, main, refs, store)
-    late = late_cycles(ended)
     over = {
         cycle: day
         for cycle, day in reports.items()
@@ -333,6 +340,17 @@ def _read_origin(top: Path, store: Records) -> _Origin:
                 f"origin. Is this the right repository? {_FROM_MACHINE}"
             )
     return _Origin(reports, over, late, fitted, results, origin_address(top), main)
+
+
+def _replaced_value(top: Path, locked: str, cycle: int) -> FittedValue | None:
+    """The fitted value in the plan of a cycle that its lock replaced by the standard plan."""
+    source = planned_at(top, locked, cycle)
+    folder = CycleNames(cycle).folder
+    files = files_at(top, source, f"{folder}/plan.md", f"{folder}/cycle.json")
+    if source == locked or len(files) < 2:
+        return None
+    # The lock read this plan, so it can be read.
+    return parse_cycle_plan(files[f"{folder}/cycle.json"], cycle).fitted_value
 
 
 def _check_tags(top: Path, store: Records, tags: Mapping[int, tuple[str, str]]) -> None:

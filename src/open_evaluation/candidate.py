@@ -122,7 +122,7 @@ def candidate_lock(
             return engine_lock(candidate, wheel)
         case ParametersCandidate():
             # The installed engine is the locked release, which the caller has checked.
-            folder = Path(open_engine.__file__).parent.parent
+            folder = _installed_engine()
             return replace(
                 release_lock(locked),
                 kind="parameters",
@@ -268,7 +268,29 @@ def _only_for_an_extra(requirement: str) -> bool:
     )
 
 
+def refreshed_fingerprint(candidate: ParametersCandidate) -> str:
+    """The fingerprint that the candidate's values have in the installed engine."""
+    return _fingerprint(candidate, _installed_engine())
+
+
+def _installed_engine() -> Path:
+    return Path(open_engine.__file__).parent.parent
+
+
 def _checked_fingerprint(
+    candidate: EngineCandidate | ParametersCandidate, folder: Path, where: str = _PLAN
+) -> str:
+    """The fingerprint of the candidate's settings, once it is the one that where names."""
+    found = _fingerprint(candidate, folder, where)
+    if found != candidate.parameter_fingerprint:
+        raise CandidateError(
+            f"the parameters of {where} have the fingerprint {found}, "
+            f"not {candidate.parameter_fingerprint}"
+        )
+    return found
+
+
+def _fingerprint(
     candidate: EngineCandidate | ParametersCandidate, folder: Path, where: str = _PLAN
 ) -> str:
     """The fingerprint of the candidate's settings, from the engine in folder.
@@ -284,10 +306,4 @@ def _checked_fingerprint(
     if result.returncode != 0:
         last = (result.stderr.strip().splitlines() or ["no message"])[-1]
         raise CandidateError(f"the engine does not accept the parameters of {where}: {last}")
-    found = result.stdout.strip()
-    if found != candidate.parameter_fingerprint:
-        raise CandidateError(
-            f"the parameters of {where} have the fingerprint {found}, "
-            f"not {candidate.parameter_fingerprint}"
-        )
-    return found
+    return result.stdout.strip()

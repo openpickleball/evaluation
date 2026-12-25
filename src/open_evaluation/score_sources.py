@@ -431,6 +431,17 @@ def _read_original(top: Path, refs: Mapping[str, str], store: Records, cycle: in
     return read_public_lock(top, refs, store, read_lock(store, cycle))
 
 
+def planned_at(top: Path, locked: str, cycle: int) -> str:
+    """The commit that has the plan of a cycle as it was merged. locked is that of its lock tag.
+
+    A lock puts the standard plan in a commit of its own, on what was merged.
+    """
+    name = f"{CycleNames(cycle).folder}/cycle.json"
+    if not parse_cycle_plan(files_at(top, locked, name)[name], cycle).standard_plan:
+        return locked
+    return parents_of(top, parents_of(top, locked)[0])[0]
+
+
 def read_public_lock(
     top: Path, refs: Mapping[str, str], store: Records, record: LockRecord
 ) -> LockChain:

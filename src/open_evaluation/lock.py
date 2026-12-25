@@ -9,11 +9,12 @@ second run.
 
 import argparse
 import hashlib
+import json
 import re
 import tempfile
 import time
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import UTC, date, timedelta
 from pathlib import Path
 from typing import Any
@@ -21,21 +22,29 @@ from typing import Any
 from open_engine import Match
 
 from . import OpenEvalError
-from .candidate import candidate_lock, check_candidate_rule, is_stale, parity_holds, release_lock
+from .candidate import (
+    candidate_lock,
+    check_candidate_rule,
+    is_stale,
+    parity_holds,
+    refreshed_fingerprint,
+    release_lock,
+)
 from .clock import CLOSING_HOUR, Clock, seconds_left, session_date, utc_now
 from .commits import (
     CheckoutError,
     CommitBuilder,
     check_addresses,
     check_clean,
-    parents_of,
     parse_refs,
 )
 from .count import read_runs
 from .cycle_plan import (
+    Candidate,
     CyclePlanError,
     EngineCandidate,
     InRepositoryCandidate,
+    ParametersCandidate,
     Rule,
     StandardReason,
     cycle_label,
@@ -59,9 +68,9 @@ from .output import say
 from .paths import GitError, checkout_top, git
 from .publish import check_reason
 from .records import Export, Records, open_records, read_export
-from .release import EngineRecord, check_engine_against, parse_release
+from .release import EngineRecord, Release, check_engine_against, parse_release
 from .schedule import codes_in, parse_schedule, schedule_csv
-from .score_sources import LockChain, read_public_lock
+from .score_sources import LockChain, planned_at, read_public_lock
 from .source import Package, files_at, package_at, running_package
 from .terms import HASH_LIST, MissingHashListError, parse_hashes
 from .typed_json import JsonError, decode, encode, load
@@ -187,7 +196,7 @@ def run_lock(
     if late_reason is not None:
         # The lock would fix it for good, and no score of the cycle could then show it.
         check_reason(late_reason, found.codes, base.hashes, "--late-reason")
-    choice = _choose_plan(top, base, names, candidate_wheel)
+    choice = _choose_plan(top, base, names, candidate_wheel, replaced)
     if choice.reason is not None:
         # An export does not hold the codes of withheld matches, so the form of a code is
         # refused too. A plan can still be reworded here, and after the lock it cannot.
@@ -416,11 +425,7 @@ def _never_counts(cycle: int) -> str:
 def _check_same_plan(top: Path, commit: str, replaced: LockChain, names: _Names) -> None:
     """Refuse another plan than the one that was merged for the cycle whose place this takes."""
     before = _Names(replaced.original.cycle)
-    source = replaced.tagged
-    locked = files_at(top, source, before.cycle_json)[before.cycle_json]
-    if parse_cycle_plan(locked, before.cycle).standard_plan:
-        # The lock put the standard plan in a commit of its own, on what was merged.
-        [source] = parents_of(top, replaced.taken_from)
+    source = planned_at(top, replaced.tagged, before.cycle)
     planned, now = _merged_plan(top, source, before), _merged_plan(top, commit, names)
     if planned is None and now is not None:
         raise LockError(
@@ -499,7 +504,9 @@ def _previous_stop(
     return stop
 
 
-def _choose_plan(top: Path, base: _Base, names: _Names, wheel: Path | None) -> _Choice:
+def _choose_plan(
+    top: Path, base: _Base, names: _Names, wheel: Path | None, replaced: LockChain | None
+) -> _Choice:
     """The merged plan, or the standard plan in the three cases of METHOD.md section 8."""
     files = files_at(top, base.commit, names.plan, names.cycle_json)
     plan = None
@@ -519,6 +526,8 @@ def _choose_plan(top: Path, base: _Base, names: _Names, wheel: Path | None) -> _
         return _Choice(plan.rule, None, None, plan.reason)
     release = base.engine.release
     if is_stale(candidate, release):
+        if replaced is not None and replaced.original.standard_plan_reason != "stale_plan":
+            _check_no_refresh(files[names.cycle_json], candidate, release, names)
         return _Choice("none", None, "stale_plan")
     try:
         check_candidate_rule(candidate, plan.rule)
@@ -528,6 +537,31 @@ def _choose_plan(top: Path, base: _Base, names: _Names, wheel: Path | None) -> _
     if isinstance(candidate, InRepositoryCandidate) and not parity_holds(candidate, release):
         return _Choice("none", None, "parity_failed")
     return _Choice(plan.rule, record, None, plan.reason)
+
+
+def _check_no_refresh(data: bytes, candidate: Candidate, release: Release, names: _Names) -> None:
+    """Refuse a plan that only became stale after the late lock, while it can be refreshed.
+
+    This lock takes the place of the late one with the same plan, and the standard plan would
+    drop it. When the same plan is not valid with the present release, there is no way to refresh
+    it, and the standard plan locks as for every stale plan.
+    """
+    changed: dict[str, Any] = {"built_on": asdict(release)}
+    try:
+        if isinstance(candidate, ParametersCandidate):
+            changed["parameter_fingerprint"] = refreshed_fingerprint(candidate)
+        fields = load(data)
+        fields["candidate"] |= changed
+        plan = parse_cycle_plan(json.dumps(fields).encode(), names.cycle)
+        if plan.candidate is not None:
+            check_candidate_rule(plan.candidate, plan.rule)
+    except OpenEvalError:
+        return
+    raise LockError(
+        f"{names.cycle_json} was built on another release than the one in release.json now, and "
+        "the late lock had not found it stale. Merge the same plan with these values in its "
+        f"candidate, and lock again: {json.dumps(changed)}"
+    )
 
 
 # The lock itself.
