@@ -5,8 +5,9 @@ A value is one number for each match, so every mean has the intervals of section
 """
 
 import math
-from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Collection, Mapping, Sequence
+from contextlib import nullcontext
+from dataclasses import dataclass, replace
 from datetime import date
 
 from open_engine import Match, calibrate_win_probability
@@ -45,8 +46,9 @@ from .metrics import (
     log_loss,
     squared_error,
 )
-from .published_sets import publishes
+from .published_sets import publishes, recorded_sets
 from .trueskill import DEFAULT_TRUESKILL, TRUESKILL_GRID, TrueSkillSettings
+from .withheld import CANDIDATE, DEFAULTS, counts_only
 
 WIN_METRICS: Mapping[str, Metric] = {"brier": brier, "log_loss": log_loss, "accuracy": accuracy}
 SHARE_METRICS: Mapping[str, Metric] = {
@@ -60,17 +62,27 @@ _SYSTEMS: Mapping[str, tuple[Sequence[Settings], Settings]] = {
     "TrueSkill": (TRUESKILL_GRID, DEFAULT_TRUESKILL),
 }
 
+LOCKED = "Locked release"
+
 type Values = dict[str, list[float]]  # by metric, one value for each match
 
 
 @dataclass(frozen=True)
 class Estimate:
-    """A mean over matches. An interval that the matches cannot give is None."""
+    """A mean over matches. An interval that the matches cannot give is None.
+
+    withheld says that there is no value because its rating system gets counts only.
+    """
 
     matches: int
     value: float | None
     two_way: Interval | None
     by_date: Interval | None
+    withheld: bool = False
+
+    def __post_init__(self) -> None:
+        if self.withheld and (self.value, self.two_way, self.by_date) != (None, None, None):
+            raise ValueError("a withheld estimate holds no number")
 
 
 @dataclass(frozen=True)
@@ -99,7 +111,10 @@ class TunedBaseline:
 
 @dataclass(frozen=True)
 class Table:
-    """The rows in the method's order, all on the matches in common."""
+    """The rows in the method's order, all on the matches in common.
+
+    A row that gets counts only takes no match out of them, and has withheld estimates.
+    """
 
     common: tuple[Match, ...]
     rows: tuple[Row, ...]
@@ -113,6 +128,9 @@ class Comparison:
     The differences are locked minus candidate, so a positive one favours the
     candidate. candidate_declined counts scored matches, and locked_declined the
     eligible matches of the window that only the candidate predicted.
+
+    withheld says that the report gives counts only. compare_candidate still gives the
+    numbers then, because the criteria need them, and shown() takes them out.
     """
 
     common: tuple[Match, ...]
@@ -121,6 +139,17 @@ class Comparison:
     differences: Mapping[str, Estimate]
     candidate_declined: int
     locked_declined: int
+    withheld: bool = False
+
+    def shown(self) -> "Comparison":
+        """The comparison as a report can have it."""
+        if not self.withheld:
+            return self
+        locked, candidate, differences = (
+            {name: withheld_estimate(one.matches) for name, one in side.items()}
+            for side in (self.locked, self.candidate, self.differences)
+        )
+        return replace(self, locked=locked, candidate=candidate, differences=differences)
 
 
 @dataclass(frozen=True)
@@ -172,6 +201,11 @@ def _or_none(
         return None
 
 
+def withheld_estimate(matches: int) -> Estimate:
+    """The count alone, for a system that gets counts only."""
+    return Estimate(matches, None, None, None, withheld=True)
+
+
 def build_table(data: CycleData, resamples: int = RESAMPLES) -> Table:
     """Every row of section 6. The baselines are tuned on the matches through the lock date."""
     history = [match for match in data.ledger if match.played_on <= data.lock_date]
@@ -188,11 +222,14 @@ def build_table(data: CycleData, resamples: int = RESAMPLES) -> Table:
         calibrated = {key: calibrate_win_probability(p, fitted.a) for key, p in raw.items()}
         tuned[name] = TunedBaseline(fitted, raw, calibrated)
 
-    # The baselines predict every doubles match, but the engine's defaults can decline one.
-    predicted = [data.default, *defaults.values(), *(one.uncalibrated for one in tuned.values())]
-    common = tuple(
-        match for match in data.scored if all(match.match_id in found for found in predicted)
-    )
+    baselines = [*defaults.values(), *(one.uncalibrated for one in tuned.values())]
+    if any(match.match_id not in found for match in data.scored for found in baselines):
+        raise ValueError("a baseline declined a scored match, and its rows would have to go")
+    # Only the engine's defaults can decline a match. With counts only they take none out.
+    withheld = DEFAULTS in counts_only(data)
+    by_default = tuple(match for match in data.scored if match.match_id in data.default)
+    publishes(by_default)
+    common = data.scored if withheld else by_default
     locked = engine_values(common, data.locked)
 
     def row(name: str, values: Values, settings: str = "", note: str = "") -> Row:
@@ -210,13 +247,15 @@ def build_table(data: CycleData, resamples: int = RESAMPLES) -> Table:
 
     rows = [
         Row(
-            "Locked release",
+            LOCKED,
             data.cfg.params_version or "",
             "",
             _estimates(common, locked, resamples),
             {},
         ),
-        row("Engine defaults", engine_values(common, data.default), "Config()"),
+        _counts_row(data, len(by_default), locked)
+        if withheld
+        else row(DEFAULTS, engine_values(common, data.default), "Config()"),
     ]
     for name, (_, default) in _SYSTEMS.items():
         one = tuned[name]
@@ -247,21 +286,41 @@ def build_table(data: CycleData, resamples: int = RESAMPLES) -> Table:
     return Table(common, tuple(rows), tuned)
 
 
+def _counts_row(data: CycleData, predicted: int, metrics: Collection[str]) -> Row:
+    """The row of the engine's defaults when it gets counts only."""
+    declined = len(data.scored) - predicted
+    return Row(
+        name=DEFAULTS,
+        settings="Config()",
+        note=f"Counts only: {predicted} scored matches predicted and {declined} declined.",
+        metrics={name: withheld_estimate(predicted) for name in metrics},
+        differences={name: withheld_estimate(predicted) for name in WIN_METRICS},
+    )
+
+
 def compare_candidate(data: CycleData, resamples: int = RESAMPLES) -> Comparison:
-    """The paired comparison that the criteria of section 9 read."""
+    """The paired comparison that the criteria of section 9 read. A report shows its shown()."""
     if data.candidate is None:
         raise ValueError("the cycle has no candidate")
     common = tuple(match for match in data.scored if match.match_id in data.candidate)
     # The counts of declined matches are of all that the candidate predicts.
     publishes(match for match in data.window if match.match_id in data.candidate)
+    withheld = CANDIDATE in counts_only(data)
     locked = engine_values(common, data.locked)
     candidate = engine_values(common, data.candidate)
     decisive = {key: locked[key] for key in ("brier", "log_loss")}
+    # Numbers that no report shows name no set that is published.
+    with recorded_sets() if withheld else nullcontext():
+        sides = [
+            _estimates(common, values, resamples)
+            for values in (locked, candidate, minus(decisive, candidate))
+        ]
     return Comparison(
         common=common,
-        locked=_estimates(common, locked, resamples),
-        candidate=_estimates(common, candidate, resamples),
-        differences=_estimates(common, minus(decisive, candidate), resamples),
+        locked=sides[0],
+        candidate=sides[1],
+        differences=sides[2],
+        withheld=withheld,
         candidate_declined=len(data.scored) - len(common),
         locked_declined=sum(
             match.match_id in data.candidate and match.match_id not in data.locked

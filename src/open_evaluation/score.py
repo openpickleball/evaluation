@@ -34,8 +34,8 @@ from .commits import (
     remote_refs,
 )
 from .compared_reports import SETS_FILE, compare_with_earlier, read_sets, sets_file
-from .criteria import Criterion, Decision, decide
-from .cycle_data import build_cycle_data
+from .criteria import TOO_FEW, TOO_FEW_BY_BOTH, Criterion, Decision, decide, not_tested
+from .cycle_data import CycleData, build_cycle_data
 from .cycle_report import REPORT_FILE, render
 from .cycle_result import CycleResult, SubmitterCheck
 from .dataset import InputError
@@ -1066,7 +1066,10 @@ def _compute(
     deviation: int | None = None,
     ship: Release | None = None,
 ) -> tuple[CycleResult, MatchSets]:
-    """Everything that the report says, and the matches behind it. A deviation has no decision."""
+    """Everything that the report says, and the matches behind it. A deviation has no decision.
+
+    With too few scored matches no result is computed, so that nothing can publish one.
+    """
     resamples = run.resamples
     lock, plan, release = run.locks.lock, run.base.plan, run.base.engine.release
     data = build_cycle_data(
@@ -1078,10 +1081,16 @@ def _compute(
         wheel=run.wheel,
     )
     with recorded_sets() as sets:
-        table = build_table(data, resamples)
-        comparison = None if plan.candidate is None else compare_candidate(data, resamples)
-        sections = build_sections(data)
-        information = build_information(data, table, resamples)
+        table = information = comparison = None
+        sections: tuple[Section, ...] = ()
+        if not data.too_few:
+            table = build_table(data, resamples)
+            comparison = None if plan.candidate is None else compare_candidate(data, resamples)
+            sections = build_sections(data)
+            information = build_information(data, table, resamples)
+            checks = build_play_checks(data, run.counts)
+    if data.too_few:
+        # The report shows only its counts of chains, so no set of matches is named.
         checks = build_play_checks(data, run.counts)
     result = CycleResult(
         kind="locked" if deviation is None else "deviation",
@@ -1095,10 +1104,10 @@ def _compute(
         release=release,
         data=data,
         table=table,
-        comparison=comparison,
-        decision=None if run.is_deviation else _decide(run, comparison, sections, ship),
+        comparison=None if comparison is None else comparison.shown(),
+        decision=None if run.is_deviation else _decide(run, data, comparison, sections, ship),
         sections=sections,
-        missing=missing(plan.rule),
+        missing=() if data.too_few else missing(plan.rule, tested=not data.untested),
         information=information,
         checks=checks,
         submitter_check=submitter_check,
@@ -1133,7 +1142,8 @@ def _is_own_deviation(run: _Run, number: int, public: Mapping[str, bytes]) -> bo
     """Whether a published deviation is a report of this machine's log.
 
     Its number alone does not show that. The words of the report can change before it is
-    published, and its numbers cannot.
+    published, and its numbers cannot. A report with too few scored matches has no numbers, and
+    its number then is all that there is to go by.
     """
     numbers = {name: data for name, data in public.items() if name.endswith(".csv")}
     folders = (
@@ -1141,8 +1151,9 @@ def _is_own_deviation(run: _Run, number: int, public: Mapping[str, bytes]) -> bo
         for logged, one in run.log.items()
         if one.deviation_number == number
     )
-    return bool(numbers) and any(
-        {path.name: path.read_bytes() for path in folder.glob("*.csv")} == numbers
+    return any(
+        (folder / REPORT_FILE).exists()
+        and {path.name: path.read_bytes() for path in folder.glob("*.csv")} == numbers
         for folder in folders
     )
 
@@ -1155,9 +1166,18 @@ def _deciding_intervals(comparison: Comparison | None) -> tuple[Interval | None,
 
 
 def _decide(
-    run: _Run, comparison: Comparison | None, sections: Sequence[Section], ship: Release | None
+    run: _Run,
+    data: CycleData,
+    comparison: Comparison | None,
+    sections: Sequence[Section],
+    ship: Release | None,
 ) -> Decision:
-    """What the cycle decides if origin is still as it was read when the result is pushed."""
+    """What the cycle decides if origin is still as it was read when the result is pushed.
+
+    comparison has the numbers also when the report withholds them.
+    """
+    if data.too_few or data.untested:
+        return not_tested(run.base.plan.rule, TOO_FEW if data.too_few else TOO_FEW_BY_BOTH)
     brier, log_loss = _deciding_intervals(comparison)
     return decide(
         rule=run.base.plan.rule,
@@ -1207,7 +1227,8 @@ def _private_files(result: CycleResult) -> dict[str, bytes]:
     window = {match.match_id for match in data.window}
     locked = {match_id: one for match_id, one in data.locked.items() if match_id in window}
     files = {_LOCKED_PREDICTIONS: predictions_csv(locked)}
-    if data.candidate is not None:
+    # A candidate that was not tested has no public record of its predictions.
+    if data.candidate is not None and not data.untested:
         files[CANDIDATE_PREDICTIONS] = predictions_csv(data.candidate)
     # Some disks take two names that differ only in case for the same file.
     reserved = {
@@ -1277,6 +1298,9 @@ def _score_locked(
         locked_release=run.base.engine.release,
         ship=ship if decision.outcome == "ships" else None,
         files={name: _sha256(text.encode()) for name, text in texts.items()},
+        numbers_withheld=(
+            bool(decision.criteria) and result.comparison is not None and result.comparison.withheld
+        ),
     )
     data = score_record_bytes(record)
     with tempfile.TemporaryDirectory() as folder:

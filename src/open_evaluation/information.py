@@ -16,13 +16,14 @@ from typing import Literal
 from open_engine import Config, Match, MatchType, Player, RatingFormat, ScoringType, replay
 
 from .baselines import team_a_won
-from .cycle_data import CycleData
+from .cycle_data import MIN_MATCHES, CycleData
 from .eligibility import eligible, with_fewest_earlier
 from .game_share import expected_match_share
 from .intervals import RESAMPLES, Interval
 from .metrics import Bin, bin_index, bins
 from .published_sets import publishes
 from .rows import (
+    LOCKED,
     Estimate,
     Table,
     Values,
@@ -41,9 +42,14 @@ from .stability import (
     trajectories,
     weekly_ratings,
 )
+from .withheld import (
+    CANDIDATE,
+    DEFAULTS,
+    counts_only,
+    shown_systems,
+    withheld_group,
+)
 
-# The value of a small group, next to its matches' predictions, points at single matches.
-MIN_MATCHES = 20
 EXPERIENCE_GROUPS: Mapping[str, tuple[int, float]] = {
     "0": (0, 0),
     "1 to 4": (1, 4),
@@ -51,10 +57,7 @@ EXPERIENCE_GROUPS: Mapping[str, tuple[int, float]] = {
 }
 SCORED_GROUP = "5 or more"
 ALL = "all"
-LOCKED = "Locked release"
-DEFAULTS = "Engine defaults"
 TUNED_ELO = "Elo, tuned and calibrated"
-CANDIDATE = "Candidate"
 
 
 @dataclass(frozen=True)
@@ -63,7 +66,7 @@ class Measure:
 
     An estimate with a count of 1 or more and no value is hidden. withheld tells why:
     True when the group is large enough itself, but a smaller one could be worked out
-    from it, and False when the group is the small one.
+    from it, or when its side gets counts only, and False when the group is the small one.
     """
 
     table: str
@@ -151,7 +154,7 @@ def build_information(data: CycleData, table: Table, resamples: int = RESAMPLES)
         publishes(data.ledger)
     declined = _declined(data, every)
     return Information(
-        window=_window_play(data),
+        window=window_play(data),
         measures=(
             *_match_types(data, resamples),
             *_experience(data, table, in_window, fewest, resamples),
@@ -166,20 +169,6 @@ def build_information(data: CycleData, table: Table, resamples: int = RESAMPLES)
         stability=stability,
         no_burn_in_declined=declined,
     )
-
-
-def _withheld_group(counts: Mapping[str, int]) -> Collection[str]:
-    """The group to hide along with the small ones, when their total is published.
-
-    The total less the shown groups gives the hidden ones together. When those are
-    fewer than 20 matches, the smallest shown group goes too, the first of equal ones.
-    It has at least 20 matches, so one is always enough.
-    """
-    shown = {group: count for group, count in counts.items() if count >= MIN_MATCHES}
-    hidden = sum(counts.values()) - sum(shown.values())
-    if not shown or not 0 < hidden < MIN_MATCHES:
-        return ()
-    return (min(shown, key=lambda group: shown[group]),)
 
 
 def _withheld_months(
@@ -256,7 +245,8 @@ def _only(values: Values, *names: str) -> Values:
     return {name: values[name] for name in names}
 
 
-def _window_play(data: CycleData) -> WindowPlay:
+def window_play(data: CycleData) -> WindowPlay:
+    """The plain counts of the window, which tell nothing of any result."""
     window = [record for record in data.records if record.match.played_on >= data.window_start]
     tournament = [one for one in window if one.match.match_type is MatchType.TOURNAMENT]
     return WindowPlay(
@@ -277,7 +267,7 @@ def _by_type(matches: Iterable[Match]) -> dict[str, list[Match]]:
 def _shown_kinds(scored: Iterable[Match]) -> list[MatchType]:
     """The match types that _match_types gives results for."""
     counts = _sizes(_by_type(scored))
-    withheld = _withheld_group(counts)
+    withheld = withheld_group(counts)
     return [
         kind
         for kind in MatchType
@@ -287,7 +277,7 @@ def _shown_kinds(scored: Iterable[Match]) -> list[MatchType]:
 
 def _match_types(data: CycleData, resamples: int) -> Iterator[Measure]:
     groups = _by_type(data.scored)
-    withheld = _withheld_group(_sizes(groups))
+    withheld = withheld_group(_sizes(groups))
     for group, matches in groups.items():
         values = _only(
             engine_values(matches, data.locked), "brier", "log_loss", "accuracy", "favourite_bias"
@@ -315,25 +305,46 @@ def _experience(
 ) -> Iterator[Measure]:
     """The locked release against the defaults and tuned Elo, on what all three predict."""
     elo = table.tuned["Elo"].calibrated
+    # With counts only, the defaults take no match out, as in the table of the baselines.
+    withheld = DEFAULTS in counts_only(data)
     common = [
-        match for match in in_window if match.match_id in data.default and match.match_id in elo
+        match
+        for match in in_window
+        if match.match_id in elo and (withheld or match.match_id in data.default)
     ]
     # No total of these matches is published, so a small group hides no other one.
     for group, matches in _by_experience(common, fewest).items():
+        # The defaults have no value for a match that they declined.
+        predicted = [match for match in matches if match.match_id in data.default]
         sides = {
             side: _only(values, "brier", "accuracy")
             for side, values in (
                 (LOCKED, engine_values(matches, data.locked)),
-                (DEFAULTS, engine_values(matches, data.default)),
+                (DEFAULTS, engine_values(predicted, data.default)),
                 (TUNED_ELO, win_values(matches, elo)),
             )
         }
         for side, values in sides.items():
-            yield from _group_measures("experience", group, side, matches, values, resamples)
+            if withheld and side == DEFAULTS:
+                yield from _withheld_side(group, side, len(predicted), values)
+            else:
+                yield from _group_measures("experience", group, side, matches, values, resamples)
         for side in (DEFAULTS, TUNED_ELO):
-            difference = minus(_only(sides[side], "brier"), sides[LOCKED])
             name = f"{side} minus locked release"
+            if withheld and side == DEFAULTS:
+                yield from _withheld_side(group, name, len(predicted), ("brier",))
+                continue
+            difference = minus(_only(sides[side], "brier"), sides[LOCKED])
             yield from _group_measures("experience", group, name, matches, difference, resamples)
+
+
+def _withheld_side(
+    group: str, side: str, predicted: int, measures: Iterable[str]
+) -> Iterator[Measure]:
+    """The count of a side that gets counts only."""
+    for name in measures:
+        found = Estimate(predicted, None, None, None)
+        yield Measure("experience", group, side, name, found, withheld=predicted > 0)
 
 
 def frozen_chances(
@@ -363,7 +374,7 @@ def _live_against_frozen(
     """Live minus frozen: positive means that updating within the day predicted worse."""
     frozen = frozen_chances(data.ledger, tournament, data.cfg)
     groups = _by_experience(tournament, fewest)
-    withheld = _withheld_group(_sizes(groups))
+    withheld = withheld_group(_sizes(groups))
     for group, matches in (groups | {ALL: tournament}).items():
         live = _only(engine_values(matches, data.locked), "brier")
         difference = minus(live, win_values(matches, frozen))
@@ -378,12 +389,15 @@ def _months(data: CycleData, resamples: int) -> Iterator[Measure]:
     The months before the window are in the report of the cycle before too. Subtracting
     one from the other would give the few matches that only one of the two has. METHOD.md
     asks for the match types and not for the months, so where the two together would give a
-    few matches, a month is withheld.
+    few matches, a month is withheld. All of them are when a system has numbers on only a part
+    of the scored matches.
     """
     months: defaultdict[str, list[Match]] = defaultdict(list)
     for match in sorted(data.scored, key=lambda one: one.played_on):
         months[f"{match.played_on:%Y-%m}"].append(match)
     withheld = _withheld_months(months, _shown_kinds(data.scored))
+    if any(len(one) < len(data.scored) for one in shown_systems(data)):
+        withheld = months
     for month, matches in months.items():
         values = _only(engine_values(matches, data.locked), "brier", "accuracy")
         yield from _group_measures("month", month, LOCKED, matches, values, resamples, withheld)
@@ -421,7 +435,9 @@ def _alike(
     Matches are in one part when they have the same experience group and the same of the
     engines and tuned baselines predicted them.
     """
-    sides = [data.locked, data.candidate or {}, data.default]
+    sides = [data.locked, data.candidate or {}]
+    if DEFAULTS not in counts_only(data):
+        sides.append(data.default)
     sides += [one.calibrated for one in table.tuned.values()]
     for group, matches in _by_experience(every, fewest).items():
         by_side = [tuple(match.match_id in side for side in sides) for match in matches]
@@ -457,7 +473,9 @@ def _no_burn_in(
     if data.plan.rule != "parameter-set" or candidate is None:
         return
     common = [m for m in every if m.match_id in data.locked and m.match_id in candidate]
-    withheld = any(count < MIN_MATCHES for count in _alike(data, table, every, fewest))
+    withheld = CANDIDATE in counts_only(data) or any(
+        count < MIN_MATCHES for count in _alike(data, table, every, fewest)
+    )
     locked = _only(engine_values(common, data.locked), "brier", "log_loss")
     other = _only(engine_values(common, candidate), "brier", "log_loss")
     for side, values in (

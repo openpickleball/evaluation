@@ -44,28 +44,32 @@ class Section:
 
 # The builder of each part, by the names in DESCRIPTIONS. Each gets the predictions of any
 # candidate, and candidate_cfg for one with parameters only: see CycleData. A part that
-# needs the ratings of another candidate has to refuse without them, never use cfg.
+# needs the ratings of another candidate has to refuse without them, never use cfg. A part
+# with results by match has to leave out the numbers of a system that withheld.counts_only
+# names, and those of the locked release on the matches of that system alone.
 BUILDERS: dict[str, Callable[[CycleData], Section]] = {}
 
 
-def _required(rule: Rule) -> tuple[str, ...]:
+def _required(rule: Rule, tested: bool) -> tuple[str, ...]:
     match rule:
         case "none":
             return ()
         case "feature":
             return REQUIRED
         case "parameter-set":
-            return (*REQUIRED, CHANGE_CAPS)
+            # The caps are a criterion, and a candidate that is not tested has none.
+            return (*REQUIRED, CHANGE_CAPS) if tested else REQUIRED
 
 
-def missing(rule: Rule) -> tuple[str, ...]:
+def missing(rule: Rule, *, tested: bool = True) -> tuple[str, ...]:
     """The parts that the rule needs and that nothing here can build."""
-    return tuple(part for part in _required(rule) if part not in BUILDERS)
+    return tuple(part for part in _required(rule, tested) if part not in BUILDERS)
 
 
 def build_sections(data: CycleData) -> tuple[Section, ...]:
     """The sections that the cycle's rule needs, without the missing ones."""
-    return tuple(_build(part, data) for part in _required(data.plan.rule) if part in BUILDERS)
+    parts = _required(data.plan.rule, tested=not data.untested)
+    return tuple(_build(part, data) for part in parts if part in BUILDERS)
 
 
 def _build(part: str, data: CycleData) -> Section:

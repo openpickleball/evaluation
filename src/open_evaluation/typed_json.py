@@ -19,6 +19,9 @@ _MAX_DEPTH = 50
 _UNUSABLE = re.compile("[\0\ud800-\udfff]")
 _DATE = re.compile("[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
+# The metadata of a field that a file has only when it is not at its default.
+LEFT_OUT = {"left_out": True}
+
 
 class JsonError(OpenEvalError):
     """A JSON file does not hold what it should. The message names the field."""
@@ -29,7 +32,11 @@ def encode(record: object) -> bytes:
 
     Raises JsonError for a record that could not be read back.
     """
-    data = (json.dumps(asdict(record), indent=2, default=_date_text) + "\n").encode()
+    values = asdict(record)
+    for one in fields(record):
+        if one.metadata == LEFT_OUT and values[one.name] == one.default:
+            del values[one.name]
+    data = (json.dumps(values, indent=2, default=_date_text) + "\n").encode()
     load(data)
     return data
 
@@ -132,11 +139,17 @@ def _read_union(kinds: tuple[Any, ...], value: Any, where: str) -> Any:
 
 def _read_fields(kind: Any, value: Any, where: str) -> Any:
     names = [field.name for field in fields(kind)]
+    if isinstance(value, dict):
+        names = [one.name for one in fields(kind) if one.metadata != LEFT_OUT or one.name in value]
     if not isinstance(value, dict) or value.keys() != set(names):
         raise JsonError(f"{where or 'the file'} must have exactly these fields: {', '.join(names)}")
     hints = get_type_hints(kind)
     prefix = f"{where}." if where else ""
-    return kind(**{name: _read(hints[name], value[name], f"{prefix}{name}") for name in names})
+    found = kind(**{name: _read(hints[name], value[name], f"{prefix}{name}") for name in names})
+    for one in fields(kind):
+        if one.metadata == LEFT_OUT and one.name in value and value[one.name] == one.default:
+            raise JsonError(f"{prefix}{one.name} must be left out when it is {value[one.name]}")
+    return found
 
 
 def _refuse(where: str, allowed: str) -> NoReturn:

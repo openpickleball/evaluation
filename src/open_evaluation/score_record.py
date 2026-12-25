@@ -6,16 +6,17 @@ anyone has read the report. So it holds only numbers, hashes and fixed words.
 """
 
 import re
-from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from collections.abc import Iterable
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import NoReturn
 
 from . import OpenEvalError
 from .criteria import GAIN_BAR, NON_INFERIORITY_BAR, Criterion, CriterionName, Outcome
+from .cycle_data import MIN_MATCHES
 from .intervals import Interval
 from .release import Release, same_release
-from .typed_json import JsonError, encode, load, read
+from .typed_json import LEFT_OUT, JsonError, encode, load, read
 
 SCORE_FILE = "score.json"
 _REPORT_FILE = "report.md"
@@ -55,8 +56,8 @@ class Bound:
 class ScoredCriterion:
     """A criterion and the numbers that decided it.
 
-    A metric is None when the criterion does not use it, and when the matches gave
-    no interval, which meets no bar.
+    A metric is None when the criterion does not use it, when the matches gave no
+    interval, which meets no bar, and when the record says that the numbers are withheld.
     """
 
     name: CriterionName
@@ -70,7 +71,9 @@ class ScoreRecord:
     """The one result of a cycle. files has the sha256 of each file of its report.
 
     candidate_predictions_sha256 names the private file that a later engine release has
-    to repeat. It is None when the cycle has no candidate.
+    to repeat. It is None when the cycle has no candidate, or did not test it. numbers_withheld
+    says that the criteria were decided on numbers that the report does not give (METHOD.md
+    section 7), so nobody can follow them from here. The file has it only when it is true.
     """
 
     format: int
@@ -86,6 +89,7 @@ class ScoreRecord:
     locked_release: Release
     ship: Release | None
     files: dict[str, str]
+    numbers_withheld: bool = field(default=False, metadata=LEFT_OUT)
 
 
 def scored_criteria(
@@ -157,7 +161,7 @@ def check(record: ScoreRecord) -> None:
     _check_form("data_version", record.data_version, _DATA_VERSION)
     if not record.matches_sha256.startswith(record.data_version):
         _refuse("data_version must be the start of matches_sha256")
-    _check_criteria(record.criteria, record.scored_matches)
+    _check_criteria(record)
     _check_outcome(record)
     if (record.candidate_predictions_sha256 is None) != (not record.criteria):
         _refuse("candidate_predictions_sha256 must be null exactly when there are no criteria")
@@ -168,7 +172,7 @@ def check(record: ScoreRecord) -> None:
         check_release("ship", record.ship)
         if same_release(record.ship, record.locked_release):
             _refuse("ship must be another release than locked_release")
-    _check_files(record.files)
+    _check_files(record.files, record.scored_matches)
 
 
 def _refuse(problem: str) -> NoReturn:
@@ -188,9 +192,11 @@ def check_release(field: str, release: Release) -> None:
     _check_form(f"{field}.parameter_fingerprint", release.parameter_fingerprint, _FINGERPRINT)
 
 
-def _check_files(files: dict[str, str]) -> None:
+def _check_files(files: dict[str, str], scored_matches: int) -> None:
     if _REPORT_FILE not in files:
         _refuse(f"files must name {_REPORT_FILE}")
+    if scored_matches < MIN_MATCHES and len(files) > 1:
+        _refuse(f"files must name only {_REPORT_FILE} with fewer than {MIN_MATCHES} scored_matches")
     for name, digest in files.items():
         # No message repeats a name that is not plain.
         if not _FILE_NAME.fullmatch(name) or name == SCORE_FILE:
@@ -200,11 +206,12 @@ def _check_files(files: dict[str, str]) -> None:
             _refuse(f"files.{name} must be a sha256")
 
 
-def _check_criteria(criteria: Sequence[ScoredCriterion], scored_matches: int) -> None:
+def _check_criteria(record: ScoreRecord) -> None:
+    criteria, withheld = record.criteria, record.numbers_withheld
     if tuple(criterion.name for criterion in criteria) not in _RULES:
         _refuse("criteria must be those of one rule, in their order")
     for criterion in criteria:
-        _check_criterion(criterion)
+        _check_criterion(criterion, withheld)
     # Both criteria test the one interval, each against its own bar.
     briers = {
         None if one.brier is None else (one.brier.estimate, one.brier.low, one.brier.high)
@@ -213,12 +220,16 @@ def _check_criteria(criteria: Sequence[ScoredCriterion], scored_matches: int) ->
     }
     if len(briers) > 1:
         _refuse("criteria.gain and criteria.non_inferiority must have the same Brier interval")
-    if scored_matches == 0 and any(one.brier or one.log_loss for one in criteria):
-        _refuse("scored_matches is 0, so no criterion can have an interval")
+    if criteria and record.scored_matches < MIN_MATCHES:
+        _refuse(f"scored_matches is below {MIN_MATCHES}, so there can be no criteria")
+    if withheld and not criteria:
+        _refuse("numbers_withheld must be false when there are no criteria")
+    if withheld and any(one.brier or one.log_loss for one in criteria):
+        _refuse("numbers_withheld is true, so no criterion can have an interval")
 
 
-def _check_criterion(criterion: ScoredCriterion) -> None:
-    """Refuse a result that does not follow from the numbers beside it."""
+def _check_criterion(criterion: ScoredCriterion, withheld: bool) -> None:
+    """Refuse a result that does not follow from the numbers beside it, unless they are withheld."""
     name, brier, log_loss = criterion.name, criterion.brier, criterion.log_loss
     match name:
         case "gain":
@@ -229,6 +240,8 @@ def _check_criterion(criterion: ScoredCriterion) -> None:
             bar, unused, allowed = None, (brier, log_loss), (True, False, None)
         case "stated_reason":
             bar, unused, allowed = None, (brier, log_loss), (True,)
+    if withheld and name in ("gain", "non_inferiority"):
+        allowed = (True, False)
     if any(bound is not None for bound in unused):
         _refuse(f"criteria.{name} has numbers of a metric that it does not use")
     for bound in (brier, log_loss):
@@ -246,7 +259,7 @@ def _clears(bound: Bound | None) -> bool:
 
 def _check_outcome(record: ScoreRecord) -> None:
     if not record.criteria:
-        allowed: tuple[Outcome, ...] = ("no_candidate",)
+        allowed: tuple[Outcome, ...] = ("no_candidate", "too_few_matches")
     elif any(criterion.passed is False for criterion in record.criteria):
         allowed = ("does_not_ship",)
     else:

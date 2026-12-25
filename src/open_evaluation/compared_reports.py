@@ -47,7 +47,10 @@ def read_sets(store: Records, cycle: int, run: int) -> PublishedSets:
 def compare_with_earlier(
     store: Records, cycle: int, log: Mapping[int, RunRecord], sets: MatchSets, report: str
 ) -> Compared:
-    """Compare the sets with those of every logged run that wrote its report."""
+    """Compare the sets with those of every logged run that wrote its report.
+
+    A report without any result has no sets, and nothing can be worked out beside it.
+    """
     differs = unknown = False
     for run in log:
         if not (store.run_folder(cycle, run) / report).exists():
@@ -57,5 +60,6 @@ def compare_with_earlier(
         except OpenEvalError:
             unknown = True
         else:
-            differs |= {frozenset(one) for one in earlier.sets} != set(sets)
+            before = {frozenset(one) for one in earlier.sets}
+            differs |= bool(before and sets) and before != set(sets)
     return Compared(differs, unknown)

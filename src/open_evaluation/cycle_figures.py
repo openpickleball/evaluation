@@ -13,7 +13,7 @@ from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 
 from .information import BinTable
-from .report_numbers import interval, number
+from .report_numbers import WITHHELD, interval, number
 from .rows import Estimate, Row
 
 RELIABILITY_SVG = "reliability.svg"
@@ -150,7 +150,8 @@ def differences_figure(rows: Sequence[Row], status: str | None = None) -> Figure
 def _difference(ax: Axes, place: int, one: Estimate, low: float, high: float) -> None:
     middle = (low + high) / 2
     if one.value is None:
-        _beside(ax, low, place, "no scored match", before=False)
+        text = WITHHELD if one.withheld else "no scored match"
+        _beside(ax, low, place, text, before=False)
         return
     left, right = _ends(one)
     if not low <= left <= right <= high:

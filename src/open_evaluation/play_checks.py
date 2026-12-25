@@ -15,12 +15,12 @@ from typing import Literal, get_args
 from open_engine import Match, MatchType
 
 from .baselines import team_a_won
-from .cycle_data import CycleData
+from .cycle_data import MIN_MATCHES, CycleData
 from .dataset import MatchRecord, SubmittedVia
-from .information import MIN_MATCHES
 from .published_sets import publishes
 from .quartiles import Quartiles, quartiles
 from .window_counts import State, WindowCounts
+from .withheld import shown_systems
 
 SUBMITTERS_FILE = "submitters.csv"
 
@@ -32,7 +32,8 @@ class SubmittingTeam:
     The share is None with fewer than 20 matches. withheld tells why there is none
     although there are enough of them. "submitters": they come from fewer than 20 players,
     and the share could be about one of them. "few_apart": 1 to 19 matches are either in
-    here or scored, but not both, and the bins of the scored set would give their results.
+    here or in the scored set, the common set or that of the candidate, but not in both, and
+    the results of that set would give theirs.
     """
 
     matches: int
@@ -75,7 +76,7 @@ def build_play_checks(data: CycleData, counts: WindowCounts) -> PlayChecks:
     kinds = Counter(record.match.match_type for record in window)
     return PlayChecks(
         match_types={kind.value: kinds[kind] for kind in MatchType},
-        submitting_team=_submitting_team(window, data.scored),
+        submitting_team=_submitting_team(window, data),
         submitters=_spread(submitter_counts(window)),
         connectivity=_connectivity(data.ledger),
         withheld_chains=_withheld_chains(counts),
@@ -101,7 +102,7 @@ def submitters_csv(records: Iterable[MatchRecord]) -> bytes:
     return out.getvalue().encode()
 
 
-def _submitting_team(window: Iterable[MatchRecord], scored: Iterable[Match]) -> SubmittingTeam:
+def _submitting_team(window: Iterable[MatchRecord], data: CycleData) -> SubmittingTeam:
     found = [
         record
         for record in window
@@ -113,8 +114,9 @@ def _submitting_team(window: Iterable[MatchRecord], scored: Iterable[Match]) -> 
     publishes(record.match for record in found)
     if len({record.submitter for record in found}) < MIN_MATCHES:
         return SubmittingTeam(len(found), None, "submitters")
-    apart = {record.match.match_id for record in found} ^ {match.match_id for match in scored}
-    if 0 < len(apart) < MIN_MATCHES:
+    codes = {record.match.match_id for record in found}
+    others = [frozenset(match.match_id for match in data.scored), *shown_systems(data)]
+    if any(0 < len(codes ^ other) < MIN_MATCHES for other in others):
         return SubmittingTeam(len(found), None, "few_apart")
     won = sum(team_a_won(record.match) == (record.submitter_team == "A") for record in found)
     return SubmittingTeam(len(found), won / len(found))
