@@ -13,6 +13,7 @@ from retention_repo import (
     LATER,
     NEWEST,
     REPORTED,
+    SCORED,
     SECOND_LOCK,
     WEEKLY,
     Kept,
@@ -85,6 +86,7 @@ def test_a_late_lock_leaves_the_export_of_the_stopping_date_to_its_cycle(kept: K
     assert reason(kept, OTHER) == f"{NO_REPORT}: {why}"
     # A count that only carries the date on set nothing, and monitor never looks at it.
     assert rules(kept, LATER)[NEXT.data_version] == "next-count"
+    kept.run(2, an_export(13), SCORED)
     kept.report(2, REPORTED)
     assert reason(kept, OTHER, HELD_UNTIL).endswith(f"through {HELD_UNTIL}: {why}")
     assert rules(kept, HELD_UNTIL + DAY)[OTHER.data_version] == "after-report"
@@ -125,6 +127,7 @@ def test_a_missing_record_between_two_others_holds_the_export(kept: Kept) -> Non
     assert reason(kept, OTHER) == f"{NO_REPORT}: {UNKNOWN.format(THIRD)}"
     assert not any(one.waits for one in kept.read(LATER).kept)
     assert {NEWEST.data_version, NEXT.data_version} <= rules(kept, LATER).keys()
+    kept.run(2, an_export(13), SCORED)
     kept.report(2, REPORTED)
     assert OTHER.data_version not in rules(kept, HELD_UNTIL)
     assert rules(kept, HELD_UNTIL + DAY)[OTHER.data_version] == "after-report"
