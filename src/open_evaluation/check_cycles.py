@@ -27,6 +27,7 @@ from .cycle_plan import (
     cycle_label,
     parse_cycle_plan,
 )
+from .ended import ENDED_FILE, EndedError, parse_ended
 from .engine_release import (
     ENGINE_RELEASE_FILE,
     EngineReleaseError,
@@ -80,6 +81,7 @@ def check_cycles(repo: Path, base: str) -> list[str]:
             problems += _changes_after_lock(top, _lock_tag(cycle), cycle, files, changed)
         problems += _plan_problems(top, cycle, files, locked)
         problems += _correction_problems(top, cycle, files, published)
+        problems += _ended_problems(top, cycle, files, published, locked)
         problems += _report_problems(top, cycle, files)
         problems += _changes_after_publishing(cycle, files, published)
     new_records = {
@@ -199,12 +201,14 @@ def _plan_problems(
 def _in_folder(cycle: int, files: Mapping[str, bytes]) -> dict[str, bytes]:
     """The files of a cycle by their names in its folder, without those of its lock.
 
-    The files of a lock and of its corrections have checks of their own.
+    The files of a lock and of its corrections have checks of their own, and so has the
+    declaration that the cycle ended without a result.
     """
+    own = (*_LOCKED_FILES, ENDED_FILE)
     return {
         short: data
         for short, data in _short_names(cycle, files).items()
-        if short not in _LOCKED_FILES and not is_correction_file(short)
+        if short not in own and not is_correction_file(short)
     }
 
 
@@ -235,6 +239,36 @@ def _correction_problems(
             )
         elif files_at(top, f"refs/tags/{tag}", name).get(name) != now[short]:
             yield f"{name}: this is not the file that the tag {tag} holds"
+
+
+def _ended_problems(
+    top: Path,
+    cycle: int,
+    files: Mapping[str, bytes],
+    published: Mapping[str, bytes],
+    locked: bool,
+) -> Iterator[str]:
+    """What is wrong with the declaration that a cycle ended without a result."""
+    label = cycle_label(cycle)
+    name = f"{CYCLES}/{label}/{ENDED_FILE}"
+    if name in published:
+        # The check of a new one is done, and a result that came at the same moment stands.
+        if files.get(name) != published[name]:
+            yield f"{name}: this declaration is published, so it can neither change nor go away"
+        return
+    if name not in files:
+        return
+    if not locked:
+        yield (
+            f"{name}: there is no tag cycle-{label}-lock, and only a cycle that locked can end. "
+            "If it did, git fetch --tags gets the tag"
+        )
+    if git(top, "for-each-ref", f"refs/tags/cycle-{label}-score"):
+        yield f"{name}: the cycle has its result, so it cannot be declared ended without one"
+    try:
+        parse_ended(files[name], cycle)
+    except EndedError as error:
+        yield f"{name}: {error}"
 
 
 def _changes_after_publishing(

@@ -14,6 +14,7 @@ from collections.abc import Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
+from itertools import count as count_from
 from pathlib import Path
 
 from . import OpenEvalError
@@ -22,6 +23,7 @@ from .commits import CheckoutError, check_addresses, fetch, origin_address, remo
 from .count import CountRun, read_runs
 from .cycle_plan import CyclePlanError, cycle_label, parse_cycle_plan
 from .dataset import MATCHES_FILE
+from .ended import EndedError, ended_file, late_cycles, read_ended
 from .held_exports import locks_of
 from .lock_correction import read_lock
 from .lock_record import LockRecord
@@ -42,8 +44,8 @@ from .records import (
     open_records,
 )
 from .releases import read_score_records
-from .run_record import RunRecord, first_run, first_scoring_run, read_run_records, run_of_result
-from .score import find_public_run
+from .run_record import RunRecord, first_scoring_run, read_run_records, run_of_result
+from .score import REPORT_FILE, find_public_run
 from .score_sources import (
     MAIN,
     CorrectedLockError,
@@ -58,18 +60,6 @@ from .window_counts import UnreadableCountsError, WindowCountsError, parse_count
 
 DAYS_AFTER_REPORT = 90
 MONTHS = 18
-# What a cycle without a result loses with an export, by what it used it for.
-_LOCK_COST = (
-    "the report of its result cannot count the history matches added or removed since the lock"
-)
-_RESULT_COST = (
-    "score takes no other export for its result, so there can be one only from another copy of "
-    "exactly these files, and score cannot compare its report with the one that is out and warns "
-    "against publishing it"
-)
-_RUN_COST = "a run of score that read it cannot be repeated"
-_COUNT_COST = "the counts and the monitoring on it, which score does not need, cannot be repeated"
-_FIT_COST = "the fit of its value cannot be repeated"
 _WEEK = timedelta(days=7)
 _LOCK_TAG = re.compile("refs/tags/cycle-([0-9]{2,})-lock")
 _PLAN = re.compile("cycles/([0-9]{2,})/cycle\\.json")
@@ -104,7 +94,6 @@ class Kept:
 class Retention:
     """What goes and what stays. stuck names what is left over and has to be settled by hand.
 
-    warnings say what a deletion costs a cycle that has a report and no result yet.
     origin is the address that can be shown, and main the commit of its branch main.
     """
 
@@ -114,7 +103,6 @@ class Retention:
     due: tuple[Deletion, ...]
     kept: tuple[Kept, ...]
     stuck: tuple[str, ...]
-    warnings: tuple[str, ...]
 
 
 @dataclass
@@ -123,35 +111,37 @@ class _Named:
 
     cycles are those that use it, each with the last day on which a run of it read the
     export. A count uses it only until the next one, unless why gives the reason for which
-    a cycle needs the export of a count for longer. costs says what a cycle cannot do any
-    more without the export. moments are the times of all that read it, and counts_files the
-    chain counts that the runs name.
+    a cycle needs the export of a count for longer. moments are the times of all that read
+    it, and counts_files the chain counts that the runs name.
     """
 
     hashes: set[str] = field(default_factory=set)
     moments: set[datetime] = field(default_factory=set)
     cycles: dict[int, date | None] = field(default_factory=dict)
     why: dict[int, list[str]] = field(default_factory=dict)
-    costs: dict[int, list[str]] = field(default_factory=dict)
     counts: list[CountRun] = field(default_factory=list)
     waiting: list[CountRun] = field(default_factory=list)
     unfinished: list[int] = field(default_factory=list)
     folders: set[Path] = field(default_factory=set)
     counts_files: set[str] = field(default_factory=set)
 
-    def use(self, cycle: int, cost: str, run_day: date | None = None) -> None:
-        costs = self.costs.setdefault(cycle, [])
-        if cost not in costs:
-            costs.append(cost)
+    def use(self, cycle: int, run_day: date | None = None) -> None:
         days = [day for day in (self.cycles.get(cycle), run_day) if day is not None]
         self.cycles[cycle] = max(days, default=None)
 
 
 @dataclass(frozen=True)
 class _Origin:
-    """What origin's main and its lock tags say. reports are the last ones, by cycle."""
+    """What origin's main and its lock tags say.
+
+    reports are the days of the last ones, by cycle. over are the days from which a cycle
+    that has its result with its report, or was declared ended, holds its exports 90 days
+    more. late are those whose lock was declared too late to count.
+    """
 
     reports: Mapping[int, date]
+    over: Mapping[int, date]
+    late: Collection[int]
     fitted: Collection[tuple[int, str]]
     results: Mapping[int, str]
     address: str | None
@@ -166,30 +156,37 @@ def last_report(top: Path, main: str, cycle: int) -> date | None:
     """
     folder = CycleNames(cycle).folder
     there = [name for name in files_at(top, main, folder) if _REPORT.fullmatch(name)]
-    if not there:
-        return None
+    return _last_day_on_main(top, main, there, f"a report of cycle {cycle}") if there else None
+
+
+def _check_whole(top: Path, what: str) -> None:
+    """Refuse a shallow checkout, whose first commit seems to bring every file."""
     if git(top, "rev-parse", "--is-shallow-repository").strip() != b"false":
         raise RetentionError(
-            f"{top} is a shallow checkout, which does not say when a report came onto main. "
+            f"{top} is a shallow checkout, which does not say when {what} came onto main. "
             "Run git fetch --unshallow there"
         )
+
+
+def _last_day_on_main(top: Path, main: str, names: Sequence[str], what: str) -> date:
+    """The UTC date on which the last of these files, which main has, came onto it."""
+    _check_whole(top, what)
     log = ("log", "--first-parent", "-m", "--no-renames", "--diff-filter=A", "--format=%cI")
-    found = git(top, *log, main, "--", *there).decode().split()
+    found = git(top, *log, main, "--", *names).decode().split()
     if not found:
-        raise RetentionError(
-            f"no commit of main brought a report of cycle {cycle}. Use a new clone for --repo"
-        )
+        raise RetentionError(f"no commit of main brought {what}. Use a new clone for --repo")
     return max(datetime.fromisoformat(one).astimezone(UTC).date() for one in found)
 
 
-def _last_held_day(reported: date, read_on: date | None) -> date:
-    """The last day on which a cycle still holds an export, from the day of its last report.
+def _last_held_day(over: date, read_on: date | None) -> date:
+    """The last day on which a cycle still holds an export.
 
-    read_on is the day of the cycle's last run on that export. The report of a run after the
-    last report is still to come, so the days then start with that run. This is about keeping
-    the export. The check of an engine release goes by the report alone.
+    over is the day of its last report, or of the declaration that it ended when that was
+    later. read_on is the day of the cycle's last run on that export. The report of a run
+    after the last report is still to come, so the days then start with that run. This is about
+    keeping the export. The check of an engine release goes by the report alone.
     """
-    return max(reported, read_on or reported) + timedelta(days=DAYS_AFTER_REPORT)
+    return max(over, read_on or over) + timedelta(days=DAYS_AFTER_REPORT)
 
 
 def _day(moment: datetime) -> date:
@@ -227,7 +224,7 @@ def read_retention(
     named = _read_named(store, origin)
     _check_there(store, named, kept)
     _check_clock(store, named, kept, today)
-    due, stay, stuck, warnings = [], [], [*_undated(store)], []
+    due, stay, stuck = [], [], [*_undated(store)]
     newest = max(
         (run.run_at for one in named.values() for run in one.counts),
         default=None,
@@ -258,8 +255,6 @@ def read_retention(
         )
         store.check_deletion(deletion)
         due.append(deletion)
-        if rule == "after-report":
-            warnings.extend(_costs(version, one, origin))
     return store, Retention(
         today,
         origin.address,
@@ -267,7 +262,6 @@ def read_retention(
         tuple(due),
         tuple(stay),
         tuple(stuck),
-        tuple(warnings),
     )
 
 
@@ -276,6 +270,7 @@ def read_retention(
 
 def _read_origin(top: Path, store: Records) -> _Origin:
     check_addresses(top)
+    _check_whole(top, "a report")
     refs = remote_refs(top, MAIN, "refs/tags/cycle-*")
     if MAIN not in refs:
         raise RetentionError("the remote origin has no branch main. Is --repo the right checkout?")
@@ -316,8 +311,19 @@ def _read_origin(top: Path, store: Records) -> _Origin:
         day = last_report(top, main, cycle)
         if day is not None:
             reports[cycle] = day
+    ended = read_ended(top, main, refs, store)
+    late = late_cycles(ended)
+    over = {
+        cycle: day
+        for cycle, day in reports.items()
+        if cycle in results and f"{CycleNames(cycle).folder}/{REPORT_FILE}" in on_main
+    }
+    for cycle in ended:
+        what = f"the declaration that cycle {cycle} ended"
+        day = _last_day_on_main(top, main, [ended_file(cycle)], what)
+        over[cycle] = max(day, reports.get(cycle, day))
     merged = {int(found[1]) for name in on_main if (found := _LOCKED.fullmatch(name))}
-    _check_records(store, tags.keys(), reports.keys() | results.keys(), merged)
+    _check_records(store, tags.keys(), reports.keys() | results.keys(), merged, late)
     for cycle, scored in scores.items():
         with _named_in(store.scores_folder(cycle)):
             run = find_public_run(top, store, CycleNames(cycle), scored.commit)
@@ -326,7 +332,7 @@ def _read_origin(top: Path, store: Records) -> _Origin:
                 f"{store.root} does not have the run that gave the result of cycle {cycle} on "
                 f"origin. Is this the right repository? {_FROM_MACHINE}"
             )
-    return _Origin(reports, fitted, results, origin_address(top), main)
+    return _Origin(reports, over, late, fitted, results, origin_address(top), main)
 
 
 def _check_tags(top: Path, store: Records, tags: Mapping[int, tuple[str, str]]) -> None:
@@ -393,6 +399,7 @@ def _check_records(
     tagged: Collection[int],
     published: Collection[int],
     merged: Collection[int],
+    late: Collection[int],
 ) -> None:
     """Refuse records of which a part seems to be away, because what it names is then unknown.
 
@@ -404,7 +411,7 @@ def _check_records(
     last_public = max((*tagged, *published, *merged), default=0)
     for cycle in sorted({*store.cycles(), *range(1, last_public + 1)}):
         missing = None
-        if cycle + 1 in tagged and not store.counts(cycle):
+        if cycle + 1 in tagged and not store.counts(cycle) and not _needs_none(store, cycle, late):
             missing = "count"
         elif cycle in published and not store.runs(cycle):
             missing = "score run"
@@ -415,6 +422,21 @@ def _check_records(
                 f"{store.root} has no {missing} of cycle {cycle}, and there was one. "
                 f"Is its disk there? {_FROM_MACHINE}"
             )
+
+
+def _needs_none(store: Records, cycle: int, late: Collection[int]) -> bool:
+    """Whether the next cycle locked without a count of this one, whose lock was too late.
+
+    That lock then has the stop that the late one had. Another one shows that a count is lost.
+    """
+    if cycle not in late:
+        return False
+    stops = []
+    for one in (cycle, cycle + 1):
+        if one not in store.locked_cycles():
+            return True  # An unfinished lock is not read here, so the declaration has to do.
+        stops.append(read_lock(store, one).previous)
+    return stops[0] == stops[1]
 
 
 def _check_no_lock(store: Records, cycle: int, tagged: bool, public: bool) -> None:
@@ -480,7 +502,7 @@ def _read_named(store: Records, origin: _Origin) -> dict[str, _Named]:
         for count in uses.waiting:
             of(count.data_version).waiting.append(count)
         for version, why in uses.lasting:
-            of(version).use(cycle, _COUNT_COST)
+            of(version).use(cycle)
             of(version).why.setdefault(cycle, []).append(why)
         for finished, folder, data in locks_of(store, cycle):
             with _named_in(folder):
@@ -488,25 +510,23 @@ def _read_named(store: Records, origin: _Origin) -> dict[str, _Named]:
             one = of(lock.data_version, lock.matches_sha256, lock.locked_at)
             one.folders.add(folder)
             if finished:
-                one.use(cycle, _LOCK_COST)
+                one.use(cycle)
             else:
                 one.unfinished.append(cycle)
         with _named_in(store.scores_folder(cycle)):
             runs = read_run_records(store, cycle)
-        first = first_run(runs)
         for number, run in runs.items():
             one = of(run.data_version, run.matches_sha256, run.started_at)
             one.folders.add(store.run_folder(cycle, number))
             one.counts_files.add(counts_file(run.counts_sha256))
-            of_result = first is not None and first[1].data_version == run.data_version
-            one.use(cycle, _RESULT_COST if of_result else _RUN_COST, _day(run.started_at))
+            one.use(cycle, _day(run.started_at))
         compared = _compared(runs, origin.results.get(cycle))
         if compared is not None:
-            # The report of the next cycle compares this window with it.
-            cost = f"the report of its result cannot compare the window of cycle {cycle} with it"
-            of(compared.data_version).use(cycle + 1, cost)
+            # The report of the next cycle whose lock counts compares this window with it.
+            following = next(one for one in count_from(cycle + 1) if one not in origin.late)
+            of(compared.data_version).use(following)
     for cycle, version in origin.fitted:
-        of(version).use(cycle, _FIT_COST)
+        of(version).use(cycle)
     return named
 
 
@@ -594,11 +614,12 @@ def _rule_that_is_due(
     if version in keep:
         return Kept(version, "--keep names it")
     for cycle, run_day in sorted(one.cycles.items()):
-        reported = origin.reports.get(cycle)
+        over = origin.over.get(cycle)
         why = f": {'; '.join(one.why[cycle])}" if cycle in one.why else ""
-        if reported is None:
-            return Kept(version, f"cycle {cycle} uses it and has no report on main{why}")
-        until = _last_held_day(reported, run_day)
+        if over is None:
+            lacks = "no report" if cycle not in origin.reports else "no report of its result"
+            return Kept(version, f"cycle {cycle} uses it and has {lacks} on main{why}")
+        until = _last_held_day(over, run_day)
         if today <= until:
             return Kept(version, f"cycle {cycle} uses it, so it stays through {until}{why}")
     if any(run.run_at == newest for run in one.counts):
@@ -626,16 +647,6 @@ def _with_waiting(kept: Kept, one: _Named, newest: datetime | None) -> Kept:
     if kept.waits or not waiting:
         return kept
     return Kept(kept.data_version, f"{kept.reason}. Also {_not_monitored(waiting[0])}", waits=True)
-
-
-def _costs(version: str, one: _Named, origin: _Origin) -> Iterator[str]:
-    """What the deletion costs each cycle that uses the export and has no result on origin."""
-    for cycle in sorted(one.cycles.keys() - origin.results.keys()):
-        yield (
-            f"cycle {cycle} has a report and no result yet, and it uses export {version}. Once "
-            f"that is deleted, {'; and '.join(one.costs[cycle])}. --keep {version} holds it until "
-            f"it is {MONTHS} months old"
-        )
 
 
 def _counted_since(store: Records, version: str, newest: datetime | None) -> bool:
@@ -778,6 +789,8 @@ def _way_out(error: Exception) -> str:
                 "Is --repo a checkout of the right repository? If it is, a record is not the one "
                 f"that was published. {_FROM_BACKUP}"
             )
+        case EndedError():
+            return "Nothing is deleted until main has a right one. Ask the maintainer"
         case CyclePlanError():
             return "Run this from a checkout of the newest main, which reads every plan"
         case _:
@@ -799,9 +812,6 @@ def _list_or_delete(args: argparse.Namespace) -> int:
     say(f"The plans and reports are those of main at {found.main[:12]}, and {where}.")
     for one in found.kept:
         say(f"kept: export {one.data_version}: {one.reason}")
-    # Before the first file goes.
-    for warning in found.warnings:
-        say(f"warning: {warning}")
     tried: list[str] = []
     try:
         for deletion in found.due:

@@ -41,6 +41,7 @@ from .dataset import InputError
 from .deviations import (
     Deviations,
     Ended,
+    EndedBefore,
     FailedAttempt,
     OtherRun,
     RefusalCause,
@@ -48,11 +49,19 @@ from .deviations import (
     RunKind,
     find_deviations,
 )
+from .ended import LOCKED_LATE, EndedCycle, ended_file, finished_run, late_cycles, read_ended
 from .engine_run import CANDIDATE_PREDICTIONS, predictions_csv
 from .information import build_information
 from .intervals import RESAMPLES, Interval
 from .lock import cycle_number
-from .lock_correction import CorrectedLock
+from .lock_correction import CorrectedLock, read_lock
+from .lock_times import (
+    LockTimeError,
+    LockTimes,
+    UncountedLockError,
+    ask_github,
+    published_in_time,
+)
 from .monitor_record import MonitorRun, counts_to_monitor, read_monitoring
 from .monitoring_report import Monitoring, summarize
 from .note_subjects import NoteSubject, note_subjects
@@ -103,9 +112,11 @@ from .score_sources import (
     changes_between,
     deviation_numbers,
     differences,
+    previous_cycle,
     published_deviations,
     read_base,
     read_locks,
+    read_public_lock,
 )
 from .source import files_at, running_package
 from .terms import HASH_LIST, ForbiddenTermError, check_text, parse_hashes
@@ -211,6 +222,7 @@ class _Run:
     monitoring: Monitoring
     failed_attempt: FailedAttempt | None
     resamples: int
+    ended: Mapping[int, EndedCycle]
 
     @property
     def is_deviation(self) -> bool:
@@ -246,6 +258,7 @@ def run_score(
     deviation: str | None = None,
     clock: Clock = utc_now,
     index: PackageIndex = ask_pypi,
+    lock_times: LockTimes = ask_github,
     resamples: int = RESAMPLES,
 ) -> Scored | SubmittersListed:
     """Score the cycle, or finish a score of it that was interrupted after its push.
@@ -265,7 +278,11 @@ def run_score(
         return _finish_earlier(top, store, names, refs)
     now = _utc(clock())
     look = submitter_check is None
-    run = _prepare(top, store, names, refs, now, data, candidate_wheel, deviation, look, resamples)
+    ended = _read_ended(top, refs, store)
+    _check_lock_counts(top, store, names, refs, ended, lock_times)
+    run = _prepare(
+        top, store, names, refs, ended, now, data, candidate_wheel, deviation, look, resamples
+    )
     if submitter_check is None:
         return _list_submitters(run)
     check_looked(store, cycle, run.log, run.found.export)
@@ -301,11 +318,50 @@ def _check_checkout(top: Path) -> None:
         raise ScoreError(str(error)) from None
 
 
+def _read_ended(top: Path, refs: Mapping[str, str], store: Records) -> dict[int, EndedCycle]:
+    """The cycles that main declares ended. Without a main the run is refused later."""
+    if MAIN not in refs:
+        return {}
+    fetch(top, MAIN)
+    return read_ended(top, refs[MAIN], refs, store)
+
+
+def _check_lock_counts(
+    top: Path,
+    store: Records,
+    names: CycleNames,
+    refs: Mapping[str, str],
+    ended: Mapping[int, EndedCycle],
+    lock_times: LockTimes,
+) -> None:
+    """Refuse every run of a cycle whose lock was published too late, or nobody knows when."""
+    cycle = names.cycle
+    if names.lock_tag not in refs:
+        return  # read_locks says so
+    never = f"the lock of cycle {cycle} never counts, and nothing of the cycle can be scored"
+    if cycle in late_cycles(ended):
+        raise ScoreError(f"{never}: {ended_file(cycle)} on main declares that it was too late")
+    lock = read_public_lock(top, refs, store, read_lock(store, cycle)).original
+    try:
+        published_in_time(top, cycle, refs[names.lock_tag], lock.lock_date, lock_times)
+    except LockTimeError as error:
+        raise ScoreError(
+            f"nothing shows that the lock of cycle {cycle} was published in time, and it does not "
+            f"count until GitHub does (METHOD.md, section 8). {error}"
+        ) from error
+    except UncountedLockError as error:
+        raise ScoreError(
+            f"{never}: {error}. Declare the cycle ended with {ended_file(cycle)} and the reason "
+            f'"{LOCKED_LATE}" (cycles/README.md)'
+        ) from error
+
+
 def _prepare(
     top: Path,
     store: Records,
     names: CycleNames,
     refs: Mapping[str, str],
+    ended: Mapping[int, EndedCycle],
     now: datetime,
     data: Path,
     wheel: Path | None,
@@ -316,7 +372,13 @@ def _prepare(
     """Read all that the run needs. Nothing here writes, but for the log of a failed attempt."""
     if reason is not None and not (reason.strip() and _can_be_written(reason)):
         raise ScoreError("--deviation needs the reason for the run, as plain text")
-    locks = read_locks(top, refs, store, names.cycle)
+    if reason is None and names.cycle in ended:
+        raise ScoreError(
+            f"{ended_file(names.cycle)} on main declares that cycle {names.cycle} ended without a "
+            "result, so it gets none any more. Only a deviation can still report on it"
+        )
+    late = late_cycles(ended)
+    locks = read_locks(top, refs, store, names.cycle, late)
     if now < locks.export_due:
         raise ScoreError(
             f"cycle {names.cycle} can be scored from {locks.export_due:%Y-%m-%d %H:%M} UTC on, "
@@ -327,8 +389,9 @@ def _prepare(
     differs = differences(base, locks.lock)
     record_is_wrong = _record_is_wrong(locks, base, differs)
     if reason is None:
-        _check_locked_run(top, names, remote, locks, base, differs)
-    elif not differs and names.score_tag not in refs:
+        _check_no_result_waits(top, store, remote, previous_cycle(names.cycle, late), ended)
+        _check_locked_run(top, names, remote, locks, base, differs, ended)
+    elif not differs and names.score_tag not in refs and names.cycle not in ended:
         if record_is_wrong:
             raise ScoreError(
                 f"nothing differs from the lock of cycle {names.cycle} but the commit that its "
@@ -365,8 +428,9 @@ def _prepare(
         changed = _other_export(names, remote, log, found)
         differs = differs if changed is None else (*differs, changed)
     attempt = _failed_attempt(store, names, log, locks.commit, export)
-    before = remote.scored.get(names.cycle - 1)
-    earlier = read_earlier(store, names.cycle, None if before is None else before.record)
+    previous = previous_cycle(names.cycle, late)
+    before = None if previous is None else remote.scored.get(previous)
+    earlier = read_earlier(store, names.cycle, None if before is None else before.record, late)
     run = _Run(
         top=top,
         store=store,
@@ -387,9 +451,12 @@ def _prepare(
         monitoring=monitoring,
         failed_attempt=attempt,
         resamples=resamples,
+        ended=ended,
     )
     _check_outside_texts(run)
-    if run.is_deviation and attempt is None and not run.result_exists:
+    # After a declaration no result can come, so a deviation cannot come before it.
+    waits = not run.result_exists and names.cycle not in ended
+    if run.is_deviation and attempt is None and waits:
         if record_is_wrong:
             raise ScoreError(
                 f"cycle {names.cycle} has no locked result, so it gets no deviation yet. "
@@ -403,7 +470,7 @@ def _prepare(
             "that was stopped does not count, so run it again"
         )
     if run.is_deviation and not run.result_exists:
-        _check_no_other_export(store, names, log, locks.commit, export)
+        _check_no_other_export(store, names, log, locks.commit, export, names.cycle in ended)
     return run
 
 
@@ -505,6 +572,7 @@ def _check_locked_run(
     locks: CycleLocks,
     base: Base,
     differs: tuple[str, ...],
+    ended: Mapping[int, EndedCycle],
 ) -> None:
     """Refuse a run that is not on exactly what the lock fixed, or that comes too early."""
     cycle, tag = names.cycle, f"cycle-{names.label}-lock"
@@ -532,12 +600,40 @@ def _check_locked_run(
     for name in (SCORE_FILE, REPORT_FILE):
         if f"{names.folder}/{name}" in remote.main_files:
             raise ScoreError(f"main already has {names.folder}/{name}, and origin has no score tag")
-    if cycle > 1 and cycle - 1 not in remote.scored and not _has_deviation(top, remote, cycle - 1):
+    previous = previous_cycle(cycle, late_cycles(ended))
+    if not (
+        previous is None
+        or previous in remote.scored
+        or previous in ended
+        or _has_deviation(top, remote, previous)
+    ):
         raise ScoreError(
-            f"cycle {cycle - 1} has no result on origin and no deviation report on main. "
+            f"cycle {previous} has no result on origin and no deviation report on main. "
             "Score it first"
         )
     check_release("locked_release", base.engine.release)
+
+
+def _check_no_result_waits(
+    top: Path,
+    store: Records,
+    remote: _Remote,
+    previous: int | None,
+    ended: Mapping[int, EndedCycle],
+) -> None:
+    """Refuse while the cycle before has a result on this machine that is not published."""
+    if previous is None or previous in remote.scored or previous in ended:
+        return
+    run = finished_run(store, previous)
+    if run is None:
+        return
+    name = ended_file(previous)
+    declared = bool(files_at(top, remote.main, name))
+    beside = f" {name} on main does not count beside it." if declared else ""
+    raise ScoreError(
+        f"run {run} on what the lock of cycle {previous} fixed has made its report, and that "
+        f"result is not public.{beside} Score cycle {previous} again, which publishes it"
+    )
 
 
 def _record_is_wrong(locks: CycleLocks, base: Base, differs: tuple[str, ...]) -> bool:
@@ -561,20 +657,31 @@ def _missing_parts(cycle: int, parts: Sequence[str]) -> str:
 
 
 def _check_no_other_export(
-    store: Records, names: CycleNames, log: Mapping[int, RunRecord], locked: str, export: Export
+    store: Records,
+    names: CycleNames,
+    log: Mapping[int, RunRecord],
+    locked: str,
+    export: Export,
+    ended: bool,
 ) -> None:
     """Refuse a deviation whose numbers would show what comes of another export than the result's.
 
-    Once the locked code has read an export, the result can only come from that one.
+    Once the locked code has read an export, the result can only come from that one. After a
+    declaration there is none, and nobody can choose the export of the evidence either.
     """
+    why = (
+        "was declared ended without a result. A deviation of it runs on that export only"
+        if ended
+        else "has no locked result. That export gives the result, so before it no deviation runs "
+        "on this one"
+    )
     for number, run in log.items():
         read = run.kind in ("submitters", "locked") and not run.is_deviation_look
         if read and run.commit == locked and not run.is_of(export):
             gone = store.deleted(run.data_version)
             raise ScoreError(
                 f"run {number} of the locked code read another export, and cycle {names.cycle} "
-                "has no locked result. That export gives the result, so before it no deviation "
-                f"runs on this one. The other export has the data version {run.data_version}"
+                f"{why}. The other export has the data version {run.data_version}"
                 f"{'' if gone is None else f'. But {gone}'}"
             )
 
@@ -795,7 +902,22 @@ def _find_deviations(run: _Run) -> Deviations:
         # By cycle and once each, without the tags, which nobody can find.
         untagged_corrections=sorted({one.cycle for one in locks.untagged_corrections}),
         notes=run.kept.notes,
+        ended_before=[
+            _reported_end(run, one)
+            for number, one in run.ended.items()
+            if number <= locks.lock.cycle
+        ],
     )
+
+
+def _reported_end(run: _Run, one: EndedCycle) -> EndedBefore:
+    """A declaration as the report can show it. Its text is handled as that of a correction."""
+    reason: str | None = one.reason
+    try:
+        check_reason(one.reason, run.codes, run.base.hashes, "the reason of a declaration")
+    except (IdentifierError, ForbiddenTermError):
+        reason = None
+    return EndedBefore(one.cycle, reason)
 
 
 def _reported_correction(run: _Run, step: CorrectedLock) -> ReportedCorrection:
@@ -1243,8 +1365,8 @@ def _finish_earlier(
     found = find_public_run(top, store, names, tagged)
     if found is None:
         raise ScoreError(f"{exists}. Another run of it is a deviation and needs --deviation")
+    late = late_cycles(_read_ended(top, refs, store))
     if MAIN in refs:
-        fetch(top, MAIN)
         report = f"{names.folder}/{REPORT_FILE}"
         if files_at(top, refs[MAIN], report):
             raise ScoreError(f"{exists}, and its report is on main. Another run needs --deviation")
@@ -1253,7 +1375,7 @@ def _finish_earlier(
     fetch(top, names.lock_tag)
     listed = files_at(top, run.commit, HASH_LIST.as_posix())
     hashes = parse_hashes(listed.get(HASH_LIST.as_posix(), b""), HASH_LIST.as_posix())
-    codes = read_earlier(store, cycle, None).codes
+    codes = read_earlier(store, cycle, None, late).codes
     return _finish(top, store, names, tagged, number, codes, hashes)
 
 

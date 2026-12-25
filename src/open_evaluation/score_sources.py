@@ -8,7 +8,7 @@ same holds for every correction of it, and the last one is what a score uses.
 
 import hashlib
 import re
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, fields, replace
 from datetime import date, datetime
 from itertools import pairwise
@@ -142,10 +142,11 @@ class CycleLocks:
     """The locks around a cycle. commit is the one that its own lock tag names.
 
     Each lock record is the last correction, where there is one. taken_from is the commit
-    before commit, and previous_taken_from that of the cycle before.
-    missed_mondays are those of the cycle's weekly counts, up to the last one. older_windows
-    are the windows of the cycles before the previous one, oldest first, and
-    windows_left_out those of these cycles whose days no usable lock record gives.
+    before commit, and previous_taken_from that of the cycle before. The cycle before is the
+    last one that was not declared "locked late". missed_mondays are those of the cycle's
+    weekly counts, up to the last one. older_windows are the windows of the cycles before the
+    previous one, oldest first, and windows_left_out those of these cycles whose days no
+    usable lock record gives.
 
     corrections are those of this cycle's lock and of every earlier one, by cycle and
     number. unread_corrections are the tags of the earlier cycles whose corrections this
@@ -222,8 +223,22 @@ def read_running(top: Path, commit: str) -> Running:
     return Running(package, engine, parse_hashes(files[_HASHES], _HASHES))
 
 
-def read_locks(top: Path, refs: Mapping[str, str], store: Records, cycle: int) -> CycleLocks:
-    """The locks of a cycle that has ended. Raises ScoreError when it cannot be scored yet."""
+def previous_cycle(cycle: int, late: Collection[int]) -> int | None:
+    """The last cycle before this one whose lock counts. late are those declared too late."""
+    return max((one for one in range(1, cycle) if one not in late), default=None)
+
+
+def read_locks(
+    top: Path,
+    refs: Mapping[str, str],
+    store: Records,
+    cycle: int,
+    late: Collection[int] = (),
+) -> CycleLocks:
+    """The locks of a cycle that has ended. Raises ScoreError when it cannot be scored yet.
+
+    late are the cycles that were declared "locked late". The window of one is no window.
+    """
     names = CycleNames(cycle)
     if names.lock_tag not in refs:
         raise ScoreError(f"cycle {cycle} is not locked on origin, so there is nothing to score")
@@ -242,10 +257,16 @@ def read_locks(top: Path, refs: Mapping[str, str], store: Records, cycle: int) -
             f"the lock of cycle {cycle + 1} and the last count of cycle {cycle} do not have the "
             f"same stopping date. One of the two in {store.root} was changed"
         )
-    older = [_read_old_chain(top, refs, store, one) for one in range(1, cycle - 1)]
-    previous, unread = _read_usable(top, refs, store, cycle - 1) if cycle > 1 else (None, ())
-    windows = _older_windows([chain for chain, _ in older], previous)
-    chains = [*(chain for chain, _ in older), previous, own]
+    before = previous_cycle(cycle, late)
+    earlier = {
+        one: (_read_usable if one == before else _read_old_chain)(top, refs, store, one)
+        for one in range(1, cycle)
+    }
+    chains = {**{one: chain for one, (chain, _) in earlier.items()}, cycle: own}
+    _check_taken_over(chains, late)
+    counting = [one for one in earlier if one not in late]
+    previous = None if before is None else chains[before]
+    windows = _older_windows([chains[one] for one in counting])
     return CycleLocks(
         commit=refs[names.lock_tag],
         taken_from=own.taken_from,
@@ -256,26 +277,43 @@ def read_locks(top: Path, refs: Mapping[str, str], store: Records, cycle: int) -
         stopped=following.previous,
         missed_mondays=counts[-1].missed_mondays,
         older_windows=tuple(windows.values()),
-        previous_corrected=unread,
-        windows_left_out=tuple(one for one in range(1, cycle - 1) if one not in windows),
+        previous_corrected=() if before is None else earlier[before][1],
+        windows_left_out=tuple(one for one in counting[:-1] if one not in windows),
         corrections=tuple(
-            step for chain in chains if chain is not None for step in chain.corrections
+            step for chain in chains.values() if chain is not None for step in chain.corrections
         ),
-        unread_corrections=(*(tag for _, tags in older for tag in tags), *unread),
+        unread_corrections=tuple(tag for _, tags in earlier.values() for tag in tags),
         untagged_corrections=tuple(
-            one for earlier in range(1, cycle) for one in _untagged(refs, store, earlier, cycle)
+            one for number in earlier for one in _untagged(refs, store, number, number == before)
         ),
     )
 
 
-def _older_windows(
-    older: Sequence[LockChain | None], previous: LockChain | None
-) -> dict[int, OlderWindow]:
+def _check_taken_over(chains: Mapping[int, LockChain | None], late: Collection[int]) -> None:
+    """Refuse a cycle declared "locked late" when the next lock goes by a count of its window.
+
+    A lock that takes the place of a late one keeps the stop that the late one had. So one with
+    another stop shows that the cycle was counted as any other, and its window was used.
+    """
+    for cycle in sorted(one for one in late if one in chains):
+        own, following = chains[cycle], chains[cycle + 1]
+        if own is None or following is None:
+            continue
+        if own.original.previous != following.original.previous:
+            raise ScoreError(
+                f'the records contradict each other: cycle {cycle} is declared "locked late", and '
+                f"the lock of cycle {cycle + 1} does not have the stopping date that the lock of "
+                f"cycle {cycle} had, so it went by a count of that cycle. Ask the maintainer"
+            )
+
+
+def _older_windows(counting: Sequence[LockChain | None]) -> dict[int, OlderWindow]:
     """The windows before the previous cycle's, by cycle, without those that no record gives.
 
+    counting are the locks before this cycle's that count, and the last is the previous one.
     Each lock fixes the start of its own window and the stop of the one before.
     """
-    locks = [None if chain is None else chain.in_force for chain in (*older, previous)]
+    locks = [None if chain is None else chain.in_force for chain in counting]
     return {
         lock.cycle: OlderWindow(lock.cycle, lock.window_start, following.previous.played_on)
         for lock, following in pairwise(locks)
@@ -309,13 +347,13 @@ def _read_usable(
 
 
 def _untagged(
-    refs: Mapping[str, str], store: Records, cycle: int, scored: int
+    refs: Mapping[str, str], store: Records, cycle: int, is_previous: bool
 ) -> tuple[UntaggedCorrection, ...]:
     names = CycleNames(cycle)
     try:
         corrections = store.corrections(cycle)
     except RecordsError:
-        if cycle == scored - 1:
+        if is_previous:
             raise
         # Of a cycle long ago. The report already says that its window was left out.
         return ()

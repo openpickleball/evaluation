@@ -32,7 +32,7 @@ from .run_record import (
 )
 from .schedule import SCHEDULE_COLUMNS, codes_in
 from .score_record import ScoreRecord
-from .score_sources import CycleLocks, ScoreError
+from .score_sources import CycleLocks, ScoreError, previous_cycle
 from .typed_json import decode
 from .window_counts import (
     UnreadableCountsError,
@@ -145,15 +145,19 @@ def check_looked(store: Records, cycle: int, runs: Mapping[int, RunRecord], expo
     )
 
 
-def read_earlier(store: Records, cycle: int, result: ScoreRecord | None) -> Earlier:
+def read_earlier(
+    store: Records, cycle: int, result: ScoreRecord | None, late: Collection[int] = ()
+) -> Earlier:
     """The history that the cycle's lock fixed, and the export of the cycle before it.
 
-    result is the public one of the cycle before. Only a run on its export stands for it.
+    result is the public one of the cycle before. Only a run on its export stands for it. late
+    are the cycles that were declared "locked late", and none of them is the cycle before.
     """
     lock = decode(LockRecord, store.lock(cycle))
     deleted = store.deleted_history(cycle, lock.data_version)
     history = None if deleted is not None else _locked_history(store, lock)
-    runs = read_run_records(store, cycle - 1) if cycle > 1 else {}
+    previous = previous_cycle(cycle, late)
+    runs = {} if previous is None else read_run_records(store, previous)
     before = run_of_result(runs, None if result is None else result.matches_sha256)
     kept = _still_kept(store, before)
     scored = None if kept is None else _read_if_possible(kept)
@@ -172,15 +176,18 @@ def known_codes(store: Records, cycle: int) -> frozenset[str]:
     """Every code that a person who writes about a locked cycle can have in mind.
 
     They are those of the lock's history, and of every export that is still kept and that the
-    lock, a count or a run of the cycle names, or a run of the cycle before. An export can be
-    deleted, and then its history and the form of a code have to do. A score asks for more.
+    lock, a count or a run of the cycle names, or a run of the last cycle before it that has
+    any. An export can be deleted, and then its history and the form of a code have to do. A
+    score asks for more.
     """
     lock = read_lock(store, cycle)
     named = {(lock.data_version, lock.matches_sha256, None)}
     for count in read_runs(store, cycle):
         named.add((count.data_version, count.matches_sha256, None))
-    for one in (cycle, cycle - 1):
-        for run in read_run_records(store, one).values():
+    # A cycle that locked too late has no run, and a report compares with the one before it.
+    earlier = (read_run_records(store, one) for one in range(cycle - 1, 0, -1))
+    for runs in (read_run_records(store, cycle), next(filter(None, earlier), {})):
+        for run in runs.values():
             named.add((run.data_version, run.matches_sha256, run.counts_sha256))
     deleted = store.deleted_history(cycle, lock.data_version)
     codes = _history_codes(() if deleted is not None else _locked_history(store, lock))

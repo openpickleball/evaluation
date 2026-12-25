@@ -105,6 +105,18 @@ class ReportedCorrection:
 
 
 @dataclass(frozen=True)
+class EndedBefore:
+    """An earlier cycle, or for a deviation this one, that was declared ended without a result.
+
+    reason is None when a rule or a code that came later forbids its text, which its public
+    file still has.
+    """
+
+    cycle: int
+    reason: str | None
+
+
+@dataclass(frozen=True)
 class MondayReason:
     """The recorded reason of these missed Mondays."""
 
@@ -137,7 +149,8 @@ class Deviations:
     unread_corrections are the tags on origin of those that this run could not use, and
     untagged_corrections the earlier cycles of which only the private records have one.
     These have no tag here, because nobody could find it. reasons are only of deviations
-    that are here too.
+    that are here too. ended_before are the cycles up to this one that were declared ended, in
+    order.
     """
 
     missed_mondays: tuple[date, ...]
@@ -159,6 +172,7 @@ class Deviations:
     untagged_corrections: tuple[int, ...] = ()
     reasons: Reasons = Reasons()
     history_deleted: Rule | None = None
+    ended_before: tuple[EndedBefore, ...] = ()
 
     @property
     def unexplained_mondays(self) -> tuple[date, ...]:
@@ -185,6 +199,7 @@ def find_deviations(
     untagged_corrections: Sequence[int] = (),
     notes: Sequence[Note] = (),
     history_deleted: Rule | None = None,
+    ended_before: Sequence[EndedBefore] = (),
 ) -> Deviations:
     """The deviations that the lock and the export's counts show, with those given."""
     exported = counts.exported_at
@@ -215,6 +230,7 @@ def find_deviations(
             missed_expiry=missed_expiry_reason(notes) if missed_expiry else None,
         ),
         history_deleted=history_deleted,
+        ended_before=tuple(ended_before),
     )
 
 

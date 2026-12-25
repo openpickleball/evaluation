@@ -16,13 +16,21 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, timedelta
 from pathlib import Path
+from typing import Any
 
 from open_engine import Match
 
 from . import OpenEvalError
 from .candidate import candidate_lock, check_candidate_rule, is_stale, parity_holds, release_lock
 from .clock import CLOSING_HOUR, Clock, seconds_left, session_date, utc_now
-from .commits import CheckoutError, CommitBuilder, check_addresses, check_clean, parse_refs
+from .commits import (
+    CheckoutError,
+    CommitBuilder,
+    check_addresses,
+    check_clean,
+    parents_of,
+    parse_refs,
+)
 from .count import read_runs
 from .cycle_plan import (
     CyclePlanError,
@@ -34,22 +42,36 @@ from .cycle_plan import (
     parse_cycle_plan,
     standard_plan,
 )
+from .ended import LOCKED_LATE, ended_file, late_cycles, read_ended
+from .lock_correction import read_lock
 from .lock_record import EngineLock, History, LockRecord, render_lock
+from .lock_times import (
+    LockTimeError,
+    LockTimes,
+    NotOnGitHubError,
+    UncountedLockError,
+    ask_github,
+    published_in_time,
+    within,
+)
 from .output import say
 from .paths import GitError, checkout_top, git
 from .publish import check_reason
 from .records import Export, Records, open_records, read_export
 from .release import EngineRecord, check_engine_against, parse_release
 from .schedule import codes_in, parse_schedule, schedule_csv
+from .score_sources import LockChain, read_public_lock
 from .source import Package, files_at, package_at, running_package
 from .terms import HASH_LIST, MissingHashListError, parse_hashes
-from .typed_json import decode, encode
+from .typed_json import JsonError, decode, encode, load
 from .window import Stop, twelve_month_date
 
 MAIN = "refs/heads/main"
 _HASHES = HASH_LIST.as_posix()
 _LOCK_TAG = re.compile("refs/tags/cycle-([0-9]{2,})-lock")
 _SECTION_9 = re.compile(r"^## 9\. .*?(?=^## |\Z)", re.MULTILINE | re.DOTALL)
+# How long a question to GitHub may hold up a session.
+_WAIT = 5.0  # seconds
 _FLAG = "flagged for the owner to confirm"
 
 
@@ -138,6 +160,7 @@ def run_lock(
     candidate_wheel: Path | None = None,
     late_reason: str | None = None,
     clock: Clock = utc_now,
+    lock_times: LockTimes = ask_github,
 ) -> Locked:
     """Lock the cycle, or finish a lock of it that was interrupted after its push.
 
@@ -156,8 +179,11 @@ def run_lock(
     commit = _checked_commit(top, refs)
     _check_next(top, refs, store, names, commit)
     base = _read_base(top, commit)
+    replaced = _late_before(top, refs, store, names, commit, within(_WAIT, lock_times))
+    if replaced is not None:
+        _check_same_plan(top, commit, replaced, names)
     found = _read_data(data, today)
-    previous = _previous_stop(store, cycle, today, found.export, late_reason)
+    previous = _previous_stop(store, cycle, today, found.export, late_reason, replaced)
     if late_reason is not None:
         # The lock would fix it for good, and no score of the cycle could then show it.
         check_reason(late_reason, found.codes, base.hashes, "--late-reason")
@@ -331,12 +357,128 @@ def _read_data(data: Path, today: date) -> _Data:
     return _Data(export, history, len(matches) - len(history), codes_in(export.matches))
 
 
+def _late_before(
+    top: Path,
+    refs: Mapping[str, str],
+    store: Records,
+    names: _Names,
+    commit: str,
+    ask: LockTimes,
+) -> LockChain | None:
+    """The lock of the cycle before when it never counts, which main has to declare.
+
+    GitHub has to show it too, because this lock then skips the count of that cycle. A cycle
+    that is declared ended for another reason gets no question, so that one whose time GitHub
+    never shows has a way out.
+    """
+    before = names.cycle - 1
+    ended = read_ended(top, commit, refs, store)
+    is_late = before in late_cycles(ended)
+    if before == 0 or (before in ended and not is_late):
+        return None
+    chain = read_public_lock(top, refs, store, read_lock(store, before))
+    declared = f'{ended_file(before)} says "{LOCKED_LATE}"'
+    try:
+        published = published_in_time(top, before, chain.tagged, chain.original.lock_date, ask)
+    except UncountedLockError as error:
+        if is_late:
+            return chain
+        raise LockError(
+            f"{error}. {_never_counts(before)} Merge it, and then lock again"
+        ) from error
+    except LockTimeError as error:
+        if is_late:
+            raise LockError(f"{declared}, and nothing shows it: {error}") from error
+        unknown = f"nothing shows that the lock of cycle {before} was published in time: {error}"
+        if isinstance(error, NotOnGitHubError):
+            say(f"WARNING: {unknown}. That cycle can never be scored")
+            return None
+        raise LockError(
+            f"{unknown}. If it was late, this cycle must not lock on its count. Run lock again "
+            "(cycles/README.md)"
+        ) from error
+    if is_late:
+        raise LockError(
+            f"{declared}, and GitHub shows that the lock was in time: it was published at "
+            f"{published:%Y-%m-%d %H:%M:%S} UTC. Ask the maintainer"
+        )
+    return None
+
+
+def _never_counts(cycle: int) -> str:
+    """What to do about a lock that never counts."""
+    return (
+        f"So the lock of cycle {cycle} never counts. Declare the cycle ended with "
+        f'{ended_file(cycle)} and the reason "{LOCKED_LATE}" (cycles/README.md).'
+    )
+
+
+def _check_same_plan(top: Path, commit: str, replaced: LockChain, names: _Names) -> None:
+    """Refuse another plan than the one that was merged for the cycle whose place this takes."""
+    before = _Names(replaced.original.cycle)
+    source = replaced.tagged
+    locked = files_at(top, source, before.cycle_json)[before.cycle_json]
+    if parse_cycle_plan(locked, before.cycle).standard_plan:
+        # The lock put the standard plan in a commit of its own, on what was merged.
+        [source] = parents_of(top, replaced.taken_from)
+    planned, now = _merged_plan(top, source, before), _merged_plan(top, commit, names)
+    if planned is None and now is not None:
+        raise LockError(
+            f"cycle {before.cycle} had no merged plan and locked too late, so cycle {names.cycle} "
+            f"takes its place without one. Take {names.plan} and {names.cycle_json} off main. "
+            "That plan can be the one of a later cycle"
+        )
+    if planned is not None and (now is None or not _is_same_plan(planned, now)):
+        raise LockError(
+            f"cycle {before.cycle} locked too late, so cycle {names.cycle} takes its place with "
+            f"the same plan. {names.cycle_json} on main must be there, with {names.plan}, and "
+            f"differ from {before.cycle_json} at {source} only in cycle and, in the candidate, in "
+            "built_on, package_version and package_sha256, and in parameter_fingerprint when "
+            "built_on differs"
+        )
+
+
+def _merged_plan(top: Path, commit: str, names: _Names) -> dict[str, Any] | None:
+    """The fields of a merged cycle.json, or None without a whole plan."""
+    files = files_at(top, commit, names.plan, names.cycle_json)
+    try:
+        return load(files[names.cycle_json]) if len(files) == 2 else None
+    except JsonError as error:
+        raise LockError(f"{names.cycle_json}: {error}") from None
+
+
+def _is_same_plan(planned: Mapping[str, Any], now: Mapping[str, Any]) -> bool:
+    """Whether two plans differ only in the cycle and in what names the release and the code."""
+    before, after = planned["candidate"], now.get("candidate")
+    if isinstance(before, dict) and isinstance(after, dict):
+        can_differ = {"built_on", "package_version", "package_sha256"}
+        if before["built_on"] != after.get("built_on"):
+            # The same values have another fingerprint in another release.
+            can_differ.add("parameter_fingerprint")
+        before, after = (
+            {name: value for name, value in one.items() if name not in can_differ}
+            for one in (before, after)
+        )
+    own = {"cycle": None, "candidate": None}
+    return before == after and dict(planned) | own == dict(now) | own
+
+
 def _previous_stop(
-    store: Records, cycle: int, today: date, export: Export, late_reason: str | None
+    store: Records,
+    cycle: int,
+    today: date,
+    export: Export,
+    late_reason: str | None,
+    replaced: LockChain | None,
 ) -> Stop | None:
-    """The previous cycle's stop, as today's count of the same export gives it."""
+    """The previous cycle's stop, as today's count of the same export gives it.
+
+    A lock that takes the place of a late one keeps the stop that the late one had.
+    """
     stop = None
-    if cycle > 1:
+    if replaced is not None:
+        stop = replaced.original.previous
+    elif cycle > 1:
         store.lock(cycle - 1)
         runs = read_runs(store, cycle - 1)
         if not runs or runs[-1].run_date != today:
@@ -557,8 +699,28 @@ def _run(args: argparse.Namespace) -> int:
     say(f"data_version: {record.data_version}")
     say(f"history matches: {record.history.matches}")
     say(f"rows dated after the lock date, left out: {record.rows_after_lock_date}")
+    say(_time_shown(args.repo, locked))
     say(
         f"Next, open the pull request: gh pr create --base main --head {branch} "
         f'--title "Lock cycle {record.cycle}" --body "Refs #9"'
     )
     return 0
+
+
+def _time_shown(repo: Path, locked: Locked) -> str:
+    """What GitHub shows of this lock. The lock is there, so this never fails."""
+    record = locked.record
+    ask = within(_WAIT, ask_github)
+    try:
+        published = published_in_time(repo, record.cycle, locked.commit, record.lock_date, ask)
+    except UncountedLockError as error:
+        return f"WARNING: {error}. {_never_counts(record.cycle)}"
+    except OpenEvalError as error:
+        return (
+            f"WARNING: nothing shows yet that this lock was published in time: {error}. It does "
+            "not count until GitHub shows it (cycles/README.md)"
+        )
+    return (
+        f"GitHub shows that the lock was published at {published:%Y-%m-%d %H:%M:%S} UTC, which "
+        "is in time"
+    )

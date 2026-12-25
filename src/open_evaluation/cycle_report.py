@@ -25,12 +25,14 @@ from .cycle_plan import (
 from .cycle_result import CycleResult
 from .deviations import (
     Deviations,
+    EndedBefore,
     FailedAttempt,
     OtherRun,
     PreviousWindow,
     ReportedCorrection,
     RunKind,
 )
+from .ended import ENDED_FILE, ended_file
 from .information import LOCKED, TUNED_ELO
 from .information_report import bias, calibration, information_only, self_submitted
 from .lock_correction import FirstScore, correction_file, correction_tag, is_correction_file
@@ -55,7 +57,15 @@ from .window import TARGET
 
 REPORT_FILE = "report.md"
 # The other files that can be in a cycle's folder, beside the corrections of its lock.
-_TAKEN = (SCORE_FILE, "plan.md", "cycle.json", "lock.md", "report.pdf", "engine-release.json")
+_TAKEN = (
+    SCORE_FILE,
+    "plan.md",
+    "cycle.json",
+    "lock.md",
+    ENDED_FILE,
+    "report.pdf",
+    "engine-release.json",
+)
 _CANDIDATE_METRICS = ("brier", "log_loss", "accuracy")
 # METHOD.md section 14 asks for a reason, and open-eval note keeps the one of each of these.
 _NO_REASON = "No reason is recorded"
@@ -680,7 +690,11 @@ def _scored(result: CycleResult) -> list[str]:
 def _deviations(result: CycleResult) -> list[str]:
     found = _found_deviations(result.deviations)
     corrections = list(_corrections(result.deviations))
-    present = [*(text for text in found.values() if text is not None), *corrections]
+    present = [
+        *(text for text in found.values() if text is not None),
+        *map(_ended, result.deviations.ended_before),
+        *corrections,
+    ]
     missing = [name for name, text in found.items() if text is None]
     absent = ", ".join(missing if corrections else [*missing, "corrections of a lock record"])
     if result.is_deviation:
@@ -735,6 +749,19 @@ def _end(run: OtherRun) -> str:
     if run.ended.error is None:
         return " that had no report and no recorded error when this run started"
     return f" that failed with an error of the kind {code(run.ended.error)}"
+
+
+def _ended(one: EndedBefore) -> str:
+    """A cycle that has no result and gets none."""
+    file = code(ended_file(one.cycle))
+    if one.reason is None:
+        reason = f"Its reason is in the file {file}"
+    else:
+        reason = f"Reason, from {file}: {escape_outside(one.reason)}"
+    return (
+        f"Cycle {cycle_label(one.cycle)} was declared ended without a result. It gets no official "
+        f"result any more. {reason}"
+    )
 
 
 def _corrections(found: Deviations) -> Iterator[str]:
