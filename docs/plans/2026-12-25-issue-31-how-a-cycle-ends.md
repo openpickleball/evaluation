@@ -57,6 +57,29 @@ GitHub's log of a repository (`GET /repos/OWNER/REPO/activity`) lists when a bra
 - The warnings about a cycle with a report and no result go, because that state no longer makes an export due.
 - The three names of the rules stay. The text of `after-report` becomes "an export goes 90 days after the last report of its cycle, or after the cycle was declared ended".
 
+## Changes after the first review
+
+Each one removes a cause that the review found. Where this section and the text above differ, this one holds.
+
+- **A. A declaration is checked before it is merged**, because it is final. `check-cycles` asks GitHub about each new `ended.json` that is valid, has a lock tag and has no score tag. The commit and the lock date come from the tag.
+
+  | GitHub | `locked late` | Another reason |
+  | --- | --- | --- |
+  | In time | refuses | accepts |
+  | Late, or first created at another commit | accepts | refuses: the reason has to be `locked late` |
+  | No answer for now: network, time-out, 403, 429, 5xx | refuses: run the check again | refuses: run the check again |
+  | No answer ever: not on github.com, 404, redirect, no such event, another form | refuses: not proven | accepts, and prints that nothing shows the time |
+
+- **B. `locked late` does not count beside a finished run.** `METHOD.md` section 14 has no exception, and a locked run only starts once GitHub showed the lock in time.
+- **C. A finished run is a locked run with `report/report.md`**, whatever else is there. The run writes its private files and the other public files first, and `report.md` after them, in one step.
+- **D. A run in flight when the declaration is merged writes no report.** Just before it writes its files, it reads the declarations on origin's main again, by the same rule, and refuses when its own cycle is among them. Neither this refusal nor a lost connection there counts as a failed attempt of the locked code.
+- **E. Each window is compared since the export of the last report that covered it.** That is the export of the first cycle, from the window's own on and before this one, that has a public report: a score tag, or a `report.md` of a deviation on main. Without one it is the window's own export. When that export is gone, the next one that is still kept stands for it, and the report says which changes were not compared. Exports are not held longer for this, because section 14 does not allow it.
+- **F. The next report gives the alarms of an ended cycle**, as section 12 asks: the date, the checkpoint and the finding, or that no finding was recorded, for each cycle that was declared ended for another reason than `locked late` since the last public report. It gives no figure. Damaged or lost records of that cycle never stop the score: the report says that they cannot be read.
+- **G. The plan that a lock replaced by the standard plan is read from the commit before it.** The export of its fitted value stays while the lock is the newest one or is declared `locked late`. `cycles/README.md` says where to copy such a plan from.
+- **H. The lock after a late one refuses a stale plan** when the late lock had not found it stale, and when the same plan is valid with the present release in `built_on`. In every other case the standard plan locks, as section 8 says.
+- **I. Two sentences of the report are true again:** the one that there is no earlier lock, when cycle 1 locked late, and "It is a rerun", when nothing ran before.
+- **J.** A time that no calendar has is an unclear answer. `check-cycles` names `ended.json` among the files of a cycle without a result. The check of an engine release reads late cycles as `score` does.
+
 ## Known limits
 
 - A repository that is renamed, private or not on github.com cannot prove the time of a lock.
