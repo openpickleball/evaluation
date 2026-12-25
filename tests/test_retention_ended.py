@@ -39,6 +39,10 @@ def take_the_result_away(place: Kept) -> None:
         git(place.repo, "push", "-q", "origin", f":refs/tags/{SCORE_TAG}")
 
 
+def stop_the_run_before_its_report(place: Kept) -> None:
+    (place.store.run_folder(1, 1) / "report/report.md").unlink()
+
+
 def finish_the_run(place: Kept) -> None:
     (place.store.run_folder(1, 1) / "failure.txt").unlink()
 
@@ -75,6 +79,7 @@ def test_a_report_without_a_result_on_origin_starts_no_days(kept: Kept) -> None:
 
 def test_the_days_start_with_the_declaration(kept: Kept) -> None:
     take_the_result_away(kept)
+    stop_the_run_before_its_report(kept)
     kept.report(1, REPORTED, "deviation-1/report.md")
     kept.publish(ended(1, REASON), DECLARED)
     last = DECLARED + timedelta(days=90)
@@ -84,6 +89,7 @@ def test_the_days_start_with_the_declaration(kept: Kept) -> None:
 
 def test_a_report_after_the_declaration_starts_them_again(kept: Kept) -> None:
     take_the_result_away(kept)
+    stop_the_run_before_its_report(kept)
     kept.publish(ended(1, REASON), DECLARED)
     later = DECLARED + timedelta(days=30)
     kept.report(1, later, "deviation-1/report.md")
@@ -94,6 +100,7 @@ def test_a_report_after_the_declaration_starts_them_again(kept: Kept) -> None:
 
 def test_a_run_after_the_declaration_starts_them_again(kept: Kept) -> None:
     take_the_result_away(kept)
+    stop_the_run_before_its_report(kept)
     kept.publish(ended(1, REASON), DECLARED)
     later = DECLARED + timedelta(days=30)
     kept.run(1, SCORING, later, kind="deviation", reason="Try.", deviation_number=1)

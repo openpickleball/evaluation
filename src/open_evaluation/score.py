@@ -13,6 +13,7 @@ import re
 import shlex
 import tempfile
 from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
 from functools import cached_property
@@ -70,7 +71,7 @@ from .output import say
 from .package_index import PackageIndex, ask_pypi
 from .paths import GitError, PrivatePathError, checkout_top, git, private_path
 from .play_checks import SUBMITTERS_FILE, build_play_checks, submitters_csv
-from .publish import IdentifierError, check_no_codes, check_reason, write_public_texts
+from .publish import IdentifierError, check_no_codes, check_public_texts, check_reason
 from .published_sets import Compared, MatchSets, recorded_sets
 from .records import RUN_FILE, Export, Records, open_records, read_scoring_export
 from .release import Release, same_release
@@ -1052,22 +1053,35 @@ def _decide(
     )
 
 
-def _write_files(
-    run: _Run, number: int, result: CycleResult, sets: MatchSets
+def _make_files(
+    run: _Run, result: CycleResult, sets: MatchSets
 ) -> tuple[dict[str, str], dict[str, bytes]]:
-    """Write the files of the run to its private folder. Gives the public and the private ones."""
+    """The public files of the run and its private ones, by name. Nothing is written yet."""
     private = _private_files(result) | {SETS_FILE: sets_file(sets, result.compared)}
     texts = render(result)
     # An engine of its own process reads this package from the disk while the run goes on.
     if running_package() != run.base.package:
         raise ScoreError("the package changed while the score ran. Run score again")
+    return texts, private
+
+
+def _write_files(
+    run: _Run, number: int, texts: Mapping[str, str], private: Mapping[str, bytes]
+) -> None:
+    """Write the files of the run to its private folder, once every public one has passed.
+
+    The report is the last one, and it is there in full or not at all. So a run that has it has
+    everything else too, and counts as finished (ended.finished_run).
+    """
     store, cycle = run.store, run.names.cycle
     folder = store.run_folder(cycle, number) / _REPORT
-    write_public_texts(folder, texts, codes=run.codes, hashes=run.base.hashes)
-    for name, data in private.items():
-        store.write_run_file(cycle, number, name, data)
+    check_public_texts(folder, texts, codes=run.codes, hashes=run.base.hashes)
+    files = dict(private)
+    files |= {f"{_REPORT}/{name}": text.encode() for name, text in texts.items()}
+    report = f"{_REPORT}/{REPORT_FILE}"
+    for name in (*(one for one in files if one != report), report):
+        store.write_run_file(cycle, number, name, files[name])
     store.flush_run(cycle, number)
-    return texts, private
 
 
 def _private_files(result: CycleResult) -> dict[str, bytes]:
@@ -1113,14 +1127,14 @@ def _score_locked(
     clock: Clock,
 ) -> Scored:
     number, _ = _start(run, "locked", submitter_check)
-    try:
+    with _failure_kept(run, number):
         result, sets = _compute(run, submitter_check, ship=ship)
-        texts, private = _write_files(run, number, result, sets)
-    except Exception as error:
-        # Only the kind of the error: its message can hold the code of a match.
-        kind = type(error).__name__
-        run.store.write_run_file(run.names.cycle, number, _FAILURE, kind.encode())
-        raise
+        texts, private = _make_files(run, result, sets)
+    # Outside of it, because neither a declaration nor a lost connection is a failure of the
+    # locked code, which would allow a deviation.
+    _check_not_ended_meanwhile(run)
+    with _failure_kept(run, number):
+        _write_files(run, number, texts, private)
     decision = result.decision
     assert decision is not None
 
@@ -1168,6 +1182,32 @@ def _score_locked(
         outcome_sentence=decision.outcome_sentence,
         missing_notes=run.missing_notes,
     )
+
+
+@contextmanager
+def _failure_kept(run: _Run, number: int) -> Iterator[None]:
+    """Keep the kind of an error that ends a locked run here."""
+    try:
+        yield
+    except Exception as error:
+        # Only the kind: its message can hold the code of a match.
+        kind = type(error).__name__
+        run.store.write_run_file(run.names.cycle, number, _FAILURE, kind.encode())
+        raise
+
+
+def _check_not_ended_meanwhile(run: _Run) -> None:
+    """Refuse to write the report of a cycle that was declared ended while the run computed.
+
+    The report would make the run a finished one, beside which the declaration does not count.
+    One beside an earlier finished run does not count now, and stops nothing here.
+    """
+    cycle = run.names.cycle
+    if cycle in _read_ended(run.top, remote_refs(run.top, *_REFS), run.store):
+        raise ScoreError(
+            f"{ended_file(cycle)} came onto main while this run computed, and declares that cycle "
+            f"{cycle} ended without a result. So no report was written"
+        )
 
 
 def _check_nothing_changed(run: _Run, number: int) -> None:
@@ -1408,7 +1448,8 @@ def _is_public(
 def _score_deviation(run: _Run, submitter_check: SubmitterCheck) -> Scored:
     number, deviation = _start(run, "deviation", submitter_check)
     result, sets = _compute(run, submitter_check, deviation=deviation)
-    texts, _ = _write_files(run, number, result, sets)
+    texts, private = _make_files(run, result, sets)
+    _write_files(run, number, texts, private)
     names = run.names
     # The report says whether there is a locked result.
     if remote_refs(run.top, *_REFS).get(names.score_tag) != run.remote.refs.get(names.score_tag):

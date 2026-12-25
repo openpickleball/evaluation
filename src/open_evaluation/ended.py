@@ -67,12 +67,11 @@ def parse_ended(data: bytes, cycle: int) -> EndedCycle:
 def finished_run(store: Records, cycle: int) -> int | None:
     """The first run on what the lock fixed that made its report, or None without one.
 
-    Somebody can have seen that result, so it has to be published (METHOD.md section 14). An
-    error that ended a run while it wrote its files left a failure.txt.
+    Somebody can have seen that result, so it has to be published (METHOD.md section 14). The
+    report is the last file that a run writes, so whatever came after it changes nothing.
     """
     for number, run in read_run_records(store, cycle).items():
-        folder = store.run_folder(cycle, number)
-        made = (folder / "report/report.md").exists() and not (folder / "failure.txt").exists()
+        made = (store.run_folder(cycle, number) / "report/report.md").exists()
         if run.kind == "locked" and made:
             return number
     return None
@@ -84,8 +83,8 @@ def read_ended(
     """The declarations on main that count, by cycle. refs are those of origin.
 
     main is a commit that is here. A cycle that never locked cannot have ended, and one that
-    has its result keeps it. Nor does a declaration count beside a finished run, but for that
-    of a lock that was too late: such a lock never had a result.
+    has its result keeps it. Nor does a declaration count beside a finished run. Also one that
+    says "locked late" does not: a run only starts once GitHub showed the lock in time.
     """
     locked = [int(found[1]) for found in map(_LOCK_TAG.fullmatch, refs) if found]
     names = {
@@ -97,7 +96,7 @@ def read_ended(
             found = parse_ended(data, names[name])
         except EndedError as error:
             raise EndedError(f"{name} on main: {error}") from None
-        if found.locked_late or finished_run(store, found.cycle) is None:
+        if finished_run(store, found.cycle) is None:
             ended[found.cycle] = found
     return dict(sorted(ended.items()))
 
