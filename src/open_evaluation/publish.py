@@ -6,7 +6,15 @@ from collections.abc import Collection, Iterable, Mapping
 from pathlib import Path
 
 from . import OpenEvalError
-from .codes import is_club, is_event, is_match, is_player, is_submitter, looks_like_code
+from .codes import (
+    HAS_CODE_FORM,
+    is_club,
+    is_event,
+    is_match,
+    is_player,
+    is_submitter,
+    looks_like_code,
+)
 from .dataset import MatchRecord
 from .paths import resolve
 from .terms import check_text, readings, words
@@ -85,7 +93,7 @@ def check_reason(text: str, codes: Collection[str], hashes: Collection[str], whe
     """
     check_no_codes(text, codes, where)
     if looks_like_code(text):
-        raise IdentifierError(f"{where}: holds text in the form of a code. Reword it")
+        raise IdentifierError(f"{where}: {HAS_CODE_FORM}")
     check_text(text, where, hashes)
 
 

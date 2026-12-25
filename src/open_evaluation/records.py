@@ -187,10 +187,10 @@ class Records:
         }
 
     def cycles(self) -> list[int]:
-        """Every cycle that has a count, a lock, an unfinished lock or a run."""
+        """Every cycle with a count, a lock, an unfinished lock, a monitoring record or a run."""
         names = (
             path.name
-            for part in ("counts", "locks", "scores")
+            for part in ("counts", "locks", "monitoring", "scores")
             for path in _listed(self._checked(self.root / part))
         )
         found = (_cycle_of(name, unfinished=True) for name in names)
