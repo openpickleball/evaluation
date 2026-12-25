@@ -35,10 +35,18 @@ _LOOSE_CODE = re.compile(
 # A form with no separator after its first letter and one further on. Words and years have
 # it too, as in "event 2027". So it must hold a digit. With other marks than dashes it must
 # be that of a match, with a digit in two of its groups. A word with a year after it, as in
-# "check-2026", is left out, and so is "match", which numbers often follow.
-_JOINED = f"{_START}(?![A-Z]{{5}}[\\W_](?:19|20)[0-9]{{2}}{_END}|MATCH{_END})"
-_DASHED_CODE = re.compile(f"{_JOINED}[PECM]{_CHARS}{_DASH}?{_CHARS}(?:{_DASH}?{_CHARS})?{_END}")
-_SPACED_CODE = re.compile(f"{_JOINED}M({_CHARS})[\\W_]?({_CHARS})[\\W_]?({_CHARS}){_END}")
+# "check-2026", is left out, unless dashes join it to the rest of a match's code. So is
+# "match", which numbers often follow.
+_YEAR = f"[A-Z]{{5}}[\\W_]+(?:19|20)[0-9]{{2}}{_END}"
+_WHOLE_MATCH = f"M{_CHARS}{_DASH}+{_CHARS}{_DASH}+{_CHARS}{_END}"
+_JOINED = f"{_START}(?!MATCH{_END})"
+_DASHED_CODE = re.compile(
+    f"{_JOINED}(?:{_WHOLE_MATCH}"
+    f"|(?!{_YEAR})[PECM]{_CHARS}{_DASH}*{_CHARS}(?:{_DASH}*{_CHARS})?{_END})"
+)
+_SPACED_CODE = re.compile(
+    f"{_JOINED}(?!{_YEAR})M({_CHARS})[\\W_]*({_CHARS})[\\W_]*({_CHARS}){_END}"
+)
 _DIGIT = re.compile("[0-9]")
 
 
