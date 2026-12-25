@@ -36,7 +36,9 @@ _COUNT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}\.json")
 _COMMIT = "[0-9a-f]{40}|[0-9a-f]{64}"
 _CYCLE = re.compile(rf"cycle-([0-9]{{2,}})(\.pending-(?:{_COMMIT}))?")
 _LOCK_PART = re.compile(r"lock\.json|history\.csv|\.new-.+")
-_PARTS = re.compile("exports|counts|locks|scores|monitoring|notes|corrections|deletions")
+# The parts with a folder for each cycle that is only made once its lock is finished.
+_OF_LOCKED = ("counts", "monitoring", "scores", "notes", "corrections")
+_PARTS = re.compile("|".join(("exports", "locks", *_OF_LOCKED, "deletions")))
 _RUN = re.compile("run-([1-9][0-9]*)")
 _CORRECTION = re.compile(r"r([1-9][0-9]*)\.json")
 _NOTE = re.compile(r"note-([1-9][0-9]*)\.json")
@@ -188,8 +190,8 @@ class Records:
 
     def cycles(self) -> list[int]:
         """Every cycle that any part of the records has a folder of."""
-        parts = ("counts", "locks", "monitoring", "scores", "notes", "corrections")
-        names = (path.name for part in parts for path in _listed(self._checked(self.root / part)))
+        parts = [self._checked(self.root / part) for part in ("locks", *_OF_LOCKED)]
+        names = (path.name for part in parts for path in _listed(part))
         found = (_cycle_of(name, unfinished=True) for name in names)
         return sorted({cycle for cycle in found if cycle is not None})
 
@@ -490,10 +492,10 @@ class Records:
         self._flush_names(folder)
         return number
 
-    def was_locked(self, cycle: int) -> bool:
-        """Whether notes or corrections show a finished lock, because both need one."""
-        folders = (self._notes(cycle), self._corrections(cycle))
-        return any(is_there(self._checked(folder)) for folder in folders)
+    def shown_locked(self, cycle: int) -> list[Path]:
+        """The folders of a cycle that show that its lock was finished, whatever they hold."""
+        folders = (self.root / part / f"cycle-{cycle_label(cycle)}" for part in _OF_LOCKED)
+        return [folder for folder in folders if is_there(self._checked(folder))]
 
     def notes(self, cycle: int) -> dict[int, bytes]:
         """The notes on a cycle, by number and in order. Each file can be a link, as any part."""

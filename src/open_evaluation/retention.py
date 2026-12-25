@@ -380,22 +380,39 @@ def _check_lock(
 
 
 def _check_records(store: Records, tagged: Collection[int], published: Collection[int]) -> None:
-    """Refuse records of which a part seems to be away, because what it names is then unknown."""
+    """Refuse records of which a part seems to be away, because what it names is then unknown.
+
+    count, monitor, score, note and relock all need a finished lock. So any folder that one of
+    them made for a cycle shows that there was a lock.
+    """
     locked = set(store.locked_cycles())
     for cycle in sorted({*store.cycles(), *published, *tagged}):
-        counts, runs = store.counts(cycle), store.runs(cycle)
         missing = None
-        if cycle + 1 in tagged and not counts:
+        if cycle + 1 in tagged and not store.counts(cycle):
             missing = "count"
-        elif cycle in published and not runs:
+        elif cycle in published and not store.runs(cycle):
             missing = "score run"
-        elif (counts or runs or store.was_locked(cycle)) and cycle not in locked:
-            missing = "lock"
+        elif cycle not in locked:
+            _check_no_lock(store, cycle)
         if missing is not None:
             raise RetentionError(
                 f"{store.root} has no {missing} of cycle {cycle}, and there was one. "
                 f"Is its disk there? {_FROM_MACHINE}"
             )
+
+
+def _check_no_lock(store: Records, cycle: int) -> None:
+    """Refuse a cycle without a finished lock when a folder shows that there was one."""
+    folders = store.shown_locked(cycle)
+    if folders:
+        # A lost count is named first, by its day.
+        _check_counts_there(store, cycle)
+        them = "that folder" if len(folders) == 1 else "those folders"
+        raise RetentionError(
+            f"{store.root} has no lock of cycle {cycle}, and there was one, judging by "
+            f"{' and '.join(map(str, folders))}. Is its disk there? {_FROM_MACHINE}. If cycle "
+            f"{cycle} never locked, delete {them} by hand"
+        )
 
 
 def _read_named(store: Records, origin: _Origin) -> dict[str, _Named]:
