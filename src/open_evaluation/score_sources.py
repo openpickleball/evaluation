@@ -8,7 +8,7 @@ same holds for every correction of it, and the last one is what a score uses.
 
 import hashlib
 import re
-from collections.abc import Collection, Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, fields, replace
 from datetime import date, datetime
 from itertools import pairwise
@@ -580,6 +580,12 @@ def changes_between(top: Path, locks: CycleLocks) -> tuple[str, ...]:
         PACKAGE_FOLDER,
     )
     return tuple(listed.decode().split())
+
+
+def last_public_deviation(on_main: Iterable[str], names: CycleNames) -> int | None:
+    """The number of the last deviation of a cycle whose report is among these files of main."""
+    report = re.compile(f"{re.escape(names.folder)}/deviation-([1-9][0-9]*)/report\\.md")
+    return max((int(found[1]) for found in map(report.fullmatch, on_main) if found), default=None)
 
 
 def published_deviations(

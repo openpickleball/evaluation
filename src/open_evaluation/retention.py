@@ -51,6 +51,7 @@ from .score_sources import (
     CorrectedLockError,
     CycleNames,
     ScoreError,
+    last_public_deviation,
     planned_at,
     read_chain,
     read_public_lock,
@@ -137,7 +138,8 @@ class _Origin:
 
     reports are the days of the last ones, by cycle. over are the days from which a cycle
     that has its result with its report, or was declared ended, holds its exports 90 days
-    more. late are those whose lock was declared too late to count.
+    more. late are those whose lock was declared too late to count. deviations are the numbers
+    of the last public ones, by cycle.
     """
 
     reports: Mapping[int, date]
@@ -145,6 +147,7 @@ class _Origin:
     late: Collection[int]
     fitted: Collection[tuple[int, str]]
     results: Mapping[int, str]
+    deviations: Mapping[int, int | None]
     address: str | None
     main: str
 
@@ -339,7 +342,9 @@ def _read_origin(top: Path, store: Records) -> _Origin:
                 f"{store.root} does not have the run that gave the result of cycle {cycle} on "
                 f"origin. Is this the right repository? {_FROM_MACHINE}"
             )
-    return _Origin(reports, over, late, fitted, results, origin_address(top), main)
+    deviations = {cycle: last_public_deviation(on_main, CycleNames(cycle)) for cycle in reported}
+    address = origin_address(top)
+    return _Origin(reports, over, late, fitted, results, deviations, address, main)
 
 
 def _replaced_value(top: Path, locked: str, cycle: int) -> FittedValue | None:
@@ -538,7 +543,7 @@ def _read_named(store: Records, origin: _Origin) -> dict[str, _Named]:
             one.folders.add(store.run_folder(cycle, number))
             one.counts_files.add(counts_file(run.counts_sha256))
             one.use(cycle, _day(run.started_at))
-        compared = _compared(runs, origin.results.get(cycle))
+        compared = _compared(runs, origin.results.get(cycle), origin.deviations.get(cycle))
         if compared is not None:
             # The report of the next cycle whose lock counts compares this window with it.
             following = next(one for one in count_from(cycle + 1) if one not in origin.late)
@@ -577,9 +582,12 @@ def _named_in(folder: Path) -> Iterator[None]:
         raise RecordsError(f"a record in {folder} cannot be read: {error}") from None
 
 
-def _compared(runs: Mapping[int, RunRecord], result: str | None) -> RunRecord | None:
+def _compared(
+    runs: Mapping[int, RunRecord], result: str | None, deviation: int | None
+) -> RunRecord | None:
     """The run whose export a score of the next cycle reads, as read_earlier chooses it."""
-    return run_of_result(runs, result) or first_scoring_run(runs) or next(iter(runs.values()), None)
+    public = run_of_result(runs, result, deviation)
+    return public or first_scoring_run(runs) or next(iter(runs.values()), None)
 
 
 def _check_there(

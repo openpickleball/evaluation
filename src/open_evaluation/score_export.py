@@ -158,11 +158,13 @@ def read_earlier(
     result: ScoreRecord | None,
     late: Collection[int] = (),
     since: int | None = None,
+    deviation: int | None = None,
 ) -> Earlier:
     """The history that the cycle's lock fixed, and the exports of the cycles before it.
 
     They start with that of the cycle since, or of the previous one. result is the public one
-    of that first cycle, and only a run on its export stands for it. late are the cycles that
+    of that first cycle, and only a run on its export stands for it. deviation is the number of
+    its last public one, whose run stands for it when it has no result. late are the cycles that
     were declared "locked late", which have no export.
     """
     lock = decode(LockRecord, store.lock(cycle))
@@ -180,8 +182,10 @@ def read_earlier(
         if one in late:
             continue
         runs = read_run_records(store, one)
+        # Only the first one can have a public report.
         sha256 = result.matches_sha256 if result is not None and one == first else None
-        kept = _still_kept(store, run_of_result(runs, sha256))
+        public = deviation if one == first else None
+        kept = _still_kept(store, run_of_result(runs, sha256, public))
         exports[one] = None if kept is None else _read_if_possible(kept)
         unreadable = kept is not None and exports[one] is None
         # A run that does not stand for the result still read codes.

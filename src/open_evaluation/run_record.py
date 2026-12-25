@@ -72,8 +72,19 @@ def first_run(runs: Mapping[int, RunRecord]) -> tuple[int, RunRecord] | None:
     return next((one for one in counted if not one[1].is_deviation_look), None)
 
 
-def run_of_result(runs: Mapping[int, RunRecord], matches_sha256: str | None) -> RunRecord | None:
-    """The run whose export stands for the public result with this hash, or for any without one."""
+def run_of_result(
+    runs: Mapping[int, RunRecord], matches_sha256: str | None, deviation: int | None = None
+) -> RunRecord | None:
+    """The run whose export stands for a cycle, because its public report was made from it.
+
+    That is a run on the export of the public result, whose hash this is. Without a result it is
+    the run of the last public deviation, by its number. Without either, or when this log lacks
+    that deviation, it is the one that stands for a cycle without a report.
+    """
+    if matches_sha256 is None and deviation is not None:
+        for run in runs.values():
+            if run.deviation_number == deviation:
+                return run
     return first_scoring_run(
         {
             number: run

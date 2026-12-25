@@ -120,6 +120,7 @@ from .score_sources import (
     deviation_numbers,
     differences,
     first_counting,
+    last_public_deviation,
     previous_cycle,
     published_deviations,
     read_base,
@@ -273,7 +274,7 @@ class _Run:
             for cycle, one in self.ended.items()
             if cycle < self.names.cycle
             and not one.locked_late
-            and not _has_deviation(self.top, self.remote.main, cycle)
+            and _last_deviation(self.top, self.remote.main, cycle) is None
         }
 
 
@@ -419,7 +420,7 @@ def _prepare(
     differs = differences(base, locks.lock)
     record_is_wrong = _record_is_wrong(locks, base, differs)
     if reason is None:
-        _check_no_result_waits(top, store, remote, previous_cycle(names.cycle, ended))
+        _check_no_result_waits(top, store, remote, names.cycle)
         _check_locked_run(top, names, remote, locks, base, differs, ended)
     elif not differs and names.score_tag not in refs and names.cycle not in ended:
         if record_is_wrong:
@@ -458,7 +459,7 @@ def _prepare(
         changed = _other_export(names, remote, log, found)
         differs = differs if changed is None else (*differs, changed)
     attempt = _failed_attempt(store, names, log, locks.commit, export)
-    since = _compared_since(top, refs, names.cycle, late)
+    since, deviation = _compared_since(top, refs, names.cycle, late)
     before = None if since is None else remote.scored.get(since)
     earlier = read_earlier(
         store,
@@ -466,6 +467,7 @@ def _prepare(
         None if before is None else before.record,
         late,
         since,
+        deviation,
     )
     run = _Run(
         top=top,
@@ -680,7 +682,7 @@ def _check_locked_run(
     # Also behind cycles that were declared ended, because each result has to be published.
     previous = previous_cycle(cycle, ended)
     if not (
-        previous is None or previous in remote.scored or _has_deviation(top, remote.main, previous)
+        previous is None or previous in remote.scored or _last_deviation(top, remote.main, previous)
     ):
         raise ScoreError(
             f"cycle {previous} has no result on origin and no deviation report on main. "
@@ -689,31 +691,25 @@ def _check_locked_run(
     check_release("locked_release", base.engine.release)
 
 
-def _check_no_result_waits(
-    top: Path,
-    store: Records,
-    remote: _Remote,
-    previous: int | None,
-) -> None:
-    """Refuse while the cycle before has a result on this machine that is not published.
+def _check_no_result_waits(top: Path, store: Records, remote: _Remote, cycle: int) -> None:
+    """Refuse while an earlier cycle has a result on this machine that is not published.
 
-    previous is the last cycle that was not declared ended.
+    Each one counts, however old it is and whatever is on main for it. Somebody can have seen
+    that result, so it must never be passed by.
     """
-    if previous is None or previous in remote.scored:
-        return
-    run = finished_run(store, previous)
-    if run is None:
-        return
-    name = ended_file(previous)
-    declared = bool(files_at(top, remote.main, name))
-    beside = f" {name} on main does not count beside it." if declared else ""
-    raise ScoreError(
-        f"run {run} on what the lock of cycle {previous} fixed has made its report, and that "
-        f"result is not public.{beside} Score cycle {previous} again, which publishes it. Do that "
-        "before its export is 18 months old, and at least a week before that day, because "
-        "delete-exports can take it from then on. Without the export, and without a change to "
-        "the method, no later cycle can be scored"
-    )
+    for earlier in range(1, cycle):
+        if earlier in remote.scored or (run := finished_run(store, earlier)) is None:
+            continue
+        name = ended_file(earlier)
+        declared = bool(files_at(top, remote.main, name))
+        beside = f" {name} on main does not count beside it." if declared else ""
+        raise ScoreError(
+            f"run {run} on what the lock of cycle {earlier} fixed has made its report, and that "
+            f"result is not public.{beside} Score cycle {earlier} again, which publishes it. Do "
+            "that before its export is 18 months old, and at least a week before that day, "
+            "because delete-exports can take it from then on. Without the export, and without a "
+            "change to the method, no later cycle can be scored"
+        )
 
 
 def _record_is_wrong(locks: CycleLocks, base: Base, differs: tuple[str, ...]) -> bool:
@@ -807,28 +803,30 @@ def _log_refusal(
     store.add_run(names.cycle, encode(record), expected=max(log, default=0) + 1)
 
 
-def _has_deviation(top: Path, main: str, cycle: int) -> bool:
-    """Whether main has the report of a deviation of this cycle."""
-    folder = CycleNames(cycle).folder
-    report = re.compile(f"{re.escape(folder)}/deviation-[1-9][0-9]*/report\\.md")
-    return any(report.fullmatch(name) for name in files_at(top, main, folder))
+def _last_deviation(top: Path, main: str, cycle: int) -> int | None:
+    """The number of the last deviation of this cycle whose report is on main."""
+    names = CycleNames(cycle)
+    return last_public_deviation(files_at(top, main, names.folder), names)
 
 
 def _compared_since(
     top: Path, refs: Mapping[str, str], cycle: int, late: Collection[int]
-) -> int | None:
+) -> tuple[int | None, int | None]:
     """The first cycle whose export the report of this one needs, or None without one before it.
 
     It is the last one with a public report, of its result or of a deviation. Without any, each
-    window is compared with the export of its own cycle, from the first one on.
+    window is compared with the export of its own cycle, from the first one on. The other number
+    is that of its last public deviation, when it has no result.
     """
     main = refs.get(MAIN)
     for one in range(cycle - 1, 0, -1):
         if one in late:
             continue
-        if CycleNames(one).score_tag in refs or (main and _has_deviation(top, main, one)):
-            return one
-    return first_counting(cycle, late)
+        if CycleNames(one).score_tag in refs:
+            return one, None
+        if main is not None and (deviation := _last_deviation(top, main, one)) is not None:
+            return one, deviation
+    return first_counting(cycle, late), None
 
 
 def _other_export(
@@ -1515,7 +1513,7 @@ def _finish_earlier(
     fetch(top, names.lock_tag)
     listed = files_at(top, run.commit, HASH_LIST.as_posix())
     hashes = parse_hashes(listed.get(HASH_LIST.as_posix(), b""), HASH_LIST.as_posix())
-    codes = read_earlier(store, cycle, None, late, _compared_since(top, refs, cycle, late)).codes
+    codes = read_earlier(store, cycle, None, late, *_compared_since(top, refs, cycle, late)).codes
     return _finish(top, store, names, tagged, number, codes, hashes)
 
 
