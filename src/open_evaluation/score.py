@@ -100,6 +100,7 @@ from .score_export import (
     check_same_export,
     history_changes,
     known_codes,
+    own_codes,
     read_earlier,
     read_export_for,
     window_changes,
@@ -1521,8 +1522,8 @@ def _finish_earlier(
     found = find_public_run(top, store, names, tagged)
     if found is None:
         raise ScoreError(f"{exists}. Another run of it is a deviation and needs --deviation")
-    late = late_cycles(_read_ended(top, refs, store))
     if MAIN in refs:
+        fetch(top, MAIN)
         report = f"{names.folder}/{REPORT_FILE}"
         if files_at(top, refs[MAIN], report):
             raise ScoreError(f"{exists}, and its report is on main. Another run needs --deviation")
@@ -1531,7 +1532,8 @@ def _finish_earlier(
     fetch(top, names.lock_tag)
     listed = files_at(top, run.commit, HASH_LIST.as_posix())
     hashes = parse_hashes(listed.get(HASH_LIST.as_posix(), b""), HASH_LIST.as_posix())
-    codes = read_earlier(store, cycle, None, late).codes
+    # score.json has the hashes of the texts, which were checked with every code before its push.
+    codes = own_codes(store, cycle)
     return _finish(top, store, names, tagged, number, codes, hashes)
 
 
