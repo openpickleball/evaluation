@@ -42,7 +42,7 @@ from .records import (
     open_records,
 )
 from .releases import read_score_records
-from .run_record import RunRecord, first_scoring_run, read_run_records, run_of_result
+from .run_record import RunRecord, first_run, first_scoring_run, read_run_records, run_of_result
 from .score import find_public_run
 from .score_sources import (
     MAIN,
@@ -58,6 +58,18 @@ from .window_counts import UnreadableCountsError, WindowCountsError, parse_count
 
 DAYS_AFTER_REPORT = 90
 MONTHS = 18
+# What a cycle without a result loses with an export, by what it used it for.
+_LOCK_COST = (
+    "the report of its result cannot count the history matches added or removed since the lock"
+)
+_RESULT_COST = (
+    "score takes no other export for its result, so there can be one only from another copy of "
+    "exactly these files, and score cannot compare its report with the one that is out and warns "
+    "against publishing it"
+)
+_RUN_COST = "a run of score that read it cannot be repeated"
+_COUNT_COST = "the counts and the monitoring on it, which score does not need, cannot be repeated"
+_FIT_COST = "the fit of its value cannot be repeated"
 _WEEK = timedelta(days=7)
 _LOCK_TAG = re.compile("refs/tags/cycle-([0-9]{2,})-lock")
 _PLAN = re.compile("cycles/([0-9]{2,})/cycle\\.json")
@@ -73,7 +85,7 @@ class RetentionError(OpenEvalError):
 
 @dataclass(frozen=True)
 class Kept:
-    """An export that stays, and why. waits says that only monitor holds it."""
+    """An export that stays, and why. waits says that monitor still has to handle a count of it."""
 
     data_version: str
     reason: str
@@ -84,6 +96,7 @@ class Kept:
 class Retention:
     """What goes and what stays. stuck names what is left over and has to be settled by hand.
 
+    warnings say what a deletion costs a cycle that has a report and no result yet.
     origin is the address that can be shown, and main the commit of its branch main.
     """
 
@@ -93,6 +106,7 @@ class Retention:
     due: tuple[Deletion, ...]
     kept: tuple[Kept, ...]
     stuck: tuple[str, ...]
+    warnings: tuple[str, ...]
 
 
 @dataclass
@@ -101,21 +115,26 @@ class _Named:
 
     cycles are those that use it, each with the last day on which a run of it read the
     export. A count uses it only until the next one, unless why gives the reason for which
-    a cycle needs the export of a count for longer. moments are the times of all that read
-    it, and counts_files the chain counts that the runs name.
+    a cycle needs the export of a count for longer. costs says what a cycle cannot do any
+    more without the export. moments are the times of all that read it, and counts_files the
+    chain counts that the runs name.
     """
 
     hashes: set[str] = field(default_factory=set)
     moments: set[datetime] = field(default_factory=set)
     cycles: dict[int, date | None] = field(default_factory=dict)
     why: dict[int, list[str]] = field(default_factory=dict)
+    costs: dict[int, list[str]] = field(default_factory=dict)
     counts: list[CountRun] = field(default_factory=list)
     waiting: list[CountRun] = field(default_factory=list)
     unfinished: list[int] = field(default_factory=list)
     folders: set[Path] = field(default_factory=set)
     counts_files: set[str] = field(default_factory=set)
 
-    def use(self, cycle: int, run_day: date | None = None) -> None:
+    def use(self, cycle: int, cost: str, run_day: date | None = None) -> None:
+        costs = self.costs.setdefault(cycle, [])
+        if cost not in costs:
+            costs.append(cost)
         days = [day for day in (self.cycles.get(cycle), run_day) if day is not None]
         self.cycles[cycle] = max(days, default=None)
 
@@ -200,7 +219,7 @@ def read_retention(
     named = _read_named(store, origin)
     _check_there(store, named, kept)
     _check_clock(store, named, kept, today)
-    due, stay, stuck = [], [], [*_undated(store)]
+    due, stay, stuck, warnings = [], [], [*_undated(store)], []
     newest = max(
         (run.run_at for one in named.values() for run in one.counts),
         default=None,
@@ -213,7 +232,7 @@ def read_retention(
         first_day = _first_day(store, version, one)
         rule = _rule_that_is_due(store, version, one, first_day, origin, newest, today, keep)
         if isinstance(rule, Kept):
-            stay.append(rule)
+            stay.append(_with_waiting(rule, one, newest))
             continue
         if not one.hashes and MATCHES_FILE not in kept[version]:
             stuck.append(
@@ -231,8 +250,16 @@ def read_retention(
         )
         store.check_deletion(deletion)
         due.append(deletion)
+        if rule == "after-report":
+            warnings.extend(_costs(version, one, origin))
     return store, Retention(
-        today, origin.address, origin.main, tuple(due), tuple(stay), tuple(stuck)
+        today,
+        origin.address,
+        origin.main,
+        tuple(due),
+        tuple(stay),
+        tuple(stuck),
+        tuple(warnings),
     )
 
 
@@ -393,7 +420,7 @@ def _read_named(store: Records, origin: _Origin) -> dict[str, _Named]:
         for count in uses.waiting:
             of(count.data_version).waiting.append(count)
         for version, why in uses.lasting:
-            of(version).use(cycle)
+            of(version).use(cycle, _COUNT_COST)
             of(version).why.setdefault(cycle, []).append(why)
         for finished, folder, data in locks_of(store, cycle):
             with _named_in(folder):
@@ -401,22 +428,25 @@ def _read_named(store: Records, origin: _Origin) -> dict[str, _Named]:
             one = of(lock.data_version, lock.matches_sha256, lock.locked_at)
             one.folders.add(folder)
             if finished:
-                one.use(cycle)
+                one.use(cycle, _LOCK_COST)
             else:
                 one.unfinished.append(cycle)
         with _named_in(store.scores_folder(cycle)):
             runs = read_run_records(store, cycle)
+        first = first_run(runs)
         for number, run in runs.items():
             one = of(run.data_version, run.matches_sha256, run.started_at)
             one.folders.add(store.run_folder(cycle, number))
             one.counts_files.add(counts_file(run.counts_sha256))
-            one.use(cycle, _day(run.started_at))
+            of_result = first is not None and first[1].data_version == run.data_version
+            one.use(cycle, _RESULT_COST if of_result else _RUN_COST, _day(run.started_at))
         compared = _compared(runs, origin.results.get(cycle))
         if compared is not None:
             # The report of the next cycle compares this window with it.
-            of(compared.data_version).use(cycle + 1)
+            cost = f"the report of its result cannot compare the window of cycle {cycle} with it"
+            of(compared.data_version).use(cycle + 1, cost)
     for cycle, version in origin.fitted:
-        of(version).use(cycle)
+        of(version).use(cycle, _FIT_COST)
     return named
 
 
@@ -494,18 +524,38 @@ def _rule_that_is_due(
     if any(run.run_at == newest for run in one.counts):
         return Kept(version, "the last count read it")
     if one.waiting:
-        waiting = one.waiting[0]
-        return Kept(
-            version,
-            f"the count of {waiting.run_date} of cycle {waiting.cycle} is not monitored yet",
-            waits=True,
-        )
+        return Kept(version, _not_monitored(one.waiting[0]), waits=True)
     counts = [path.name for path in store.counts_of(version) if path.name not in one.counts_files]
     if counts:
         return Kept(version, f"no score run names its {counts[0]}, so a run may be missing here")
     if not one.hashes and not one.cycles and not _counted_since(store, version, newest):
         return Kept(version, "no record names it, and no count came after it")
     return "after-report" if one.cycles else "next-count"
+
+
+def _not_monitored(count: CountRun) -> str:
+    return f"the count of {count.run_date} of cycle {count.cycle} is not monitored yet"
+
+
+def _with_waiting(kept: Kept, one: _Named, newest: datetime | None) -> Kept:
+    """Name a count that waits for monitor also when something else holds the export.
+
+    Once a report is written it is too late to monitor. The last count was only just made.
+    """
+    waiting = [count for count in one.waiting if count.run_at != newest]
+    if kept.waits or not waiting:
+        return kept
+    return Kept(kept.data_version, f"{kept.reason}. Also {_not_monitored(waiting[0])}", waits=True)
+
+
+def _costs(version: str, one: _Named, origin: _Origin) -> Iterator[str]:
+    """What the deletion costs each cycle that uses the export and has no result on origin."""
+    for cycle in sorted(one.cycles.keys() - origin.results.keys()):
+        yield (
+            f"cycle {cycle} has a report and no result yet, and it uses export {version}. Once "
+            f"that is deleted, {'; and '.join(one.costs[cycle])}. --keep {version} holds it until "
+            f"it is {MONTHS} months old"
+        )
 
 
 def _counted_since(store: Records, version: str, newest: datetime | None) -> bool:
@@ -669,6 +719,9 @@ def _list_or_delete(args: argparse.Namespace) -> int:
     say(f"The plans and reports are those of main at {found.main[:12]}, and {where}.")
     for one in found.kept:
         say(f"kept: export {one.data_version}: {one.reason}")
+    # Before the first file goes.
+    for warning in found.warnings:
+        say(f"warning: {warning}")
     tried: list[str] = []
     try:
         for deletion in found.due:
@@ -698,7 +751,8 @@ def _list_or_delete(args: argparse.Namespace) -> int:
     problems = list(found.stuck)
     if versions := ", ".join(one.data_version for one in found.kept if one.waits):
         problems.append(
-            f"only monitor still holds {versions}. Run open-eval monitor, and then this again"
+            f"monitor still has to handle a count of {versions}. Run open-eval monitor, and then "
+            "this again"
         )
     if problems:
         raise RetentionError(". ".join(problems))

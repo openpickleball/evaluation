@@ -75,8 +75,12 @@ None of these is approved by the maintainer, except where it says so. Each one d
 | The words of a refusal | Each one says what to do. When a record is damaged and no good copy is left, the guide says to delete by hand what is past its limit |
 | A reason in a plan with text in the form of a code | `lock` refuses it, and `check-cycles` for a cycle that is not locked. **Approved by Brad** on 2026-12-24 for `lock`. The check of the pull request was asked for by the coordinator |
 | A weekly export that set a stopping date or reached a checkpoint | Held as a use by its cycle, until 90 days after its last report. This is question 16 B of the backend's privacy review. The list of uses here was first taken from the short text for `METHOD.md`, which left it out. **Chosen by the run's coordinator, not by Brad**, with the sentence in `METHOD.md` |
-| When the records cannot show whether a count reached a checkpoint | Held in the same way, and the list says why: `monitor` left the count to a report that was written, its record says that the export was not kept, the record is missing before a later one, or it is not one that `monitor` can have made. After a missing record, later ones of the cycle that have 100 scored matches and leave out an unknown look are held too. **Chosen by the run's coordinator, not by Brad** |
-| A code without its first separator | Taken for a code when it holds a digit and the rest is joined by dashes or nothing. With other marks, as in "mabcd 0000 0101", only that of a match with a digit in two groups. A word of five letters with a year from 1900 to 2099 after it ("check-2026"), and the word "match", are left out, because reasons and the documents here have them. **Chosen by the run's coordinator, not by Brad.** **Known limit:** "PABCD 0001" and "MABCD 0000 WXYZ" pass, because "event 2027" and "makes 1600 when" have the same form |
+| When the records cannot show whether a count set a stopping date or reached a checkpoint | Held in the same way, and the list says why: `monitor` left the count to a report that was written, its record says that the export was not kept, the record is missing before a later one, or it is not one that `monitor` can have made. After a missing record, later ones of the cycle that have 100 scored matches and leave out an unknown look are held too. **Chosen by the run's coordinator, not by Brad** |
+| A record of `monitor` whose count has no record any more | It holds the export that it names, because no record shows whether that count set the stopping date. When the two name different exports, both are held. When the record is damaged and its count is gone too, nothing says which export it was, so the whole command is refused, as for any damaged record, and the guide says what to delete by hand. **Known limit:** a count of which neither record is left is not noticed. **Chosen by the run's coordinator, not by Brad** |
+| A count that waits for `monitor` while something else holds its export | It is named all the same, with `--keep`, an unfinished lock and the last count too, and the command ends with the error. Once the report is written it is too late to monitor it. The newest count itself is never named, because it was only just made. An export that goes at 18 months does not wait. **Chosen by the run's coordinator, not by Brad** |
+| The report of a deviation while the result is still open | The last report counts, a deviation's included, also while the cycle has no result yet. **Decided by the run's coordinator, not approved by Brad.** The list and `--delete` name each such cycle before the first file goes, and say what the deletion costs it and that `--keep` holds the export. "No result" means no score tag on origin. The section "A deletion while the result is open" has what really happens |
+| For PR 2 | It looks again at whether a cycle should hold its exports until it has a result or is declared ended, within the 18 months |
+| A code without its first separator | Taken for a code when it holds a digit and the rest is joined by dashes or nothing. With other marks, as in "mabcd 0000 0101", only that of a match with a digit in two groups. There can be several marks between two groups. A word of five letters with a year from 1900 to 2099 after it ("check-2026") is left out, unless dashes join it to a third group after an M, as in "MABCD-2027-0101". So is the word "match". Reasons and the documents here have both. **Chosen by the run's coordinator, not by Brad.** **Known limit:** "PABCD 0001", "MABCD 0000 WXYZ", "MABCD 2027 0101" and "PABCD-2027" pass, because "event 2027", "makes 1600 when", "March 2027, 1600 matches" and "check-2026" have the same form |
 | `check-engine-release` before the report is on main | Allowed as before, because the report can come in the same pull request |
 
 ## Acceptance criteria
@@ -139,7 +143,7 @@ For each data version that is kept or named by a record: `first_day` is its earl
 2. Held when an unfinished lock names it, or `--keep` does.
 3. Held when a cycle that uses it has no report on main, or `today` is at most 90 days after the later of its last report and its last run on the export. `uses_of_counts` in `monitor_record.py` says which counts are such a use, from `CountRun.stop` and the records of `monitor`.
 4. Held when a count names it and no later count of any cycle is recorded.
-5. Held, with the error of the table above, when a count that names it waits for `monitor`.
+5. Held when a count that names it waits for `monitor`. Such a count is named with the error of the table above whatever holds the export, unless it is the newest one.
 6. Held when it has a `window_counts-*.json` that no logged run names.
 7. Otherwise due, by the weekly rule when only counts name it and none is a use of point 3, and else by the 90 days.
 
@@ -189,6 +193,19 @@ Review: two rounds, and a third fix round for five points. The third goes past t
 - The engine works out the win chance of a capped game point by point, and the time grows with the square of the cap. Measured: 0.4 seconds for a cap of 3,000, 0.9 seconds for 5,000 and 3.6 seconds for 10,000, for each match and each pass. So a submitted cap of 32,767 could cost about a minute for each prediction. `count` and `lock` never predict, so they are not slowed. `score` and `monitor` are. No result is wrong, and no row is refused because of it. It is reported to the maintainer and not solved here.
 - A self-reported match that OPEN counts because an organizer sent the same match, with only one team's or no confirmation, counts toward the 5 earlier matches and the 400, is never scored, and is in the report's flag of section 3. The maintainer decided that on #31. The code did this already, so only a test and the sentence in `METHOD.md` are new.
 
+## A deletion while the result is open
+
+Run with the real commands and a set clock, on simulated data with a local folder as the remote. A deviation comes before the result only after the locked code failed or was refused, so a cycle without either gets no deviation. Its report is on main for 90 days, and the exports are deleted on day 91.
+
+| Case | What happens |
+| --- | --- |
+| a. The locked code was refused, no locked run ever started, and the lock's export is deleted | The locked code is refused again for its own reason. If it can read the export after all, it gives the result, and the report says that the history matches added or removed since the lock were not counted |
+| b. A locked run failed, and the scoring export is deleted | `delete-exports` does not get there while the next cycle has no report, because that report compares with this export. Once it has one, the export goes. Without another copy of the two files there is no locked run. With one, `score` first wants its look at the submitters again, and then gives the result, but warns against publishing the report, because the deviation's could not be compared with it |
+| c. As b, with a newer export of the same window | Refused: "run 1 of this cycle read another export, and a cycle keeps its first one. But export ... was deleted". A deviation on it is refused too |
+| d. As b, with only the lock's export deleted | The locked run gives the result. The report says that the history changes were not counted |
+
+The export of a count is not read by `score`: in b, that of the count that set the stopping date was gone too.
+
 ## Proof
 
 Which test covers which criterion:
@@ -202,7 +219,7 @@ Which test covers which criterion:
 | 7 | `test_validate.py` |
 | 8 | `test_parity.py`, `test_export_format.py` |
 | 9 | `test_retention.py`: `test_each_export_is_due_by_the_rule_that_holds_it`, `test_everything_made_from_a_scored_export_goes_with_it`, `test_without_delete_the_command_only_lists`, `test_with_delete_what_is_due_goes_and_nothing_else` |
-| 10 | `test_retention.py`: the tests from `test_the_export_of_the_last_count_stays` to `test_an_export_that_nothing_names_stays_until_a_count_after_it`, and `test_no_reason_holds_an_export_past_18_months`. `test_retention_checkpoints.py` for the counts that a cycle uses |
+| 10 | `test_retention.py`: the tests from `test_the_export_of_the_last_count_stays` to `test_an_export_that_nothing_names_stays_until_a_count_after_it`, and `test_no_reason_holds_an_export_past_18_months`. `test_retention_checkpoints.py` and `test_retention_lost_counts.py` for the counts that a cycle uses, `test_retention_waiting.py` for those that `monitor` still has to handle, `test_retention_open_cycle.py` for a cycle without a result |
 | 11 | `test_retention.py`: the tests from `test_records_of_which_a_part_is_away_are_refused` to `test_a_clock_without_a_zone_is_refused`. `test_retention_doubts.py`, `test_retention_ways_out.py`, `test_retention_strays.py`, `test_retention_exact_names.py`, `test_origin_shown.py`, `test_retention_of_corrections.py` |
 | 12 | `test_deletions.py`: `test_the_record_comes_first_and_the_matches_go_last`, `test_a_deletion_that_stopped_is_finished_by_the_next`. `test_retention.py`: `test_a_deletion_that_stopped_is_finished_by_the_next` |
 | 13 | `test_deletions.py`, `test_deleted_exports.py`, `test_exports_away.py`, `test_note.py`, `test_reason_rules.py`, `test_exports_for_monitoring.py`, `test_monitor_deletions.py`, `test_deleted_by_hand.py` |
@@ -213,7 +230,7 @@ Which test covers which criterion:
 | 18 | `test_whole_cycle.py`: `test_two_cycles_with_a_deletion_between_their_scores` |
 | 19 | The whole suite, and the table below |
 
-The other additions: `test_reason_forms.py`, `test_code_forms.py`, `test_refused_counts.py`, `test_under_13.py` and `test_one_sided_confirmation.py`.
+The other additions: `test_reason_forms.py`, `test_code_forms.py`, `test_code_marks.py`, `test_refused_counts.py`, `test_under_13.py` and `test_one_sided_confirmation.py`.
 
 A live drive must show, on simulated data in throwaway folders: `validate` on the new format and its refusals; `count` and `lock` refusing a bad `win_by` and `cap`; a full cycle; `delete-exports` listing, keeping, deleting, and refusing with the disk away; `score` after a deletion.
 
