@@ -73,5 +73,46 @@ New tests come first and are frozen: the declaration, the answers of GitHub in t
 
 | Test | Before | After | Approved by |
 | --- | --- | --- | --- |
+| `test_retention_open_cycle.py::test_the_export_of_the_lock_is_not_due_without_a_warning` (2 cases) | The export is due, with a warning | `test_the_export_of_the_lock_stays_without_a_result`: it stays, and nothing warns | Owner |
+| `test_retention_open_cycle.py::test_the_scoring_export_is_not_due_without_a_warning` (2 cases) | Three exports are due, each with a warning | `test_the_scoring_export_stays_without_a_result`: all three stay, and nothing warns | Owner |
+| `test_retention_open_cycle.py::test_the_warning_comes_before_the_first_file_goes` | The warning is printed before the first deletion | `test_nothing_of_a_cycle_without_a_result_goes`: `--delete` leaves every private file, and the list says why | Owner |
+| `test_retention_open_cycle.py::test_each_cycle_without_a_result_is_named_with_all_that_it_loses` | Each warning names the cycle and its losses | Removed, because there are no warnings | Owner |
+| `test_retention.py::test_without_delete_the_command_only_lists` | The old text of the rule `after-report` | The new text | Owner |
+| `test_retention_advice.py`: `test_the_real_lock_finishes_it`, `test_the_records_of_an_unfinished_lock_stay` (2), `test_an_unfinished_lock_that_origin_does_not_have`, `test_a_cycle_that_locked_needs_its_lock_back` (2), `test_a_folder_with_a_record_can_be_moved_out` (6), `test_a_record_that_can_be_read_is_one_too` | Two readings have the same `due`, `kept`, `stuck` and `warnings` | The same without `warnings` | Owner |
+| `test_retention_locked_on_main.py`: `test_its_own_lock_file_proves_it` (5), `test_that_of_a_later_cycle_proves_it` (2), `test_records_one_level_too_deep_are_not_given_up`, `test_a_damaged_count_of_an_unfinished_lock_gets_both_advices`, `test_a_finished_lock_is_none_before_and_after_its_merge` | As above | As above | Owner |
+| `test_retention_no_count.py::test_with_the_count_back_it_works_as_before` | As above | As above | Owner |
+| `test_retention_locked_on_main.py::test_that_of_a_later_cycle_proves_it` (2), `test_retention_doubts.py::test_a_scoring_export_that_no_run_names_stays` | Cycle 1 has no score tag | Setup only: the test deletes the tag that the helper now makes | Coordinator |
+| `retention_repo.py`, `Kept.report`: `test_retention` (14), `test_retention_checkpoints` (10), `test_retention_doubts` (1), `test_retention_exact_names` (1), `test_retention_open_cycle` (2), `test_retention_ways_out` (2) | A report came onto main without a result | Setup only: the result comes first, with its score tag, as in a real cycle | Coordinator |
+| `score_repo.py`, `ScorePlace.score`, and the local options in `test_monitoring_stays_private.py`, `test_reasons_in_report.py`, `test_score_command.py` and `test_submitter_look.py`: `test_check_branches` (1), `test_corrected_cycles` (28), `test_corrected_previous_lock` (3), `test_correction_chain` (5), `test_corrections_in_report` (6), `test_corrections_long_ago` (4), `test_deleted_exports` (10), `test_disputed_chains` (3), `test_early_deviation` (14), `test_ended_runs` (10), `test_engine_release` (24), `test_export_order` (12), `test_known_reports` (5), `test_log_before_push` (4), `test_monitor` (1), `test_monitoring_stays_private` (5), `test_old_lock_records` (4), `test_older_windows` (2), `test_one_sided_confirmation` (3), `test_operator_words` (2), `test_prediction_hash` (4), `test_previous_result` (2), `test_reason_codes` (19), `test_reasons_in_report` (22), `test_refused_corrections` (19), `test_refused_counts` (5), `test_release_after_a_late_run` (1), `test_relock` (5), `test_replaced_commits` (1), `test_run_log_race` (2), `test_score` (19), `test_score_candidate` (19), `test_score_command` (5), `test_score_deviation` (14), `test_score_guards` (45), `test_score_moments` (4), `test_score_retry` (15), `test_score_snapshot` (19), `test_score_standin` (1), `test_submitter_look` (3), `test_two_reports` (8), `test_under_13` (2), `test_unfinished_corrections` (11), `test_unreadable_previous` (3), `test_whole_cycle` (1), `test_window_without_result` (1), `test_withheld_counts` (3), `test_wrong_record_deviation` (8) | `score` ran without a question to GitHub | Setup only: `in_time` stands in for GitHub's log | Coordinator |
 
 ## Proof
+
+The counts in the last two rows are the cases that fail with the new code and the old helpers, 30 and 407. Everything else on main passes unchanged.
+
+Before the new code was there, the new tests failed on the missing modules. With the two new modules alone they failed on the missing parameter `lock_times` and on the old rules.
+
+The whole suite also passed in a network namespace that has only the loopback device, with a hook that refuses and records each connection or name lookup of another computer. It recorded none.
+
+One read-only question to GitHub about a branch of this repository showed that the real answer has the expected form and order.
+
+### Planted defects
+
+Each defect was put into the production code alone, with the changed tests as they are now, and taken out again.
+
+| Kind of edit | Defect | What failed |
+| --- | --- | --- |
+| Comparison without `warnings` | `Records.finish` deletes the monitoring records of the cycle | `test_retention_advice.py::test_the_records_of_an_unfinished_lock_stay` (2): the two readings differ |
+| The same | `read_retention` remembers a refusal, and adds a line to `stuck` in later readings | `test_a_cycle_that_locked_needs_its_lock_back` (2), `test_its_own_lock_file_proves_it` (5), `test_with_the_count_back_it_works_as_before`: the two readings differ |
+| `in_time` in local options | `run_score` prints the monitoring records | `test_no_figure_of_monitoring_reaches_the_public_or_the_terminal`: figures in the output |
+| The same | The call of `_check_findings` is gone | `test_the_refusal_of_an_alarm_comes_before_that_of_the_export`: another refusal |
+| The same | `_say_listed` names no missing note | `test_the_printed_commands_record_what_is_missing`: an empty list |
+| The same | `_say_listed` does not say "No result was computed." | `test_the_first_run_says_where_the_list_is_and_how_to_go_on` |
+| The same | The call of `check_looked` is gone | `test_submitter_look.py` (3): did not raise |
+| `in_time` in `ScorePlace.score` | `_check_locked_run` does not compare the commit with the lock's | `test_score_guards.py::test_a_run_on_main_is_refused_with_advice`: a prediction was computed |
+| The same | `_prepare` lets a deviation run without a failed run | `test_early_deviation.py`: did not raise |
+| Score tag made by the helper | `DAYS_AFTER_REPORT` is 91 | `test_retention.py::test_the_export_of_a_cycle_stays_through_the_90th_day_after_its_report` |
+| The same | A cycle with its result and report starts no days | `test_retention.py::test_each_export_is_due_by_the_rule_that_holds_it` |
+| Score tag deleted in a test | An export whose `window_counts.json` no run names can go | `test_a_scoring_export_that_no_run_names_stays` |
+| The same | A `lock.md` on main proves no lock (`_check_records` without `merged`) | `test_that_of_a_later_cycle_proves_it` (2): the command ends well |
+
+In the same way, 30 defects in the new code were each caught by a new test. One of them, a `report.md` on main without a score tag that started the days, was caught by none at first, so `test_a_report_without_a_result_on_origin_starts_no_days` was added.
