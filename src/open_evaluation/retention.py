@@ -389,7 +389,7 @@ def _check_records(store: Records, tagged: Collection[int], published: Collectio
             missing = "count"
         elif cycle in published and not runs:
             missing = "score run"
-        elif (counts or runs) and cycle not in locked:
+        elif (counts or runs or store.was_locked(cycle)) and cycle not in locked:
             missing = "lock"
         if missing is not None:
             raise RetentionError(

@@ -187,12 +187,9 @@ class Records:
         }
 
     def cycles(self) -> list[int]:
-        """Every cycle with a count, a lock, an unfinished lock, a monitoring record or a run."""
-        names = (
-            path.name
-            for part in ("counts", "locks", "monitoring", "scores")
-            for path in _listed(self._checked(self.root / part))
-        )
+        """Every cycle that any part of the records has a folder of."""
+        parts = ("counts", "locks", "monitoring", "scores", "notes", "corrections")
+        names = (path.name for part in parts for path in _listed(self._checked(self.root / part)))
         found = (_cycle_of(name, unfinished=True) for name in names)
         return sorted({cycle for cycle in found if cycle is not None})
 
@@ -492,6 +489,11 @@ class Records:
             ) from None
         self._flush_names(folder)
         return number
+
+    def was_locked(self, cycle: int) -> bool:
+        """Whether notes or corrections show a finished lock, because both need one."""
+        folders = (self._notes(cycle), self._corrections(cycle))
+        return any(is_there(self._checked(folder)) for folder in folders)
 
     def notes(self, cycle: int) -> dict[int, bytes]:
         """The notes on a cycle, by number and in order. Each file can be a link, as any part."""
