@@ -36,7 +36,7 @@ from .ended import ENDED_FILE, ended_file
 from .information import LOCKED, TUNED_ELO
 from .information_report import bias, calibration, information_only, self_submitted
 from .lock_correction import FirstScore, correction_file, correction_tag, is_correction_file
-from .monitoring_report import monitoring_blocks
+from .monitoring_report import ended_monitoring_blocks, monitoring_blocks
 from .published_sets import Compared
 from .records import RULES
 from .report_csv import csv_files
@@ -732,7 +732,11 @@ def _deviations(result: CycleResult) -> list[str]:
         if one is not None and one.instead_of is not None
     ]
     runs = result.deviations.other_runs
-    blocks += [*monitoring_blocks(result.monitoring), heading(3, "Other runs of this cycle")]
+    blocks += [
+        *monitoring_blocks(result.monitoring),
+        *ended_monitoring_blocks(result.ended_monitoring),
+        heading(3, "Other runs of this cycle"),
+    ]
     if not runs:
         return [*blocks, paragraph("The private log holds no other run of this cycle.")]
     # The log has only runs that started before this one.

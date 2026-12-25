@@ -73,7 +73,14 @@ from .paths import GitError, PrivatePathError, checkout_top, git, private_path
 from .play_checks import SUBMITTERS_FILE, build_play_checks, submitters_csv
 from .publish import IdentifierError, check_no_codes, check_public_texts, check_reason
 from .published_sets import Compared, MatchSets, recorded_sets
-from .records import RUN_FILE, Export, Records, open_records, read_scoring_export
+from .records import (
+    RUN_FILE,
+    Export,
+    Records,
+    RecordsError,
+    open_records,
+    read_scoring_export,
+)
 from .release import Release, same_release
 from .releases import (
     ScoredCycle,
@@ -121,7 +128,7 @@ from .score_sources import (
 )
 from .source import files_at, running_package
 from .terms import HASH_LIST, ForbiddenTermError, check_text, parse_hashes
-from .typed_json import encode
+from .typed_json import JsonError, encode
 from .window_counts import UnreadableCountsError, WindowCounts
 
 _REPORT = "report"  # the folder of the public files, inside the folder of a run
@@ -216,6 +223,7 @@ class _Run:
     differs: tuple[str, ...]
     found: ScoringExport
     counts: WindowCounts
+    reported: int | None
     earlier: Earlier
     codes: frozenset[str]
     changes: tuple[str, ...]
@@ -245,7 +253,26 @@ class _Run:
     @property
     def missing_notes(self) -> tuple[NoteSubject, ...]:
         subjects = note_subjects(self.deviations, self.monitoring)
-        return tuple(subject for subject, text in subjects if text is None)
+        missing = [subject for subject, text in subjects if text is None]
+        for cycle, found in self.ended_monitoring.items():
+            missing += [
+                NoteSubject("alarm", checkpoint=look.checkpoint, cycle=cycle)
+                for look in (() if found is None else found.looks)
+                if look.alarm and look.finding is None
+            ]
+        return tuple(missing)
+
+    @cached_property
+    def ended_monitoring(self) -> dict[int, Monitoring | None]:
+        """The monitoring of the cycles that ended without a result since the last report.
+
+        A late lock never had a window. Nothing here can stop the score of this cycle.
+        """
+        return {
+            cycle: _read_ended_monitoring(self.store, cycle, self.codes, self.base.hashes)
+            for cycle, one in self.ended.items()
+            if (self.reported or 0) < cycle < self.names.cycle and not one.locked_late
+        }
 
 
 def run_score(
@@ -453,6 +480,7 @@ def _prepare(
         differs=differs,
         found=found,
         counts=counts,
+        reported=reported,
         earlier=earlier,
         codes=found.codes | earlier.codes,
         changes=changes_between(top, locks),
@@ -539,6 +567,47 @@ def _check_findings(top: Path, store: Records, cycle: int, monitoring: Monitorin
                 "nothing was scored. Record it, then run score again: "
                 f"{subject.command(top, store.root, cycle)}"
             )
+
+
+def _read_ended_monitoring(
+    store: Records, cycle: int, codes: Collection[str], hashes: Collection[str]
+) -> Monitoring | None:
+    """What may be public of the monitoring of a cycle that ended, or None without its records.
+
+    A finding that a rule or a code of today forbids is left out, as the reason of a correction
+    is. The report then says so in its place.
+    """
+    try:
+        counts, monitored = counts_to_monitor(store, cycle), read_monitoring(store, cycle)
+    except (RecordsError, JsonError):
+        return None
+    if not counts:
+        # Each locked cycle has counts, so these were lost.
+        return None
+    try:
+        notes, told = read_notes(store, cycle), None
+    except (RecordsError, JsonError):
+        notes, told = (), "nobody can tell from here, because the notes on it cannot be read"
+    found = summarize(counts, monitored, notes)
+    looks = [
+        replace(look, finding=told or _finding_to_show(look.finding, codes, hashes))
+        if look.alarm
+        else look
+        for look in found.looks
+    ]
+    return replace(found, looks=tuple(looks))
+
+
+def _finding_to_show(
+    text: str | None, codes: Collection[str], hashes: Collection[str]
+) -> str | None:
+    if text is None:
+        return None
+    try:
+        check_reason(text, codes, hashes, "the finding on an alarm")
+    except (IdentifierError, ForbiddenTermError):
+        return "a text is recorded that this report cannot show"
+    return text
 
 
 def _check_same_resamples(log: Mapping[int, RunRecord], resamples: int) -> None:
@@ -1012,6 +1081,7 @@ def _compute(
         compared=_compare_reports(run, sets),
         failed_attempt=run.failed_attempt,
         monitoring=run.monitoring,
+        ended_monitoring=run.ended_monitoring,
     )
     return result, sets
 
@@ -1549,8 +1619,9 @@ def _run(args: argparse.Namespace) -> int:
         for line in _privacy_warning(done.compared):
             say(line)
         for subject in done.missing_notes:
+            kind = "finding" if subject.about == "alarm" else "reason"
             say(
-                f"The report says that no reason is recorded for {subject.words}. Only a report "
+                f"The report says that no {kind} is recorded for {subject.words}. Only a report "
                 "that is made after a note can give one: "
                 f"{_note_command(subject, args.repo, args.records, done.cycle)}"
             )
@@ -1581,7 +1652,12 @@ def _say_listed(listed: SubmittersListed, repo: Path, records: Path) -> Iterator
         )
     for subject in listed.missing_notes:
         command = _note_command(subject, repo, records, listed.cycle)
-        if subject.about == "alarm":
+        if subject.cycle is not None:
+            yield (
+                f"No finding is recorded for {subject.words}. Record it before the score, so that "
+                f"the report can give it: {command}"
+            )
+        elif subject.about == "alarm":
             yield (
                 f"No finding is recorded for {subject.words}. score is refused until there is "
                 f"one: {command}"
