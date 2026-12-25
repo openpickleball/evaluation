@@ -66,6 +66,13 @@ def test_a_result_whose_report_is_not_on_main_starts_no_days(kept: Kept) -> None
     assert "no report of its result" in reason(kept, AT_FIRST_LOCK, LONG_AFTER)
 
 
+def test_a_report_without_a_result_on_origin_starts_no_days(kept: Kept) -> None:
+    """Only the tag shows that there is a result. A file alone can be a mistake."""
+    take_the_result_away(kept)
+    kept.publish({"cycles/01/report.md": "Written by hand.\n"}, REPORTED)
+    assert "no report of its result" in reason(kept, AT_FIRST_LOCK, LONG_AFTER)
+
+
 def test_the_days_start_with_the_declaration(kept: Kept) -> None:
     take_the_result_away(kept)
     kept.report(1, REPORTED, "deviation-1/report.md")
