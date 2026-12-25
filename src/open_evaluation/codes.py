@@ -32,6 +32,14 @@ _LOOSE_CODE = re.compile(
     f"|S(?:{_DASH}++(?:{_DASH}*+[0-9A-Z]){{8}}"
     f"|[\\W_]++(?=(?:{_DASH}*+[A-Z])*+{_DASH}*+[0-9])(?:{_DASH}*+[0-9A-Z]){{8}}))"
 )
+# A form with no separator after its first letter and one further on. Words and years have
+# it too, as in "event 2027". So it must hold a digit. With other marks than dashes it must
+# be that of a match, with a digit in two of its groups. A word with a year after it, as in
+# "check-2026", is left out, and so is "match", which numbers often follow.
+_JOINED = f"{_START}(?![A-Z]{{5}}[\\W_](?:19|20)[0-9]{{2}}{_END}|MATCH{_END})"
+_DASHED_CODE = re.compile(f"{_JOINED}[PECM]{_CHARS}{_DASH}?{_CHARS}(?:{_DASH}?{_CHARS})?{_END}")
+_SPACED_CODE = re.compile(f"{_JOINED}M({_CHARS})[\\W_]?({_CHARS})[\\W_]?({_CHARS}){_END}")
+_DIGIT = re.compile("[0-9]")
 
 
 def is_player(text: str) -> bool:
@@ -63,7 +71,16 @@ def looks_like_code(text: str) -> bool:
     """
     plain = unicodedata.normalize("NFKC", text)
     plain = "".join(char for char in plain if unicodedata.category(char) != "Cf")
-    return bool(_ANY_CODE.search(plain) or _LOOSE_CODE.search(plain.upper()))
+    capitals = plain.upper()
+    return bool(
+        _ANY_CODE.search(plain)
+        or _LOOSE_CODE.search(capitals)
+        or any(_DIGIT.search(found[0]) for found in _DASHED_CODE.finditer(capitals))
+        or any(
+            sum(_DIGIT.search(group) is not None for group in found.groups()) > 1
+            for found in _SPACED_CODE.finditer(capitals)
+        )
+    )
 
 
 def hide_codes(text: str) -> str:

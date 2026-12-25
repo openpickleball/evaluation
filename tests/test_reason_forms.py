@@ -5,6 +5,7 @@ import pytest
 
 from conftest import match_id
 from lock_repo import Place
+from open_evaluation.codes import looks_like_code
 from open_evaluation.publish import IdentifierError
 from test_check_cycles import plan_files, problems
 from test_lock import merge_plan
@@ -32,6 +33,10 @@ def test_the_check_of_a_pull_request_finds_it_in_the_plan(
     [problem] = problems(plan_files(place, reason=f"See {code}."))
     assert "cycles/01/cycle.json" in problem and "form of a code" in problem
     assert code not in problem
+
+
+def test_a_number_among_words_is_no_code() -> None:
+    assert not looks_like_code("That makes 1600 when the late ones come in.")
 
 
 def test_the_check_leaves_a_locked_plan_alone(place: Place, problems) -> None:
