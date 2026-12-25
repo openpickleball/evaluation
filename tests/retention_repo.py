@@ -20,6 +20,7 @@ from open_evaluation.cli import main
 from open_evaluation.count import CountRun, read_runs
 from open_evaluation.cycle_plan import standard_plan
 from open_evaluation.lock_record import LockRecord, render_lock
+from open_evaluation.monitor_record import MonitorRun, counts_to_monitor
 from open_evaluation.records import Export, Records
 from open_evaluation.retention import Retention, read_retention
 from open_evaluation.typed_json import encode
@@ -63,6 +64,27 @@ def plan(cycle: int, fitted_on: str | None) -> str:
         "reason": None,
     }
     return json.dumps(fields)
+
+
+def monitored(
+    run: CountRun, looks: tuple[int, ...] = (), scored: int = 0, export_kept: bool = True
+) -> MonitorRun:
+    """A record of monitoring at a count, which looked at these checkpoints."""
+    scored = max(scored, *looks) if looks else scored
+    [low], [first, _] = KEPT.reliability, KEPT.point_share
+    return replace(
+        KEPT,
+        cycle=run.cycle,
+        count_date=run.run_date,
+        data_version=run.data_version,
+        matches_sha256=run.matches_sha256,
+        export_kept=export_kept,
+        scored_matches=scored if export_kept else None,
+        metrics=KEPT.metrics if scored else (),
+        reliability=(replace(low, count=scored),) if scored else (),
+        point_share=(replace(first, count=scored),) if scored else (),
+        checkpoints=tuple(replace(KEPT.checkpoints[0], matches=look) for look in looks),
+    )
 
 
 @dataclass(frozen=True)
@@ -146,8 +168,18 @@ class Kept:
         self.store.finish(cycle, commit)
 
     def count(
-        self, cycle: int, export: Export, day: date, *, stop: bool = False, monitored: bool = True
-    ) -> None:
+        self,
+        cycle: int,
+        export: Export,
+        day: date,
+        *,
+        stop: bool | Stop = False,
+        monitored: bool = True,
+        looks: tuple[int, ...] = (),
+    ) -> Stop | None:
+        """Count as the command does. A stop that an earlier count set is given as it is."""
+        if stop is True:
+            stop = Stop(date(2027, 3, 12), True, day, export.data_version)
         self.store.keep_export(export)
         run = CountRun(
             cycle=cycle,
@@ -157,23 +189,28 @@ class Kept:
             rows_after_run_date=0,
             eligible_in_window=400,
             missed_mondays=(),
-            stop=Stop(date(2027, 3, 12), True, day, export.data_version) if stop else None,
+            stop=stop or None,
         )
         self.store.write_count(cycle, day, encode(run))
         if monitored:
-            self.monitor(cycle)
+            self.monitor(cycle, *looks)
+        return run.stop
 
-    def monitor(self, cycle: int) -> None:
-        """Record that every count so far was monitored."""
-        for run in read_runs(self.store, cycle)[len(self.store.monitoring(cycle)) :]:
-            record = replace(
-                KEPT,
-                cycle=cycle,
-                count_date=run.run_date,
-                data_version=run.data_version,
-                matches_sha256=run.matches_sha256,
-            )
-            self.store.write_monitoring(cycle, run.run_date, encode(record))
+    def monitor(self, cycle: int, *looks: int) -> None:
+        """Record that every count so far was monitored, each with these checkpoints."""
+        for run in counts_to_monitor(self.store, cycle)[len(self.store.monitoring(cycle)) :]:
+            self.store.write_monitoring(cycle, run.run_date, encode(monitored(run, looks)))
+
+    def monitoring_file(self, cycle: int, day: date) -> Path:
+        return self.store.root / f"monitoring/cycle-{cycle:02d}/{day}.json"
+
+    def monitored_as(
+        self, cycle: int, day: date, *looks: int, scored: int = 0, export_kept: bool = True
+    ) -> None:
+        """Have monitoring have found this at the count of a day."""
+        [run] = [one for one in read_runs(self.store, cycle) if one.run_date == day]
+        record = monitored(run, looks, scored, export_kept)
+        self.monitoring_file(cycle, day).write_bytes(encode(record))
 
     def run(self, cycle: int, export: Export, day: date, **changes: object) -> int:
         """Log a run of the score with what it leaves in its folder."""
