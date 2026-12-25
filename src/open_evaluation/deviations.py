@@ -4,7 +4,7 @@
 They depart from the schedule or touch the data. The result stands with every one of them.
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Literal
@@ -122,6 +122,19 @@ class EndedBefore:
 
 
 @dataclass(frozen=True)
+class UnpublishedDeviation:
+    """A deviation of an earlier cycle in the private log that made a report main does not have.
+
+    number is that of the deviation, and run that of its run in the log.
+    """
+
+    cycle: int
+    number: int | None
+    run: int
+    started_at: datetime
+
+
+@dataclass(frozen=True)
 class MondayReason:
     """The recorded reason of these missed Mondays."""
 
@@ -156,7 +169,8 @@ class Deviations:
     untagged_corrections the earlier cycles of which only the private records have one.
     These have no tag here, because nobody could find it. reasons are only of deviations
     that are here too. ended_before are the cycles up to this one that were declared ended, in
-    order.
+    order. made_later are the earlier cycles whose exports were all made after this one, so that
+    nothing is compared with them.
     """
 
     missed_mondays: tuple[date, ...]
@@ -180,6 +194,8 @@ class Deviations:
     reasons: Reasons = Reasons()
     history_deleted: Rule | None = None
     ended_before: tuple[EndedBefore, ...] = ()
+    made_later: tuple[int, ...] = ()
+    unpublished: tuple[UnpublishedDeviation, ...] = ()
 
     @property
     def unexplained_mondays(self) -> tuple[date, ...]:
@@ -208,6 +224,8 @@ def find_deviations(
     notes: Sequence[Note] = (),
     history_deleted: Rule | None = None,
     ended_before: Sequence[EndedBefore] = (),
+    made_later: Sequence[int] = (),
+    unpublished: Iterable[UnpublishedDeviation] = (),
 ) -> Deviations:
     """The deviations that the lock and the export's counts show, with those given."""
     exported = counts.exported_at
@@ -240,6 +258,8 @@ def find_deviations(
         ),
         history_deleted=history_deleted,
         ended_before=tuple(ended_before),
+        made_later=tuple(made_later),
+        unpublished=tuple(unpublished),
     )
 
 

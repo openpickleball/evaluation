@@ -48,6 +48,7 @@ from .deviations import (
     RefusalCause,
     ReportedCorrection,
     RunKind,
+    UnpublishedDeviation,
     find_deviations,
 )
 from .ended import LOCKED_LATE, EndedCycle, ended_file, finished_run, late_cycles, read_ended
@@ -96,6 +97,7 @@ from .score_export import (
     ScoringExport,
     check_looked,
     check_same_export,
+    codes_of_runs,
     history_changes,
     read_earlier,
     read_export_for,
@@ -120,8 +122,8 @@ from .score_sources import (
     deviation_numbers,
     differences,
     first_counting,
-    last_public_deviation,
     previous_cycle,
+    public_deviations,
     published_deviations,
     read_base,
     read_locks,
@@ -274,7 +276,7 @@ class _Run:
             for cycle, one in self.ended.items()
             if cycle < self.names.cycle
             and not one.locked_late
-            and _last_deviation(self.top, self.remote.main, cycle) is None
+            and not _public_deviations(self.top, self.remote.main, cycle)
         }
 
 
@@ -459,7 +461,7 @@ def _prepare(
         changed = _other_export(names, remote, log, found)
         differs = differs if changed is None else (*differs, changed)
     attempt = _failed_attempt(store, names, log, locks.commit, export)
-    since, deviation = _compared_since(top, refs, names.cycle, late)
+    since, public = _compared_since(top, refs, names.cycle, late)
     before = None if since is None else remote.scored.get(since)
     earlier = read_earlier(
         store,
@@ -467,7 +469,8 @@ def _prepare(
         None if before is None else before.record,
         late,
         since,
-        deviation,
+        public,
+        counts.exported_at,
     )
     run = _Run(
         top=top,
@@ -682,7 +685,9 @@ def _check_locked_run(
     # Also behind cycles that were declared ended, because each result has to be published.
     previous = previous_cycle(cycle, ended)
     if not (
-        previous is None or previous in remote.scored or _last_deviation(top, remote.main, previous)
+        previous is None
+        or previous in remote.scored
+        or _public_deviations(top, remote.main, previous)
     ):
         raise ScoreError(
             f"cycle {previous} has no result on origin and no deviation report on main. "
@@ -803,30 +808,30 @@ def _log_refusal(
     store.add_run(names.cycle, encode(record), expected=max(log, default=0) + 1)
 
 
-def _last_deviation(top: Path, main: str, cycle: int) -> int | None:
-    """The number of the last deviation of this cycle whose report is on main."""
+def _public_deviations(top: Path, main: str, cycle: int) -> frozenset[int]:
+    """The numbers of the deviations of this cycle whose report is on main."""
     names = CycleNames(cycle)
-    return last_public_deviation(files_at(top, main, names.folder), names)
+    return public_deviations(files_at(top, main, names.folder), names)
 
 
 def _compared_since(
     top: Path, refs: Mapping[str, str], cycle: int, late: Collection[int]
-) -> tuple[int | None, int | None]:
+) -> tuple[int | None, frozenset[int]]:
     """The first cycle whose export the report of this one needs, or None without one before it.
 
     It is the last one with a public report, of its result or of a deviation. Without any, each
-    window is compared with the export of its own cycle, from the first one on. The other number
-    is that of its last public deviation, when it has no result.
+    window is compared with the export of its own cycle, from the first one on. The numbers are
+    those of its public deviations, when it has no result.
     """
     main = refs.get(MAIN)
     for one in range(cycle - 1, 0, -1):
         if one in late:
             continue
         if CycleNames(one).score_tag in refs:
-            return one, None
-        if main is not None and (deviation := _last_deviation(top, main, one)) is not None:
-            return one, deviation
-    return first_counting(cycle, late), None
+            return one, frozenset()
+        if main is not None and (public := _public_deviations(top, main, one)):
+            return one, public
+    return first_counting(cycle, late), frozenset()
 
 
 def _other_export(
@@ -1000,6 +1005,8 @@ def _find_deviations(run: _Run) -> Deviations:
         # By cycle and once each, without the tags, which nobody can find.
         untagged_corrections=sorted({one.cycle for one in locks.untagged_corrections}),
         notes=run.kept.notes,
+        made_later=run.earlier.made_later,
+        unpublished=_unpublished(run),
         ended_before=[
             _reported_end(run, one)
             for number, one in run.ended.items()
@@ -1008,12 +1015,30 @@ def _find_deviations(run: _Run) -> Deviations:
     )
 
 
+def _unpublished(run: _Run) -> Iterator[UnpublishedDeviation]:
+    """The deviations of earlier cycles that made their report, which main does not have.
+
+    Somebody can have seen what each of them said, so a later report names it.
+    """
+    for cycle in range(1, run.names.cycle):
+        public = _public_deviations(run.top, run.remote.main, cycle)
+        for number, one in read_run_records(run.store, cycle).items():
+            if one.kind == "deviation" and one.deviation_number not in public:
+                if _has_report(run.store, cycle, number):
+                    yield UnpublishedDeviation(cycle, one.deviation_number, number, one.started_at)
+
+
 def _reported_end(run: _Run, one: EndedCycle) -> EndedBefore:
-    """A declaration as the report can show it. Its text is handled as that of a correction."""
+    """A declaration as the report can show it. Its text is handled as that of a correction.
+
+    Every later report has it, also those that compare with no export of that cycle. So it is
+    checked with the codes of its own cycle too, and left out when these cannot be read.
+    """
     reason: str | None = one.reason
     try:
-        check_reason(one.reason, run.codes, run.base.hashes, "the reason of a declaration")
-    except (IdentifierError, ForbiddenTermError):
+        codes = run.codes | codes_of_runs(run.store, read_run_records(run.store, one.cycle))
+        check_reason(one.reason, codes, run.base.hashes, "the reason of a declaration")
+    except (IdentifierError, ForbiddenTermError, RecordsError):
         reason = None
     return EndedBefore(one.cycle, reason)
 

@@ -582,10 +582,10 @@ def changes_between(top: Path, locks: CycleLocks) -> tuple[str, ...]:
     return tuple(listed.decode().split())
 
 
-def last_public_deviation(on_main: Iterable[str], names: CycleNames) -> int | None:
-    """The number of the last deviation of a cycle whose report is among these files of main."""
+def public_deviations(on_main: Iterable[str], names: CycleNames) -> frozenset[int]:
+    """The numbers of the deviations of a cycle whose report is among these files of main."""
     report = re.compile(f"{re.escape(names.folder)}/deviation-([1-9][0-9]*)/report\\.md")
-    return max((int(found[1]) for found in map(report.fullmatch, on_main) if found), default=None)
+    return frozenset(int(found[1]) for found in map(report.fullmatch, on_main) if found)
 
 
 def published_deviations(

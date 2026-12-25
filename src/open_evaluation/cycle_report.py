@@ -7,7 +7,7 @@ has the same numbers, and no sentence that says what follows from them.
 
 import json
 import re
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from datetime import UTC, datetime
 
 from . import OpenEvalError
@@ -31,6 +31,7 @@ from .deviations import (
     PreviousWindow,
     ReportedCorrection,
     RunKind,
+    UnpublishedDeviation,
 )
 from .ended import ENDED_FILE, ended_file
 from .information import LOCKED, TUNED_ELO
@@ -727,7 +728,7 @@ def _deviations(result: CycleResult) -> list[str]:
     if any(windows) and found_changes.windows_left_out:
         blocks.append(paragraph(_windows_left_out(found_changes.windows_left_out)))
     blocks += [
-        paragraph(_part_not_compared(one))
+        paragraph(_part_not_compared(one, one.instead_of in found_changes.made_later))
         for one in windows
         if one is not None and one.instead_of is not None
     ]
@@ -735,6 +736,7 @@ def _deviations(result: CycleResult) -> list[str]:
     blocks += [
         *monitoring_blocks(result.monitoring),
         *ended_monitoring_blocks(result.ended_monitoring),
+        *_unpublished(found_changes.unpublished),
         heading(3, "Other runs of this cycle"),
     ]
     if not runs:
@@ -753,6 +755,24 @@ def _deviations(result: CycleResult) -> list[str]:
             for one in before
         ),
     ]
+
+
+def _unpublished(found: Sequence[UnpublishedDeviation]) -> list[str]:
+    """The deviations of earlier cycles whose report somebody can have seen and nobody published."""
+    if not found:
+        return []
+    return [
+        heading(3, "Deviations of earlier cycles that are not public"),
+        bullets(
+            f"Cycle {cycle_label(one.cycle)}, {_named(one)}, {_time(one.started_at)}: "
+            f"{_RUNS['deviation']}. It made its report, and that report is not public"
+            for one in found
+        ),
+    ]
+
+
+def _named(one: UnpublishedDeviation) -> str:
+    return f"run {one.run}" if one.number is None else f"deviation {one.number} (run {one.run})"
 
 
 def _end(run: OtherRun) -> str:
@@ -854,6 +874,8 @@ def _not_compared(result: CycleResult) -> str:
         older = ", and neither were the older ones"
     if found.previous_unreadable:
         why = "this version cannot read the export that it was scored on"
+    elif before.cycle in found.made_later:
+        why = "each export that it could be compared with was made after the one of this report"
     elif any(one.cycle == before.cycle for one in found.ended_before):
         why = "no export that a run of it read is there"
     else:
@@ -864,13 +886,19 @@ def _not_compared(result: CycleResult) -> str:
     )
 
 
-def _part_not_compared(found: PreviousWindow) -> str:
-    """Which changes no report has, because the export that they would show against is gone."""
+def _part_not_compared(found: PreviousWindow, made_later: bool) -> str:
+    """Which changes no report has, because the export that they would show against is no use.
+
+    made_later says that it is there, and was made after the one that is scored.
+    """
+    why = (
+        "was made after the one of this report" if made_later else "is not there or cannot be read"
+    )
     first, second = cycle_label(found.instead_of), cycle_label(found.since)
     return (
         f"The changes to the window of cycle {cycle_label(found.cycle)} between the export of "
-        f"cycle {first} and that of cycle {second} were not compared, because the first is not "
-        f"there or cannot be read. {_CAN_BE_MISSING}"
+        f"cycle {first} and that of cycle {second} were not compared, because the first "
+        f"{why}. {_CAN_BE_MISSING}"
     )
 
 

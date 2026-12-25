@@ -3,6 +3,7 @@
 
 import hashlib
 from collections.abc import Collection, Iterable, Mapping
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import date, datetime
 
@@ -26,9 +27,8 @@ from .records import (
 from .run_record import (
     RunRecord,
     first_run,
-    first_scoring_run,
     read_run_records,
-    run_of_result,
+    runs_to_compare,
 )
 from .schedule import SCHEDULE_COLUMNS, codes_in
 from .score_record import ScoreRecord
@@ -37,7 +37,9 @@ from .typed_json import decode
 from .window_counts import (
     UnreadableCountsError,
     WindowCounts,
+    WindowCountsError,
     check_disputed,
+    parse_counts,
     parse_window_counts,
 )
 
@@ -69,10 +71,12 @@ class Earlier:
     exports are those that the earlier cycles were scored on, by cycle and in order, from the
     first that a window is compared with up to the previous cycle's. One is None when this
     machine does not have it, or has it and cannot read it. For the previous cycle's the
-    latter is unreadable.
-    codes are those of every export that the records name for the cycle, because a person
-    can have any of them in mind when writing a reason. history is None once it was deleted
-    with its export, and history_deleted is then that deletion.
+    latter is unreadable. made_later are the cycles of which every export that could be compared
+    with was made after the one that is scored, so that none is read.
+    codes are those of every export that the records name for the cycle, and of every one that a
+    run of these earlier cycles read, because a person can have any of them in mind when writing
+    a reason. history is None once it was deleted with its export, and history_deleted is then
+    that deletion.
     """
 
     history: tuple[Match, ...] | None
@@ -80,6 +84,7 @@ class Earlier:
     codes: frozenset[str]
     unreadable: bool = False
     history_deleted: Deletion | None = None
+    made_later: tuple[int, ...] = ()
 
     @property
     def scored(self) -> ScoringExport | None:
@@ -158,14 +163,17 @@ def read_earlier(
     result: ScoreRecord | None,
     late: Collection[int] = (),
     since: int | None = None,
-    deviation: int | None = None,
+    public: Collection[int] = (),
+    made_at: datetime | None = None,
 ) -> Earlier:
     """The history that the cycle's lock fixed, and the exports of the cycles before it.
 
     They start with that of the cycle since, or of the previous one. result is the public one
-    of that first cycle, and only a run on its export stands for it. deviation is the number of
-    its last public one, whose run stands for it when it has no result. late are the cycles that
-    were declared "locked late", which have no export.
+    of that first cycle, and only a run on its export stands for it. public are the numbers of
+    its public deviations, whose runs stand for it when it has no result. late are the cycles
+    that were declared "locked late", which have no export. made_at is when the export that is
+    scored was made. One that was made after it is not compared with, because the changes would
+    then be counted backwards. Without it, any can be.
     """
     lock = decode(LockRecord, store.lock(cycle))
     deleted = store.deleted_history(cycle, lock.data_version)
@@ -176,23 +184,52 @@ def read_earlier(
     )
     exports: dict[int, ScoringExport | None] = {}
     unreadable = False
+    made_later = []
     previous = previous_cycle(cycle, late)
     first = previous if since is None else since
     for one in () if first is None else range(first, cycle):
         if one in late:
             continue
         runs = read_run_records(store, one)
+        codes |= codes_of_runs(store, runs)
         # Only the first one can have a public report.
-        sha256 = result.matches_sha256 if result is not None and one == first else None
-        public = deviation if one == first else None
-        kept = _still_kept(store, run_of_result(runs, sha256, public))
+        first_one = one == first
+        sha256 = result.matches_sha256 if result is not None and first_one else None
+        candidates = runs_to_compare(runs, sha256, public if first_one else ())
+        in_time = [run for run in candidates if not _is_later(store, run, made_at)]
+        if candidates and not in_time:
+            made_later.append(one)
+        kept = _still_kept(store, in_time[0]) if in_time else None
         exports[one] = None if kept is None else _read_if_possible(kept)
         unreadable = kept is not None and exports[one] is None
-        # A run that does not stand for the result still read codes.
-        any_run = first_scoring_run(runs) or next(iter(runs.values()), None)
-        read = kept or _still_kept(store, any_run)
-        codes |= _codes_of(read) if read is not None else frozenset()
-    return Earlier(None if history is None else tuple(history), exports, codes, unreadable, deleted)
+    return Earlier(
+        None if history is None else tuple(history),
+        exports,
+        codes,
+        unreadable,
+        deleted,
+        tuple(made_later),
+    )
+
+
+def _is_later(store: Records, run: RunRecord, made_at: datetime | None) -> bool:
+    """Whether a run of an earlier cycle read an export that was made after this time.
+
+    One that is gone is not, so that the report says that it is gone. When its own file does
+    not say when it was made, it was at the latest when the run started.
+    """
+    kept = None if made_at is None else _still_kept(store, run)
+    if made_at is None or kept is None:
+        return False
+    try:
+        made = parse_counts(kept.counts or b"", kept).exported_at
+    except UnreadableCountsError as error:
+        made = error.exported_at
+    except WindowCountsError:
+        made = None
+    if made is None or made.utcoffset() is None:
+        made = run.started_at
+    return made > made_at
 
 
 def known_codes(store: Records, cycle: int) -> frozenset[str]:
@@ -281,6 +318,15 @@ def _run_codes(store: Records, runs: Iterable[RunRecord]) -> frozenset[str]:
     """The codes of every export that these runs read and no rule had deleted, each read once."""
     exports = {run.matches_sha256: run for run in runs}
     return frozenset().union(*(_kept_codes(store, run) for run in exports.values()))
+
+
+def codes_of_runs(store: Records, runs: Mapping[int, RunRecord]) -> frozenset[str]:
+    """The codes of every export that the runs of an earlier cycle read, as far as it is here."""
+    codes: frozenset[str] = frozenset()
+    for run in {run.matches_sha256: run for run in runs.values()}.values():
+        with suppress(MissingExportError):
+            codes |= _kept_codes(store, run)
+    return codes
 
 
 def _kept_codes(store: Records, run: RunRecord) -> frozenset[str]:
