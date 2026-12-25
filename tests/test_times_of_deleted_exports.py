@@ -85,8 +85,12 @@ def third_text(place: ScorePlace, clock: datetime = THIRD_EXPORT) -> str:
     return place.report(place.score(3, clock=FakeClock(clock)).commit, folder="cycles/03")
 
 
-def test_a_late_run_on_a_deleted_export_does_not_make_it_newer(scoring: ScorePlace) -> None:
+def test_a_late_run_on_a_deleted_export_does_not_make_it_newer(
+    scoring: ScorePlace, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Every step is one that the commands allow."""
+    # The reports come onto main in the days of the test, not on the day on which it runs.
+    monkeypatch.setenv("GIT_COMMITTER_DATE", LATE_RUN.isoformat())
     score_first_late(scoring)
     add_third_lock(scoring)
     second = all_windows(scoring)
