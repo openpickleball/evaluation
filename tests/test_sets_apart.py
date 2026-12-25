@@ -2,7 +2,7 @@
 """No sums of the published sets give away a few matches through the table with no burn-in."""
 
 import random
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import replace
 
 import pytest
@@ -82,6 +82,12 @@ def informed(declines: Declines) -> Information:
     return build_information(*cycle(declines), FEW)
 
 
+def gets_counts_only(predicted: Collection[str], total: Sequence[frozenset[str]]) -> bool:
+    """Whether a system gets counts only (METHOD.md, section 7), beside the sets that all have."""
+    own = total[0] & predicted
+    return len(own) < 20 or few_apart([own], total) is not None
+
+
 def published(declines: Declines, found: Information) -> dict[str, frozenset[str]]:
     """The sets with results of the locked release or the candidate, by METHOD.md's definitions."""
     data, table = cycle(declines)
@@ -93,6 +99,22 @@ def published(declines: Declines, found: Information) -> dict[str, frozenset[str
     }
     scored = groups["5 or more"] & locked
     by_id = {match.match_id: match for match in LEDGER}
+    shown = {
+        f"{one.table} {one.group}" if one.table != "no_burn_in" else "no_burn_in"
+        for one in found.measures
+        if one.estimate.value is not None
+    }
+    kinds = {
+        f"match_type {kind.value}": {m for m in scored if by_id[m].match_type is kind}
+        for kind in MatchType
+    }
+    total = [frozenset(scored), *(frozenset(kinds[name]) for name in kinds.keys() & shown)]
+    by_candidate, by_default = (gets_counts_only(one, total) for one in (candidate, default))
+    if not by_candidate and not by_default:
+        both = [frozenset(scored & one) for one in (candidate, default)]
+        by_default = few_apart(both, total) is not None
+    if by_default:  # then the defaults take no match out of the others
+        default = set().union(*groups.values())
     sets = {
         "scored": scored,
         "common": scored & default & elo,
@@ -103,17 +125,9 @@ def published(declines: Declines, found: Information) -> dict[str, frozenset[str
             f"month {one}": {m for m in scored if f"{by_id[m].played_on:%Y-%m}" == one}
             for one in ("2027-03", "2027-04")
         },
-        **{
-            f"match_type {kind.value}": {m for m in scored if by_id[m].match_type is kind}
-            for kind in MatchType
-        },
+        **kinds,
     }
-    shown = {
-        f"{one.table} {one.group}" if one.table != "no_burn_in" else "no_burn_in"
-        for one in found.measures
-        if one.estimate.value is not None
-    }
-    always = {"scored", "common", "candidate comparison"}
+    always = {"scored", "common"} | (set() if by_candidate else {"candidate comparison"})
     return {name: frozenset(one) for name, one in sets.items() if one and name in always | shown}
 
 

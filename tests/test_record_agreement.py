@@ -14,7 +14,7 @@ from open_evaluation.score_record import (
     score_record_bytes,
 )
 from open_evaluation.typed_json import encode
-from test_score_record import EVIDENCE, FAILING, LOCKED, NO_CANDIDATE, PASSING, SHIPPED
+from test_score_record import EVIDENCE, LOCKED, NO_CANDIDATE, PASSING, SHIPPED
 
 GAIN, NON_INFERIORITY, CAPS = PASSING
 
@@ -72,7 +72,8 @@ def test_no_scored_match_gives_no_interval(criteria: tuple[Any, ...]) -> None:
 
 
 def test_a_cycle_without_a_scored_match_still_has_a_record() -> None:
-    for record in (replace(NO_CANDIDATE, scored_matches=0), replace(FAILING, scored_matches=0)):
+    without = replace(NO_CANDIDATE, scored_matches=0, files={"report.md": "a" * 64})
+    for record in (without, replace(without, outcome="too_few_matches")):
         assert parse_score_record(score_record_bytes(record), 2) == record
 
 

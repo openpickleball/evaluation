@@ -177,7 +177,11 @@ def test_the_experience_groups_have_only_matches_that_all_three_predict() -> Non
     for left_out in ("locked", "default"):
         data = cycle_with(ledger, **{left_out: without(flat(ledger, 0.6, 0.8), last)})
         table = values(informed(data), "experience")
-        assert {found for key, found in table.items() if key[0] == "5 or more"} == {(19, None)}
+        group = {key[1]: found for key, found in table.items() if key[0] == "5 or more"}
+        assert group["Engine defaults"] == (19, None)
+        # The defaults get counts only, so they take no match out of the others' group.
+        others = {count for side, (count, _) in group.items() if not side.startswith("Engine")}
+        assert others == ({19} if left_out == "locked" else {20})
         assert table["1 to 4", "Locked release", "brier"] == close(80, 0.04)
 
 
