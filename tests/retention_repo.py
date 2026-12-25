@@ -25,6 +25,7 @@ from open_evaluation.records import Export, Records
 from open_evaluation.retention import Retention, read_retention
 from open_evaluation.typed_json import encode
 from open_evaluation.window import Stop
+from score_repo import ScorePlace
 from test_cycle_plan import PARAMETERS
 from test_fixed_monitoring import KEPT
 from test_lock_record import FIRST as LOCK
@@ -201,6 +202,9 @@ class Kept:
         for run in counts_to_monitor(self.store, cycle)[len(self.store.monitoring(cycle)) :]:
             self.store.write_monitoring(cycle, run.run_date, encode(monitored(run, looks)))
 
+    def runs_of(self, cycle: int) -> list[CountRun]:
+        return read_runs(self.store, cycle)
+
     def monitoring_file(self, cycle: int, day: date) -> Path:
         return self.store.root / f"monitoring/cycle-{cycle:02d}/{day}.json"
 
@@ -279,7 +283,7 @@ def build(folder: Path, first: str = "Start") -> Kept:
 LATER = date(2027, 9, 6)
 
 
-def run_command(place: Kept, today: date, *more: str) -> int:
+def run_command(place: Kept | ScorePlace, today: date, *more: str) -> int:
     """The command itself, with a clock that says noon of a day."""
     noon = at(today, hour=12)
     real = retention.read_retention
