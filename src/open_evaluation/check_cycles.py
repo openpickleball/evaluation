@@ -60,6 +60,7 @@ from .releases import (
 )
 from .score_record import SCORE_FILE
 from .source import files_at, package_at
+from .terms import in_github
 
 CYCLES = "cycles"
 PROBLEM_FOUND = 1
@@ -567,7 +568,6 @@ def _run(args: argparse.Namespace) -> int:
         count = len({cycle for name in names if (cycle := _cycle_of(name))})
         say(f"The cycle files are valid ({count} cycle{'' if count == 1 else 's'} checked).")
     # Last, so that it stands beside the result.
-    in_github = os.environ.get("GITHUB_ACTIONS") == "true"
     for warning in compared.warnings:
-        say(f"WARNING: {warning}", warning=in_github)
+        say(f"WARNING: {warning}", warning=in_github())
     return PROBLEM_FOUND if problems else 0
