@@ -710,8 +710,9 @@ def _check_no_result_waits(
     raise ScoreError(
         f"run {run} on what the lock of cycle {previous} fixed has made its report, and that "
         f"result is not public.{beside} Score cycle {previous} again, which publishes it. Do that "
-        "before its export is 18 months old. The export then goes, and without a change to the "
-        "method no later cycle can be scored"
+        "before its export is 18 months old, and at least a week before that day, because "
+        "delete-exports can take it from then on. Without the export, and without a change to "
+        "the method, no later cycle can be scored"
     )
 
 

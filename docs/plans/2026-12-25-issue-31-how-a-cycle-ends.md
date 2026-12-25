@@ -85,6 +85,8 @@ Each one removes a cause that the review found. Where this section and the text 
 
 - **Found** by the verifier of this change, who reproduced it: `score` looked only at the cycle just before. With cycle 2 declared ended, cycle 3 was scored although cycle 1 was still open, even when cycle 1 had a finished run whose push failed.
 - **Fix:** both checks, for a cycle without a result and for a finished run that is not public, go back to the last cycle that is not declared ended, for whatever reason it was declared. The refusal for a finished run says that it has to be published before its export is 18 months old. `test_open_cycles.py` tests this.
+- **Left as it is:** a deviation of a declared cycle does not follow the order, because it is evidence only. The last finder found this.
+- **Reading of `METHOD.md`:** section 14 says of a declaration "The next cycle can then be scored". This change reads it with the order of the cycles before it.
 - **Approved** by the coordinating session, not by the owner.
 
 ## Known limits
@@ -94,8 +96,8 @@ Each one removes a cause that the review found. Where this section and the text 
 - The check for a finished run needs the machine with the private log.
 - A damaged `run.json` of a cycle that was declared ended stops `score`, `lock` and `delete-exports` until the right file is back, because it can hide a finished run. The message does not name the file, as with any damaged run log before. `cycles/README.md` says where to look. Nothing is deleted or published meanwhile.
 - A declaration that is merged in the seconds between the last look at main and the writing of `report.md` does not count, and the result stands.
-- A finished run whose push failed must be published before its export is 18 months old, or no later cycle can be scored without a change to the method. The run needs that export to be repeated. Once it is gone, the cycle can neither get its result nor be declared ended. The refusal and `cycles/README.md` say so. They give no date, because the rule for the first day of an export is part of `delete-exports`.
-- When the private `scores` folder is lost and a declaration was merged beside a finished run, which the guide forbids, `delete-exports` lists the export of that cycle's lock from the 91st day on. The scoring export stays, so the result can still be made, and its report says that the changes to the history were not counted. The coordinating session accepted this.
+- A finished run whose push failed must be published at least a week before its export is 18 months old, because `delete-exports` can take the export from then on. Otherwise no later cycle can be scored without a change to the method. The run needs that export to be repeated. Once it is gone, the cycle can neither get its result nor be declared ended. The refusal and `cycles/README.md` say so. They give no date, because the rule for the first day of an export is part of `delete-exports`.
+- When the private `scores` folder is lost and a declaration was merged beside a finished run, which the guide forbids, `delete-exports` lists the export of that cycle's lock from the 91st day on. The scoring export stays. Once the `scores` folder is back, the result can still be made, and its report says that the changes to the history were not counted. Without that folder the declaration counts, and the cycle gets no result. The coordinating session accepted this.
 - A finding that is recorded after the report of a deviation of an ended cycle is in no later report, unless another deviation of it runs.
 - After a late lock, the code of a candidate in this repository can change. The pull request shows it.
 
