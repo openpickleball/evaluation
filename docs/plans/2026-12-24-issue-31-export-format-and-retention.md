@@ -135,7 +135,7 @@ In `src/open_evaluation/`:
 - `monitor_record.py`: `uses_of_counts`. `codes.py`: a code without its first separator.
 - `held_exports.py`: deleted exports apart from missing ones, and a pointer to `delete-exports`.
 - `commits.py`: the address of `origin` that can be shown. `paths.py`: the messages of git lose the query and the fragment of an address.
-- `monitor.py`: `has_report` for `retention.py`, and what to do when `records/exports` is empty.
+- `monitor.py`: `has_report` for `retention.py`, and the advice to leave an empty folder in place of an export that is moved out.
 - `cli.py`: the command.
 
 Also `METHOD.md`, `README.md`, `cycles/README.md`, and the tests.
