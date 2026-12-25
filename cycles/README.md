@@ -8,6 +8,7 @@ Each cycle of [`METHOD.md`](../METHOD.md) has a folder here, named with its numb
 | `cycle.json` | The same rule in a form that the code reads | The same |
 | `lock.md` | What the lock fixed: hashes, dates and counts only | `open-eval lock` |
 | `lock-r1.md`, `lock-r2.md` and so on | A correction of the lock's record: its reason, the values before and after, and the full corrected record | `open-eval relock` |
+| `ended.json` | That the cycle ended without a result, and why | A pull request, by hand |
 | `score.json` | The one result of the cycle: its criteria, its outcome and the hashes of its report | `open-eval score` |
 | `report.md` | The report, for readers. Its figures are `reliability.svg` and `differences.svg` | The same |
 | `rows.csv`, `differences.csv`, `reliability.csv`, `point-share.csv`, `information.csv`, `chains.csv` | The numbers of the report, unrounded | The same |
@@ -20,8 +21,66 @@ While `open-eval lock` runs, do not suspend it with Ctrl-Z, kill it, close its t
 
 1. If the command is suspended, resume it with `fg` and let it end. After a sleep, let it end too. A kill, a closed terminal or a lost connection ends the command, but a push that it started can still be running. Wait until no `git push` is running, then look for the tag on `origin`. The remote can still complete a push some seconds after it ended.
 2. If the tag is on `origin` and the records folder holds `locks/cycle-NN/lock.json`, the record is complete and there is nothing to run again. Otherwise run the command again. If the tag is on `origin`, this finishes the record of the lock that landed, on any day. If it is not, this tries a new lock, which needs a Monday before 10:00 UTC. From cycle 2 on, a later Monday also needs that day's count and `--late-reason`.
-3. If the tag is on `origin`, see in the repository's activity on GitHub when the branch `lock/cycle-NN` was created, before you open the pull request. The branch and the tag are pushed together. The tag, its commit and `lock.md` do not show when the push landed: the "Lock time" in `lock.md` is read before the push. The pull request goes from `lock/cycle-NN` to `main`, with `Refs #9` in its description.
-4. If the branch was created at or after 10:00 UTC on the lock date, or on a later date, ask the maintainer before you open the pull request: `METHOD.md` does not say what a late push means for the lock. The lock date is in `lock.md`.
+3. If the tag is on `origin`, the command says when GitHub shows that the branch `lock/cycle-NN` was created. The branch and the tag are pushed together, so that is the time of the lock. The tag, its commit and `lock.md` do not show it: the "Lock time" in `lock.md` is read before the push. When the command has no answer from GitHub, ask again as the next section says. Then open the pull request from `lock/cycle-NN` to `main`, with `Refs #9` in its description.
+4. If the branch was created at or after 10:00:00 UTC on the lock date, the lock never counts. Do as "After a lock that was too late" says. The lock date is in `lock.md`.
+
+## When a lock was published
+
+A lock counts only when GitHub shows that its branch was first created before 10:00:00 UTC on the lock date, at the commit of the lock's tag (`METHOD.md`, section 8). GitHub keeps a public log of this for each repository. To read it for cycle 1:
+
+```sh
+gh api "repos/openpickleball/evaluation/activity?ref=refs/heads/lock/cycle-01&activity_type=branch_creation&direction=asc&per_page=100" --jq '.[] | [.timestamp, .after] | @tsv'
+git ls-remote origin refs/tags/cycle-01-lock
+```
+
+Each line of the first command is one creation of the branch, the oldest first: its time in UTC and its commit. Only the first line decides. Its commit has to be the one that the second command shows, and its time has to be before 10:00:00 UTC on the lock date. A branch that was deleted and pushed again keeps its first time. When the first line has another commit, somebody created the branch before the lock, and the lock never counts. So never create a branch with such a name by hand.
+
+`open-eval` asks the same question by itself, without a login:
+
+- `score` asks about its own cycle before anything else. It refuses when the lock was too late. It also refuses while GitHub gives no clear answer, and then you can run it again later.
+- `lock` asks about the cycle before, from cycle 2 on, and waits 5 seconds at most. It refuses when that lock was too late and nobody declared it, and also when GitHub gives no clear answer. So lock early enough in the session to try again. It asks nothing about a cycle that is declared ended for another reason than `locked late`.
+- `lock` also says what GitHub shows of its own lock, once that is there.
+
+The answer is only clear for a public repository at its present address. When the repository was renamed or moved, give `origin` the new address first: `git remote set-url origin ADDRESS`. While it is private, no cycle can be scored, and no cycle after the first can be locked. When `origin` is not on github.com, `lock` only warns, because there is nothing to ask, and no cycle can ever be scored.
+
+## A cycle that ends without a result
+
+A cycle ends without a result when its lock was published too late, or when the run on what its lock fixed can never finish (`METHOD.md`, section 14). It ends with a file that you write by hand and merge by a pull request.
+
+### The format of `ended.json`
+
+The file holds exactly these two fields, for example `{"cycle": 2, "reason": "locked late"}`.
+
+| Field | Allowed values |
+| --- | --- |
+| `cycle` | The cycle's number |
+| `reason` | Exactly `locked late` when the lock was too late. Otherwise the reason why the run cannot finish, in plain words: one line of printable ASCII. It is public, so it can hold no code and no forbidden term |
+
+### How to declare a cycle ended
+
+1. Be sure. A declaration is final: once it is on main it can neither change nor go away, and the cycle gets no result any more.
+2. When the lock was not late, look at the runs of the cycle on the machine with the private records. Once a run on what the lock fixed has made its report, the cycle cannot end this way, also when its push failed. Run `score` again, which publishes that result. A result that you do not like is no reason.
+3. Make the file on a branch of its own, for example for cycle 2: `git fetch origin && git switch -c end-cycle-02 origin/main && mkdir -p cycles/02 && echo '{"cycle": 2, "reason": "locked late"}' > cycles/02/ended.json`
+4. Check it: `git add cycles/02/ended.json && git commit -s -m "Declare that cycle 2 ended without a result" && uv run open-eval check-cycles --repo . --base origin/main`
+5. Push the branch, open a pull request and merge it: `git push -u origin end-cycle-02 && gh pr create --base main --title "Declare that cycle 2 ended without a result" --body "Refs #9"`
+
+The declaration counts from the merge on. `check-cycles` cannot see the private records, so it lets a declaration through that stands beside a finished run. `score` and `delete-exports` do see that run on the machine that has it, and do not take such a declaration: that cycle still has to be scored, and the next one is not scored before it.
+
+After the declaration the next cycle can be scored, and its report gives the declaration with its reason. A deviation can still report on the ended cycle, unless its lock was too late.
+
+### After a lock that was too late
+
+Say cycle 2 locked too late. Cycle 3 then takes its place:
+
+1. Declare cycle 2 ended with the reason `locked late`, as above, before the next Monday session. The pull request of the late lock itself does not have to be merged.
+2. Give cycle 3 the same plan. When cycle 2 had a merged plan, copy its `plan.md` and `cycle.json` to `cycles/03`, and change the number in the field `cycle`. When the release or the code of this package changed meanwhile, also change what names them in the candidate: `built_on`, `package_version`, `package_sha256`, and `parameter_fingerprint` when `built_on` changes. Change nothing else. Merge it by a pull request. When cycle 2 had no merged plan, cycle 3 gets none.
+3. Run no `count` and no `monitor` for cycle 2. Its window is no window. If somebody made a count, it changes nothing. When `delete-exports` then asks for `monitor`, run it.
+4. Lock cycle 3 in the next Monday session, before 10:00 UTC: `uv run open-eval lock --repo . --data DIR --records DIR --cycle 3 --late-reason "The lock of cycle 2 was published too late."` It keeps the stopping date of the last cycle that counts, here cycle 1. When no earlier cycle counts, there is no stopping date: leave `--late-reason` out.
+5. Go on with cycle 3 as usual. Cycle 1 is scored as if nothing had happened, and keeps the export day that the lock date of cycle 2 gave it.
+
+The lock of cycle 3 asks GitHub whether the lock of cycle 2 really was too late. It refuses when that lock was in time, when GitHub gives no clear answer, or when the plan is not the same.
+
+From then on, "the cycle before" is everywhere the last one that was not declared `locked late`.
 
 ## When a plan is used
 
@@ -160,7 +219,7 @@ If the command stops during or after its push, run it again. It finishes the cor
 
 ## Scoring a cycle
 
-A cycle is scored once, from exactly what its lock fixed. This needs the lock of the next cycle, because that lock fixes the stopping date. Cycles are scored in order: from cycle 2 on, the cycle before needs its result on `origin`, or, when it can get none, the report of a deviation on main. The export is made at exactly 12:00 UTC on the export day (`METHOD.md`, section 2, "When a match is final"). The command refuses an earlier one. One after 12:00 can still be scored, but the report publishes it as a deviation.
+A cycle is scored once, from exactly what its lock fixed. This needs the lock of the next cycle, because that lock fixes the stopping date. Cycles are scored in order: from cycle 2 on, the cycle before needs its result on `origin`, or, when it can get none, the report of a deviation or its `ended.json` on main. While that cycle has a finished run on this machine whose result is not public, neither of the two is enough: run its score again. The command first asks GitHub when the lock was published, and refuses every run unless that was in time ("When a lock was published" above). A cycle that was declared ended gets no locked run any more. A deviation can still report on it, also without a failed run of the locked code, unless the lock was too late. The export is made at exactly 12:00 UTC on the export day (`METHOD.md`, section 2, "When a match is final"). The command refuses an earlier one. One after 12:00 can still be scored, but the report publishes it as a deviation.
 
 1. Get the export: `matches.csv` and `window_counts.json`, in a folder outside every checkout.
 2. Make a checkout of the lock, for example for cycle 1: `git fetch --tags && git worktree add ../score-01 cycle-01-lock`. Go to that folder and run `uv sync --locked`.
@@ -184,7 +243,7 @@ After a ship, move the pin and `release.json` to it in a pull request of its own
 
 ### A run that is not the locked one
 
-`--deviation "the reason"` runs the cycle on something else than its lock fixed, or runs it again after its result. The reason is public. It cannot hold a code or a forbidden term. Before the cycle has a result, such a run is only possible when a run of the locked code has failed on the same two files of the export, with a known cause (`METHOD.md`, section 14). So run the locked code first on that export, at the tag `cycle-NN-lock` and without `--deviation`. These count, when they are in the private log of the same machine:
+`--deviation "the reason"` runs the cycle on something else than its lock fixed, or runs it again after its result. The reason is public. It cannot hold a code or a forbidden term. After a declaration that the cycle ended, it needs nothing more, but it takes only the export that the locked code read, if there is one. Before the cycle has a result or a declaration, such a run is only possible when a run of the locked code has failed on the same two files of the export, with a known cause (`METHOD.md`, section 14). So run the locked code first on that export, at the tag `cycle-NN-lock` and without `--deviation`. These count, when they are in the private log of the same machine:
 
 - a locked run that started, and that an error ended before its report. Its folder has a `failure.txt` with the kind of the error
 - a locked run that was refused because the locked code cannot read the export, or cannot make every part of the candidate's report. It is logged with the kind `refused` and the cause in `refusal`
@@ -252,6 +311,7 @@ A cycle is scored by the code of its own lock. That code also reads files that n
 - the fields of `release.json`, `score.json` and `window_counts.json`, and the columns and allowed values of `matches.csv`, because the locked code reads the release on main, the results of other cycles and the newest export
 - the fields of the private `run.json` of a score run, because a later deviation on newer code reads the runs of the locked code, and the locked code reads those of a deviation. The names `failure.txt`, `report/report.md` and `published-sets.json` in its folder stay too, because other versions go by them
 - the fields of the private monitoring records and notes, because newer code can write those of a cycle that is locked but not scored yet. The kinds of `--about` are fixed too: the locked code refuses a note of a kind that it does not know
+- the two fields of `ended.json` and the reason `locked late`, because the locked code reads the declarations of all cycles
 - the fields of the private deletion records and the names of their three rules, because the locked code reads them to tell a deleted export from a missing one
 
 `tests/test_fixed_forms.py` holds the exact text of `lock.md` and of the private records. `tests/test_fixed_corrections.py`, `tests/test_fixed_monitoring.py` and `tests/test_fixed_notes.py` hold those of a correction, a monitoring record and a note. `tests/test_deletions.py` holds that of a deletion.
@@ -286,7 +346,7 @@ uv run open-eval delete-exports --records DIR --repo .
 It changes nothing. It first prints the UTC date that it goes by. Check it, because a clock that is ahead makes exports due too early. Then it says which `origin` it went by, without user, password, query or fragment, and the commit of its main. Check that too: a fork with the same lock tags and an old main has fewer plans, so an export that a merged plan names can look due, and no check can tell. A token that is a plain part of the path of an address is not recognised. Then it lists each export that is due with the rule and its files, and each one that stays with the reason. Read the list, and then run it again with `--delete`. **A deletion is final.** Do not run another `open-eval` command meanwhile. The command reads the records again before each deletion, and stops when they changed, but it cannot see one that starts at that very moment.
 
 - `next-count`: a weekly export that nothing else uses goes at the next count.
-- `after-report`: any other goes from the 91st day after the last report of each cycle that used it, counted from the day on which that report came onto main, or from the last run of the cycle on that export when that was later.
+- `after-report`: any other goes once each cycle that used it has its result with `report.md` on main, or is declared ended. It goes from the 91st day after the last report of the cycle came onto main, after its `ended.json` did, or after the last run of the cycle on that export, whichever was latest. The report of a deviation alone starts no days. The scoring export of a cycle is also used by the next one whose lock was not declared late.
 - A weekly export goes by `after-report`, and not by `next-count`, when its count set the stopping date of its cycle or was the first to reach a checkpoint of `monitor`. The same goes when the records cannot show whether it reached one: `monitor` left the count alone because the report was written, it did not find the export, or its record is missing or not one that it can have made. A count after the one that set the stopping date is not looked at in this way, because `monitor` never handles one. Its export goes by `next-count`, unless someone put a record there by hand that names a checkpoint. The list names the count and the reason.
 - `eighteen-months`: none is kept longer than 18 months, even when a rule could still use it. An export that would pass that limit before the next weekly session goes in this one. Nothing holds it, `--keep` included. For a scoring export the time runs from `exported_at`. For any other it runs from the day on which a count or a lock first read it, or from the date of its oldest file when no record names it. So read an export on the day on which it is made. A scoring export that went at 18 months and is read again goes again at the next session, because its `exported_at` stays the same. For any other export that is read again after its deletion, the 18 months start anew on that day.
 
@@ -294,8 +354,8 @@ With the export goes all that was made from it and holds a code: the `history.cs
 
 - Add `--keep DATA_VERSION` for a weekly export that you are fitting a value on, until the plan that names it is on main. It can be given more than once.
 - When `monitor` still has to handle a count, the command keeps the export, names the count and ends with an error, also when something else holds the export. The others are still handled. Run `monitor`, and then this again. It does not name the newest count.
-- A line that starts with `warning:` names a cycle that has the report of a deviation and no result yet, and says what the deletion costs its result. It comes before the first deletion, but the command does not wait. So read the list without `--delete` first. To hold the export, give `--keep` with its data version each time, until the result is there. An export that goes at 18 months gets no such line, because nothing can hold it.
 - It also ends with an error, after it has handled the others, when it finds files that no record can date: the history of a lock that stopped at once, a folder of an export without its `matches.csv`, a folder of a run without its `run.json`, or a name that this package never gives, such as a copy: in the records folder itself, in `exports`, `locks` or `scores`, in the folder of a lock, or in that of a cycle's runs. It names the folder and says what to do. Run the lock again when its history is what is left. Put a missing `run.json` back from the encrypted backup. Give a file or folder with an unknown name its right name, or move it out of the records folder. Delete by hand only what you have looked at and do not need.
+- A locked cycle without any count is accepted only when it is declared `locked late` and the next cycle is locked. Any other missing count is a lost record, and the command refuses.
 - A scoring export whose `window_counts.json` no logged run names stays until 18 months, because the record of a run may be missing.
 - It refuses, and deletes nothing, when it cannot be sure: `origin` cannot be reached or is another repository than the one of these records, the checkout lacks a lock tag (`git fetch --tags`) or is a shallow one, a record or a plan cannot be read, or a part of the records folder may be away. The message says what to do. One sign of that is a folder of a cycle in `counts`, `monitoring`, `scores`, `notes` or `corrections`, even an empty one, without a finished lock of that cycle, because each command that makes one needs the lock first. The message names the folder and says what to do: run `open-eval lock` again when the lock is only unfinished, or else put the lock back from the encrypted backup. If that cycle never locked, move the folder out of the records folder. A `lock.md` or `lock-rN.md` of that cycle or a later one on main proves that it did lock, and then the command refuses even when nothing of the cycle is left.
 - An export that is missing counts as deleted by hand as long as `records/exports` is there and holds the folder of any export, or a deletion of any export was ever recorded. So when you take exports out by hand before the first recorded deletion, leave an empty folder of one of them.
@@ -307,6 +367,7 @@ With the export goes all that was made from it and holds a code: the `history.cs
 
 CI runs `open-eval check-cycles` on each pull request. It fails when:
 
+- an `ended.json` is not valid, is for a cycle that has not locked or has its result, or is on main and changes or goes away
 - a folder has one of the two plan files without the other, or a file is outside `README.md` and the numbered folders
 - a `cycle.json` is not valid, or has another number than its folder
 - the plan of a cycle that has not locked has a `reason` with text in the form of a code. Reword it: `lock` refuses it too
