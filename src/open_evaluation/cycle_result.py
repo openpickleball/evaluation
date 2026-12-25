@@ -39,6 +39,9 @@ class CycleResult:
     know of the monitoring of the open window, and ended_monitoring the same of each earlier
     cycle that ended without a result and has no public report, or None when its records cannot
     be read.
+
+    With too few scored matches there is no table, comparison, section or information. A
+    comparison whose numbers are withheld is the one that its shown() gives.
     """
 
     kind: Literal["locked", "deviation"]
@@ -51,12 +54,12 @@ class CycleResult:
     changes: tuple[str, ...]
     release: Release
     data: CycleData
-    table: Table
+    table: Table | None
     comparison: Comparison | None
     decision: Decision | None
     sections: tuple[Section, ...]
     missing: tuple[str, ...]
-    information: Information
+    information: Information | None
     checks: PlayChecks
     submitter_check: SubmitterCheck
     stopped: Stop
@@ -71,14 +74,25 @@ class CycleResult:
 
     def __post_init__(self) -> None:
         has_candidate = self.data.plan.candidate is not None
-        if (self.comparison is not None) != has_candidate:
+        if self.data.too_few:
+            if self.table or self.comparison or self.sections or self.information:
+                raise ValueError("a cycle with too few scored matches has no results")
+            if self.decision is not None and self.decision.criteria:
+                raise ValueError("a cycle with too few scored matches has no criterion")
+        elif self.table is None or self.information is None:
+            raise ValueError("a cycle with enough scored matches needs its results")
+        elif (self.comparison is not None) != has_candidate:
             raise ValueError("a comparison belongs to a cycle with a candidate, and to no other")
+        if self.comparison is not None and self.comparison != self.comparison.shown():
+            raise ValueError("a report cannot hold the numbers that it withholds")
         if self.kind == "deviation":
             if self.deviation_number is None or self.deviation_reason is None:
                 raise ValueError("a deviation needs its number and its reason")
         elif self.differences:
             raise ValueError("nothing differs from the lock in a locked run")
-        elif has_candidate and (self.decision is None or not self.decision.criteria):
+        elif has_candidate and (
+            self.decision is None or bool(self.decision.criteria) == self.data.untested
+        ):
             raise ValueError("the locked run of a cycle with a candidate needs its decision")
 
     @property

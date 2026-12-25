@@ -17,6 +17,9 @@ from .eligibility import eligible
 from .engine_run import Prediction, by_id, parameters_config, predict_candidate
 from .predict import predict
 
+# The value of a small group, next to its matches' predictions, points at single matches.
+MIN_MATCHES = 20
+
 
 @dataclass(frozen=True)
 class CycleData:
@@ -59,6 +62,18 @@ class CycleData:
     def window(self) -> tuple[Match, ...]:
         """Every match of the window, of any kind."""
         return tuple(match for match in self.ledger if match.played_on >= self.window_start)
+
+    @property
+    def too_few(self) -> bool:
+        """Whether so few matches were scored that the report gives no result (section 3)."""
+        return len(self.scored) < MIN_MATCHES
+
+    @property
+    def untested(self) -> bool:
+        """Whether there is a candidate, and both sides predicted too few matches for a test."""
+        if self.candidate is None:
+            return False
+        return sum(match.match_id in self.candidate for match in self.scored) < MIN_MATCHES
 
     @property
     def disagreements(self) -> int:

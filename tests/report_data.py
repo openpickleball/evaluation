@@ -22,7 +22,7 @@ from open_evaluation.window_counts import (
     WindowCounts,
     WithheldChains,
 )
-from score_data import LOCK, RELEASE, STOP, cycle_of, small_ledger
+from score_data import LOCK, RELEASE, STOP, cycle_of, wide_ledger
 
 FEW = 20  # resamples
 WINDOW_START = LOCK + timedelta(days=1)
@@ -82,7 +82,7 @@ COUNTS = WindowCounts(
 
 def result_of(data: CycleData | None = None, **changes: object) -> CycleResult:
     """A locked run of a cycle with no candidate, with everything computed from the data."""
-    data = cycle_of(small_ledger()) if data is None else data
+    data = cycle_of(wide_ledger()) if data is None else data
     table = build_table(data, FEW)
     result = CycleResult(
         kind="locked",

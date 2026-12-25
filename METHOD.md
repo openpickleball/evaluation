@@ -161,6 +161,8 @@ Scored matches are doubles with side-out scoring because that is what `v1`'s cal
 
 The scored set of a cycle is the eligible matches in its window that the locked release predicted. The engine can decline a match for reasons the eligibility rule does not see (for example the engine's limit on repeated self-reported matches between the same two teams). The same goes for a self-reported match that OPEN counts because an organizer sent the same match, when no player of one of the teams confirmed it: it counts as an earlier match and toward the 400 of section 8, and it is never scored. Any match on which the eligibility count and the locked release's predictions disagree is flagged in the report.
 
+When a cycle ends with fewer than 20 scored matches, its report gives their number and no result: no metric, table, figure or criterion. The numbers of so few matches say little about the engine and much about single matches. The report still says what was locked, which deviations there were, how many matches the window held, the chain counts of section 2 and whether the look at the submitters found anything (section 13). A candidate of such a cycle is not tested, so it does not ship, and it can be tested again in a later cycle.
+
 ## 4. Predictions
 
 ### The locked release and the current release
@@ -201,7 +203,7 @@ Win metrics use the calibrated probability. Point-share metrics use the expected
 
 ### The rows
 
-Every report has these rows, all scored on one common set: the scored set of section 3, less any match a row could not predict. Each row's paired difference against the locked release is given.
+Every report has these rows, all scored on one common set: the scored set of section 3, less any match a row could not predict. A row that gets counts only (section 7) takes no match out of that set. Each row's paired difference against the locked release is given.
 
 - the locked release, and `Config()` for information;
 - Elo, tuned and at its default (K 32);
@@ -254,6 +256,8 @@ The baselines are tuned and calibrated on each cycle's own history, while the en
 - The date bootstrap (the match date as the only cluster, same resamples and seed) is shown beside it, labelled too narrow, because players recur across dates.
 - Every metric that is a mean over matches gets a two-way interval. Reliability bins get date-bootstrap intervals.
 - Every paired difference is paired by match, on the matches both sides score, and the report gives each comparison's paired count. This is v3's rule (v3, section 4: a match one side scores and the other does not "is left out of that comparison only"). For a candidate, the report also gives two counts: scored-set matches the locked release predicted and the candidate declined, and eligible window matches the candidate predicted and the locked release declined. A candidate that declines many matches could look better by leaving out hard ones, so these counts are published beside every candidate comparison.
+- When a rating system makes no prediction for 1 to 19 of the scored matches, the report gives only counts for that system. Its other numbers, taken from those of the whole scored set, would give the results of those few matches. The same goes when it predicts fewer than 20 of the scored matches, and when the matches that it is compared on differ by 1 to 19 from those of another table in the report. The rating systems here are the candidate and `Config()`, because every baseline predicts every doubles match. When only one of the two has to give way to the other, it is `Config()`. A table by month is not required by this method, so it gives way before either of them. When `Config()` gets counts only, the common set of section 6 is formed without it.
+- A candidate that gets counts only is still judged by the rule of its cycle, on all matches that both sides predicted. The report gives the sentences of section 9 and says that their numbers are withheld, and why. When fewer than 20 of the scored matches were predicted by both sides, the candidate is not tested.
 
 ## 8. Cycles
 
@@ -394,6 +398,8 @@ Each criterion is reported in its own sentence. There is no composite verdict, n
 - Stated reason, for a feature: "The cycle plan gave this reason for the change: ..."
 - Rule outcome, in a separate sentence: "Under the feature rule, the candidate ships." or "Under the feature rule, the candidate does not ship." (and the same with "parameter-set rule").
 - When a candidate that cannot ship directly (an engine commit or pre-release, code in this repository, or unpublished parameter values) passes its rule and its locked release is still the current release, the rule outcome sentence is instead: "The candidate met every criterion of the [feature|parameter-set] rule. This is evidence for an engine change, not a ship; a later engine release that reproduces these predictions can ship without a new cycle, if this candidate's locked release is still the current release when its engine-release pull request merges."
+- When fewer than 20 matches were scored, there is no criterion sentence, and the rule outcome sentence is instead: "Fewer than 20 matches were scored, so the candidate was not tested. It does not ship and can be tested again in a later cycle."
+- When fewer than 20 of the scored matches were predicted by both sides, there is no criterion sentence either, and the rule outcome sentence is instead: "Fewer than 20 of the scored matches were predicted by both the candidate and the locked release, so the candidate was not tested. It does not ship and can be tested again in a later cycle."
 - When any candidate, including one that cannot ship directly, passes but its locked release is no longer the current release, the rule outcome sentence is instead: "The release this candidate was tested against is no longer the current release, so the candidate does not ship and will be retested."
 
 Every criterion is published whatever it shows.

@@ -387,14 +387,56 @@ def _stability(found: Stability) -> list[str]:
     ]
 
 
-def self_submitted(result: CycleResult) -> list[str]:
-    checks, counts = result.checks, result.counts
-    team, groups = checks.submitting_team, checks.connectivity
+def _submitter_look(result: CycleResult) -> str:
     unusual = (
         "something unusual. What it is stays private, because it would describe one submitter"
         if result.submitter_check == "found"
         else "nothing unusual"
     )
+    return (
+        f"The maintainer looked at the private list of matches per submitter and found {unusual}."
+    )
+
+
+def self_submitted_counts(result: CycleResult) -> list[str]:
+    """What a report with no result still says of submitted play, with no table."""
+    counts = result.counts
+    withheld = [
+        f"Withheld, {_STATES[state].lower()}: {many}"
+        for state, many in result.checks.withheld_chains.items()
+    ]
+    unconfirmed = [
+        f"Never confirmed, {_STATES[one.state].lower()}, submitted by "
+        f"{'a user' if one.submitted_via == 'user' else 'a partner app'}, "
+        f"{'with an' if one.has_event else 'with no'} event: {one.chains}"
+        for one in counts.unconfirmed_window_matches
+    ]
+    disputed = [
+        f"Had a dispute and do not count, {_STATES[one.state].lower()}: {one.chains}"
+        for one in counts.disputed_window_chains
+    ]
+    return [
+        heading(2, "Self-submitted play"),
+        paragraph(_submitter_look(result)),
+        paragraph(
+            "A match and all its corrections are counted once here, as one chain. A chain is "
+            "withheld when it was confirmed at some point and does not count at the export. A "
+            "chain with a dispute is also in one of the two other counts."
+        ),
+        bullets(
+            (
+                *withheld,
+                *(unconfirmed or ["Never confirmed: 0"]),
+                *(disputed or ["Had a dispute and do not count: 0"]),
+                f"Corrected at least once and do count: {counts.corrected_window_chains}",
+            )
+        ),
+    ]
+
+
+def self_submitted(result: CycleResult) -> list[str]:
+    checks, counts = result.checks, result.counts
+    team, groups = checks.submitting_team, checks.connectivity
     blocks = [
         heading(2, "Self-submitted play"),
         paragraph(
@@ -412,8 +454,7 @@ def self_submitted(result: CycleResult) -> list[str]:
                 f"Matches submitted by a user who played in them: {team.matches}. Share won by "
                 f"the submitting team: {_share_won(team)}.",
                 _submitters(result),
-                "The maintainer looked at the private list of matches per submitter and found "
-                f"{unusual}.",
+                _submitter_look(result),
                 f"Players in all the matches so far: {groups.players}. Groups that no match "
                 f"connects with each other: {groups.groups}. Players outside the largest group: "
                 f"{groups.outside_largest}.",
@@ -484,8 +525,14 @@ def _share_won(team: SubmittingTeam) -> str:
         )
     if team.withheld == "few_apart":
         return (
-            "withheld, because these are almost the same matches as the scored ones. The share "
-            "and the results above could then give away who won a few matches"
+            "withheld, because these are almost the same matches as those of a table above. The "
+            "share and that table could then give away who won a few matches"
+        )
+    if team.withheld == "few_declined":
+        return (
+            "withheld, because these are almost the same matches as those that the engine's "
+            "defaults declined. The share and the tables above could then give away who won a "
+            "few matches"
         )
     return FEW_MATCHES
 

@@ -48,7 +48,9 @@ def ledger() -> list[Match]:
 
 def test_every_result_has_its_matches_among_the_recorded_sets() -> None:
     data = cycle_of(ledger())
-    part = dict(list(data.default.items())[10:])
+    # Twenty, because a candidate that declined fewer gets counts only.
+    declined = {match.match_id for match in data.scored[:20]}
+    part = {key: one for key, one in data.default.items() if key not in declined}
     plan = replace(data.plan, rule="parameter-set")
     data = replace(data, candidate=part, plan=plan)
     with recorded_sets() as sets:

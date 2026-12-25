@@ -13,7 +13,9 @@ from .intervals import Interval
 
 CapResult = Literal["within", "broken", "none"]
 CriterionName = Literal["gain", "non_inferiority", "change_caps", "stated_reason"]
-Outcome = Literal["no_candidate", "does_not_ship", "superseded", "evidence", "ships"]
+Outcome = Literal[
+    "no_candidate", "too_few_matches", "does_not_ship", "superseded", "evidence", "ships"
+]
 
 # A lower bound must be above its bar. One exactly at the bar is not enough.
 NON_INFERIORITY_BAR = -0.005
@@ -52,6 +54,15 @@ EVIDENCE = (
     "cycle, if this candidate's locked release is still the current release when its "
     "engine-release pull request merges."
 )
+TOO_FEW = (
+    "Fewer than 20 matches were scored, so the candidate was not tested. It does not ship and "
+    "can be tested again in a later cycle."
+)
+TOO_FEW_BY_BOTH = (
+    "Fewer than 20 of the scored matches were predicted by both the candidate and the locked "
+    "release, so the candidate was not tested. It does not ship and can be tested again in a "
+    "later cycle."
+)
 SUPERSEDED = (
     "The release this candidate was tested against is no longer the current release, so the "
     "candidate does not ship and will be retested."
@@ -79,6 +90,13 @@ class Decision:
     criteria: tuple[Criterion, ...]
     outcome: Outcome
     outcome_sentence: str | None
+
+
+def not_tested(rule: Rule, sentence: str) -> Decision:
+    """The decision of a cycle with too few matches for a test (sections 3 and 7)."""
+    if rule == "none":
+        return Decision((), "no_candidate", None)
+    return Decision((), "too_few_matches", sentence)
 
 
 def decide(

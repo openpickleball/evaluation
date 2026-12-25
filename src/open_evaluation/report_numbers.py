@@ -38,19 +38,21 @@ def interval(found: Interval | None, *, signed: bool = False) -> str:
 
 
 def value(one: Estimate, *, signed: bool = False) -> str:
+    if one.withheld:
+        return WITHHELD
     return NO_MATCHES if one.value is None else number(one.value, signed=signed)
 
 
 def two_way(one: Estimate, *, signed: bool = False) -> str:
     """The value with its two-way interval, in one cell."""
     if one.value is None:
-        return NO_MATCHES
+        return value(one)
     link = " " if one.two_way is not None else ", "
     return f"{value(one, signed=signed)}{link}{interval(one.two_way, signed=signed)}"
 
 
 def by_date(one: Estimate, *, signed: bool = False) -> str:
-    return NO_MATCHES if one.value is None else interval(one.by_date, signed=signed)
+    return value(one) if one.value is None else interval(one.by_date, signed=signed)
 
 
 def measure(found: Measure, *, signed: bool = False) -> str:

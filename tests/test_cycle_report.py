@@ -224,7 +224,7 @@ def test_a_deviation_has_the_numbers_and_no_result_sentence(result: CycleResult)
 
 def test_the_paired_counts_stand_beside_the_comparison(result: CycleResult) -> None:
     text = part(report(with_candidate(result)), "The candidate against the locked release")
-    assert "Scored matches that both predicted: 6" in text
+    assert "Scored matches that both predicted: 24" in text
     assert "Scored matches that the candidate declined: 21" in text
     assert "declined: 22" in text
     assert "positive difference favours the candidate" in text
@@ -268,9 +268,10 @@ def test_the_favourite_is_given_as_a_percentage(result: CycleResult) -> None:
 
 def test_a_cycle_with_no_scored_match_has_a_report() -> None:
     history = [engine_match(number, day=number) for number in range(1, 5)]
-    for one in (result_of(cycle_of(history)), deviation(result_of(cycle_of(history)))):
+    result = replace(result_of(), data=cycle_of(history), table=None, information=None)
+    for one in (result, deviation(result)):
         text = report(one)
-        assert "No match could be scored" in part(text, "In plain language")
+        assert "No match was scored" in part(text, "In plain language")
         assert "nan" not in text.lower().split()
         assert not re.search(r"\bNone\b(?! of these results)", text)
 
@@ -427,9 +428,9 @@ def test_the_window_that_was_scored(result: CycleResult) -> None:
     for words in (
         "`dddddddddddd`",
         "2027-03-12 to 2027-04-10",
-        "Eligible matches in the window: 7",
-        "that the locked release declined: 1",
-        "Scored matches: 6",
+        "Eligible matches in the window: 28",
+        "that the locked release declined: 4",
+        "Scored matches: 24",
         "Singles matches in the window, not scored: 0",
         "Rally matches in the window, not scored: 0",
         "Tournaments in the window: 0",

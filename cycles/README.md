@@ -11,7 +11,7 @@ Each cycle of [`METHOD.md`](../METHOD.md) has a folder here, named with its numb
 | `ended.json` | That the cycle ended without a result, and why | A pull request, by hand |
 | `score.json` | The one result of the cycle: its criteria, its outcome and the hashes of its report | `open-eval score` |
 | `report.md` | The report, for readers. Its figures are `reliability.svg` and `differences.svg` | The same |
-| `rows.csv`, `differences.csv`, `reliability.csv`, `point-share.csv`, `information.csv`, `chains.csv` | The numbers of the report, unrounded | The same |
+| `rows.csv`, `differences.csv`, `reliability.csv`, `point-share.csv`, `information.csv`, `chains.csv` | The numbers of the report, unrounded. With fewer than 20 scored matches there are none of these files and no figure | The same |
 | `deviation-1/`, `deviation-2/` and so on | The report of a run that is not the locked one. It is evidence only and decides nothing | `open-eval score --deviation` |
 | `engine-release.json` | That a published engine release repeats the candidate that this cycle tested | `open-eval check-engine-release` |
 
@@ -281,12 +281,13 @@ Its report is on a local branch `score/cycle-NN-deviation-K`, nothing is pushed,
 | `decided_at` | When the result was made, in UTC, just before its push |
 | `data_version`, `matches_sha256` | The export that was scored |
 | `scored_matches` | How many matches were scored |
-| `criteria` | One entry for each criterion of the cycle's rule, in the order of the report: `name`, `passed`, and the `brier` and `log_loss` intervals that it was decided on, with `bar`, `estimate`, `low` and `high`. Differences are the locked release minus the candidate. `passed` is `null` when no change caps applied. Empty for the rule `none` |
-| `outcome` | `no_candidate`, `does_not_ship`, `superseded`, `evidence` or `ships` |
+| `criteria` | One entry for each criterion of the cycle's rule, in the order of the report: `name`, `passed`, and the `brier` and `log_loss` intervals that it was decided on, with `bar`, `estimate`, `low` and `high`. Differences are the locked release minus the candidate. `passed` is `null` when no change caps applied. Empty for the rule `none`, and when the outcome is `too_few_matches` |
+| `outcome` | `no_candidate`, `too_few_matches` (the candidate was not tested, because fewer than 20 matches were scored or predicted by both sides), `does_not_ship`, `superseded`, `evidence` or `ships` |
 | `locked_release` | The four fields of `release.json` at the lock |
 | `ship` | The same four fields of the release that ships, or `null` |
-| `candidate_predictions_sha256` | The hash of the private file with the candidate's predictions, or `null` without a candidate |
-| `files` | The sha256 of each file of the report, as the command wrote it |
+| `candidate_predictions_sha256` | The hash of the private file with the candidate's predictions, or `null` without a candidate or when it was not tested |
+| `files` | The sha256 of each file of the report, as the command wrote it. With fewer than 20 scored matches that is only `report.md`, which then has the chain counts too |
+| `numbers_withheld` | Only there when the candidate was judged and gets counts only (`METHOD.md`, section 7), and then `true`. The criteria have no intervals then, so nobody can check `passed` from this file |
 
 ### The format of `window_counts.json`
 
@@ -314,6 +315,9 @@ A scoring export writes this file beside `matches.csv`. It holds counts only.
 
 A cycle with a candidate also needs a summary of the rating shifts and results by match type, club and rating band. A parameter set needs the check of the change caps too. This package cannot make these parts yet. Until it can, CI refuses a plan with a candidate, and a locked cycle that has one gets no locked result. Each part is a function that takes the cycle's data and gives a `Section`, registered in `BUILDERS` of `src/open_evaluation/candidate_sections.py`.
 
+- No part is made with fewer than 20 scored matches. The check of the change caps is not made for a candidate that is not tested either.
+- A part with results by match leaves out every number of a system that `counts_only` in `src/open_evaluation/withheld.py` names, and those of the locked release on the matches that only this system's row or comparison is made of. No sum of its tables with the others may leave 1 to 19 matches.
+
 ## What later code must keep
 
 A cycle is scored by the code of its own lock. That code also reads files that newer code writes, and a field or a word that it does not know stops it. So once a cycle has locked, these can never change:
@@ -321,7 +325,7 @@ A cycle is scored by the code of its own lock. That code also reads files that n
 - the text of `lock.md` and the fields of the private `lock.json`, because a cycle is scored with the lock of the next one
 - the text of `lock-r1.md` and so on and the fields of its private record, because the locked code reads the corrections of the cycles around its own
 - the fields of the private count records, because newer code can write the last counts of a window that is still open
-- the fields of `release.json`, `score.json` and `window_counts.json`, and the columns and allowed values of `matches.csv`, because the locked code reads the release on main, the results of other cycles and the newest export
+- the fields of `release.json`, `score.json` and `window_counts.json`, and the columns and allowed values of `matches.csv`, because the locked code reads the release on main, the results of other cycles and the newest export. The words of `outcome` are fixed too
 - the fields of the private `run.json` of a score run, because a later deviation on newer code reads the runs of the locked code, and the locked code reads those of a deviation. The names `failure.txt`, `report/report.md` and `published-sets.json` in its folder stay too, because other versions go by them
 - the fields of the private monitoring records and notes, because newer code can write those of a cycle that is locked but not scored yet. The kinds of `--about` are fixed too: the locked code refuses a note of a kind that it does not know
 - the two fields of `ended.json` and the reason `locked late`, because the locked code reads the declarations of all cycles

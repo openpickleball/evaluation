@@ -8,6 +8,7 @@ import pytest
 from open_engine import Config, Match
 
 from conftest import engine_match, match_id
+from few_matches import brier, few_cycle
 from open_evaluation import baselines, rows
 from open_evaluation.baselines import DEFAULT_ELO, EloSettings, FittedBaseline, Settings
 from open_evaluation.cycle_data import CycleData
@@ -16,7 +17,7 @@ from open_evaluation.glicko2 import DEFAULT_GLICKO2
 from open_evaluation.intervals import date_interval, two_way_interval
 from open_evaluation.rows import Row, build_table, compare_candidate, estimate
 from open_evaluation.trueskill import DEFAULT_TRUESKILL
-from score_data import LOCK, cycle_of, small_ledger
+from score_data import LOCK, cycle_of, small_ledger, wide_ledger
 
 FEW = 20  # resamples
 SCORED = (7, 8, 9, 10, 12, 13)
@@ -117,7 +118,10 @@ def test_the_simple_rows_by_hand(data: CycleData) -> None:
     assert coin.differences["brier"].matches == 6
 
 
-def test_only_the_engine_rows_have_a_point_share(data: CycleData) -> None:
+def test_only_the_engine_rows_have_a_point_share() -> None:
+    data = cycle_of(wide_ledger())
+    numbers = [100 * group + number for group in range(4) for number in SCORED]
+    data = replace(data, default=predictions(dict.fromkeys(numbers, (0.5, 0.5))))
     with_share = [name for name, row in by_name(data).items() if "share_mse" in row.metrics]
     assert with_share == NAMES[:2]
     default = by_name(data)["Engine defaults"]
@@ -161,16 +165,26 @@ def test_a_short_history_gives_the_defaults_and_says_why(data: CycleData) -> Non
 def test_every_row_is_scored_on_the_matches_that_all_rows_predict(data: CycleData) -> None:
     fewer = {key: one for key, one in data.default.items() if key != match_id(12)}
     table = build_table(replace(data, default=fewer), FEW)
-    assert [match.match_id for match in table.common] == [
-        match_id(number) for number in SCORED if number != 12
-    ]
+    # The defaults get counts only, so they take no match out.
+    assert [match.match_id for match in table.common] == [match_id(number) for number in SCORED]
+    for row in table.rows:
+        found = (*row.metrics.values(), *row.differences.values())
+        assert {one.matches for one in found} == {5 if row.name == "Engine defaults" else 6}
+    assert values_of(table.rows[0])["brier"] == pytest.approx((5 * 0.04 + 0.36) / 6)
+    # From twenty declined matches on, the defaults have numbers, and every row loses them.
+    data = few_cycle(45, default=range(20))
+    table = build_table(data, FEW)
+    kept = [match for match in data.scored if match.match_id in data.default]
+    assert len(kept) == 25 and list(table.common) == kept
     counts = {
         found.matches
         for row in table.rows
         for found in (*row.metrics.values(), *row.differences.values())
     }
-    assert counts == {5}
-    assert values_of(table.rows[0])["brier"] == pytest.approx(0.04)
+    assert counts == {25}
+    chances = [(match, data.locked[match.match_id].win_probability) for match in kept]
+    expected = sum(brier(match, chance) for match, chance in chances) / 25
+    assert values_of(table.rows[0])["brier"] == pytest.approx(expected)
 
 
 def fitted(settings: Settings, a: float) -> FittedBaseline[Settings]:

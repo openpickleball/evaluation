@@ -177,7 +177,11 @@ def test_the_experience_groups_have_only_matches_that_all_three_predict() -> Non
     for left_out in ("locked", "default"):
         data = cycle_with(ledger, **{left_out: without(flat(ledger, 0.6, 0.8), last)})
         table = values(informed(data), "experience")
-        assert {found for key, found in table.items() if key[0] == "5 or more"} == {(19, None)}
+        group = {key[1]: found for key, found in table.items() if key[0] == "5 or more"}
+        assert group["Engine defaults"] == (19, None)
+        # The defaults get counts only, so they take no match out of the others' group.
+        others = {count for side, (count, _) in group.items() if not side.startswith("Engine")}
+        assert others == ({19} if left_out == "locked" else {20})
         assert table["1 to 4", "Locked release", "brier"] == close(80, 0.04)
 
 
@@ -347,8 +351,8 @@ def test_an_even_share_makes_team_a_the_favourite(uneven: CycleData) -> None:
 
 @pytest.mark.parametrize("rule", ["parameter-set", "feature"])
 def test_a_parameter_set_is_also_compared_with_no_burn_in(rule: str) -> None:
-    # The burn-in is before the window, which has two matches.
-    ledger = [engine_match(number, day=6 + number) for number in range(7)]
+    # The burn-in is before the window, which has twenty matches.
+    ledger = [engine_match(number, day=6 + number) for number in range(25)]
     data = cycle_with(
         ledger,
         plan=replace(NO_CANDIDATE, rule=rule),
@@ -358,10 +362,10 @@ def test_a_parameter_set_is_also_compared_with_no_burn_in(rule: str) -> None:
     if rule == "feature":
         assert table == {}
         return
-    assert table["all", "Locked release", "brier"] == close(2, 0.04)
-    assert table["all", "Candidate", "brier"] == close(2, 0.01)
+    assert table["all", "Locked release", "brier"] == close(20, 0.04)
+    assert table["all", "Candidate", "brier"] == close(20, 0.01)
     # Positive favours the candidate, as in the criteria.
-    assert table["all", "Locked release minus candidate", "brier"] == close(2, 0.03)
+    assert table["all", "Locked release minus candidate", "brier"] == close(20, 0.03)
     assert table["all", "Locked release minus candidate", "log_loss"][1] > 0
     assert len(table) == 6
 
