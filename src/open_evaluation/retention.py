@@ -26,7 +26,7 @@ from .held_exports import locks_of
 from .lock_correction import read_lock
 from .lock_record import LockRecord
 from .monitor import has_report
-from .monitor_record import uses_of_counts
+from .monitor_record import MonitoringRecordError, uses_of_counts
 from .output import say
 from .paths import GitError, checkout_top, git
 from .records import (
@@ -411,6 +411,7 @@ def _read_named(store: Records, origin: _Origin) -> dict[str, _Named]:
         return one
 
     for cycle in store.cycles():
+        _check_counts_there(store, cycle)
         with _named_in(store.counts_folder(cycle)):
             counts = read_runs(store, cycle)
         for count in counts:
@@ -448,6 +449,26 @@ def _read_named(store: Records, origin: _Origin) -> dict[str, _Named]:
     for cycle, version in origin.fitted:
         of(version).use(cycle, _FIT_COST)
     return named
+
+
+def _check_counts_there(store: Records, cycle: int) -> None:
+    """Refuse a monitoring record whose count has no record, as monitor does.
+
+    The count said which export it read and whether it set the stopping date. No other record
+    can stand for it.
+    """
+    # Before the counts, because a count is recorded before it is monitored.
+    monitored = store.monitoring(cycle)
+    folder = store.counts_folder(cycle)
+    with _named_in(folder):
+        # Also those after the stopping date, which monitoring does not handle.
+        counted = {run.run_date for run in read_runs(store, cycle)}
+    if lost := ", ".join(map(str, sorted(monitored.keys() - counted))):
+        raise MonitoringRecordError(
+            f"there is a monitoring record of {lost} of cycle {cycle}, and {folder} has no record "
+            "of its count, so nothing shows what the export of that count is needed for. "
+            f"{_FROM_MACHINE}, and then run this again. Without a good copy see {_GUIDE}"
+        )
 
 
 @contextmanager

@@ -147,15 +147,16 @@ class CountUses:
 def uses_of_counts(store: Records, cycle: int, *, monitored_later: bool) -> CountUses:
     """The uses that METHOD.md section 14 names: a stopping date, and a checkpoint.
 
-    When the records cannot show whether a count was one of the two, its export is taken for
-    a used one. monitored_later is False when monitoring leaves the cycle alone.
+    When the records cannot show whether a count reached a checkpoint, its export is taken
+    for a used one. monitored_later is False when monitoring leaves the cycle alone. Whoever
+    asks has checked that every monitoring record still has its count.
     """
     # Before the counts, as in read_monitoring.
     records = store.monitoring(cycle)
-    counts = {count.run_date: count for count in counts_to_monitor(store, cycle)}
+    counts = counts_to_monitor(store, cycle)
     lasting: list[tuple[str, str]] = []
     waiting: list[CountRun] = []
-    stop = counts[max(counts)].stop if counts else None
+    stop = counts[-1].stop if counts else None
     if stop is not None:
         why = f"the count of {stop.set_on} set its stopping date"
         lasting.append((stop.data_version, why))
@@ -171,25 +172,13 @@ def uses_of_counts(store: Records, cycle: int, *, monitored_later: bool) -> Coun
             why = f"{were} {' and '.join(looks)} {verb} reached at the count of {day}"
             lasting.append((run.data_version, why))
     looked: set[int] = set()
-    for day in sorted(counts.keys() | records.keys()):
-        count, run = counts.get(day), runs.get(day)
-        if count is None and run is None:
-            raise MonitoringRecordError(
-                f"the monitoring record of {day} of cycle {cycle} in {store.root} cannot be read, "
-                "and no record of its count is there, so nothing says which export it was"
-            )
-        if (
-            count is not None
-            and day not in records
-            and monitored_later
-            and day > max(records, default=date.min)
-        ):
+    for count in counts:
+        day = count.run_date
+        run = runs.get(day)
+        if day not in records and monitored_later and day > max(records, default=date.min):
             waiting.append(count)
-        elif count is None or not _shows(run, count, looked):
-            did = "reached a checkpoint"
-            if count is None:
-                did = f"set the stopping date or {did}"
-            why = f"no record shows whether the count of {day} {did}"
+        elif not _shows(run, count, looked):
+            why = f"no record shows whether the count of {day} reached a checkpoint"
             named = {one.data_version for one in (count, run) if one is not None}
             # A look is a use already.
             known = {run.data_version} if run is not None and run.checkpoints else set()
