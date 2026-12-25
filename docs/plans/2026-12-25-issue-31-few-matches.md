@@ -68,7 +68,7 @@ Setup only, confirmed by the coordinating session, with no assertion changed and
 
 ## After the review
 
-The review found the numbers and the verdicts right. It found these faults, and each is corrected with tests in `tests/test_words_for_few.py` and `tests/test_runs_beside_few.py`:
+The review found the numbers and the verdicts right. It found these faults, and each is corrected with tests in `tests/test_words_for_few.py`, `tests/test_runs_beside_few.py` and `tests/test_one_locked_run.py`:
 
 | Finding | What was done |
 | --- | --- |
@@ -78,9 +78,9 @@ The review found the numbers and the verdicts right. It found these faults, and 
 | A report with fewer than 20 scored matches said that tuned baselines use the history of the final export | It names only the locked release |
 | The locked report of such a cycle called itself "the cycle's one result" | It is "the cycle's one locked run" |
 | For a system that predicted none of the scored matches, the report said that its numbers would give the results of a few matches | It says that there are no numbers, and why |
-| Found by the verifier: "the cycle's one locked run" is false after a locked run that failed | With another locked run in the log it is "the cycle's one finished locked run" |
+| Found by the verifier: "the cycle's one locked run" is false after another locked run | It stays only when the log has no other locked run, also none that was refused. When each other one failed with an error or was refused, it is "the cycle's one finished locked run". Otherwise, so after a run whose push failed or that was killed, there is no such sentence |
 | Found by the verifier: "It has none" in a deviation whose candidate predicted none of the scored matches is unclear | It says "It has no numbers" |
-| Found by the verifier: the table with no minimum of earlier matches, and `information.csv`, said "withheld" for a candidate that predicted no match | The table says "no matches", as on main, and the file gives no reason |
+| Found by the verifier: the table with no minimum of earlier matches said "withheld" for a candidate that predicted no match, while the cell in `information.csv` was empty | The table says "no matches", as on main, and agrees with the file |
 
 One changed test counted as setup only at first. Its expected count changes with its example, so it is now in the table of approved tests.
 
