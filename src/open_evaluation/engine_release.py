@@ -9,13 +9,14 @@ import argparse
 import hashlib
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import NoReturn
 
 from open_engine import Config, ledger_order
 
 from . import OpenEvalError
+from .clock import Clock, utc_now
 from .commits import CheckoutError, check_addresses, check_clean, fetch, remote_refs
 from .engine_run import CANDIDATE_PREDICTIONS, Prediction, by_id, parse_predictions
 from .lock import cycle_number
@@ -32,6 +33,7 @@ from .releases import (
     read_score_records,
     unmerged_ships,
 )
+from .retention import DAYS_AFTER_REPORT, last_report
 from .score import find_public_run
 from .score_export import ScoringExport, parse_export
 from .score_sources import MAIN, CycleNames, read_locks, read_running
@@ -40,6 +42,7 @@ from .typed_json import JsonError, encode, load, read
 ENGINE_RELEASE_FILE = "engine-release.json"
 FORMAT = 1
 TOLERANCE = 1e-12
+_LATER = "Test the new release as the candidate of a later cycle"
 
 
 class EngineReleaseError(OpenEvalError):
@@ -145,12 +148,17 @@ def compare(first: Mapping[str, Prediction], second: Mapping[str, Prediction]) -
     )
 
 
-def check_engine_release(repo: Path, records: Path, cycle: int) -> EngineReleaseRecord:
+def check_engine_release(
+    repo: Path, records: Path, cycle: int, clock: Clock = utc_now
+) -> EngineReleaseRecord:
     """Write the cycle's engine-release.json if the release of this checkout may ship on it.
 
     That is when the installed engine, which must be that release, predicts the window of
-    the cycle as the candidate did. Otherwise nothing is written.
+    the cycle as the candidate did. Otherwise nothing is written. No such check
+    is made later than 90 days after the last report on main, although the export can be
+    held for longer.
     """
+    today = _utc_day(clock())
     store = open_records(records)
     top = checkout_top(repo)
     _check_checkout(top)
@@ -170,6 +178,9 @@ def check_engine_release(repo: Path, records: Path, cycle: int) -> EngineRelease
     number, run = found
     if run.matches_sha256 != scored.record.matches_sha256:
         _refuse(f"run {number} of cycle {cycle} names another export than its public result does")
+    _check_in_time(last_report(top, refs[MAIN], cycle), cycle, today)
+    if (gone := store.deleted(run.data_version)) is not None:
+        _refuse(f"{gone}. {_LATER}")
     predictions = store.run_file(cycle, number, CANDIDATE_PREDICTIONS)
     # Before anything is read from it, because a message about a row could repeat a code.
     if hashlib.sha256(predictions).hexdigest() != scored.record.candidate_predictions_sha256:
@@ -205,6 +216,25 @@ def check_engine_release(repo: Path, records: Path, cycle: int) -> EngineRelease
     parse_engine_release(data, cycle)
     write_public_texts(top, {name: data.decode()}, codes=export.codes, hashes=running.hashes)
     return record
+
+
+def _utc_day(now: datetime) -> date:
+    if now.utcoffset() is None:
+        _refuse("the clock gives no time zone")
+    return now.astimezone(UTC).date()
+
+
+def _check_in_time(reported: date | None, cycle: int, today: date) -> None:
+    """Refuse a check after the days of METHOD.md section 9. They start with the last report.
+
+    A run after that report changes nothing here, although its export is held for longer.
+    """
+    if reported is None or today <= reported + timedelta(days=DAYS_AFTER_REPORT):
+        return
+    _refuse(
+        f"the last report of cycle {cycle} came onto main on {reported}, and the check is made "
+        f"within {DAYS_AFTER_REPORT} days of it. {_LATER}"
+    )
 
 
 def _check_checkout(top: Path) -> None:

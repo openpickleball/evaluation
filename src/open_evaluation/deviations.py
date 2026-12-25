@@ -13,6 +13,7 @@ from .cycle_plan import StandardReason
 from .lock_correction import FirstScore
 from .lock_record import LockRecord
 from .notes import Note, late_export_reason, missed_expiry_reason, monday_reason
+from .records import Rule
 from .window_counts import WindowCounts, missed_expiry_days
 
 RunKind = Literal["submitters", "locked", "deviation", "refused"]
@@ -129,6 +130,8 @@ class Deviations:
     order, and are empty when there is none or none was compared. previous_unreadable says
     that the previous cycle's export is there and this version cannot read it, and
     windows_left_out are the cycles of older windows whose days no lock record gives.
+    The two history numbers are None once the history of the lock was deleted, and
+    history_deleted is the rule that had it deleted.
 
     corrections are those of this cycle's lock and of every earlier one, in order.
     unread_corrections are the tags on origin of those that this run could not use, and
@@ -144,8 +147,8 @@ class Deviations:
     late_export: LateExport | None
     missed_expiry_days: tuple[date, ...]
     overdue_window_matches: int
-    history_added: int
-    history_removed: int
+    history_added: int | None
+    history_removed: int | None
     previous_window: PreviousWindow | None
     other_runs: tuple[OtherRun, ...]
     older_windows: tuple[PreviousWindow, ...] = ()
@@ -155,6 +158,7 @@ class Deviations:
     unread_corrections: tuple[str, ...] = ()
     untagged_corrections: tuple[int, ...] = ()
     reasons: Reasons = Reasons()
+    history_deleted: Rule | None = None
 
     @property
     def unexplained_mondays(self) -> tuple[date, ...]:
@@ -169,8 +173,8 @@ def find_deviations(
     counts: WindowCounts,
     export_due: datetime,
     missed_mondays: Sequence[date],
-    history_added: int,
-    history_removed: int,
+    history_added: int | None,
+    history_removed: int | None,
     previous_window: PreviousWindow | None,
     other_runs: Sequence[OtherRun],
     older_windows: Sequence[PreviousWindow] = (),
@@ -180,6 +184,7 @@ def find_deviations(
     unread_corrections: Sequence[str] = (),
     untagged_corrections: Sequence[int] = (),
     notes: Sequence[Note] = (),
+    history_deleted: Rule | None = None,
 ) -> Deviations:
     """The deviations that the lock and the export's counts show, with those given."""
     exported = counts.exported_at
@@ -209,6 +214,7 @@ def find_deviations(
             late_export=late_export_reason(notes) if late_export else None,
             missed_expiry=missed_expiry_reason(notes) if missed_expiry else None,
         ),
+        history_deleted=history_deleted,
     )
 
 

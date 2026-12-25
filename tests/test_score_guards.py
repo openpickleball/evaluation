@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from conftest import git, match_id, player, withheld_row
+from conftest import git, match_id, player
 from lock_repo import FakeClock
 from open_evaluation import OpenEvalError, score
 from open_evaluation.lock_record import LockRecord
@@ -338,12 +338,9 @@ def test_a_result_on_main_without_its_tag_is_refused(
 # The export.
 
 
-@pytest.mark.parametrize("name", ["withheld.csv", "window_counts.json"])
-def test_an_export_without_all_its_files_is_refused(
-    name: str, scoring: ScorePlace, refused: Refused
-) -> None:
-    (scoring.data / name).unlink()
-    refused(name, RecordsError)
+def test_an_export_without_all_its_files_is_refused(scoring: ScorePlace, refused: Refused) -> None:
+    (scoring.data / "window_counts.json").unlink()
+    refused("window_counts.json", RecordsError)
 
 
 def test_counts_of_another_window_are_refused(scoring: ScorePlace, refused: Refused) -> None:
@@ -351,7 +348,7 @@ def test_counts_of_another_window_are_refused(scoring: ScorePlace, refused: Refu
     refused("stopping_date", WindowCountsError)
 
 
-@pytest.mark.parametrize("change", ["matches", "withheld", "counts"])
+@pytest.mark.parametrize("change", ["matches", "counts"])
 def test_only_the_export_of_the_first_logged_run_is_used(
     change: str, scoring: ScorePlace, refused: Refused
 ) -> None:
@@ -359,8 +356,6 @@ def test_only_the_export_of_the_first_logged_run_is_used(
     first = scoring.runs()[1]
     if change == "matches":
         scoring.write_export((*HISTORY, *WINDOW))
-    elif change == "withheld":
-        scoring.write_export(withheld=[withheld_row(9001, 9001)])
     else:
         scoring.write_export(corrected_window_chains=7)
     for options in ({}, {"submitter_check": None}):
@@ -368,7 +363,6 @@ def test_only_the_export_of_the_first_logged_run_is_used(
         for name in (
             f"exports/{first.data_version}",
             "matches.csv",
-            f"withheld-{first.withheld_sha256[:12]}.csv",
             f"window_counts-{first.counts_sha256[:12]}.json",
         ):
             assert name in message
@@ -377,9 +371,9 @@ def test_only_the_export_of_the_first_logged_run_is_used(
 # Text from outside that no public file may hold.
 
 
-@pytest.mark.parametrize("code", [player(1), match_id(101), match_id(9001), match_id(90)])
+@pytest.mark.parametrize("code", [player(1), match_id(101), "C-TEST-0009", match_id(90)])
 def test_a_code_in_a_reason_is_refused(code: str, scoring: ScorePlace, refused: Refused) -> None:
-    # Match 90 is in the lock's history only, and match 9001 is withheld.
+    # Match 90 is in the lock's history only, and its club in the lock's export only.
     git(scoring.repo, "commit", "-q", "--allow-empty", "-m", "Nothing")
     (scoring.repo / "METHOD.md").write_text("Another method.\n")
     git(scoring.repo, "commit", "-qam", "Change the method")

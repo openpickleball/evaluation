@@ -10,7 +10,7 @@ import io
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import date, datetime
+from datetime import date
 from enum import StrEnum
 from pathlib import Path
 from typing import Literal
@@ -46,7 +46,7 @@ COLUMNS = (
     "team_a",
     "team_b",
     "games",
-    "confirmed_by",
+    "confirmed_teams",
     "submitted_via",
     "submitter",
     "submitter_team",
@@ -57,11 +57,11 @@ _NUMBER = "(?:0|[1-9][0-9]{0,17})"
 _SEQUENCE = re.compile(_NUMBER)
 _GAMES = re.compile(f"{_NUMBER}-{_NUMBER}(?:;{_NUMBER}-{_NUMBER})*")
 _DATE = re.compile("[0-9]{4}-[0-9]{2}-[0-9]{2}")
-# Bounded here, because Python versions differ on whether hour 24 is accepted.
-_HOUR_MINUTE = "(?:[01][0-9]|2[0-3]):[0-5][0-9]"
-_DATE_TIME = re.compile(
-    f"{_DATE.pattern}T{_HOUR_MINUTE}(?::[0-5][0-9](?:[.][0-9]{{1,6}})?)?(?:Z|[+-]{_HOUR_MINUTE})"
-)
+# The backend's field holds no larger one.
+_CAP = re.compile("[1-9][0-9]{0,4}")
+# The export gives no doubles category, because one would show gender divisions.
+_FORMATS = {kind.value: kind for kind in (RatingFormat.SINGLES, RatingFormat.DOUBLES)}
+_CONFIRMED_TEAMS = ("", "A", "B", "A;B")
 
 
 class SubmittedVia(StrEnum):
@@ -73,7 +73,11 @@ class SubmittedVia(StrEnum):
 
 @dataclass(frozen=True)
 class MatchRecord:
-    """One row of matches.csv: the engine's match and the columns it does not use."""
+    """One row of matches.csv: the engine's match and the columns it does not use.
+
+    The file says which teams confirmed, and the engine asks for players. So confirmed_by of
+    the match has one player of each such team, the first by code.
+    """
 
     match: Match
     event: str | None
@@ -172,21 +176,18 @@ def parse_date(column: str, cell: str) -> date:
     raise CellError(f"{column} must be a date written YYYY-MM-DD")
 
 
-def _parse_played_at(cell: str) -> datetime | None:
-    if not cell:
-        return None
-    try:
-        if _DATE_TIME.fullmatch(cell):
-            return datetime.fromisoformat(cell)
-    except ValueError:
-        pass
-    raise CellError("played_at must be empty or a date and time with a UTC offset")
-
-
 def _parse_sequence(cell: str) -> int:
     if not _SEQUENCE.fullmatch(cell):
         raise CellError("sequence must be a whole number, 0 or more")
     return int(cell)
+
+
+def _parse_cap(cell: str, points_to: int) -> int | None:
+    if not cell:
+        return None
+    if _CAP.fullmatch(cell) and int(cell) > points_to:
+        return int(cell)
+    raise CellError("cap must be empty or a whole number above points_to, with at most 5 digits")
 
 
 def _parse_optional_code(column: str, cell: str, is_code: Callable[[str], bool]) -> str | None:
@@ -209,15 +210,12 @@ def _parse_games(cell: str) -> tuple[tuple[int, int], ...]:
     return tuple((int(score_a), int(score_b)) for score_a, score_b in pairs)
 
 
-def _parse_confirmed_by(cell: str) -> frozenset[str]:
-    if not cell:
-        return frozenset()
-    players = cell.split(";")
-    if not all(is_player(player) for player in players):
-        raise CellError("confirmed_by must be empty or player codes separated by ;")
-    if len(set(players)) != len(players):
-        raise CellError("confirmed_by must name each player once")
-    return frozenset(players)
+def _parse_confirmed_teams(cell: str, match: Match) -> frozenset[str]:
+    """One player of each team that confirmed. Which one changes nothing for the engine."""
+    if cell not in _CONFIRMED_TEAMS:
+        raise CellError("confirmed_teams must be A, B, A;B or empty")
+    teams = {"A": match.team_a, "B": match.team_b}
+    return frozenset(min(teams[name]) for name in cell.split(";") if name)
 
 
 def _check_submitter(record: MatchRecord) -> None:
@@ -239,22 +237,23 @@ def _check_submitter(record: MatchRecord) -> None:
 
 
 def parse_schedule_cells(row: Mapping[str, str]) -> Match:
-    """The match that the ten schedule columns describe, without its scores.
+    """The match that the twelve schedule columns describe, without its scores.
 
-    The other fields keep the engine's defaults. win_by is 2 and cap is empty in
-    every valid file, so neither is needed here.
+    The other fields keep the engine's defaults.
     """
+    if row["played_at"]:
+        raise CellError("played_at must be empty")
+    points_to = choose("points_to", row["points_to"], {"11": 11, "15": 15, "21": 21})
     return Match(
         match_id=row["match_id"],
         played_on=parse_date("played_on", row["played_on"]),
-        played_at=_parse_played_at(row["played_at"]),
         sequence=_parse_sequence(row["sequence"]),
-        rating_format=choose("rating_format", row["rating_format"], members(RatingFormat)),
+        rating_format=choose("rating_format", row["rating_format"], _FORMATS),
         game_format=GameFormat(
             scoring=choose("scoring", row["scoring"], members(ScoringType)),
-            points_to=choose("points_to", row["points_to"], {"11": 11, "15": 15, "21": 21}),
-            win_by=2,
-            cap=None,
+            points_to=points_to,
+            win_by=choose("win_by", row["win_by"], {"1": 1, "2": 2}),
+            cap=_parse_cap(row["cap"], points_to),
         ),
         best_of=choose("best_of", row["best_of"], {"1": 1, "3": 3, "5": 5}),
         team_a=_parse_team("team_a", row["team_a"]),
@@ -264,16 +263,14 @@ def parse_schedule_cells(row: Mapping[str, str]) -> Match:
 
 
 def _parse_match(row: Mapping[str, str]) -> MatchRecord:
-    if row["cap"]:
-        raise CellError("cap must be empty")
     if row["submitter_team"] not in ("", "A", "B"):
         raise CellError("submitter_team must be A, B or empty")
-    choose("win_by", row["win_by"], {"2": 2})
+    match = parse_schedule_cells(row)
     match = replace(
-        parse_schedule_cells(row),
+        match,
         match_type=choose("match_type", row["match_type"], members(MatchType)),
         games=_parse_games(row["games"]),
-        confirmed_by=_parse_confirmed_by(row["confirmed_by"]),
+        confirmed_by=_parse_confirmed_teams(row["confirmed_teams"], match),
     )
     record = MatchRecord(
         match=match,
@@ -310,6 +307,14 @@ def write_matches(path: Path, records: Iterable[MatchRecord]) -> None:
     path.write_bytes(data)
 
 
+def _confirmed_teams(match: Match) -> str:
+    """The teams with a player who confirmed, as the file names them."""
+    if not match.confirmed_by <= {*match.team_a, *match.team_b}:
+        raise InputError(match.match_id, "confirmed_by must hold players of the match only")
+    teams = {"A": match.team_a, "B": match.team_b}
+    return ";".join(name for name, team in teams.items() if match.confirmed_by & set(team))
+
+
 def _cells(record: MatchRecord) -> tuple[str | int, ...]:
     """The cells of a record, in the order of COLUMNS."""
     match = record.match
@@ -330,7 +335,7 @@ def _cells(record: MatchRecord) -> tuple[str | int, ...]:
         ";".join(match.team_a),
         ";".join(match.team_b),
         ";".join(f"{score_a}-{score_b}" for score_a, score_b in match.games),
-        ";".join(sorted(match.confirmed_by)),
+        _confirmed_teams(match),
         record.submitted_via.value,
         record.submitter,
         record.submitter_team or "",

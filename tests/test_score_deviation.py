@@ -106,7 +106,7 @@ def test_a_deviation_names_an_export_whose_counts_alone_are_not_the_first_runs(
     scored = scoring.score(deviation="The method had a fault.")
     text = scoring.report(scored.commit, folder="cycles/01/deviation-1")
     assert "The export is another one than that of the cycle's first run" in text
-    assert "The withheld matches or the counts differ" in text
+    assert "The counts differ" in text
 
 
 def test_a_look_at_the_submitters_makes_no_deviation(scoring: ScorePlace) -> None:

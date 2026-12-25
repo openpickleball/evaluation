@@ -47,7 +47,6 @@ STANDARD = LockRecord(
     candidate=None,
     data_version="a" * 12,
     matches_sha256="b" * 64,
-    withheld_sha256="c" * 64,
     history=History(1234, date(2026, 12, 1), date(2027, 2, 27), "d" * 64),
     rows_after_lock_date=3,
     previous=None,
@@ -77,13 +76,12 @@ COUNT = CountRun(
     run_at=datetime(2027, 3, 15, 8, 0, 5, 250000, tzinfo=UTC),
     data_version="a" * 12,
     matches_sha256="b" * 64,
-    withheld_sha256="c" * 64,
     rows_after_run_date=2,
     eligible_in_window=400,
     missed_mondays=(date(2027, 3, 8),),
     stop=Stop(date(2027, 3, 12), True, date(2027, 3, 15), "a" * 12),
 )
-OPEN_COUNT = replace(COUNT, withheld_sha256=None, missed_mondays=(), stop=None)
+OPEN_COUNT = replace(COUNT, missed_mondays=(), stop=None)
 RUN = RunRecord(
     kind="deviation",
     started_at=datetime(2027, 4, 13, 13, tzinfo=UTC),
@@ -94,7 +92,6 @@ RUN = RunRecord(
     package_sha256="9" * 64,
     data_version="a" * 12,
     matches_sha256="b" * 64,
-    withheld_sha256="c" * 64,
     counts_sha256="d" * 64,
     submitter_check="nothing-found",
     resamples=20000,
@@ -235,7 +232,6 @@ STANDARD_JSON = """\
   "candidate": null,
   "data_version": "aaaaaaaaaaaa",
   "matches_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-  "withheld_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
   "history": {
     "matches": 1234,
     "first": "2026-12-01",
@@ -282,7 +278,6 @@ LATE_JSON = """\
   },
   "data_version": "aaaaaaaaaaaa",
   "matches_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-  "withheld_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
   "history": {
     "matches": 1234,
     "first": "2026-12-01",
@@ -305,7 +300,6 @@ COUNT_JSON = """\
   "run_at": "2027-03-15T08:00:05.250000+00:00",
   "data_version": "aaaaaaaaaaaa",
   "matches_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-  "withheld_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
   "rows_after_run_date": 2,
   "eligible_in_window": 400,
   "missed_mondays": [
@@ -325,7 +319,6 @@ OPEN_COUNT_JSON = """\
   "run_at": "2027-03-15T08:00:05.250000+00:00",
   "data_version": "aaaaaaaaaaaa",
   "matches_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-  "withheld_sha256": null,
   "rows_after_run_date": 2,
   "eligible_in_window": 400,
   "missed_mondays": [],
@@ -343,7 +336,6 @@ RUN_JSON = """\
   "package_sha256": "9999999999999999999999999999999999999999999999999999999999999999",
   "data_version": "aaaaaaaaaaaa",
   "matches_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-  "withheld_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
   "counts_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
   "submitter_check": "nothing-found",
   "resamples": 20000,

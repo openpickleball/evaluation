@@ -362,7 +362,7 @@ def test_the_wheel_of_an_engine_candidate_is_checked(wrong: ScorePlace, refused:
     ("more", "error"),
     [
         (match_id(90), IdentifierError),
-        (match_id(9001), IdentifierError),
+        ("C-TEST-0009", IdentifierError),
         (player(1), IdentifierError),
         (TERM, ForbiddenTermError),
     ],

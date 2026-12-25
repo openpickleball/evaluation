@@ -5,12 +5,22 @@ from pathlib import Path
 
 import pytest
 
-from conftest import git, match_id, withheld_row
+from conftest import git, match_id
 from lock_repo import FakeClock, Place, at, copy_place
 from open_evaluation.publish import IdentifierError
 from open_evaluation.terms import ForbiddenTermError, term_hash
 from open_evaluation.window import Stop
-from score_repo import HISTORY, LATE, NOW, SECOND_LOCK, STOP, WINDOW, ScorePlace
+from score_repo import (
+    CANCELLED,
+    HISTORY,
+    LATE,
+    NOW,
+    SECOND_LOCK,
+    STOP,
+    WINDOW,
+    ScorePlace,
+    after_the_stop,
+)
 from test_score_deviation import change_method
 from test_score_guards import change_lock
 
@@ -58,12 +68,10 @@ def test_a_code_that_only_another_run_of_the_cycle_read_is_refused(scoring: Scor
         check_refused(scoring, "this run: holds 1 code", deviation=f"The match {code} was missing.")
 
 
-def test_a_code_that_only_the_withheld_file_of_the_lock_holds_is_refused(
-    scoring: ScorePlace,
-) -> None:
-    scoring.write_export(withheld=[withheld_row(9002, 9002)])
-    for code in (match_id(9001), "MTEST 0000 9001"):
-        change_lock(scoring, 1, late_reason=f"The match {code} was disputed.")
+def test_a_code_that_only_the_export_of_the_lock_holds_is_refused(scoring: ScorePlace) -> None:
+    # The club of the cancelled match, which the history does not have.
+    for code in ("C-TEST-0009", "CTEST 0009"):
+        change_lock(scoring, 1, late_reason=f"The club {code} was closed.")
         check_refused(scoring, "late lock: holds 1 code")
 
 
@@ -109,7 +117,7 @@ def late(lock_template: Place, tmp_path: Path) -> ScorePlace:
     place.write_data(*HISTORY)
     place.lock(1)
     place.merge_lock(1)
-    place.write_data(*HISTORY, *WINDOW)
+    place.write_data(*HISTORY, CANCELLED, *WINDOW)
     place.write_run(SECOND_LOCK, Stop(STOP, True, at(SECOND_LOCK).date().replace(day=14), "a" * 12))
     return place
 
@@ -118,7 +126,8 @@ def late(lock_template: Place, tmp_path: Path) -> ScorePlace:
     ("reason", "error"),
     [
         (f"The match {match_id(101)} was wrong.", IdentifierError),
-        ("The match MTEST 0000 9001 was wrong.", IdentifierError),
+        # The export has this club, and the history does not.
+        ("The club CTEST 0009 was closed.", IdentifierError),
         ("See M-ABCD-0000-0101.", IdentifierError),
         ("Zebra crossing.", ForbiddenTermError),
     ],
@@ -138,8 +147,8 @@ def test_the_finish_of_a_public_result_knows_the_codes_of_every_run(
 ) -> None:
     seen = []
     real = scoring.score(clock=FakeClock(NOW))
-    scoring.write_export(withheld=[withheld_row(9100, 9100)])
+    scoring.write_export((*HISTORY, *WINDOW, after_the_stop(9100)))
     scoring.score(deviation="Another export.")
     monkeypatch.setattr("open_evaluation.score._finish", lambda *args: seen.append(args[5]) or real)
     scoring.score()
-    assert {match_id(9100), match_id(9001), match_id(90)} <= seen[0]
+    assert {match_id(9100), "C-TEST-0009", match_id(90)} <= seen[0]

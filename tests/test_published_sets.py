@@ -55,7 +55,7 @@ def test_every_result_has_its_matches_among_the_recorded_sets() -> None:
         table = build_table(data, FEW)
         comparison = compare_candidate(data, FEW)
         information = build_information(data, table, FEW)
-        checks = build_play_checks(data, (), COUNTS)
+        checks = build_play_checks(data, COUNTS)
 
     def ids(matches: object) -> frozenset[str]:
         return frozenset(match.match_id for match in matches)

@@ -19,7 +19,7 @@ from .typed_json import decode
 class RunRecord:
     """One run. deviation_number is null for every other kind of run.
 
-    commit and the package are what ran, and the hashes name the export's three files.
+    commit and the package are what ran, and the hashes name the export's two files.
     resamples is null for a run that only listed the submitters or was refused. refusal is
     why the locked code could not start, and null for every run that did. The fields can
     never change once a cycle has locked, because its locked code and newer code read each
@@ -35,7 +35,6 @@ class RunRecord:
     package_sha256: str
     data_version: str
     matches_sha256: str
-    withheld_sha256: str
     counts_sha256: str
     submitter_check: SubmitterCheck | None
     resamples: int | None
@@ -48,17 +47,14 @@ class RunRecord:
 
     def is_of(self, export: Export) -> bool:
         """Whether the run read exactly this export."""
-        return (self.matches_sha256, self.withheld_sha256, self.counts_sha256) == (
+        return (self.matches_sha256, self.counts_sha256) == (
             export.matches_sha256,
-            export.withheld_sha256,
             export.counts_sha256,
         )
 
     def kept_export(self, records: Records) -> Export:
         """The export that the run read, from the records folder."""
-        return records.kept_export(
-            self.data_version, self.matches_sha256, self.withheld_sha256, self.counts_sha256
-        )
+        return records.kept_export(self.data_version, self.matches_sha256, self.counts_sha256)
 
 
 def read_run_records(records: Records, cycle: int) -> dict[int, RunRecord]:
@@ -74,6 +70,17 @@ def first_run(runs: Mapping[int, RunRecord]) -> tuple[int, RunRecord] | None:
     """
     counted = (one for one in runs.items() if one[1].kind != "refused")
     return next((one for one in counted if not one[1].is_deviation_look), None)
+
+
+def run_of_result(runs: Mapping[int, RunRecord], matches_sha256: str | None) -> RunRecord | None:
+    """The run whose export stands for the public result with this hash, or for any without one."""
+    return first_scoring_run(
+        {
+            number: run
+            for number, run in runs.items()
+            if matches_sha256 is None or run.matches_sha256 == matches_sha256
+        }
+    )
 
 
 def first_scoring_run(runs: Mapping[int, RunRecord]) -> RunRecord | None:

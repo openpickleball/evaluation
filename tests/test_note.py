@@ -57,7 +57,6 @@ def add_count(place: ScorePlace, day: date, missed: Sequence[date]) -> None:
         run_at=at(day, hour=8),
         data_version=export.data_version,
         matches_sha256=export.matches_sha256,
-        withheld_sha256=export.withheld_sha256,
         rows_after_run_date=0,
         eligible_in_window=22,
         missed_mondays=tuple(missed),
@@ -312,20 +311,24 @@ def spaced(number: int) -> str:
     return f"MTEST 0000 {number:04d}"
 
 
-# A match of the history, one of the export of the count, and one that both exports withheld.
-@pytest.mark.parametrize("number", [1, 101, 9001])
-def test_a_known_code_is_refused(number: int, ready: ScorePlace) -> None:
-    refused(ready, IdentifierError, "--text: holds 1 code", text=f"{spaced(number)} was late.")
+# A club that both locks' exports have and no history has, in a form as that of spaced.
+CLUB = "CTEST 0009"
+
+
+# A match of the history, one of the export of the count, and the club.
+@pytest.mark.parametrize("code", [spaced(1), spaced(101), CLUB])
+def test_a_known_code_is_refused(code: str, ready: ScorePlace) -> None:
+    refused(ready, IdentifierError, "--text: holds 1 code", text=f"{code} was late.")
 
 
 def test_a_code_that_only_the_locks_export_has_is_refused(ready: ScorePlace) -> None:
     exports = {cycle: read_lock(ready.store, cycle).data_version for cycle in (1, 2)}
     assert exports[1] != exports[2]
-    # The count read the export of the second lock, and it withheld the match too.
+    # The count read the export of the second lock, which has the club too.
     [run] = read_runs(ready.store, 1)
     assert run.data_version == exports[2]
     shutil.rmtree(ready.records / "exports" / exports[2])
-    text = f"{spaced(9001)} was late."
+    text = f"{CLUB} was late."
     refused(ready, IdentifierError, "--text: holds 1 code", text=text)
     shutil.rmtree(ready.records / "exports" / exports[1])
     assert write(ready, text=text) == 1
@@ -336,10 +339,9 @@ def test_text_in_the_form_of_a_code_is_refused(ready: ScorePlace) -> None:
 
 
 def test_a_deleted_export_refuses_nothing(ready: ScorePlace) -> None:
-    for folder in (ready.records / "exports").iterdir():
-        shutil.rmtree(folder)
+    ready.delete_exports()
     refused(ready, IdentifierError, "holds 1 code", text=f"{spaced(1)} was late.")
-    assert write(ready, text=f"{spaced(9001)} was late.") == 1
+    assert write(ready, text=f"{CLUB} was late.") == 1
 
 
 def test_a_term_of_the_locks_list_or_of_mains_is_refused(ready: ScorePlace) -> None:

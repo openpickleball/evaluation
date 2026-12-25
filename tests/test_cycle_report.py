@@ -23,7 +23,6 @@ from open_evaluation.stability import Checkpoint, Settling, Stability
 from report_data import (
     DUE,
     LOCK_RECORD,
-    WITHHELD,
     deviation,
     result_of,
     with_candidate,
@@ -127,7 +126,7 @@ def test_only_the_forms_that_the_pdf_writer_reads_are_used(result: CycleResult) 
 
 
 def test_no_code_of_the_input_is_in_any_file(result: CycleResult) -> None:
-    codes = input_codes(result.data.records, WITHHELD)
+    codes = input_codes(result.data.records)
     assert codes
     for one in (result, with_candidate(result), deviation(result)):
         for name, text in render(one).items():

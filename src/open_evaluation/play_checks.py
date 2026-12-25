@@ -10,7 +10,7 @@ import io
 from collections import Counter
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, get_args
 
 from open_engine import Match, MatchType
 
@@ -20,8 +20,7 @@ from .dataset import MatchRecord, SubmittedVia
 from .information import MIN_MATCHES
 from .published_sets import publishes
 from .quartiles import Quartiles, quartiles
-from .window_counts import WindowCounts
-from .withheld import ChainState, WithheldMatch, chains_between
+from .window_counts import State, WindowCounts
 
 SUBMITTERS_FILE = "submitters.csv"
 
@@ -70,9 +69,7 @@ class PlayChecks:
     counts: WindowCounts
 
 
-def build_play_checks(
-    data: CycleData, withheld: Iterable[WithheldMatch], counts: WindowCounts
-) -> PlayChecks:
+def build_play_checks(data: CycleData, counts: WindowCounts) -> PlayChecks:
     """The checks of every match in the window, of any format, and of the withheld chains."""
     window = [record for record in data.records if record.match.played_on >= data.window_start]
     kinds = Counter(record.match.match_type for record in window)
@@ -81,7 +78,7 @@ def build_play_checks(
         submitting_team=_submitting_team(window, data.scored),
         submitters=_spread(submitter_counts(window)),
         connectivity=_connectivity(data.ledger),
-        withheld_chains=_withheld_chains(data, withheld),
+        withheld_chains=_withheld_chains(counts),
         counts=counts,
     )
 
@@ -154,7 +151,7 @@ def _connectivity(ledger: Iterable[Match]) -> Connectivity:
     )
 
 
-def _withheld_chains(data: CycleData, withheld: Iterable[WithheldMatch]) -> dict[str, int]:
-    """The withheld chains with a match in the window, each once, by their state at export."""
-    found = chains_between(withheld, data.window_start, data.stop)
-    return {state.value: found[state] for state in ChainState}
+def _withheld_chains(counts: WindowCounts) -> dict[str, int]:
+    """The withheld chains with a match in the window, by their state at export, zeros too."""
+    found = {one.state: one.chains for one in counts.withheld_window_chains}
+    return {state: found.get(state, 0) for state in get_args(State)}

@@ -79,9 +79,10 @@ def test_the_scores_of_the_match_are_not_read() -> None:
 
 
 @pytest.mark.parametrize("rules", [GameFormat(win_by=1), GameFormat(cap=15)])
-def test_rules_that_no_export_has_are_refused(rules: GameFormat) -> None:
-    with pytest.raises(ValueError, match="win by 2 and no cap"):
-        expected_match_share(0.5, replace(match_to(11), game_format=rules))
+def test_the_other_rules_of_an_export_have_a_share(rules: GameFormat) -> None:
+    """The exact values are in test_game_rules_share.py."""
+    match = replace(match_to(11), game_format=rules)
+    assert expected_match_share(0.5, match) == pytest.approx(0.5, abs=1e-12)
 
 
 def test_the_longest_common_match_is_quick() -> None:

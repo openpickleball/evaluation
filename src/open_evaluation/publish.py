@@ -6,11 +6,18 @@ from collections.abc import Collection, Iterable, Mapping
 from pathlib import Path
 
 from . import OpenEvalError
-from .codes import is_club, is_event, is_match, is_player, is_submitter, looks_like_code
+from .codes import (
+    HAS_CODE_FORM,
+    is_club,
+    is_event,
+    is_match,
+    is_player,
+    is_submitter,
+    looks_like_code,
+)
 from .dataset import MatchRecord
 from .paths import resolve
 from .terms import check_text, readings, words
-from .withheld import WithheldMatch
 
 
 class IdentifierError(OpenEvalError):
@@ -27,17 +34,13 @@ class OutsideFolderError(OpenEvalError):
     """A file name leads out of the folder the texts are written to."""
 
 
-def input_codes(
-    records: Iterable[MatchRecord], withheld: Iterable[WithheldMatch] | None
-) -> frozenset[str]:
+def input_codes(records: Iterable[MatchRecord]) -> frozenset[str]:
     """Every player, match, event, club and submitter code of the input."""
     codes: set[str | None] = set()
     for record in records:
         match = record.match
         codes.update(match.team_a, match.team_b, match.confirmed_by)
         codes.update((match.match_id, record.event, record.club, record.submitter))
-    for row in withheld or ():
-        codes.update((row.match_id, row.chain_id))
     return frozenset(code for code in codes if code is not None)
 
 
@@ -90,7 +93,7 @@ def check_reason(text: str, codes: Collection[str], hashes: Collection[str], whe
     """
     check_no_codes(text, codes, where)
     if looks_like_code(text):
-        raise IdentifierError(f"{where}: holds text in the form of a code. Write it without that")
+        raise IdentifierError(f"{where}: {HAS_CODE_FORM}")
     check_text(text, where, hashes)
 
 

@@ -11,8 +11,8 @@ from test_lock import merge_plan
 
 BAD = [
     (f"The match {match_id(1)} was wrong.", IdentifierError),
-    # A withheld match, and a player without separators.
-    (f"See {match_id(9001).lower()}.", IdentifierError),
+    # A match after the lock date, and a player without separators.
+    (f"See {match_id(3).lower()}.", IdentifierError),
     (f"See {player(1).replace('-', '')}.", IdentifierError),
     ("Zebra crossing.", ForbiddenTermError),
 ]
@@ -29,7 +29,10 @@ def test_a_lock_refuses_a_plan_whose_reason_no_report_could_show(
     assert (place.state(), sorted(place.records.rglob("*"))) == before
 
 
-def test_a_reason_that_only_looks_like_a_code_does_not_stop_a_lock(place: Place) -> None:
-    """The plan is public already, and a score lets such a reason through too."""
+def test_a_reason_that_only_looks_like_a_code_stops_a_lock(place: Place) -> None:
+    """No export names a withheld match, so it can be the code of one."""
     merge_plan(place, reason="See M-ABCD-0000-0101.")
-    assert place.lock().record.standard_plan_reason is None
+    before = (place.state(), sorted(place.records.rglob("*")))
+    with pytest.raises(IdentifierError, match="form of a code"):
+        place.lock()
+    assert (place.state(), sorted(place.records.rglob("*"))) == before

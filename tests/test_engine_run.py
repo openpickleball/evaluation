@@ -53,7 +53,7 @@ import open_engine
 
 @pytest.fixture(scope="module")
 def ledger() -> list[Match]:
-    """A singles match, then a doubles match every second day, some of them in a category."""
+    """A singles match, then a doubles match every second day."""
     singles = engine_match(1, a=(1,), b=(2,), rating_format=RatingFormat.SINGLES)
     late_singles = replace(singles, match_id=match_id(50), played_on=START)
     teams = [((1, 2), (3, 4)), ((1, 3), (2, 4)), ((1, 4), (2, 3))]
@@ -64,7 +64,6 @@ def ledger() -> list[Match]:
             a=teams[number % 3][0],
             b=teams[number % 3][1],
             games=((11, number % 7),) if number % 4 else ((3, 11),),
-            rating_format=RatingFormat.DOUBLES if number % 5 else RatingFormat.MIXED_DOUBLES,
         )
         for number in range(2, 12)
     ]

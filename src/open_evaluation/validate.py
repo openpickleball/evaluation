@@ -13,12 +13,19 @@ from open_engine import MatchType, RatingFormat
 from .dataset import MATCHES_FILE, data_version, parse_matches
 from .output import say
 from .paths import private_path
-from .withheld import WITHHELD_FILE, parse_withheld
+from .records import Export, is_there
+from .window_counts import (
+    COUNTS_FILE,
+    WindowCounts,
+    WindowCountsError,
+    check_disputed,
+    parse_counts,
+)
 
 
 @dataclass(frozen=True)
 class InputSummary:
-    """The counts of a valid data folder. The withheld counts are None without a withheld.csv."""
+    """The counts of a valid data folder. The chain counts are None without their file."""
 
     data_version: str
     matches: int
@@ -27,31 +34,30 @@ class InputSummary:
     last_day: date | None
     by_rating_format: dict[str, int]
     by_match_type: dict[str, int]
-    withheld_matches: int | None
-    withheld_chains: int | None
+    chains: WindowCounts | None
 
 
 def validate(data_dir: Path) -> InputSummary:
-    """Read both files of a data folder.
+    """Read a data folder: its matches, and its chain counts when it is a scoring export.
 
-    Raises PrivatePathError when the folder or a file is inside a checkout, and
-    InputError for the first bad row.
+    Raises PrivatePathError when the folder or a file is inside a checkout, InputError
+    for the first bad row, and WindowCountsError for counts that no score could use.
     """
     folder = private_path(data_dir)
     # Both files are checked before either is read, because one can be a symlink.
     matches_path = private_path(folder / MATCHES_FILE)
-    withheld_link = folder / WITHHELD_FILE
-    withheld_path = private_path(withheld_link)
+    counts_link = folder / COUNTS_FILE
+    counts_path = private_path(counts_link)
 
     # One read, so the version and the rows describe the same bytes.
     data = matches_path.read_bytes()
     matches = [record.match for record in parse_matches(data)]
 
-    withheld = None
+    chains = None
     # A broken link is an error, not a folder without the file.
-    if withheld_link.exists() or withheld_link.is_symlink():
-        counted = {match.match_id for match in matches}
-        withheld = parse_withheld(withheld_path.read_bytes(), counted)
+    if is_there(counts_link):
+        chains = parse_counts(counts_path.read_bytes(), Export(data))
+        check_disputed(chains)
 
     return InputSummary(
         data_version=data_version(data),
@@ -61,8 +67,7 @@ def validate(data_dir: Path) -> InputSummary:
         last_day=matches[-1].played_on if matches else None,
         by_rating_format=_count(RatingFormat, [match.rating_format for match in matches]),
         by_match_type=_count(MatchType, [match.match_type for match in matches]),
-        withheld_matches=None if withheld is None else len(withheld),
-        withheld_chains=None if withheld is None else len({row.chain_id for row in withheld}),
+        chains=chains,
     )
 
 
@@ -79,20 +84,36 @@ def register(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") ->
 
 
 def _run(args: argparse.Namespace) -> int:
-    summary = validate(args.data)
+    try:
+        summary = validate(args.data)
+    except WindowCountsError as error:
+        # Here the file is what is checked. Elsewhere it is one more reason to stop.
+        error.exit_code = 1
+        raise
     dates = f"{summary.first_day} to {summary.last_day}" if summary.matches else "none"
     say(f"matches: {summary.matches}")
     say(f"players: {summary.players}")
     say(f"dates: {dates}")
     say(f"rating formats: {_listed(summary.by_rating_format)}")
     say(f"match types: {_listed(summary.by_match_type)}")
-    if summary.withheld_matches is None:
-        say(f"withheld matches: no {WITHHELD_FILE}")
+    if summary.chains is None:
+        say(f"chain counts: no {COUNTS_FILE}")
     else:
-        say(f"withheld matches: {summary.withheld_matches}")
-        say(f"withheld chains: {summary.withheld_chains}")
+        for line in _chain_lines(summary.chains):
+            say(line)
     say(f"data_version: {summary.data_version}")
     return 0
+
+
+def _chain_lines(counts: WindowCounts) -> list[str]:
+    return [
+        f"window: {counts.window_start} to {counts.stopping_date}",
+        f"withheld chains: {sum(one.chains for one in counts.withheld_window_chains)}",
+        f"unconfirmed chains: {sum(one.chains for one in counts.unconfirmed_window_matches)}",
+        f"corrected chains: {counts.corrected_window_chains}",
+        f"disputed chains: {sum(one.chains for one in counts.disputed_window_chains)}",
+        f"overdue matches: {counts.overdue_window_matches}",
+    ]
 
 
 def _listed(counts: dict[str, int]) -> str:

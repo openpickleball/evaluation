@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import csv_bytes, git, match_row, withheld_row
+from conftest import csv_bytes, git, match_row
 from open_evaluation import paths
 from open_evaluation.cli import main
 from open_evaluation.paths import PrivatePathError, private_path
@@ -146,13 +146,13 @@ def test_validate_refuses_a_folder_inside_before_reading_it(
     assert "header" not in error
 
 
-@pytest.mark.parametrize("name", ["matches.csv", "withheld.csv"])
+@pytest.mark.parametrize("name", ["matches.csv", "window_counts.json"])
 def test_validate_refuses_a_file_that_links_into_the_checkout(
     checkout: Path, outside: Path, capsys: pytest.CaptureFixture[str], name: str
 ) -> None:
     (outside / "matches.csv").write_text("not a header")
     inside = checkout / "kept.csv"
-    inside.write_bytes(csv_bytes(withheld_row(2, 2)))
+    inside.write_text("{}")
     (outside / name).unlink(missing_ok=True)
     (outside / name).symlink_to(inside)
     assert main(["validate", "--data", str(outside)]) == 2

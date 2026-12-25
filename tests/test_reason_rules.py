@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import csv_bytes, git, match_id, match_row, player, withheld_row
+from conftest import csv_bytes, git, match_id, match_row, player
 from lock_repo import TERM, at
 from open_evaluation.lock_correction import read_lock
 from open_evaluation.publish import IdentifierError
@@ -29,6 +29,8 @@ from score_repo import HISTORY, LOCK_TAG, MAIN, ScorePlace, copy_scoring
 __all__ = ["release_template", "wrong_template"]  # fixtures
 
 COUNTED = date(2027, 3, 8)
+# The club of the cancelled match, which the exports of the locks have and no history has.
+CLUB = "C-TEST-0009"
 
 
 @pytest.fixture
@@ -37,20 +39,15 @@ def wrong(wrong_template: ScorePlace, tmp_path: Path, no_flush: None) -> ScorePl
 
 
 def export_with(number: int) -> Export:
-    """An export that holds match number, with match number + 1 withheld."""
-    rows = (*HISTORY, match_row(number, played_on="2027-03-05"))
-    return Export(csv_bytes(*rows), csv_bytes(withheld_row(number + 1, number + 1)), b"{}")
+    """An export that holds match number and match number + 1."""
+    more = (match_row(one, played_on="2027-03-05") for one in (number, number + 1))
+    return Export(csv_bytes(*HISTORY, *more), b"{}")
 
 
 def add_count(place: ScorePlace, export: Export, cycle: int = 1) -> Path:
     """Record a count of this export and keep it. It gives the folder of the export."""
     run = place.write_run(COUNTED, None, cycle)
-    named = replace(
-        run,
-        data_version=export.data_version,
-        matches_sha256=export.matches_sha256,
-        withheld_sha256=export.withheld_sha256,
-    )
+    named = replace(run, data_version=export.data_version, matches_sha256=export.matches_sha256)
     path = place.records / f"counts/cycle-{cycle:02d}/{COUNTED}.json"
     path.write_bytes(encode(named))
     place.store.keep_export(replace(export, counts=None))
@@ -69,7 +66,6 @@ def add_run(place: ScorePlace, export: Export, cycle: int = 1) -> Path:
         package_sha256="b" * 64,
         data_version=export.data_version,
         matches_sha256=export.matches_sha256,
-        withheld_sha256=export.withheld_sha256,
         counts_sha256=export.counts_sha256,
         submitter_check=None,
         resamples=None,
@@ -121,8 +117,8 @@ def test_every_code_of_every_named_export_is_known(wrong: ScorePlace) -> None:
         match_id(one) for one in (610, 611, 620, 621, 640, 641, 650, 651)
     }
     for cycle in (1, 2):
-        # The history, and what the lock's own export withheld.
-        assert {match_id(1), match_id(9001), player(1)} <= known_codes(wrong.store, cycle)
+        # The history, and a club that only the lock's own export has.
+        assert {match_id(1), CLUB, player(1)} <= known_codes(wrong.store, cycle)
 
 
 def test_the_columns_beside_the_players_are_known_too(wrong: ScorePlace) -> None:
@@ -136,13 +132,8 @@ def test_the_columns_beside_the_players_are_known_too(wrong: ScorePlace) -> None
         submitter="S-invented-app-7",
         submitter_team="",
     )
-    add_count(wrong, Export(csv_bytes(row), None))
+    add_count(wrong, Export(csv_bytes(row)))
     assert {"E-TEST-0077", "C-TEST-0077", "S-invented-app-7"} <= known_codes(wrong.store, 1)
-
-
-def test_a_count_without_withheld_matches_gives_its_codes(wrong: ScorePlace) -> None:
-    add_count(wrong, replace(export_with(555), withheld=None))
-    check_known(wrong, 555)
 
 
 # An export that is gone.
@@ -156,9 +147,8 @@ def test_a_deleted_export_of_the_lock_does_not_stop_a_correction(wrong: ScorePla
 
 
 def test_a_correction_needs_no_export_at_all(wrong: ScorePlace) -> None:
-    for folder in (wrong.records / "exports").iterdir():
-        shutil.rmtree(folder)
-    assert match_id(9001) not in known_codes(wrong.store, 1)
+    wrong.delete_exports()
+    assert CLUB not in known_codes(wrong.store, 1)
     check_known(wrong, 1)
     correct(wrong)
 
@@ -173,36 +163,23 @@ def test_a_deleted_export_of_one_run_does_not_hide_the_others(wrong: ScorePlace)
 
 
 def test_a_code_of_a_deleted_export_is_refused_by_its_form(wrong: ScorePlace) -> None:
-    for folder in (wrong.records / "exports").iterdir():
-        shutil.rmtree(folder)
+    wrong.delete_exports()
     with pytest.raises(IdentifierError, match="form of a code"):
-        correct(wrong, reason=f"The match {match_id(9001)} was wrong.")
-
-
-def test_the_file_that_is_left_of_an_export_is_read(wrong: ScorePlace) -> None:
-    folder = add_count(wrong, export_with(555))
-    (folder / "matches.csv").unlink()
-    check_known(wrong, 556)
-    # Its other half alone.
-    folder = add_run(wrong, export_with(610))
-    [withheld] = folder.glob("withheld-*")
-    withheld.unlink()
-    check_known(wrong, 610)
+        correct(wrong, reason=f"The club {CLUB} was closed.")
 
 
 # An export that is there and is wrong.
 
 
-@pytest.mark.parametrize("name", ["matches.csv", "withheld-*"])
 @pytest.mark.parametrize("whose", ["lock", "run", "count"])
-def test_a_kept_file_with_other_bytes_is_refused(name: str, whose: str, wrong: ScorePlace) -> None:
+def test_a_kept_file_with_other_bytes_is_refused(whose: str, wrong: ScorePlace) -> None:
     folders = {
         "lock": lambda: lock_export(wrong),
         "run": lambda: add_run(wrong, export_with(610)),
         "count": lambda: add_count(wrong, export_with(610)),
     }
-    for path in folders[whose]().glob(name):
-        path.write_bytes(path.read_bytes() + b"\n")
+    path = folders[whose]() / "matches.csv"
+    path.write_bytes(path.read_bytes() + b"\n")
     before = everything(wrong)
     with pytest.raises(RecordsError, match="is not the file that the record names"):
         correct(wrong)
@@ -230,9 +207,8 @@ def test_a_history_that_is_not_the_locked_one_is_refused(wrong: ScorePlace) -> N
 
 def test_an_export_that_cannot_be_read_gives_its_codes_by_their_form(wrong: ScorePlace) -> None:
     """Newer code can have counted an export with other columns."""
-    matches = f"match,note\n{match_id(777)},{player(77)}\n".encode()
-    withheld = f"match,note\n{match_id(778)},x\n".encode()
-    add_count(wrong, Export(matches, withheld))
+    matches = f"match,note\n{match_id(777)},{player(77)}\n{match_id(778)},x\n".encode()
+    add_count(wrong, Export(matches))
     assert {match_id(777), player(77), match_id(778)} <= known_codes(wrong.store, 1)
     check_known(wrong, 777)
     correct(wrong)

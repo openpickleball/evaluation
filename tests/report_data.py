@@ -4,7 +4,6 @@
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 
-from conftest import match_id
 from open_evaluation.criteria import decide
 from open_evaluation.cycle_data import CycleData
 from open_evaluation.cycle_plan import CyclePlan, ParametersCandidate, Rule
@@ -17,8 +16,12 @@ from open_evaluation.lock_record import EngineLock, History, LockRecord
 from open_evaluation.play_checks import build_play_checks
 from open_evaluation.rows import Comparison, Estimate, build_table
 from open_evaluation.window import Stop
-from open_evaluation.window_counts import DisputedChains, UnconfirmedChains, WindowCounts
-from open_evaluation.withheld import ChainState, WithheldMatch
+from open_evaluation.window_counts import (
+    DisputedChains,
+    UnconfirmedChains,
+    WindowCounts,
+    WithheldChains,
+)
 from score_data import LOCK, RELEASE, STOP, cycle_of, small_ledger
 
 FEW = 20  # resamples
@@ -53,7 +56,6 @@ LOCK_RECORD = LockRecord(
     candidate=None,
     data_version="a" * 12,
     matches_sha256="a" * 64,
-    withheld_sha256="b" * 64,
     history=History(6, date(2027, 3, 2), date(2027, 3, 7), "c" * 64),
     rows_after_lock_date=0,
     previous=None,
@@ -63,7 +65,7 @@ COUNTS = WindowCounts(
     format=1,
     exported_at=DUE,
     matches_sha256="d" * 64,
-    withheld_sha256="f" * 64,
+    withheld_sha256=None,
     window_start=WINDOW_START,
     stopping_date=STOP,
     unconfirmed_window_matches=(
@@ -72,10 +74,10 @@ COUNTS = WindowCounts(
     ),
     corrected_window_chains=33,
     disputed_window_chains=(DisputedChains("disputed", 29),),
+    withheld_window_chains=(WithheldChains("moderator_voided", 1),),
     expiry_runs=(DUE - timedelta(hours=32, minutes=30), DUE - timedelta(hours=8, minutes=30)),
     overdue_window_matches=0,
 )
-WITHHELD = (WithheldMatch(match_id(90), STOP, match_id(90), ChainState.MODERATOR_VOIDED),)
 
 
 def result_of(data: CycleData | None = None, **changes: object) -> CycleResult:
@@ -99,7 +101,7 @@ def result_of(data: CycleData | None = None, **changes: object) -> CycleResult:
         sections=(),
         missing=(),
         information=build_information(data, table, FEW),
-        checks=build_play_checks(data, WITHHELD, COUNTS),
+        checks=build_play_checks(data, COUNTS),
         submitter_check="nothing-found",
         stopped=STOPPED,
         export_due=DUE,

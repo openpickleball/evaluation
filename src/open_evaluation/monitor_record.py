@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The private records of monitoring, and the rule of the alarm (METHOD.md section 12)."""
 
+import contextlib
 import math
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
@@ -129,6 +130,73 @@ def counts_to_monitor(store: Records, cycle: int) -> tuple[CountRun, ...]:
         if run.stop is not None:
             break
     return tuple(found)
+
+
+@dataclass(frozen=True)
+class CountUses:
+    """What the counts of a cycle need their exports for, once the next count is there.
+
+    lasting has the data version of each export that the cycle uses like that of its lock,
+    with the reason. waiting are the counts that monitoring still has to handle.
+    """
+
+    lasting: tuple[tuple[str, str], ...]
+    waiting: tuple[CountRun, ...]
+
+
+def uses_of_counts(store: Records, cycle: int, *, monitored_later: bool) -> CountUses:
+    """The uses that METHOD.md section 14 names: a stopping date, and a checkpoint.
+
+    When the records cannot show whether a count reached a checkpoint, its export is taken
+    for a used one. monitored_later is False when monitoring leaves the cycle alone. Whoever
+    asks has checked that every monitoring record still has its count.
+    """
+    # Before the counts, as in read_monitoring.
+    records = store.monitoring(cycle)
+    counts = counts_to_monitor(store, cycle)
+    lasting: list[tuple[str, str]] = []
+    waiting: list[CountRun] = []
+    stop = counts[-1].stop if counts else None
+    if stop is not None:
+        why = f"the count of {stop.set_on} set its stopping date"
+        lasting.append((stop.data_version, why))
+    runs: dict[date, MonitorRun] = {}
+    for day, data in records.items():
+        with contextlib.suppress(JsonError):
+            runs[day] = decode(MonitorRun, data)
+    for day, run in runs.items():
+        looks = [str(look.matches) for look in run.checkpoints]
+        if looks:
+            were = "checkpoint" if len(looks) == 1 else "checkpoints"
+            verb = "was" if len(looks) == 1 else "were"
+            why = f"{were} {' and '.join(looks)} {verb} reached at the count of {day}"
+            lasting.append((run.data_version, why))
+    looked: set[int] = set()
+    for count in counts:
+        day = count.run_date
+        run = runs.get(day)
+        if day not in records and monitored_later and day > max(records, default=date.min):
+            waiting.append(count)
+        elif not _shows(run, count, looked):
+            why = f"no record shows whether the count of {day} reached a checkpoint"
+            named = {one.data_version for one in (count, run) if one is not None}
+            # A look is a use already.
+            known = {run.data_version} if run is not None and run.checkpoints else set()
+            lasting.extend((version, why) for version in sorted(named - known))
+        if run is not None:
+            looked.update(look.matches for look in run.checkpoints)
+    return CountUses(tuple(lasting), tuple(waiting))
+
+
+def _shows(run: MonitorRun | None, count: CountRun, looked: Collection[int]) -> bool:
+    """Whether this record says which checkpoints monitoring reached at the count."""
+    if run is None or not run.export_kept:
+        return False
+    try:
+        _check(run, count, looked)
+    except MonitoringRecordError:
+        return False
+    return True
 
 
 def read_monitoring(store: Records, cycle: int) -> tuple[MonitorRun, ...]:

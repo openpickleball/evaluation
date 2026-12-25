@@ -6,14 +6,13 @@ of another export or window are refused, because nothing in the counts would sho
 """
 
 from collections import Counter
-from collections.abc import Hashable, Iterable, Mapping, Sequence
+from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from typing import TYPE_CHECKING, Literal
 
 from . import OpenEvalError
 from .typed_json import JsonError, load, read
-from .withheld import WithheldMatch, chains_between
 
 if TYPE_CHECKING:
     # The records take the file's name from here.
@@ -35,6 +34,12 @@ State = Literal[
     "organizer_voided",
     "voided_other",
 ]
+
+
+_HAS_HASH = (
+    "withheld_sha256 must be null, because an export lists no withheld match "
+    "(METHOD.md, section 2). Export all files again."
+)
 
 
 class WindowCountsError(OpenEvalError):
@@ -72,7 +77,7 @@ class DisputedChains:
 
 @dataclass(frozen=True)
 class WithheldChains:
-    """The chains of one state that withheld.csv lists."""
+    """The chains of one state that were confirmed at some point and are not counted."""
 
     state: State
     chains: int
@@ -82,9 +87,8 @@ class WithheldChains:
 class WindowCounts:
     """The counts of an export for the window from window_start to stopping_date.
 
-    withheld_window_chains is None when the file does not give them, and the only field
-    that it can leave out. Those counts and a withheld_sha256 of null are for exports
-    without withheld.csv, which METHOD.md does not allow yet.
+    withheld_sha256 is always null. It named a file with one row for each withheld match,
+    which no export has: withheld_window_chains gives their number.
     """
 
     format: int
@@ -96,9 +100,9 @@ class WindowCounts:
     unconfirmed_window_matches: tuple[UnconfirmedChains, ...]
     corrected_window_chains: int
     disputed_window_chains: tuple[DisputedChains, ...]
+    withheld_window_chains: tuple[WithheldChains, ...]
     expiry_runs: tuple[datetime, ...]
     overdue_window_matches: int
-    withheld_window_chains: tuple[WithheldChains, ...] | None = None
 
 
 def parse_window_counts(
@@ -109,6 +113,15 @@ def parse_window_counts(
     Raises UnreadableCountsError for a whole file of this export in a form that this version
     does not know, and WindowCountsError for one that has to be exported again.
     """
+    return _parse(data, export, (window_start, stop))
+
+
+def parse_counts(data: bytes, export: "Export") -> WindowCounts:
+    """The same for whatever window the file names, so that it can be checked before a score."""
+    return _parse(data, export, None)
+
+
+def _parse(data: bytes, export: "Export", window: tuple[date, date] | None) -> WindowCounts:
     try:
         found = load(data)
     except JsonError as error:
@@ -117,16 +130,16 @@ def parse_window_counts(
         # Another format has other fields, so it is named before they are looked at.
         if found.get("format", FORMAT) != FORMAT:
             raise JsonError(f"format must be {FORMAT}")
-        counts = read(WindowCounts, {"withheld_window_chains": None} | found)
+        counts = read(WindowCounts, found)
     except JsonError as error:
-        problem = _wrong_part(found, export, window_start, stop)
+        problem = _wrong_part(found, export, window)
         if problem is not None:
             raise WindowCountsError(f"{COUNTS_FILE}: {error}, and {problem}") from None
         exported_at = _moment(found.get("exported_at"))
         raise UnreadableCountsError(f"{COUNTS_FILE}: {error}", exported_at) from None
     for problem in (
         _wrong_export(counts, export),
-        _wrong_window(counts, window_start, stop),
+        _wrong_window(counts, window),
         _wrong_count(counts),
         _wrong_run(counts),
     ):
@@ -135,15 +148,14 @@ def parse_window_counts(
     return counts
 
 
-def check_disputed(counts: WindowCounts, withheld: Iterable[WithheldMatch]) -> None:
+def check_disputed(counts: WindowCounts) -> None:
     """Refuse disputed chains that are neither withheld nor unconfirmed.
 
     METHOD.md section 2 has every one in one of the two, with the same state, and the
     report says so.
     """
     there: Counter[str] = Counter()
-    there.update(chains_between(withheld, counts.window_start, counts.stopping_date))
-    for row in counts.unconfirmed_window_matches:
+    for row in (*counts.withheld_window_chains, *counts.unconfirmed_window_matches):
         there[row.state] += row.chains
     for one in counts.disputed_window_chains:
         if one.chains > there[one.state]:
@@ -154,35 +166,21 @@ def check_disputed(counts: WindowCounts, withheld: Iterable[WithheldMatch]) -> N
             )
 
 
-def check_withheld(counts: WindowCounts, withheld: Iterable[WithheldMatch]) -> None:
-    """Refuse counts of withheld chains that are not those of withheld.csv, state by state."""
-    if counts.withheld_window_chains is None:
-        return
-    listed = Counter({one.state: one.chains for one in counts.withheld_window_chains})
-    there = chains_between(withheld, counts.window_start, counts.stopping_date)
-    for state in sorted(listed.keys() | there.keys()):
-        if listed[state] != there[state]:
-            raise WindowCountsError(
-                f"{COUNTS_FILE}: withheld_window_chains has {listed[state]} with the state "
-                f"{state}, and withheld.csv has {there[state]} in the window. Export all files "
-                "again."
-            )
-
-
 def _wrong_part(
-    found: Mapping[str, object], export: "Export", window_start: date, stop: date
+    found: Mapping[str, object], export: "Export", window: tuple[date, date] | None
 ) -> str | None:
     """What shows that a file in an unknown form is not for this export and window.
 
     Only a hash or a date that is there under its name can show that.
     """
-    for name, expected in (
-        ("matches_sha256", export.matches_sha256),
-        ("withheld_sha256", export.withheld_sha256),
-    ):
-        if isinstance(found.get(name), str) and found[name] != expected:
-            return f"{name} is not that of the file beside it. Export all files again."
-    for name, day in (("window_start", window_start), ("stopping_date", stop)):
+    sha256 = found.get("matches_sha256")
+    if isinstance(sha256, str) and sha256 != export.matches_sha256:
+        return "matches_sha256 is not that of the file beside it. Export all files again."
+    if found.get("withheld_sha256") is not None:
+        return _HAS_HASH
+    if window is None:
+        return None
+    for name, day in zip(("window_start", "stopping_date"), window, strict=True):
         moment = _moment(found.get(name))
         if moment is not None and moment.date() != day:
             return f"{name} must be {day}"
@@ -200,17 +198,17 @@ def _moment(value: object) -> datetime | None:
 def _wrong_export(counts: WindowCounts, export: "Export") -> str | None:
     if counts.matches_sha256 != export.matches_sha256:
         return "matches_sha256 is not that of the matches.csv beside it. Export all files again."
-    if counts.withheld_sha256 is None:
-        return (
-            "withheld_sha256 is null, and withheld.csv is required (METHOD.md, section 2). "
-            "Export all files again with it."
-        )
-    if counts.withheld_sha256 != export.withheld_sha256:
-        return "withheld_sha256 is not that of the withheld.csv beside it. Export all files again."
+    if counts.withheld_sha256 is not None:
+        return _HAS_HASH
     return None
 
 
-def _wrong_window(counts: WindowCounts, window_start: date, stop: date) -> str | None:
+def _wrong_window(counts: WindowCounts, window: tuple[date, date] | None) -> str | None:
+    if counts.stopping_date < counts.window_start:
+        return "stopping_date is before window_start"
+    if window is None:
+        return None
+    window_start, stop = window
     if counts.window_start != window_start:
         return f"window_start must be {window_start}, and it is {counts.window_start}"
     if counts.stopping_date != stop:
@@ -220,7 +218,7 @@ def _wrong_window(counts: WindowCounts, window_start: date, stop: date) -> str |
 
 def _wrong_count(counts: WindowCounts) -> str | None:
     unconfirmed, disputed = counts.unconfirmed_window_matches, counts.disputed_window_chains
-    withheld = counts.withheld_window_chains or ()
+    withheld = counts.withheld_window_chains
     combinations = [(row.state, row.submitted_via, row.has_event) for row in unconfirmed]
     for name, rows, keys in (
         ("unconfirmed_window_matches", unconfirmed, combinations),

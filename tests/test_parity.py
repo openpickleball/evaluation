@@ -40,7 +40,7 @@ from open_evaluation.standin import write_stand_in
 from open_evaluation.trueskill import DEFAULT_TRUESKILL, TRUESKILL_GRID
 
 ENGINE = "1.0.0"
-STAND_IN_VERSION = "5261667371ee"
+STAND_IN_VERSION = "5c9cc59ea2ae"
 GOLDENS = Path(__file__).parent / "parity" / "goldens-seed1.csv"
 LOCK, START = date(2026, 8, 23), date(2026, 8, 24)
 TOLERANCE = 1e-12

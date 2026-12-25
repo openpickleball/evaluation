@@ -48,7 +48,6 @@ IS_FIXED = {
     "twelve_month_date": date(2028, 3, 3),
     "data_version": "e" * 12,
     "matches_sha256": "e" * 64,
-    "withheld_sha256": "e" * 64,
     "history": History(1235, date(2026, 12, 1), date(2027, 2, 27), "c" * 64),
     "rows_after_lock_date": 4,
     "previous": Stop(date(2027, 2, 20), True, date(2027, 3, 1), "e" * 12),
@@ -250,10 +249,10 @@ def test_the_public_text_ends_with_the_corrected_record_as_a_lock_shows_it() -> 
 
 
 def test_the_public_text_has_none_of_the_private_fields() -> None:
-    before = replace(LATE, matches_sha256="0a" * 32, withheld_sha256="0b" * 32)
+    before = replace(LATE, matches_sha256="0a" * 32)
     correction = replace(ONE, cycle=2, lock=replace(before, plan_sha256="e" * 64))
     text = render_correction(correction, before)
-    for private in (before.matches_sha256, before.withheld_sha256, before.late_reason):
+    for private in (before.matches_sha256, before.late_reason):
         assert private not in text
-    for name in ("matches_sha256", "withheld_sha256", "late_reason"):
+    for name in ("matches_sha256", "late_reason"):
         assert name not in text

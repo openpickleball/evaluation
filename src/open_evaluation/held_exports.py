@@ -1,10 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """List the exports that are kept, and the records that still name each one.
 
-METHOD.md section 14 keeps an export while any rule can still use it, and a rerun or
-a later count of deviations can. That of a count is also needed until monitor has handled
-the count. That is for a person to judge, so nothing here deletes an export or says that
-one can go.
+This list does not say when one can go. METHOD.md section 14 has the rules, and
+open-eval delete-exports applies them.
 """
 
 import argparse
@@ -21,7 +19,7 @@ from .dataset import MATCHES_FILE
 from .lock_record import LockRecord
 from .output import say
 from .paths import checkout_top, git
-from .records import Records, RecordsError, counts_file, open_records, withheld_file
+from .records import Records, RecordsError, counts_file, open_records
 from .run_record import read_run_records
 from .source import files_at
 from .typed_json import decode
@@ -33,13 +31,15 @@ _LOCK_TAG = re.compile("refs/tags/cycle-([0-9]{2,})-lock")
 class Held:
     """The kept exports by data version, each with what names it.
 
-    missing says which named export is not here in full, and what names it. unread
-    are the locked cycles whose tag is not in the checkout that was given.
+    missing says which named export is not here in full, and what names it. deleted says
+    the same of each one that a rule had deleted. unread are the locked cycles whose tag is
+    not in the checkout that was given.
     """
 
     exports: Mapping[str, tuple[str, ...]]
     missing: tuple[str, ...]
     unread: tuple[int, ...] = ()
+    deleted: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -62,46 +62,52 @@ def read_held(records: Records, repo: Path | None = None) -> Held:
         uses += _fits(plans)
         unread = tuple(cycle for cycle in records.locked_cycles() if cycle not in plans)
     kept = records.exports()
+    problems = [(use, _missing(use, kept.get(use.data_version))) for use in uses]
+    gone = {use.data_version: records.deleted(use.data_version) for use in uses}
+    missing = tuple(
+        problem for use, problem in problems if problem and gone[use.data_version] is None
+    )
+    for use, problem in problems:
+        if problem and gone[use.data_version] is None:
+            records.check_deleted(records.export_folder(use.data_version) / MATCHES_FILE)
     return Held(
         exports={
             version: tuple(use.name for use in uses if use.data_version == version)
             for version in kept
         },
-        missing=tuple(
-            problem for use in uses if (problem := _missing(use, kept.get(use.data_version)))
-        ),
+        missing=missing,
         unread=unread,
+        deleted=tuple(told for told in gone.values() if told is not None),
     )
 
 
 def _uses(records: Records) -> Iterator[_Use]:
     for cycle in records.cycles():
         for run in read_runs(records, cycle):
-            files = _files(run.withheld_sha256)
-            yield _Use(f"the count of cycle {cycle} on {run.run_date}", run.data_version, files)
-        for name, data in _locks(records, cycle):
+            yield _Use(f"the count of cycle {cycle} on {run.run_date}", run.data_version, _files())
+        for finished, _, data in locks_of(records, cycle):
+            name = "the lock" if finished else "an unfinished lock"
             lock = decode(LockRecord, data)
-            files = _files(lock.withheld_sha256)
-            yield _Use(f"{name} of cycle {cycle}", lock.data_version, files)
+            yield _Use(f"{name} of cycle {cycle}", lock.data_version, _files())
         for number, run in read_run_records(records, cycle).items():
             name = f"run {number} of cycle {cycle} ({run.kind}), {run.started_at.date()}"
-            yield _Use(name, run.data_version, _files(run.withheld_sha256, run.counts_sha256))
+            yield _Use(name, run.data_version, _files(run.counts_sha256))
 
 
-def _locks(records: Records, cycle: int) -> Iterator[tuple[str, bytes]]:
+def locks_of(records: Records, cycle: int) -> Iterator[tuple[bool, Path, bytes]]:
+    """The lock record of a cycle and its unfinished ones: whether finished, folder and bytes."""
     if cycle in records.locked_cycles():
-        yield "the lock", records.lock(cycle)
+        yield True, records.lock_folder(cycle), records.lock(cycle)
     for commit in records.pending(cycle):
         # A lock can have stopped before its record was written.
         with contextlib.suppress(FileNotFoundError):
-            yield "an unfinished lock", records.pending_lock(cycle, commit)
+            data = records.pending_lock(cycle, commit)
+            yield False, records.lock_folder(cycle, commit), data
 
 
-def _files(withheld_sha256: str | None, counts_sha256: str | None = None) -> tuple[str, ...]:
-    """The files of an export whose record has these hashes."""
-    withheld = () if withheld_sha256 is None else (withheld_file(withheld_sha256),)
-    counts = () if counts_sha256 is None else (counts_file(counts_sha256),)
-    return (MATCHES_FILE, *withheld, *counts)
+def _files(counts_sha256: str | None = None) -> tuple[str, ...]:
+    """The files of an export whose record has this hash of its counts."""
+    return (MATCHES_FILE,) if counts_sha256 is None else (MATCHES_FILE, counts_file(counts_sha256))
 
 
 def _locked_plans(top: Path) -> dict[int, bytes | None]:
@@ -156,6 +162,8 @@ def _run(args: argparse.Namespace) -> int:
             say(f"- {name}")
     for problem in held.missing:
         say(f"missing: {problem}")
+    for told in held.deleted:
+        say(f"deleted: {told}")
     if args.repo is None:
         say("No plan was read, so an export that a value was fitted on is not marked. Give --repo.")
     else:
@@ -169,8 +177,9 @@ def _run(args: argparse.Namespace) -> int:
             f"cycle-{cycle_label(cycle)}-lock. Run git fetch --tags there."
         )
     say(
-        f"{len(held.exports)} kept. This list does not say which export can be deleted: a rerun "
-        "or a later count of deviations can still need one (METHOD.md, section 14), and that of a "
-        "count is needed until open-eval monitor has handled that count."
+        f"{len(held.exports)} kept. This list does not say which export can be deleted: open-eval "
+        "delete-exports lists those that no rule needs any more (METHOD.md, section 14). That of a "
+        "count is needed until open-eval monitor has handled that count, and for longer when it "
+        "set a stopping date or reached a checkpoint."
     )
     return 0

@@ -46,18 +46,13 @@ def link_of_matches(export: Path) -> tuple[Path, Path]:
     return broken_link(export / "matches.csv")
 
 
-def link_of_withheld(export: Path) -> tuple[Path, Path]:
-    [part] = export.glob("withheld-*")
-    return broken_link(part)
-
-
-PARTS: list[Away] = [no_exports, link_of_exports, broken_link, link_of_matches, link_of_withheld]
+PARTS: list[Away] = [no_exports, link_of_exports, broken_link, link_of_matches]
 
 
 @pytest.mark.parametrize("away", PARTS)
 def test_no_correction_is_published_while_an_export_is_away(away: Away, wrong: ScorePlace) -> None:
     part, kept = away(add_count(wrong, export_with(555)))
-    # Only the export of the count holds these two codes, the second among its withheld matches.
+    # Only the export of the count holds these two codes.
     reason = f"It was {spaced(555)} or {spaced(556)} here."
     before, refs = everything(wrong), wrong.remote()
     with pytest.raises(RecordsError, match="Is its disk there"):

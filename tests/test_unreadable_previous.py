@@ -6,7 +6,7 @@ from dataclasses import replace
 
 import pytest
 
-from conftest import match_id, player, withheld_row
+from conftest import match_id, player
 from lock_repo import FakeClock
 from open_evaluation.records import read_scoring_export
 from open_evaluation.score_export import read_earlier
@@ -18,11 +18,9 @@ ODD = WINDOW[4] | {
     "match_id": match_id(777),
     "submitter": player(77),
     "team_a": f"{player(77)};{player(2)}",
-    "confirmed_by": f"{player(77)};{player(3)}",
     "games": "x",
 }
 FROM_APP = WINDOW[-1] | {"match_id": match_id(778)}
-WITHHELD = [withheld_row(779, 779, played_on="2027-03-05")]
 
 
 @pytest.fixture
@@ -31,7 +29,7 @@ def unreadable(scoring: ScorePlace) -> ScorePlace:
     scoring.score(submitter_check=None)
     [look] = scoring.runs().values()
     shutil.rmtree(scoring.records / "scores/cycle-01")
-    scoring.write_export((*HISTORY, *WINDOW, ODD, FROM_APP), WITHHELD)
+    scoring.write_export((*HISTORY, *WINDOW, ODD, FROM_APP))
     export = read_scoring_export(scoring.data)
     scoring.store.keep_export(export)
     run = replace(
@@ -41,7 +39,6 @@ def unreadable(scoring: ScorePlace) -> ScorePlace:
         deviation_number=1,
         data_version=export.data_version,
         matches_sha256=export.matches_sha256,
-        withheld_sha256=export.withheld_sha256,
         counts_sha256=export.counts_sha256,
         submitter_check="nothing-found",
         resamples=20,
@@ -68,5 +65,5 @@ def test_the_next_cycle_gets_its_result_and_says_why_nothing_was_compared(
 def test_the_codes_of_such_an_export_are_still_known(cycle: int, unreadable: ScorePlace) -> None:
     """For the check of a reason, whether the run was of this cycle or of the one before."""
     codes = read_earlier(unreadable.store, cycle, None).codes
-    assert {match_id(777), match_id(778), match_id(779), player(77), APP} <= codes
+    assert {match_id(777), match_id(778), player(77), APP} <= codes
     assert {"E-TEST-0001", "C-TEST-0001"} <= codes

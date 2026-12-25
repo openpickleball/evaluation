@@ -390,10 +390,17 @@ def _next_step(top: Path, commit: str, data: bytes, chain: LockChain) -> LockCha
 
 def _read_original(top: Path, refs: Mapping[str, str], store: Records, cycle: int) -> LockChain:
     """The lock itself, once its private record gives the public file again."""
+    return read_public_lock(top, refs, store, read_lock(store, cycle))
+
+
+def read_public_lock(
+    top: Path, refs: Mapping[str, str], store: Records, record: LockRecord
+) -> LockChain:
+    """The lock on origin without its corrections, once this private record gives its file."""
+    cycle = record.cycle
     names = CycleNames(cycle)
     if names.lock_tag not in refs:
         raise ScoreError(f"cycle {cycle} is not locked on origin")
-    record = read_lock(store, cycle)
     fetch(top, names.lock_tag)
     name = f"{names.folder}/lock.md"
     if files_at(top, refs[names.lock_tag], name) != {name: render_lock(record).encode()}:

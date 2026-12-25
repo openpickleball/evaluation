@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The export that a cycle is scored on has a third file, which no other command needs."""
+"""The export that a cycle is scored on has a second file, which no other command needs."""
 
 import hashlib
 from collections.abc import Callable
@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import csv_bytes, match_row, withheld_row
+from conftest import csv_bytes, match_row
 from lock_repo import FIRST_LOCK, FakeClock, Place, at
 from open_evaluation.count import run_count
 from open_evaluation.paths import PrivatePathError
@@ -22,9 +22,8 @@ from open_evaluation.records import (
 )
 
 MATCHES = csv_bytes(match_row(1))
-WITHHELD = csv_bytes(withheld_row(11, 11))
 COUNTS = b"counts"
-EXPORT = Export(MATCHES, WITHHELD, COUNTS)
+EXPORT = Export(MATCHES, COUNTS)
 
 
 def sha256(data: bytes) -> str:
@@ -36,7 +35,6 @@ def data(tmp_path: Path) -> Path:
     folder = tmp_path / "data"
     folder.mkdir()
     (folder / "matches.csv").write_bytes(MATCHES)
-    (folder / "withheld.csv").write_bytes(WITHHELD)
     (folder / "window_counts.json").write_bytes(COUNTS)
     return folder
 
@@ -50,7 +48,6 @@ def kept(records: Records, **changes: str) -> Export:
     names = {
         "data_version": EXPORT.data_version,
         "matches_sha256": sha256(MATCHES),
-        "withheld_sha256": sha256(WITHHELD),
         "counts_sha256": sha256(COUNTS),
     }
     return records.kept_export(**names | changes)
@@ -64,28 +61,17 @@ def test_a_scoring_export_is_read_with_its_counts(data: Path) -> None:
 
 def test_the_other_commands_never_see_the_counts(data: Path) -> None:
     export = read_export(data)
-    assert export == Export(MATCHES, WITHHELD)
+    assert export == Export(MATCHES)
     assert (export.counts, export.counts_sha256) == (None, None)
 
 
-@pytest.mark.parametrize(
-    ("gone", "named"),
-    [
-        (["withheld.csv"], "no withheld.csv,"),
-        (["window_counts.json"], "no window_counts.json,"),
-        (["withheld.csv", "window_counts.json"], "no withheld.csv and window_counts.json,"),
-    ],
-)
-def test_a_scoring_export_without_one_of_its_files_is_refused(
-    gone: list[str], named: str, data: Path
-) -> None:
-    for name in gone:
-        (data / name).unlink()
-    with pytest.raises(RecordsError, match=named):
+def test_a_scoring_export_without_its_counts_is_refused(data: Path) -> None:
+    (data / "window_counts.json").unlink()
+    with pytest.raises(RecordsError, match="no window_counts.json,"):
         read_scoring_export(data)
 
 
-@pytest.mark.parametrize("name", ["matches.csv", "withheld.csv", "window_counts.json"])
+@pytest.mark.parametrize("name", ["matches.csv", "window_counts.json"])
 def test_a_broken_link_in_a_scoring_export_is_an_error(name: str, data: Path) -> None:
     (data / name).unlink()
     (data / name).symlink_to(data / "gone")
@@ -93,7 +79,7 @@ def test_a_broken_link_in_a_scoring_export_is_an_error(name: str, data: Path) ->
         read_scoring_export(data)
 
 
-@pytest.mark.parametrize("name", ["matches.csv", "withheld.csv", "window_counts.json"])
+@pytest.mark.parametrize("name", ["matches.csv", "window_counts.json"])
 def test_every_path_is_checked_before_any_file_is_read(
     name: str, data: Path, repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -126,13 +112,13 @@ def test_a_broken_counts_file_changes_nothing_for_a_lock_and_a_count(
     run = run_count(place.data, place.records, FakeClock(at(FIRST_LOCK + timedelta(weeks=1))))
     assert run.matches_sha256 == record.matches_sha256
     names = sorted(path.name for path in place.records.glob("exports/*/*"))
-    assert names == ["matches.csv", f"withheld-{record.withheld_sha256[:12]}.csv"]
+    assert names == ["matches.csv"]
 
 
 def test_the_counts_are_kept_beside_their_export_under_their_own_version(
     records: Records,
 ) -> None:
-    other = Export(MATCHES, WITHHELD, b"other counts")
+    other = Export(MATCHES, b"other counts")
     for export in (EXPORT, EXPORT, other):
         records.keep_export(export)
     folder = records.root / "exports" / EXPORT.data_version
@@ -140,16 +126,16 @@ def test_the_counts_are_kept_beside_their_export_under_their_own_version(
     assert (
         folder / f"window_counts-{sha256(b'other counts')[:12]}.json"
     ).read_bytes() == b"other counts"
-    assert len(list(folder.iterdir())) == 4
+    assert len(list(folder.iterdir())) == 3
 
 
 def test_a_kept_export_is_read_back(records: Records) -> None:
     records.keep_export(EXPORT)
-    records.keep_export(Export(MATCHES, b"later withheld", b"later counts"))
+    records.keep_export(Export(MATCHES, b"later counts"))
     assert kept(records) == EXPORT
 
 
-@pytest.mark.parametrize("name", ["matches", "withheld", "window_counts"])
+@pytest.mark.parametrize("name", ["matches", "window_counts"])
 def test_a_kept_export_without_one_of_its_files_is_refused(name: str, records: Records) -> None:
     records.keep_export(EXPORT)
     [path] = (records.root / "exports").glob(f"*/{name}*")
@@ -158,7 +144,7 @@ def test_a_kept_export_without_one_of_its_files_is_refused(name: str, records: R
         kept(records)
 
 
-@pytest.mark.parametrize("name", ["matches", "withheld", "window_counts"])
+@pytest.mark.parametrize("name", ["matches", "window_counts"])
 def test_a_kept_export_that_was_changed_is_refused(name: str, records: Records) -> None:
     records.keep_export(EXPORT)
     [path] = (records.root / "exports").glob(f"*/{name}*")
@@ -167,7 +153,7 @@ def test_a_kept_export_that_was_changed_is_refused(name: str, records: Records) 
         kept(records)
 
 
-@pytest.mark.parametrize("field", ["matches_sha256", "withheld_sha256", "counts_sha256"])
+@pytest.mark.parametrize("field", ["matches_sha256", "counts_sha256"])
 def test_a_hash_with_the_same_start_is_not_enough(field: str, records: Records) -> None:
     records.keep_export(EXPORT)
     right = getattr(EXPORT, field)

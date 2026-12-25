@@ -142,7 +142,6 @@ def test_the_record_fixes_the_dates_the_data_and_the_engine(place: Place) -> Non
     assert record.twelve_month_date == date(2028, 3, 2)
     assert record.matches_sha256 == sha256((place.data / "matches.csv").read_bytes())
     assert record.data_version == record.matches_sha256[:12]
-    assert record.withheld_sha256 == sha256((place.data / "withheld.csv").read_bytes())
     assert record.locked_release.installed_files_sha256.startswith("b3452fe1ae75a39e")
     assert record.locked_release.version == "1.0.0"
     assert (record.candidate, record.previous, record.late_reason) == (None, None, None)
@@ -383,11 +382,6 @@ def test_no_history_is_refused(place: Place, refused: Callable) -> None:
     refused("no match dated on or before")
 
 
-def test_no_withheld_file_is_refused(place: Place, refused: Callable) -> None:
-    (place.data / "withheld.csv").unlink()
-    refused("withheld.csv")
-
-
 @pytest.mark.parametrize(
     ("changes", "reason"),
     [
@@ -424,7 +418,8 @@ def test_a_code_of_the_input_in_a_public_text_is_refused(
     place: Place, refused: Callable, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     real = lock.render_lock
-    for code in (player(1), match_id(2), match_id(9001)):
+    # Match 3 is after the lock date, so it is in the export and not in the history.
+    for code in (player(1), match_id(2), match_id(3)):
         monkeypatch.setattr(lock, "render_lock", lambda record, code=code: real(record) + code)
         refused("lock.md", IdentifierError)
 

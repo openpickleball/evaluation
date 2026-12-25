@@ -43,7 +43,6 @@ def count(day: date) -> CountRun:
         run_at=datetime(day.year, day.month, day.day, 8, tzinfo=UTC),
         data_version="a" * 12,
         matches_sha256="a" * 64,
-        withheld_sha256=None,
         rows_after_run_date=0,
         eligible_in_window=0,
         missed_mondays=(),

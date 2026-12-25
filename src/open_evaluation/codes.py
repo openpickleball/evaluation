@@ -32,6 +32,32 @@ _LOOSE_CODE = re.compile(
     f"|S(?:{_DASH}++(?:{_DASH}*+[0-9A-Z]){{8}}"
     f"|[\\W_]++(?=(?:{_DASH}*+[A-Z])*+{_DASH}*+[0-9])(?:{_DASH}*+[0-9A-Z]){{8}}))"
 )
+# A form with no separator after its first letter and one further on. Words and years have
+# it too, as in "event 2027". So it must hold a digit. With other marks than dashes it must
+# be that of a match, with a digit in two of its groups. A word with a year after it, as in
+# "check-2026", is left out, unless dashes join it to the rest of a match's code. So is
+# "match", which numbers often follow. A word of letters alone before two plain numbers that
+# do not start with 0, as in "makes 1600, 1700", is a count and no code, when only spaces,
+# commas, semicolons and slashes join the three.
+_YEAR = f"[A-Z]{{5}}[\\W_]+(?:19|20)[0-9]{{2}}{_END}"
+_COUNTS = f"[A-Z]{{5}}(?:[\\s,;/]+[1-9][0-9]{{3}}){{2}}{_END}"
+_WHOLE_MATCH = f"M{_CHARS}{_DASH}+{_CHARS}{_DASH}+{_CHARS}{_END}"
+_JOINED = f"{_START}(?!MATCH{_END})"
+_DASHED_CODE = re.compile(
+    f"{_JOINED}(?:{_WHOLE_MATCH}"
+    f"|(?!{_YEAR})[PECM]{_CHARS}{_DASH}*{_CHARS}(?:{_DASH}*{_CHARS})?{_END})"
+)
+_SPACED_CODE = re.compile(
+    f"{_JOINED}(?!{_YEAR}|{_COUNTS})M({_CHARS})[\\W_]*({_CHARS})[\\W_]*({_CHARS}){_END}"
+)
+_DIGIT = re.compile("[0-9]")
+
+# What a refusal says after the name of the text. It never repeats what was found.
+HAS_CODE_FORM = (
+    "holds text in the form of a code, and codes are private. Reword it. A word right before two "
+    "numbers can look like a code too, such as a word before numbers that a dash joins: "
+    '"makes 1600-1700 matches". Put other words between them, as in "from 1600 to 1700 matches"'
+)
 
 
 def is_player(text: str) -> bool:
@@ -63,7 +89,16 @@ def looks_like_code(text: str) -> bool:
     """
     plain = unicodedata.normalize("NFKC", text)
     plain = "".join(char for char in plain if unicodedata.category(char) != "Cf")
-    return bool(_ANY_CODE.search(plain) or _LOOSE_CODE.search(plain.upper()))
+    capitals = plain.upper()
+    return bool(
+        _ANY_CODE.search(plain)
+        or _LOOSE_CODE.search(capitals)
+        or any(_DIGIT.search(found[0]) for found in _DASHED_CODE.finditer(capitals))
+        or any(
+            sum(_DIGIT.search(group) is not None for group in found.groups()) > 1
+            for found in _SPACED_CODE.finditer(capitals)
+        )
+    )
 
 
 def hide_codes(text: str) -> str:

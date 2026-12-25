@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Read who played, when and in which format from a matches.csv, and never a score.
 
-METHOD.md section 8 lets the weekly count read these ten columns only. The lock
+METHOD.md section 8 lets the weekly count read these twelve columns only. The lock
 uses the same reader, because it reads no outcome either.
 """
 
@@ -23,6 +23,8 @@ SCHEDULE_COLUMNS = (
     "rating_format",
     "scoring",
     "points_to",
+    "win_by",
+    "cap",
     "best_of",
     "team_a",
     "team_b",
@@ -39,7 +41,6 @@ _CODE_COLUMNS: dict[str, Callable[[str], bool]] = {
     "club": is_club,
     "team_a": is_player,
     "team_b": is_player,
-    "confirmed_by": is_player,
     "submitter": _is_account,
 }
 
@@ -78,7 +79,7 @@ def _row_codes(row: Mapping[str, str]) -> set[str]:
 
 
 def schedule_csv(matches: Iterable[Match]) -> bytes:
-    """The ten columns of these matches as a CSV file, in order of play."""
+    """The twelve columns of these matches as a CSV file, in order of play."""
     out = io.StringIO()
     writer = csv.writer(out, lineterminator="\n")
     writer.writerow(SCHEDULE_COLUMNS)
@@ -92,6 +93,8 @@ def schedule_csv(matches: Iterable[Match]) -> bytes:
                 match.rating_format.value,
                 match.game_format.scoring.value,
                 match.game_format.points_to,
+                match.game_format.win_by,
+                "" if match.game_format.cap is None else match.game_format.cap,
                 match.best_of,
                 ";".join(match.team_a),
                 ";".join(match.team_b),

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import csv_bytes, match_row, player, withheld_row
+from conftest import csv_bytes, match_row, player
 from open_evaluation import count
 from open_evaluation.cli import main
 from open_evaluation.clock import SessionError
@@ -45,7 +45,6 @@ def rows(window_days: list[int], **changes: str) -> list[dict[str, str]]:
 def data(tmp_path: Path) -> Path:
     folder = tmp_path / "data"
     folder.mkdir()
-    (folder / "withheld.csv").write_bytes(csv_bytes(withheld_row(9001, 9001)))
     return folder
 
 
@@ -79,7 +78,6 @@ def test_a_run_counts_the_window_and_is_recorded(
         run_at=at(week(1))(),
         data_version=export.data_version,
         matches_sha256=export.matches_sha256,
-        withheld_sha256=export.withheld_sha256,
         rows_after_run_date=0,
         eligible_in_window=3,
         missed_mondays=(),

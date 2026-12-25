@@ -61,7 +61,6 @@ def league_row(number: int, group: int, day: date, games: str, **changes: str) -
         games=games,
         team_a=f"{one};{two}",
         team_b=f"{three};{four}",
-        confirmed_by=f"{one};{three}",
         submitter=one,
     )
     return row | changes
@@ -148,7 +147,6 @@ class Folder:
             run_at=at(day, hour=8),
             data_version=export.data_version,
             matches_sha256=export.matches_sha256,
-            withheld_sha256=None,
             rows_after_run_date=0,
             eligible_in_window=0,
             missed_mondays=(),
@@ -173,7 +171,6 @@ class Folder:
             package_sha256="9" * 64,
             data_version="a" * 12,
             matches_sha256="a" * 64,
-            withheld_sha256="b" * 64,
             counts_sha256="c" * 64,
             submitter_check=None,
             resamples=None,
