@@ -73,6 +73,7 @@ _NO_REASON = "No reason is recorded"
 _CAN_BE_MISSING = (
     "So matches of a scored window that were voided or corrected later can be missing here."
 )
+_MADE_LATER = "each export that it could be compared with was made after the one of this report"
 # The export does not say why a match is gone, so this is said of all of them.
 _UNDER_13 = (
     "The matches that no longer count or were removed include any that was left out because a "
@@ -722,13 +723,16 @@ def _deviations(result: CycleResult) -> list[str]:
     else:
         blocks.append(paragraph(f"{none} Looked for: {absent}."))
     found_changes = result.deviations
+    apart = found_changes.windows_not_compared
     if found_changes.previous_window is None:
         blocks.append(paragraph(_not_compared(result)))
+        apart = _for_another_reason(result)
+    blocks += [paragraph(_older_not_compared(found_changes, cycle)) for cycle in apart]
     windows = [found_changes.previous_window, *found_changes.older_windows]
     if any(windows) and found_changes.windows_left_out:
         blocks.append(paragraph(_windows_left_out(found_changes.windows_left_out)))
     blocks += [
-        paragraph(_part_not_compared(one, one.instead_of in found_changes.made_later))
+        paragraph(_part_not_compared(one))
         for one in windows
         if one is not None and one.instead_of is not None
     ]
@@ -865,17 +869,18 @@ def _not_compared(result: CycleResult) -> str:
         return "There is no earlier window to look back at."
     found = result.deviations
     older = ""
-    if found.older_windows:
-        # A later export stands for one that is gone, so these are the last ones before it.
-        if missing := found.windows_not_compared:
+    apart = _for_another_reason(result)
+    missing = [one for one in found.windows_not_compared if one not in apart]
+    if found.older_windows or apart:
+        if missing:
             labels = " and ".join(map(cycle_label, missing))
             older = f", and neither was that of cycle {labels}"
-    elif found.windows_not_compared or found.windows_left_out:
+    elif missing or found.windows_left_out:
         older = ", and neither were the older ones"
     if found.previous_unreadable:
         why = "this version cannot read the export that it was scored on"
     elif before.cycle in found.made_later:
-        why = "each export that it could be compared with was made after the one of this report"
+        why = _MADE_LATER
     elif any(one.cycle == before.cycle for one in found.ended_before):
         why = "no export that a run of it read is there"
     else:
@@ -886,19 +891,29 @@ def _not_compared(result: CycleResult) -> str:
     )
 
 
-def _part_not_compared(found: PreviousWindow, made_later: bool) -> str:
-    """Which changes no report has, because the export that they would show against is no use.
+def _for_another_reason(result: CycleResult) -> tuple[int, ...]:
+    """The older windows that were not compared for another reason than the previous one."""
+    found, before = result.deviations, result.previous_lock
+    later = before is not None and before.cycle in found.made_later
+    return tuple(one for one in found.windows_not_compared if (one in found.made_later) != later)
 
-    made_later says that it is there, and was made after the one that is scored.
-    """
-    why = (
-        "was made after the one of this report" if made_later else "is not there or cannot be read"
+
+def _older_not_compared(found: Deviations, cycle: int) -> str:
+    gone = "the export that it would be compared with is not there or cannot be read"
+    why = _MADE_LATER if cycle in found.made_later else gone
+    return (
+        f"The window of cycle {cycle_label(cycle)} was not compared, because {why}. "
+        f"{_CAN_BE_MISSING}"
     )
+
+
+def _part_not_compared(found: PreviousWindow) -> str:
+    """Which changes no report has, because the export that they would show against is gone."""
     first, second = cycle_label(found.instead_of), cycle_label(found.since)
     return (
         f"The changes to the window of cycle {cycle_label(found.cycle)} between the export of "
-        f"cycle {first} and that of cycle {second} were not compared, because the first "
-        f"{why}. {_CAN_BE_MISSING}"
+        f"cycle {first} and that of cycle {second} were not compared, because the first is not "
+        f"there or cannot be read. {_CAN_BE_MISSING}"
     )
 
 

@@ -12,7 +12,7 @@ import hashlib
 import re
 import shlex
 import tempfile
-from collections.abc import Collection, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
@@ -94,11 +94,12 @@ from .rows import Comparison, build_table, compare_candidate
 from .run_record import RunRecord, first_run, read_run_records
 from .score_export import (
     Earlier,
+    PublicReport,
     ScoringExport,
     check_looked,
     check_same_export,
-    codes_of_runs,
     history_changes,
+    known_codes,
     read_earlier,
     read_export_for,
     window_changes,
@@ -265,6 +266,24 @@ class _Run:
         return tuple(missing)
 
     @cached_property
+    def all_codes(self) -> frozenset[str]:
+        """Those of every run up to this cycle too, for a text that can still be changed.
+
+        A text that nobody can change any more, and so the whole report, is checked with codes
+        alone. Else a word in it would stop the cycle once an old export has it as a code. They
+        are read only for such a text, because a damaged file of an old cycle stops that.
+        """
+        return self.codes | known_codes(self.store, self.names.cycle)
+
+    def can_show(self, text: str, what: str) -> bool:
+        """Whether a report can have this text, which is left out when the codes are not known."""
+        try:
+            check_reason(text, self.all_codes, self.base.hashes, what)
+        except OpenEvalError:
+            return False
+        return True
+
+    @cached_property
     def ended_monitoring(self) -> dict[int, Monitoring | None]:
         """The monitoring of the cycles that ended without a result and without a public report.
 
@@ -272,7 +291,7 @@ class _Run:
         Nothing here can stop the score of this cycle.
         """
         return {
-            cycle: _read_ended_monitoring(self.store, cycle, self.codes, self.base.hashes)
+            cycle: _read_ended_monitoring(self.store, cycle, self.can_show)
             for cycle, one in self.ended.items()
             if cycle < self.names.cycle
             and not one.locked_late
@@ -461,15 +480,13 @@ def _prepare(
         changed = _other_export(names, remote, log, found)
         differs = differs if changed is None else (*differs, changed)
     attempt = _failed_attempt(store, names, log, locks.commit, export)
-    since, public = _compared_since(top, refs, names.cycle, late)
-    before = None if since is None else remote.scored.get(since)
     earlier = read_earlier(
         store,
         names.cycle,
-        None if before is None else before.record,
+        None,
         late,
-        since,
-        public,
+        first_counting(names.cycle, late),
+        _public_reports(top, remote, names.cycle, late),
         counts.exported_at,
     )
     run = _Run(
@@ -574,7 +591,7 @@ def _check_findings(top: Path, store: Records, cycle: int, monitoring: Monitorin
 
 
 def _read_ended_monitoring(
-    store: Records, cycle: int, codes: Collection[str], hashes: Collection[str]
+    store: Records, cycle: int, can_show: Callable[[str, str], bool]
 ) -> Monitoring | None:
     """What may be public of the monitoring of a cycle that ended, or None without its records.
 
@@ -594,7 +611,7 @@ def _read_ended_monitoring(
         notes, told = (), "nobody can tell from here, because the notes on it cannot be read"
     found = summarize(counts, monitored, notes)
     looks = [
-        replace(look, finding=told or _finding_to_show(look.finding, codes, hashes))
+        replace(look, finding=told or _finding_to_show(look.finding, can_show))
         if look.alarm
         else look
         for look in found.looks
@@ -602,16 +619,10 @@ def _read_ended_monitoring(
     return replace(found, looks=tuple(looks))
 
 
-def _finding_to_show(
-    text: str | None, codes: Collection[str], hashes: Collection[str]
-) -> str | None:
-    if text is None:
-        return None
-    try:
-        check_reason(text, codes, hashes, "the finding on an alarm")
-    except (IdentifierError, ForbiddenTermError):
-        return "a text is recorded that this report cannot show"
-    return text
+def _finding_to_show(text: str | None, can_show: Callable[[str, str], bool]) -> str | None:
+    if text is None or can_show(text, "the finding on an alarm"):
+        return text
+    return "a text is recorded that this report cannot show"
 
 
 def _check_same_resamples(log: Mapping[int, RunRecord], resamples: int) -> None:
@@ -814,24 +825,19 @@ def _public_deviations(top: Path, main: str, cycle: int) -> frozenset[int]:
     return public_deviations(files_at(top, main, names.folder), names)
 
 
-def _compared_since(
-    top: Path, refs: Mapping[str, str], cycle: int, late: Collection[int]
-) -> tuple[int | None, frozenset[int]]:
-    """The first cycle whose export the report of this one needs, or None without one before it.
-
-    It is the last one with a public report, of its result or of a deviation. Without any, each
-    window is compared with the export of its own cycle, from the first one on. The numbers are
-    those of its public deviations, when it has no result.
-    """
-    main = refs.get(MAIN)
-    for one in range(cycle - 1, 0, -1):
+def _public_reports(
+    top: Path, remote: _Remote, cycle: int, late: Collection[int]
+) -> dict[int, PublicReport]:
+    """The public reports of the cycles before this one: a result, or else deviations on main."""
+    reports = {}
+    for one in range(1, cycle):
         if one in late:
             continue
-        if CycleNames(one).score_tag in refs:
-            return one, frozenset()
-        if main is not None and (public := _public_deviations(top, main, one)):
-            return one, public
-    return first_counting(cycle, late), frozenset()
+        if one in remote.scored:
+            reports[one] = PublicReport(remote.scored[one].record)
+        elif public := _public_deviations(top, remote.main, one):
+            reports[one] = PublicReport(None, public)
+    return reports
 
 
 def _other_export(
@@ -861,7 +867,7 @@ def _check_outside_texts(run: _Run) -> None:
         # The report of the locked run shows this reason too, and that run has the lock's list.
         listed = files_at(run.top, run.locks.commit, HASH_LIST.as_posix())
         hashes |= parse_hashes(listed.get(HASH_LIST.as_posix(), b""), HASH_LIST.as_posix())
-        check_reason(run.reason, run.codes, hashes, "the reason of this run")
+        check_reason(run.reason, run.all_codes, hashes, "the reason of this run")
     reasons = {
         "the reason of the late lock": run.locks.lock.late_reason,
         **{f"the reason of run {number}": one.reason for number, one in run.log.items()},
@@ -997,7 +1003,7 @@ def _find_deviations(run: _Run) -> Deviations:
         previous_window=windows.previous,
         other_runs=run.kept.other_runs,
         older_windows=windows.older,
-        previous_unreadable=run.earlier.unreadable,
+        previous_unreadable=run.earlier.previous is not None and run.earlier.previous.unreadable,
         windows_left_out=locks.windows_left_out,
         windows_not_compared=windows.not_compared,
         corrections=[_reported_correction(run, step) for step in locks.corrections],
@@ -1005,7 +1011,7 @@ def _find_deviations(run: _Run) -> Deviations:
         # By cycle and once each, without the tags, which nobody can find.
         untagged_corrections=sorted({one.cycle for one in locks.untagged_corrections}),
         notes=run.kept.notes,
-        made_later=run.earlier.made_later,
+        made_later=windows.made_later,
         unpublished=_unpublished(run),
         ended_before=[
             _reported_end(run, one)
@@ -1029,18 +1035,9 @@ def _unpublished(run: _Run) -> Iterator[UnpublishedDeviation]:
 
 
 def _reported_end(run: _Run, one: EndedCycle) -> EndedBefore:
-    """A declaration as the report can show it. Its text is handled as that of a correction.
-
-    Every later report has it, also those that compare with no export of that cycle. So it is
-    checked with the codes of its own cycle too, and left out when these cannot be read.
-    """
-    reason: str | None = one.reason
-    try:
-        codes = run.codes | codes_of_runs(run.store, read_run_records(run.store, one.cycle))
-        check_reason(one.reason, codes, run.base.hashes, "the reason of a declaration")
-    except (IdentifierError, ForbiddenTermError, RecordsError):
-        reason = None
-    return EndedBefore(one.cycle, reason)
+    """A declaration as the report can show it. Its text is handled as that of a correction."""
+    shown = run.can_show(one.reason, "the reason of a declaration")
+    return EndedBefore(one.cycle, one.reason if shown else None)
 
 
 def _reported_correction(run: _Run, step: CorrectedLock) -> ReportedCorrection:
@@ -1050,18 +1047,14 @@ def _reported_correction(run: _Run, step: CorrectedLock) -> ReportedCorrection:
     out, and never stops the score.
     """
     correction = step.correction
-    reason: str | None = correction.reason
-    try:
-        check_reason(correction.reason, run.codes, run.base.hashes, "the reason of a correction")
-    except (IdentifierError, ForbiddenTermError):
-        reason = None
+    shown = run.can_show(correction.reason, "the reason of a correction")
     return ReportedCorrection(
         cycle=correction.cycle,
         number=correction.number,
         corrected_at=correction.corrected_at,
         changed=step.changed,
         first_score=correction.first_score,
-        reason=reason,
+        reason=correction.reason if shown else None,
     )
 
 
@@ -1538,7 +1531,7 @@ def _finish_earlier(
     fetch(top, names.lock_tag)
     listed = files_at(top, run.commit, HASH_LIST.as_posix())
     hashes = parse_hashes(listed.get(HASH_LIST.as_posix(), b""), HASH_LIST.as_posix())
-    codes = read_earlier(store, cycle, None, late, *_compared_since(top, refs, cycle, late)).codes
+    codes = read_earlier(store, cycle, None, late).codes
     return _finish(top, store, names, tagged, number, codes, hashes)
 
 
