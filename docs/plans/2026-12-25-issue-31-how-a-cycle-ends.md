@@ -164,6 +164,12 @@ The three tests whose setup changed for cause C:
 
 1. As they were frozen, they failed once the code of C was in: the reason said that the cycle "has no report of its result on main", or "has no report on main", instead of the day.
 2. With the edit they pass.
-3. With the edit and a planted defect they fail again, on the same assertions. The defect was in `_read_origin` of `retention.py`: the line `over[cycle] = max(day, reports.get(cycle, day))` became `reports.get(cycle, day)`, so the 90 days did not start with the declaration.
+3. With the edit all three fail again when a declaration does not start the 90 days. The defect: in `_read_origin` of `retention.py`, the line `over[cycle] = max(day, reports.get(cycle, day))` is deleted. Each one also catches a defect that the other two do not:
+
+   | Defect in `retention.py` | The one that fails |
+   | --- | --- |
+   | that line becomes `over[cycle] = reports.get(cycle, day)` | `test_the_days_start_with_the_declaration` |
+   | that line becomes `over[cycle] = day` | `test_a_report_after_the_declaration_starts_them_again` |
+   | `_last_held_day` returns `over + timedelta(days=DAYS_AFTER_REPORT)`, without `read_on` | `test_a_run_after_the_declaration_starts_them_again` |
 
 28 more defects were planted, at least one for each of the causes A to J, except for the calendar time and the list of files in J, whose tests failed before the code. 27 were caught at once. One was not: that only the newest lock, and not one declared `locked late`, holds the export of a replaced plan. `test_replaced_plan_of_a_late_lock.py` was added for it, and catches it.
