@@ -46,7 +46,7 @@ New tests come first, are committed red and are then frozen. Expected numbers ar
 
 ## Changed tests on main
 
-Tests on main count as frozen. The owner approved these nine on 2026-12-25 and no others.
+Tests on main count as frozen. The owner approved these nine on 2026-12-25.
 
 | Test | Before | After |
 | --- | --- | --- |
@@ -60,4 +60,13 @@ Tests on main count as frozen. The owner approved these nine on 2026-12-25 and n
 | `test_published_sets::test_every_result_has_its_matches_among_the_recorded_sets` | The candidate lacks 10 predictions | It lacks 20. The assertions stay |
 | `test_sets_apart::test_no_combination_of_the_published_sets_gives_away_a_few_matches` | Its model follows the old rule | Its model follows the new rule, worked out in the test and not with `counts_only` |
 
-Setup only, by the coordinating session, with one planted defect for each kind of edit: `wide_ledger()` in `score_data.py`, the default of `result_of()` in `report_data.py`, and larger examples in `test_rows::test_only_the_engine_rows_have_a_point_share` and `test_information::test_a_parameter_set_is_also_compared_with_no_burn_in[parameter-set]`.
+One more expected value has to change with its example. The owner has not approved it yet, and the pull request waits for that:
+
+| Test | Before | After |
+| --- | --- | --- |
+| `test_information::test_a_parameter_set_is_also_compared_with_no_burn_in[parameter-set]` | 7 matches, 2 of them in the window. Three assertions expect the count 2 | 25 matches, 20 of them in the window. The three expect 20. The values and the sign stay |
+
+Setup only, confirmed by the coordinating session, with no assertion changed and one planted defect for each kind of edit:
+
+- `wide_ledger()` in `score_data.py`, and `result_of()` in `report_data.py`, which uses it by default.
+- `test_rows::test_only_the_engine_rows_have_a_point_share` uses that example.
