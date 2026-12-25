@@ -497,14 +497,6 @@ class Records:
         folders = (self.root / part / f"cycle-{cycle_label(cycle)}" for part in _OF_LOCKED)
         return [folder for folder in folders if is_there(self._checked(folder))]
 
-    def holds_record(self, folder: Path) -> bool:
-        """Whether a folder of a cycle has a file with the name of a record, readable or not."""
-        kinds = (_COUNT, _NOTE, _CORRECTION, _PENDING_CORRECTION)
-        return any(
-            any(kind.fullmatch(path.name) for kind in kinds) or is_there(path / RUN_FILE)
-            for path in _listed(self._checked(folder))
-        )
-
     def notes(self, cycle: int) -> dict[int, bytes]:
         """The notes on a cycle, by number and in order. Each file can be a link, as any part."""
         self._checked(self._notes(cycle))
