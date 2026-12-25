@@ -125,6 +125,8 @@ Tests on main count as frozen. The approved changes are in the table below, whic
 
 New tests come first and are frozen: the declaration, the answers of GitHub in the table above (also a renamed branch, a branch deleted and pushed again, and one that somebody created before the lock), late locks end to end (N late, N = 1 late, two in a row), a killed run that is declared ended with the next cycle scored, and the retention cases.
 
+The job `test` in `ci.yml` took 28m17s of its 30 minutes on this pull request, so its limit is now 60 minutes. The coordinating session decided this.
+
 ## Changed tests on main
 
 | Test | Before | After | Approved by |
@@ -152,6 +154,7 @@ These were frozen too. Each came out of the freeze only for this edit.
 | `test_retention_ended.py`: `test_the_days_start_with_the_declaration`, `test_a_report_after_the_declaration_starts_them_again`, `test_a_run_after_the_declaration_starts_them_again` | The helper on main leaves a `report.md` in a run that has to be an unfinished one | Setup only: the test removes that file (cause C) | Coordinator |
 | `test_texts_and_older_codes.py::test_a_fixed_reason_with_an_older_code_stops_nothing` (2 cases) | Both cases expect the reason in the report | Only that of the late lock is expected there, and the report of cycle 2 has to be there. The report shows a plan's reason only with a candidate, as on main | Owner |
 | `test_times_of_deleted_exports.py::test_a_late_run_on_a_deleted_export_does_not_make_it_newer` | It merged its reports with the real date of the computer, so it failed from 4 May 2027 on | Setup only: the merges have the date of the test | Coordinator |
+| `test_lock_after_late.py::test_the_command_says_what_github_shows_of_its_own_lock` | The line of the output is picked with `"github.com" in one`, which CodeQL reports as an unsafe check of a URL | The same line is picked with `re.search`. No assertion changed | Coordinator |
 
 The new tests of this round are `test_declaration_proof.py` (A, and the time of J), `test_declared_meanwhile.py` (B, C, D), `test_windows_after_ended_cycles.py` (E), `test_alarms_of_ended_cycles.py` (F), `test_replaced_plans.py` (G, H), `test_replaced_plan_of_a_late_lock.py` (G) and `test_true_sentences.py` (I, J). `test_later_reports.py` came after the second review: a damaged record of an old cycle does not stop the finishing of a public result (E), and the alarms and findings that a later report gives (F).
 

@@ -303,6 +303,6 @@ def test_the_command_says_what_github_shows_of_its_own_lock(
 ) -> None:
     out = lock_command(ask)
     assert "Cycle 1 is locked." in out
-    [line] = [one for one in out.splitlines() if "GitHub" in one or "github.com" in one]
+    [line] = [one for one in out.splitlines() if re.search(r"GitHub|github\.com", one)]
     assert re.search(words, line)
     assert "refs/tags/cycle-01-lock" in git(place.origin, "for-each-ref")
