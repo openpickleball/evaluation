@@ -223,7 +223,6 @@ class _Run:
     differs: tuple[str, ...]
     found: ScoringExport
     counts: WindowCounts
-    reported: int | None
     earlier: Earlier
     codes: frozenset[str]
     changes: tuple[str, ...]
@@ -264,14 +263,17 @@ class _Run:
 
     @cached_property
     def ended_monitoring(self) -> dict[int, Monitoring | None]:
-        """The monitoring of the cycles that ended without a result since the last report.
+        """The monitoring of the cycles that ended without a result and without a public report.
 
-        A late lock never had a window. Nothing here can stop the score of this cycle.
+        A public report of a cycle's own has told of its alarms. A late lock never had a window.
+        Nothing here can stop the score of this cycle.
         """
         return {
             cycle: _read_ended_monitoring(self.store, cycle, self.codes, self.base.hashes)
             for cycle, one in self.ended.items()
-            if (self.reported or 0) < cycle < self.names.cycle and not one.locked_late
+            if cycle < self.names.cycle
+            and not one.locked_late
+            and not _has_deviation(self.top, self.remote.main, cycle)
         }
 
 
@@ -456,10 +458,8 @@ def _prepare(
         changed = _other_export(names, remote, log, found)
         differs = differs if changed is None else (*differs, changed)
     attempt = _failed_attempt(store, names, log, locks.commit, export)
-    # Without any public report, each window is compared with the export of its own cycle.
-    reported = _last_reported(top, remote, names.cycle, late)
-    since = reported or first_counting(names.cycle, late)
-    before = None if reported is None else remote.scored.get(reported)
+    since = _compared_since(top, refs, names.cycle, late)
+    before = None if since is None else remote.scored.get(since)
     earlier = read_earlier(
         store,
         names.cycle,
@@ -480,7 +480,6 @@ def _prepare(
         differs=differs,
         found=found,
         counts=counts,
-        reported=reported,
         earlier=earlier,
         codes=found.codes | earlier.codes,
         changes=changes_between(top, locks),
@@ -683,7 +682,7 @@ def _check_locked_run(
         previous is None
         or previous in remote.scored
         or previous in ended
-        or _has_deviation(top, remote, previous)
+        or _has_deviation(top, remote.main, previous)
     ):
         raise ScoreError(
             f"cycle {previous} has no result on origin and no deviation report on main. "
@@ -805,18 +804,28 @@ def _log_refusal(
     store.add_run(names.cycle, encode(record), expected=max(log, default=0) + 1)
 
 
-def _has_deviation(top: Path, remote: _Remote, cycle: int) -> bool:
+def _has_deviation(top: Path, main: str, cycle: int) -> bool:
+    """Whether main has the report of a deviation of this cycle."""
     folder = CycleNames(cycle).folder
     report = re.compile(f"{re.escape(folder)}/deviation-[1-9][0-9]*/report\\.md")
-    return any(report.fullmatch(name) for name in files_at(top, remote.main, folder))
+    return any(report.fullmatch(name) for name in files_at(top, main, folder))
 
 
-def _last_reported(top: Path, remote: _Remote, cycle: int, late: Collection[int]) -> int | None:
-    """The last cycle before this one with a public report: of its result, or of a deviation."""
-    earlier = (one for one in range(cycle - 1, 0, -1) if one not in late)
-    return next(
-        (one for one in earlier if one in remote.scored or _has_deviation(top, remote, one)), None
-    )
+def _compared_since(
+    top: Path, refs: Mapping[str, str], cycle: int, late: Collection[int]
+) -> int | None:
+    """The first cycle whose export the report of this one needs, or None without one before it.
+
+    It is the last one with a public report, of its result or of a deviation. Without any, each
+    window is compared with the export of its own cycle, from the first one on.
+    """
+    main = refs.get(MAIN)
+    for one in range(cycle - 1, 0, -1):
+        if one in late:
+            continue
+        if CycleNames(one).score_tag in refs or (main and _has_deviation(top, main, one)):
+            return one
+    return first_counting(cycle, late)
 
 
 def _other_export(
@@ -1503,7 +1512,7 @@ def _finish_earlier(
     fetch(top, names.lock_tag)
     listed = files_at(top, run.commit, HASH_LIST.as_posix())
     hashes = parse_hashes(listed.get(HASH_LIST.as_posix(), b""), HASH_LIST.as_posix())
-    codes = read_earlier(store, cycle, None, late, first_counting(cycle, late)).codes
+    codes = read_earlier(store, cycle, None, late, _compared_since(top, refs, cycle, late)).codes
     return _finish(top, store, names, tagged, number, codes, hashes)
 
 

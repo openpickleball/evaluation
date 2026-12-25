@@ -37,8 +37,8 @@ class CycleResult:
     behind the results compare with those of the cycle's other reports. failed_attempt is
     why there can be a deviation before any locked result. monitoring is what the public may
     know of the monitoring of the open window, and ended_monitoring the same of each earlier
-    cycle that ended without a result since the last public report, or None when its records
-    cannot be read.
+    cycle that ended without a result and has no public report, or None when its records cannot
+    be read.
     """
 
     kind: Literal["locked", "deviation"]
