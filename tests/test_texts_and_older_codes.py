@@ -99,7 +99,9 @@ def test_a_fixed_reason_with_an_older_code_stops_nothing(which: str, build: Buil
     place.write_export(WITH_WORDS)
     place.score(deviation="Try it.")
     add_third_lock(place)
-    assert WORDS in second_report(place)
+    text = second_report(place)
+    assert "# Cycle 02" in text
+    assert (WORDS in text) == (which == "the late lock")
 
 
 def test_the_reason_of_a_logged_run_does_not_stop_a_repeat(scoring: ScorePlace) -> None:

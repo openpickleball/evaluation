@@ -144,6 +144,7 @@ These were frozen too. Each came out of the freeze only for this edit.
 | `test_retention_ended.py::test_a_late_lock_starts_them_also_beside_a_finished_run` | A declaration `locked late` counts beside a finished run | `test_a_declaration_of_a_late_lock_beside_a_finished_run_starts_none_either`: it does not count, and the exports stay (cause B) | Owner |
 | `test_ended_cycles_scored.py::test_a_run_that_failed_after_it_wrote_its_report_is_not_finished` | The declaration counts, and the next cycle is scored | `test_a_run_that_failed_after_it_wrote_its_report_is_finished`: it does not count, and the next score is refused (cause C) | Owner |
 | `test_retention_ended.py`: `test_the_days_start_with_the_declaration`, `test_a_report_after_the_declaration_starts_them_again`, `test_a_run_after_the_declaration_starts_them_again` | The helper on main leaves a `report.md` in a run that has to be an unfinished one | Setup only: the test removes that file (cause C) | Coordinator |
+| `test_texts_and_older_codes.py::test_a_fixed_reason_with_an_older_code_stops_nothing` (2 cases) | Both cases expect the reason in the report | Only that of the late lock is expected there, and the report of cycle 2 has to be there. The report shows a plan's reason only with a candidate, as on main | Owner |
 
 The new tests of this round are `test_declaration_proof.py` (A, and the time of J), `test_declared_meanwhile.py` (B, C, D), `test_windows_after_ended_cycles.py` (E), `test_alarms_of_ended_cycles.py` (F), `test_replaced_plans.py` (G, H), `test_replaced_plan_of_a_late_lock.py` (G) and `test_true_sentences.py` (I, J). `test_later_reports.py` came after the second review: a damaged record of an old cycle does not stop the finishing of a public result (E), and the alarms and findings that a later report gives (F).
 
@@ -194,3 +195,12 @@ The three tests whose setup changed for cause C:
    | `_last_held_day` returns `over + timedelta(days=DAYS_AFTER_REPORT)`, without `read_on` | `test_a_run_after_the_declaration_starts_them_again` |
 
 28 more defects were planted, at least one for each of the causes A to J, except for the calendar time and the list of files in J, whose tests failed before the code. 27 were caught at once. One was not: that only the newest lock, and not one declared `locked late`, holds the export of a replaced plan. `test_replaced_plan_of_a_late_lock.py` was added for it, and catches it.
+
+### After the corrected test of the fixed reasons
+
+Each defect was put alone into `_check_outside_texts` of `score.py`, in a clone, and taken out again. `test_texts_and_older_codes.py` has 8 cases, and all pass without a defect.
+
+| Defect | The one case that fails |
+| --- | --- |
+| The plan's reason is checked with `all_codes` | `test_a_fixed_reason_with_an_older_code_stops_nothing[the plan]`: "the reason in the plan: holds 1 code from the input" |
+| The reason of the late lock is checked with `all_codes` | `test_a_fixed_reason_with_an_older_code_stops_nothing[the late lock]`: "the reason of the late lock: holds 1 code from the input" |
