@@ -17,7 +17,7 @@ from open_evaluation.glicko2 import DEFAULT_GLICKO2
 from open_evaluation.intervals import date_interval, two_way_interval
 from open_evaluation.rows import Row, build_table, compare_candidate, estimate
 from open_evaluation.trueskill import DEFAULT_TRUESKILL
-from score_data import LOCK, cycle_of, small_ledger
+from score_data import LOCK, cycle_of, small_ledger, wide_ledger
 
 FEW = 20  # resamples
 SCORED = (7, 8, 9, 10, 12, 13)
@@ -118,7 +118,10 @@ def test_the_simple_rows_by_hand(data: CycleData) -> None:
     assert coin.differences["brier"].matches == 6
 
 
-def test_only_the_engine_rows_have_a_point_share(data: CycleData) -> None:
+def test_only_the_engine_rows_have_a_point_share() -> None:
+    data = cycle_of(wide_ledger())
+    numbers = [100 * group + number for group in range(4) for number in SCORED]
+    data = replace(data, default=predictions(dict.fromkeys(numbers, (0.5, 0.5))))
     with_share = [name for name, row in by_name(data).items() if "share_mse" in row.metrics]
     assert with_share == NAMES[:2]
     default = by_name(data)["Engine defaults"]

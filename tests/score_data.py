@@ -8,7 +8,7 @@ from typing import Any
 
 from open_engine import Config, Match, MatchType
 
-from conftest import DAY, engine_match
+from conftest import DAY, engine_match, match_id, player
 from open_evaluation.cycle_data import CycleData, build_cycle_data
 from open_evaluation.cycle_plan import Candidate, CyclePlan
 from open_evaluation.dataset import MatchRecord, SubmittedVia
@@ -60,6 +60,28 @@ def small_ledger() -> list[Match]:
         engine_match(13, day=40, a=(1, 4), b=(2, 3), games=((11, 9),)),
     ]
     return [*history, *repeats, *others]
+
+
+def wide_ledger() -> list[Match]:
+    """The small ledger played by four groups of four, who never meet: 24 matches are scored.
+
+    A report gives results from 20 scored matches on. Every mean is that of the small ledger.
+    """
+    return [
+        replace(
+            match,
+            match_id=match_id(100 * group + number),
+            team_a=_in_group(match.team_a, group),
+            team_b=_in_group(match.team_b, group),
+            confirmed_by=frozenset(_in_group(match.confirmed_by, group)),
+        )
+        for group in range(4)
+        for number, match in enumerate(small_ledger(), start=1)
+    ]
+
+
+def _in_group(players: Iterable[str], group: int) -> tuple[str, ...]:
+    return tuple(player(int(one[-4:]) + 10 * group) for one in players)
 
 
 def cycle_of(ledger: Iterable[Match], plan: CyclePlan = NO_CANDIDATE) -> CycleData:
