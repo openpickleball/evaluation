@@ -168,7 +168,10 @@ def test_two_cycles_with_a_deletion_between_their_scores(place: Place, no_flush:
     store = place.store
     before = store.exports().keys()
     store, found = read_retention(place.records, place.repo, clock=FakeClock(at(today)))
-    assert sorted(one.rule for one in found.due) == ["after-report", "next-count", "next-count"]
+    # Of cycle 1, the exports of its lock and of the first count, which reached a checkpoint.
+    assert [one.rule for one in found.due] == ["after-report", "after-report"]
+    # The first count of cycle 2 reached one too.
+    assert [one.reason for one in found.kept if "checkpoint" in one.reason] != []
     for deletion in found.due:
         store.delete_export(deletion)
     gone = {one.data_version for one in found.due}

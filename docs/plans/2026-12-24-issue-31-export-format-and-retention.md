@@ -23,7 +23,7 @@ Each one is listed in the pull request. None is approved by the maintainer yet, 
 | The hash of `withheld.csv` | It goes from the records of a lock, a count and a run. No cycle has locked, so the fields can still change. A `null` kept for good would mean nothing |
 | `window_counts.json` | Format 1 as the backend writes it: `withheld_sha256` has to be there and `null`, and `withheld_window_chains` has to be there |
 | A file named `withheld.csv` beside an export | It is not read and not kept |
-| When a cycle used an export | A cycle uses the export of its lock, every export that a run of its score read, the export that its fitted value was made on, and the export that the cycle before it was scored on, which its report compares with |
+| When a cycle used an export | A cycle uses the export of its lock, the export of each count that set its stopping date or reached a monitoring checkpoint, every export that a run of its score read, the export that its fitted value was made on, and the export that the cycle before it was scored on, which its report compares with |
 | "The report" that starts the 90 days | The last report of the cycle that came onto main, of a result or of a deviation. Its day is the UTC date of the commit on main that brought it |
 | "90 days after" | Deleted from the day after the 90th day on. So a check of an engine release on day 90 still has its export |
 | "None is kept more than 18 months" | 18 calendar months, as the backend counts its last possible day. An export whose limit comes before the next weekly session is deleted in this one |
@@ -74,6 +74,9 @@ None of these is approved by the maintainer, except where it says so. Each one d
 | A deletion record of a later day than the clock | Refused, like any other record of a later day |
 | The words of a refusal | Each one says what to do. When a record is damaged and no good copy is left, the guide says to delete by hand what is past its limit |
 | A reason in a plan with text in the form of a code | `lock` refuses it, and `check-cycles` for a cycle that is not locked. **Approved by Brad** on 2026-12-24 for `lock`. The check of the pull request was asked for by the coordinator |
+| A weekly export that set a stopping date or reached a checkpoint | Held as a use by its cycle, until 90 days after its last report. This is question 16 B of the backend's privacy review. The list of uses here was first taken from the short text for `METHOD.md`, which left it out. **Chosen by the run's coordinator, not by Brad**, with the sentence in `METHOD.md` |
+| When the records cannot show whether a count reached a checkpoint | Held in the same way, and the list says why: `monitor` left the count to a report that was written, its record says that the export was not kept, the record is missing before a later one, or it is not one that `monitor` can have made. After a missing record, later ones of the cycle that have 100 scored matches and leave out an unknown look are held too. **Chosen by the run's coordinator, not by Brad** |
+| A code without its first separator | Taken for a code when it holds a digit and the rest is joined by dashes or nothing. With other marks, as in "mabcd 0000 0101", only that of a match with a digit in two groups. A word of five letters with a year from 1900 to 2099 after it ("check-2026"), and the word "match", are left out, because reasons and the documents here have them. **Chosen by the run's coordinator, not by Brad.** **Known limit:** "PABCD 0001" and "MABCD 0000 WXYZ" pass, because "event 2027" and "makes 1600 when" have the same form |
 | `check-engine-release` before the report is on main | Allowed as before, because the report can come in the same pull request |
 
 ## Acceptance criteria
@@ -92,7 +95,7 @@ None of these is approved by the maintainer, except where it says so. Each one d
 ### Time limits
 
 9. `open-eval delete-exports --records DIR --repo DIR` lists every export that is due with the rule that makes it due, and changes nothing. With `--delete` it deletes them and everything made from them that holds a code.
-10. It never deletes an export that a rule still needs: the newest count's, one that a cycle without a report uses, one within 90 days of the last such report, one that `monitor` still has to handle, one named by a plan on main or in a lock tag, one given with `--keep`, one of an unfinished lock. Only the 18 months go before these.
+10. It never deletes an export that a rule still needs: the newest count's, one that a cycle without a report uses, one within 90 days of the last such report, one of a count that set a stopping date or reached a checkpoint or may have reached one (both as a use by its cycle), one that `monitor` still has to handle, one named by a plan on main or in a lock tag, one given with `--keep`, one of an unfinished lock. Only the 18 months go before these.
 11. It deletes nothing at all when it cannot be sure: a record or plan that cannot be read, an origin that cannot be reached, a lock tag that the checkout does not have, a disk that may be away, a link that leads out of the records folder.
 12. Each deletion is recorded before the first file goes. A run that was stopped halfway is finished by the next one.
 13. A recorded deletion is told from an export that is away by `score`, `check-engine-release`, `relock`, `note`, `monitor` and `exports`. An empty `records/exports` without such records is refused as a disk that may be away.
@@ -122,6 +125,7 @@ In `src/open_evaluation/`:
 - `deviations.py`, `cycle_report.py`: a history that was not compared, and the sentence on players under 13.
 - `engine_release.py`: the 90 days after the report, and the message for a deleted export.
 - `score_sources.py`: `read_public_lock`, which compares a lock on origin with a private record. `lock.py` and `check_cycles.py`: a reason in the form of a code.
+- `monitor_record.py`: `uses_of_counts`. `codes.py`: a code without its first separator.
 - `held_exports.py`: deleted exports apart from missing ones, and a pointer to `delete-exports`.
 - `cli.py`: the command.
 
@@ -133,11 +137,11 @@ For each data version that is kept or named by a record: `first_day` is its earl
 
 1. Due by the limit when `limit < today + 7 days`. Nothing below holds it.
 2. Held when an unfinished lock names it, or `--keep` does.
-3. Held when a cycle that uses it has no report on main, or `today` is at most 90 days after the later of its last report and its last run on the export.
+3. Held when a cycle that uses it has no report on main, or `today` is at most 90 days after the later of its last report and its last run on the export. `uses_of_counts` in `monitor_record.py` says which counts are such a use, from `CountRun.stop` and the records of `monitor`.
 4. Held when a count names it and no later count of any cycle is recorded.
 5. Held, with the error of the table above, when a count that names it waits for `monitor`.
 6. Held when it has a `window_counts-*.json` that no logged run names.
-7. Otherwise due, by the weekly rule when only counts name it, and else by the 90 days.
+7. Otherwise due, by the weekly rule when only counts name it and none is a use of point 3, and else by the 90 days.
 
 A kept export that no record names is due once a count was recorded after its files were written.
 
@@ -161,7 +165,7 @@ The wording is that of "Suggested METHOD.md text" in the backend's privacy revie
   - Section 13, "Fabricated or colluding player submissions": the brackets become "(a trial match can also be released by a moderator, and a self-reported match is also confirmed when a verified organizer or an approved app, out of its trial, sends the same match)".
 - Section 8, "The weekly count": `win_by` and `cap` join the format fields that `count` reads.
 - Section 11, the game-points diagnostic: "under the match's own game rules".
-- Section 14, "Retention": the suggested text, then: "A cycle uses the export of its lock, every export that a run of its score read, the export that its fitted value was made on, and the export that the cycle before it was scored on. Its report is the last one that it published, a deviation's included. Each deletion is recorded privately, so that a deleted export is not taken for a missing one. When a limit takes an export that a report would compare with, the report says what was not compared. The offline backup follows the same limits." The reason for keeping them ("every published number and every later check can be reproduced") gets "until then".
+- Section 14, "Retention": the suggested text, then: "A cycle uses the export of its lock, the export of each count that set its stopping date or reached a monitoring checkpoint, every export that a run of its score read, the export that its fitted value was made on, and the export that the cycle before it was scored on. Its report is the last one that it published, a deviation's included. Each deletion is recorded privately, so that a deleted export is not taken for a missing one. When a limit takes an export that a report would compare with, the report says what was not compared. The offline backup follows the same limits." The reason for keeping them ("every published number and every later check can be reproduced") gets "until then".
 
 ## Order of work
 
@@ -198,7 +202,7 @@ Which test covers which criterion:
 | 7 | `test_validate.py` |
 | 8 | `test_parity.py`, `test_export_format.py` |
 | 9 | `test_retention.py`: `test_each_export_is_due_by_the_rule_that_holds_it`, `test_everything_made_from_a_scored_export_goes_with_it`, `test_without_delete_the_command_only_lists`, `test_with_delete_what_is_due_goes_and_nothing_else` |
-| 10 | `test_retention.py`: the tests from `test_the_export_of_the_last_count_stays` to `test_an_export_that_nothing_names_stays_until_a_count_after_it`, and `test_no_reason_holds_an_export_past_18_months` |
+| 10 | `test_retention.py`: the tests from `test_the_export_of_the_last_count_stays` to `test_an_export_that_nothing_names_stays_until_a_count_after_it`, and `test_no_reason_holds_an_export_past_18_months`. `test_retention_checkpoints.py` for the counts that a cycle uses |
 | 11 | `test_retention.py`: the tests from `test_records_of_which_a_part_is_away_are_refused` to `test_a_clock_without_a_zone_is_refused`. `test_retention_doubts.py`, `test_retention_ways_out.py`, `test_retention_strays.py`, `test_retention_exact_names.py`, `test_origin_shown.py`, `test_retention_of_corrections.py` |
 | 12 | `test_deletions.py`: `test_the_record_comes_first_and_the_matches_go_last`, `test_a_deletion_that_stopped_is_finished_by_the_next`. `test_retention.py`: `test_a_deletion_that_stopped_is_finished_by_the_next` |
 | 13 | `test_deletions.py`, `test_deleted_exports.py`, `test_exports_away.py`, `test_note.py`, `test_reason_rules.py`, `test_exports_for_monitoring.py`, `test_monitor_deletions.py`, `test_deleted_by_hand.py` |
@@ -209,7 +213,7 @@ Which test covers which criterion:
 | 18 | `test_whole_cycle.py`: `test_two_cycles_with_a_deletion_between_their_scores` |
 | 19 | The whole suite, and the table below |
 
-The other additions: `test_reason_forms.py`, `test_refused_counts.py`, `test_under_13.py` and `test_one_sided_confirmation.py`.
+The other additions: `test_reason_forms.py`, `test_code_forms.py`, `test_refused_counts.py`, `test_under_13.py` and `test_one_sided_confirmation.py`.
 
 A live drive must show, on simulated data in throwaway folders: `validate` on the new format and its refusals; `count` and `lock` refusing a bad `win_by` and `cap`; a full cycle; `delete-exports` listing, keeping, deleting, and refusing with the disk away; `score` after a deletion.
 

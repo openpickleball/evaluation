@@ -26,7 +26,7 @@ from .held_exports import locks_of
 from .lock_correction import read_lock
 from .lock_record import LockRecord
 from .monitor import has_report
-from .monitor_record import counts_to_monitor
+from .monitor_record import uses_of_counts
 from .output import say
 from .paths import GitError, checkout_top, git
 from .records import (
@@ -100,13 +100,15 @@ class _Named:
     """What the records and the plans say of one export.
 
     cycles are those that use it, each with the last day on which a run of it read the
-    export. A count uses it only until the next one. moments are the times of all that read
+    export. A count uses it only until the next one, unless why gives the reason for which
+    a cycle needs the export of a count for longer. moments are the times of all that read
     it, and counts_files the chain counts that the runs name.
     """
 
     hashes: set[str] = field(default_factory=set)
     moments: set[datetime] = field(default_factory=set)
     cycles: dict[int, date | None] = field(default_factory=dict)
+    why: dict[int, list[str]] = field(default_factory=dict)
     counts: list[CountRun] = field(default_factory=list)
     waiting: list[CountRun] = field(default_factory=list)
     unfinished: list[int] = field(default_factory=list)
@@ -386,10 +388,13 @@ def _read_named(store: Records, origin: _Origin) -> dict[str, _Named]:
             counts = read_runs(store, cycle)
         for count in counts:
             of(count.data_version, count.matches_sha256, count.run_at).counts.append(count)
-        if cycle in store.locked_cycles() and not has_report(store, cycle):
-            handled = len(store.monitoring(cycle))
-            for count in counts_to_monitor(store, cycle)[handled:]:
-                of(count.data_version).waiting.append(count)
+        later = cycle in store.locked_cycles() and not has_report(store, cycle)
+        uses = uses_of_counts(store, cycle, monitored_later=later)
+        for count in uses.waiting:
+            of(count.data_version).waiting.append(count)
+        for version, why in uses.lasting:
+            of(version).use(cycle)
+            of(version).why.setdefault(cycle, []).append(why)
         for finished, folder, data in locks_of(store, cycle):
             with _named_in(folder):
                 lock = decode(LockRecord, data)
@@ -480,11 +485,12 @@ def _rule_that_is_due(
         return Kept(version, "--keep names it")
     for cycle, run_day in sorted(one.cycles.items()):
         reported = origin.reports.get(cycle)
+        why = f": {'; '.join(one.why[cycle])}" if cycle in one.why else ""
         if reported is None:
-            return Kept(version, f"cycle {cycle} uses it and has no report on main")
+            return Kept(version, f"cycle {cycle} uses it and has no report on main{why}")
         until = _last_held_day(reported, run_day)
         if today <= until:
-            return Kept(version, f"cycle {cycle} uses it, so it stays through {until}")
+            return Kept(version, f"cycle {cycle} uses it, so it stays through {until}{why}")
     if any(run.run_at == newest for run in one.counts):
         return Kept(version, "the last count read it")
     if one.waiting:

@@ -179,6 +179,7 @@ def _run(args: argparse.Namespace) -> int:
     say(
         f"{len(held.exports)} kept. This list does not say which export can be deleted: open-eval "
         "delete-exports lists those that no rule needs any more (METHOD.md, section 14). That of a "
-        "count is needed until open-eval monitor has handled that count."
+        "count is needed until open-eval monitor has handled that count, and for longer when it "
+        "set a stopping date or reached a checkpoint."
     )
     return 0
