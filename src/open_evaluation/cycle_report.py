@@ -200,13 +200,15 @@ def _status(result: CycleResult) -> list[str]:
             )
         )
     if not result.is_deviation:
-        only = f"This is the cycle's one {'locked run' if result.data.too_few else 'result'}."
+        only = "result"
+        if result.data.too_few:
+            only = "finished locked run" if _has_other_locked_run(result) else "locked run"
         return [
             *blocks,
             paragraph(
                 bold("Status: locked result."),
                 f"Cycle {label} was scored on {result.run_date}, from exactly what its lock fixed "
-                f"before the window opened (the tag {tag}). {only}",
+                f"before the window opened (the tag {tag}). This is the cycle's one {only}.",
             ),
         ]
     exists = (
@@ -235,9 +237,7 @@ def _status(result: CycleResult) -> list[str]:
         )
     if not result.differences:
         # A failed run that computed nothing is one too, because this one repeats it.
-        repeats = result.locked_result_exists or any(
-            run.kind == "locked" for run in result.deviations.other_runs
-        )
+        repeats = result.locked_result_exists or _has_other_locked_run(result)
         same = f"Nothing that the lock fixed was changed (the tag {tag})."
         return [*blocks, paragraph(f"{same} It is a rerun." if repeats else same)]
     return [
@@ -245,6 +245,10 @@ def _status(result: CycleResult) -> list[str]:
         paragraph(f"What differs from the lock (the tag {tag}):"),
         bullets(escape_outside(one) for one in result.differences),
     ]
+
+
+def _has_other_locked_run(result: CycleResult) -> bool:
+    return any(run.kind == "locked" for run in result.deviations.other_runs)
 
 
 def _failed_attempt(found: FailedAttempt) -> str:
@@ -401,7 +405,8 @@ def _tested(result: CycleResult) -> str:
         start = "The plan of this cycle has a change to the engine to test, called the candidate."
     if result.is_deviation:
         if result.comparison is not None and result.comparison.withheld:
-            numbers = "Its numbers are withheld." if result.comparison.common else "It has none."
+            common = result.comparison.common
+            numbers = "Its numbers are withheld." if common else "It has no numbers."
             return paragraph(start, numbers, "The next section says why.")
         return paragraph(
             start, "Its numbers are below. A deviation run does not say what follows from them."

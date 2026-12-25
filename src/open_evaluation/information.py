@@ -473,8 +473,10 @@ def _no_burn_in(
     if data.plan.rule != "parameter-set" or candidate is None:
         return
     common = [m for m in every if m.match_id in data.locked and m.match_id in candidate]
-    withheld = CANDIDATE in counts_only(data) or any(
-        count < MIN_MATCHES for count in _alike(data, table, every, fewest)
+    # Without any match there is no number to withhold.
+    withheld = bool(common) and (
+        CANDIDATE in counts_only(data)
+        or any(count < MIN_MATCHES for count in _alike(data, table, every, fewest))
     )
     locked = _only(engine_values(common, data.locked), "brier", "log_loss")
     other = _only(engine_values(common, candidate), "brier", "log_loss")
