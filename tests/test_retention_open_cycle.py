@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""An export that is due while a cycle has the report of a deviation and no result yet.
+"""The exports of a cycle that has the report of a deviation and no result yet.
 
 The locked code failed once, and newer code made the deviation. All of it runs as in a real
 session, on invented matches and with a local folder as the remote.
@@ -13,9 +13,8 @@ import pytest
 
 from conftest import git
 from lock_repo import FakeClock
-from open_evaluation import retention
 from open_evaluation.lock_correction import lock_in_force
-from retention_repo import AT_SECOND_LOCK, LATER, SCORING, WEEKLY, Kept, run_command
+from retention_repo import Kept, run_command
 from score_repo import (
     AFTER,
     HISTORY,
@@ -28,14 +27,8 @@ from score_repo import (
     copy_scoring,
 )
 from score_repo import LATER as SECOND_DUE
-from test_retention import cycle_two_is_over, kept, kept_template
 from test_score_deviation import change_method
 
-__all__ = ["kept", "kept_template"]  # fixtures
-
-HISTORY_COST = "cannot count the history matches added or removed since the lock"
-RESULT_COST = "score takes no other export for its result"
-COUNT_COST = "the counts and the monitoring on it, which score does not need"
 SECOND_SCORE = SECOND_DUE + timedelta(hours=1)
 
 
@@ -114,20 +107,16 @@ def first(template: ScorePlace, folder: Path) -> ScorePlace:
 
 
 @pytest.mark.parametrize("more", [(), ("--delete",)])
-def test_the_export_of_the_lock_is_not_due_without_a_warning(
+def test_the_export_of_the_lock_stays_without_a_result(
     open_template: ScorePlace, tmp_path: Path, no_flush: None, warnings: Run, more: tuple[str, ...]
 ) -> None:
     place = first(open_template, tmp_path)
-    version = lock_version(place)
-    [warning] = warnings(place, FIRST_DAY, *more)
-    assert f"cycle 1 has a report and no result yet, and it uses export {version}." in warning
-    assert HISTORY_COST in warning and f"--keep {version} holds it" in warning
-    assert RESULT_COST not in warning
-    assert (version in place.store.exports()) == (not more)
+    assert warnings(place, FIRST_DAY, *more) == []
+    assert lock_version(place) in place.store.exports()
 
 
 @pytest.mark.parametrize("more", [(), ("--delete",)])
-def test_the_scoring_export_is_not_due_without_a_warning(
+def test_the_scoring_export_stays_without_a_result(
     second_template: ScorePlace,
     tmp_path: Path,
     no_flush: None,
@@ -135,37 +124,21 @@ def test_the_scoring_export_is_not_due_without_a_warning(
     more: tuple[str, ...],
 ) -> None:
     place = first(second_template, tmp_path)
-    lock, scoring, second = lock_version(place), scoring_version(place), lock_version(place, 2)
-    found = {
-        version: one
-        for one in warnings(place, SECOND_DAY, *more)
-        for version in (lock, scoring, second)
-        if version in one
-    }
-    assert found.keys() == {lock, scoring, second}
-    assert RESULT_COST in found[scoring] and HISTORY_COST not in found[scoring]
-    assert HISTORY_COST in found[lock] and RESULT_COST not in found[lock]
-    # A count of cycle 1 read it. It is the export of the lock of cycle 2 too, which has a result.
-    assert COUNT_COST in found[second] and HISTORY_COST not in found[second]
-    assert all("cycle 1 has a report and no result yet" in one for one in found.values())
-    assert (scoring in place.store.exports()) == (not more)
+    assert warnings(place, SECOND_DAY, *more) == []
+    # A count of cycle 1 read the export of the lock of cycle 2 too, which has a result.
+    held = {lock_version(place), scoring_version(place), lock_version(place, 2)}
+    assert held <= place.store.exports().keys()
 
 
-def test_the_warning_comes_before_the_first_file_goes(
-    open_template: ScorePlace, tmp_path: Path, no_flush: None, monkeypatch: pytest.MonkeyPatch
+def test_nothing_of_a_cycle_without_a_result_goes(
+    open_template: ScorePlace, tmp_path: Path, no_flush: None, capsys: pytest.CaptureFixture[str]
 ) -> None:
     place = first(open_template, tmp_path)
-    before = place.store.exports()
-    seen = []
-
-    def say(text: str) -> None:
-        if text.startswith("warning: "):
-            seen.append(place.store.exports())
-
-    monkeypatch.setattr(retention, "say", say)
+    before = place.state()["records"]
+    capsys.readouterr()
     assert run_command(place, FIRST_DAY, "--delete") == 0
-    assert seen == [before]
-    assert place.store.exports() != before
+    assert place.state()["records"] == before
+    assert "cycle 1 uses it and has no report of its result on main" in capsys.readouterr().out
 
 
 def test_keep_holds_it(
@@ -188,19 +161,3 @@ def test_nothing_is_said_once_the_result_is_there(
     version = lock_version(place)
     assert warnings(place, FIRST_DAY, "--delete") == []
     assert version not in place.store.exports()
-
-
-def test_each_cycle_without_a_result_is_named_with_all_that_it_loses(
-    kept: Kept, warnings: Run
-) -> None:
-    cycle_two_is_over(kept)
-    found = warnings(kept, LATER)
-    of_scoring = [one for one in found if SCORING.data_version in one]
-    assert ["cycle 1 has" in one for one in of_scoring] == [True, False]
-    assert RESULT_COST in of_scoring[0]
-    assert "cannot compare the window of cycle 1 with it" in of_scoring[1]
-    of_lock = [one for one in found if AT_SECOND_LOCK.data_version in one]
-    assert COUNT_COST in of_lock[0] and "cycle 1 has" in of_lock[0]
-    assert HISTORY_COST in of_lock[1] and "cycle 2 has" in of_lock[1]
-    # A weekly export that nothing else uses costs no cycle anything.
-    assert not any(WEEKLY.data_version in one for one in found)

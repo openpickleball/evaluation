@@ -35,7 +35,7 @@ from open_evaluation.score_sources import ScoreError
 from open_evaluation.terms import ForbiddenTermError
 from report_data import COUNTS, DUE, LOCK_RECORD, result_of
 from score_repo import DUE as EXPORT_DUE
-from score_repo import FEW, NOW, WINDOW, ScorePlace, no_index
+from score_repo import FEW, NOW, WINDOW, ScorePlace, in_time, no_index
 from score_repo import HISTORY as ROWS
 from test_cycle_report import HOSTILE, headings, part, report, shape
 from test_score_deviation import change_method
@@ -243,7 +243,7 @@ def command(
 ) -> list[str]:
     """The lines of open-eval score, with a clock that no option can give."""
     real = score.run_score
-    fixed = {"clock": clock(), "index": no_index, "resamples": FEW}
+    fixed = {"clock": clock(), "index": no_index, "resamples": FEW, "lock_times": in_time}
     place.assert_local()
     capsys.readouterr()
     with monkeypatch.context() as patch:
@@ -393,6 +393,7 @@ def test_the_refusal_of_an_alarm_comes_before_that_of_the_export(scoring: ScoreP
             clock=FakeClock(NOW),
             index=no_index,
             resamples=FEW,
+            lock_times=in_time,
         )
     assert scoring.state() == before
 

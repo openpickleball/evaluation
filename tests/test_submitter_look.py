@@ -11,7 +11,7 @@ from open_evaluation.run_record import first_scoring_run
 from open_evaluation.score import run_score
 from open_evaluation.score_export import check_same_export
 from open_evaluation.score_sources import ScoreError
-from score_repo import FEW, HISTORY, LATE, NOW, WINDOW, ScorePlace, no_index
+from score_repo import FEW, HISTORY, LATE, NOW, WINDOW, ScorePlace, in_time, no_index
 from test_run_record import EXPORT, RUN
 
 NO_LIST = "no list of the matches per submitter"
@@ -25,7 +25,7 @@ def look(place: ScorePlace, **options: object) -> None:
 def answer(place: ScorePlace, **options: object) -> object:
     """Score with the answer of a look, whether there was one or not."""
     place.assert_local()
-    fixed = {"clock": lambda: NOW, "index": no_index, "resamples": FEW}
+    fixed = {"clock": lambda: NOW, "index": no_index, "resamples": FEW, "lock_times": in_time}
     return run_score(
         place.repo, place.data, place.records, 1, submitter_check="found", **fixed, **options
     )

@@ -18,7 +18,7 @@ from open_evaluation.criteria import NOT_WORSE, SHIPS
 from open_evaluation.intervals import RESAMPLES
 from open_evaluation.package_index import ask_pypi
 from open_evaluation.release import read_release
-from score_repo import BRANCH, FEW, NOW, SCORE_TAG, ScorePlace, no_index
+from score_repo import BRANCH, FEW, NOW, SCORE_TAG, ScorePlace, in_time, no_index
 from test_score_candidate import built, engine, engine_template, published, wheel_of
 
 __all__ = ["built", "engine", "engine_template"]  # fixtures
@@ -33,7 +33,7 @@ def run(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> 
 
     def command(place: ScorePlace, *options: str, index: object = no_index) -> tuple[int, str, str]:
         place.assert_local()
-        fixed = {"clock": FakeClock(NOW), "index": index, "resamples": FEW}
+        fixed = {"clock": FakeClock(NOW), "index": index, "resamples": FEW, "lock_times": in_time}
         monkeypatch.setattr(
             score, "run_score", lambda *args, **given: real(*args, **given, **fixed)
         )
