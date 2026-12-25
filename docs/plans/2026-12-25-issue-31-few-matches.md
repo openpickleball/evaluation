@@ -11,7 +11,7 @@ Refs #31. The fourth pull request, for approved moves past a change cap, closes 
    - A system with counts only takes no match out of the common set.
    - It has no number in any table, figure or CSV file, in the experience groups, the differences, the reliability bins and the comparison without burn-in. For the candidate that includes the locked release's numbers on the matches that both predicted.
    - All tables by month are left out when a system has numbers on only a part of the scored matches. This also happens when it declined 20 or more, where main shows them.
-   - The submitting team's share is left out when its matches are 1 to 19 away from another published set.
+   - The submitting team's share is left out when its matches are 1 to 19 away from the scored matches, from those of a system that has numbers, or from the scored matches that `Config()` declined when it has numbers.
 3. **A candidate with counts only is judged** on all matches that both sides predicted, with the same criteria as before. The report gives the sentences and says that their numbers are withheld, and why. `score.json` has `numbers_withheld: true`, and only then may a criterion with a verdict have no numbers.
 4. **Fewer than 20 matches that both sides predicted:** the candidate is not tested. There is no criterion sentence and no result of the change caps, the outcome is `too_few_matches`, and nothing can ship or count as evidence. The rest of the report stays. The matches of either side alone do not matter.
 5. **An ordinary cycle keeps its files byte for byte.** `numbers_withheld` is written only when it is true, and a file with `false` is refused.
@@ -70,3 +70,26 @@ Setup only, confirmed by the coordinating session, with no assertion changed and
 
 - `wide_ledger()` in `score_data.py`, and `result_of()` in `report_data.py`, which uses it by default.
 - `test_rows::test_only_the_engine_rows_have_a_point_share` uses that example.
+
+## After the review
+
+The review found the numbers and the verdicts right. It found these faults, and each is corrected with tests in `tests/test_words_for_few.py`:
+
+| Finding | What was done |
+| --- | --- |
+| The bins of all scored matches less those of the common set give the matches that `Config()` declined. With 60 scored matches, 20 of them declined, and a submitting team's share on those 20 and one more, the share gave the result of that one match | The share is also left out when its matches are 1 to 19 away from the scored matches that `Config()` declined |
+| Beside a `Config()` with counts only, the report said that every row is scored on the matches that every row could predict | It says that the other rows are scored on all the scored matches |
+| A deviation with fewer than 20 scored matches spoke of "its numbers" | It says that the run decides nothing |
+| A report with fewer than 20 scored matches said that tuned baselines use the history of the final export | It names only the locked release |
+| The locked report of such a cycle called itself "the cycle's one result" | It is "the cycle's one locked run" |
+| For a system that predicted none of the scored matches, the report said that its numbers would give the results of a few matches | It says that there are no numbers, and why |
+
+One changed test counted as setup only at first. Its expected count changes with its example, so it is listed apart above and waits for the owner.
+
+Known limits, left as they are:
+
+- A small deviation beside a deviation report that this machine did not make gets the warning about two reports, although it has no results.
+- A small cycle with a candidate gets no locked result while a part of the report of issue #15 is missing, because that is checked before the matches are counted. CI refuses such a plan anyway.
+- `score.json` does not hold how many matches both sides predicted. So a reader cannot check `too_few_matches` from that file when 20 or more matches were scored.
+- Reliability and point-share bins, also large ones, can together give the results of a few matches of a system that has numbers. The owner left these tables as they are on 2026-12-25. Issue #15 looks at this again.
+- The submitting team's share is also left out when its matches are 1 to 19 away from the candidate's, which is stricter than needed.
