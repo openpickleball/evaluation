@@ -68,7 +68,7 @@ Setup only, confirmed by the coordinating session, with no assertion changed and
 
 ## After the review
 
-The review found the numbers and the verdicts right. It found these faults, and each is corrected with tests in `tests/test_words_for_few.py`:
+The review found the numbers and the verdicts right. It found these faults, and each is corrected with tests in `tests/test_words_for_few.py` and `tests/test_runs_beside_few.py`:
 
 | Finding | What was done |
 | --- | --- |
@@ -78,6 +78,9 @@ The review found the numbers and the verdicts right. It found these faults, and 
 | A report with fewer than 20 scored matches said that tuned baselines use the history of the final export | It names only the locked release |
 | The locked report of such a cycle called itself "the cycle's one result" | It is "the cycle's one locked run" |
 | For a system that predicted none of the scored matches, the report said that its numbers would give the results of a few matches | It says that there are no numbers, and why |
+| Found by the verifier: "the cycle's one locked run" is false after a locked run that failed | With another locked run in the log it is "the cycle's one finished locked run" |
+| Found by the verifier: "It has none" in a deviation whose candidate predicted none of the scored matches is unclear | It says "It has no numbers" |
+| Found by the verifier: the table with no minimum of earlier matches, and `information.csv`, said "withheld" for a candidate that predicted no match | The table says "no matches", as on main, and the file gives no reason |
 
 One changed test counted as setup only at first. Its expected count changes with its example, so it is now in the table of approved tests.
 
@@ -86,5 +89,5 @@ Known limits, left as they are:
 - A small deviation beside a deviation report that this machine did not make gets the warning about two reports, although it has no results.
 - A small cycle with a candidate gets no locked result while a part of the report of issue #15 is missing, because that is checked before the matches are counted. CI refuses such a plan anyway.
 - `score.json` does not hold how many matches both sides predicted. So a reader cannot check `too_few_matches` from that file when 20 or more matches were scored.
-- Reliability and point-share bins, also large ones, can together give the results of a few matches of a system that has numbers. The owner left these tables as they are on 2026-12-25. Issue #15 looks at this again.
+- Reliability and point-share bins with few matches stay as on main. The owner decided this on 2026-12-25. The review found after that decision that large bins of different rows can also be combined to give the results of a few matches of a system that has numbers. That is the same on main, and the owner was not asked about it. Issue #15 looks at both again.
 - The submitting team's share is also left out when its matches are 1 to 19 away from the candidate's, which is stricter than needed.
