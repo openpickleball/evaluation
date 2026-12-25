@@ -5,7 +5,7 @@ METHOD.md section 14 asks that every run is logged. The record also names the
 export, so that every later run of the cycle can be held to the same one.
 """
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -72,15 +72,27 @@ def first_run(runs: Mapping[int, RunRecord]) -> tuple[int, RunRecord] | None:
     return next((one for one in counted if not one[1].is_deviation_look), None)
 
 
-def run_of_result(runs: Mapping[int, RunRecord], matches_sha256: str | None) -> RunRecord | None:
-    """The run whose export stands for the public result with this hash, or for any without one."""
-    return first_scoring_run(
+def runs_to_compare(
+    runs: Mapping[int, RunRecord], matches_sha256: str | None, public: Collection[int] = ()
+) -> tuple[RunRecord, ...]:
+    """The runs whose export can stand for a cycle, because a public report was made from it.
+
+    That is a run on the export of the public result, whose hash this is. Without a result they
+    are the runs of the public deviations, by their numbers, the last one first. Without either,
+    or when this log lacks the last one, it is the run that stands for a cycle without a report.
+    """
+    if matches_sha256 is None and public:
+        numbered = {run.deviation_number: run for run in runs.values()}
+        if max(public) in numbered:
+            return tuple(numbered[one] for one in sorted(public, reverse=True) if one in numbered)
+    found = first_scoring_run(
         {
             number: run
             for number, run in runs.items()
             if matches_sha256 is None or run.matches_sha256 == matches_sha256
         }
     )
+    return () if found is None else (found,)
 
 
 def first_scoring_run(runs: Mapping[int, RunRecord]) -> RunRecord | None:

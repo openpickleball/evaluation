@@ -57,7 +57,8 @@ _WHEN_BY_HAND = (
 Rule = Literal["next-count", "after-report", "eighteen-months"]
 RULES: dict[Rule, str] = {
     "next-count": "a weekly export goes at the next weekly count",
-    "after-report": "an export goes 90 days after the report of its cycle",
+    "after-report": "an export goes 90 days after the last report of its cycle, or after the cycle "
+    "was declared ended",
     "eighteen-months": "no export is kept more than 18 months",
 }
 

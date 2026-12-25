@@ -34,6 +34,8 @@ THIRD_LOCK = date(2027, 3, 29)
 DUE = export_time(STOP, SECOND_LOCK)
 NOW = DUE + timedelta(hours=1)
 BEFORE_LOCKS = at(date(2027, 2, 1))
+# Before every lock of a test, also of those on the stand-in data of 2026.
+PUBLISHED = at(date(2026, 1, 5))
 LATER = export_time(SECOND_STOP, THIRD_LOCK)
 MAIN = "refs/heads/main"
 LOCK_TAG, SCORE_TAG = "refs/tags/cycle-01-lock", "refs/tags/cycle-01-score"
@@ -123,6 +125,11 @@ def no_index(version: str) -> None:
     raise AssertionError("the package index was asked")
 
 
+def in_time(address: str | None, ref: str, commit: str) -> datetime:
+    """GitHub's activity log, in which every lock was published early enough."""
+    return PUBLISHED
+
+
 def published(
     wheel: Path, uploaded_at: datetime = BEFORE_LOCKS, *, withdrawn: bool = False
 ) -> Callable[[str], tuple[PublishedWheel, ...]]:
@@ -145,6 +152,7 @@ class ScorePlace(Place):
             "submitter_check": "nothing-found",
             "clock": FakeClock(NOW),
             "index": no_index,
+            "lock_times": in_time,
             "resamples": FEW,
         } | options
         if chosen["submitter_check"] is not None:

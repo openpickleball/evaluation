@@ -2,14 +2,22 @@
 """The export that a cycle is scored on, and what changed in it since earlier ones."""
 
 import hashlib
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import UTC, date, datetime, time, timedelta
+from functools import cache, partial
 
 from open_engine import Match
 
 from .count import read_runs
-from .dataset import InputError, MatchRecord, parse_matches, parse_rows, parse_schedule_cells
+from .dataset import (
+    MATCHES_FILE,
+    InputError,
+    MatchRecord,
+    parse_matches,
+    parse_rows,
+    parse_schedule_cells,
+)
 from .deviations import PreviousWindow
 from .lock_correction import read_lock
 from .lock_record import LockRecord
@@ -22,24 +30,29 @@ from .records import (
     Export,
     MissingExportError,
     Records,
+    counts_file,
 )
 from .run_record import (
     RunRecord,
     first_run,
     first_scoring_run,
     read_run_records,
-    run_of_result,
+    runs_to_compare,
 )
 from .schedule import SCHEDULE_COLUMNS, codes_in
 from .score_record import ScoreRecord
-from .score_sources import CycleLocks, ScoreError
+from .score_sources import CycleLocks, OlderWindow, ScoreError, previous_cycle
 from .typed_json import decode
 from .window_counts import (
     UnreadableCountsError,
     WindowCounts,
+    WindowCountsError,
     check_disputed,
+    parse_counts,
     parse_window_counts,
 )
+
+_NO_TIME, _ANY_TIME = (one.replace(tzinfo=UTC) for one in (datetime.min, datetime.max))
 
 
 @dataclass(frozen=True)
@@ -63,21 +76,53 @@ class ScoringExport:
 
 
 @dataclass(frozen=True)
+class PublicReport:
+    """The public report of an earlier cycle: its result, or else its deviations by number."""
+
+    result: ScoreRecord | None
+    deviations: Collection[int] = ()
+
+
+@dataclass(frozen=True)
+class Base:
+    """The export that the window of an earlier cycle is compared with, or None and why not.
+
+    since is the cycle that was scored on it. instead_of is the cycle of the export that is gone
+    or cannot be read, when this one stands for it. made_later says that every export that could
+    be the one was made after the export that is scored, and unreadable that it is there and
+    this version cannot read it.
+    """
+
+    export: ScoringExport | None
+    since: int
+    instead_of: int | None = None
+    made_later: bool = False
+    unreadable: bool = False
+
+
+@dataclass(frozen=True)
 class Earlier:
     """What was read from earlier exports.
 
-    scored is the one that the previous cycle was scored on, or None when this machine
-    does not have it, or has it and cannot read it, which is unreadable.
-    codes are those of every export that the records name for the cycle, because a person
-    can have any of them in mind when writing a reason. history is None once it was deleted
-    with its export, and history_deleted is then that deletion.
+    bases are by the cycle of the window, in order, up to the previous cycle.
+    codes are those of the scored cycle's own exports and of the ones that are compared with.
+    history is None once it was deleted with its export, and history_deleted is then that
+    deletion.
     """
 
     history: tuple[Match, ...] | None
-    scored: ScoringExport | None
+    bases: Mapping[int, Base]
     codes: frozenset[str]
-    unreadable: bool = False
     history_deleted: Deletion | None = None
+
+    @property
+    def previous(self) -> Base | None:
+        """That of the previous cycle's window."""
+        return next(reversed(self.bases.values()), None)
+
+    @property
+    def scored(self) -> ScoringExport | None:
+        return None if self.previous is None else self.previous.export
 
 
 def parse_export(export: Export) -> ScoringExport:
@@ -145,41 +190,186 @@ def check_looked(store: Records, cycle: int, runs: Mapping[int, RunRecord], expo
     )
 
 
-def read_earlier(store: Records, cycle: int, result: ScoreRecord | None) -> Earlier:
-    """The history that the cycle's lock fixed, and the export of the cycle before it.
+def read_earlier(
+    store: Records,
+    cycle: int,
+    result: ScoreRecord | None,
+    late: Collection[int] = (),
+    since: int | None = None,
+    reports: Mapping[int, PublicReport] | None = None,
+    made_at: datetime = _ANY_TIME,
+) -> Earlier:
+    """The history that the cycle's lock fixed, and the exports of the cycles before it.
 
-    result is the public one of the cycle before. Only a run on its export stands for it.
+    They start with that of the cycle since, or of the previous one. reports are the public ones
+    by cycle, and result is that of the first cycle when they lack it. late are the cycles that
+    were declared "locked late", which have no export. made_at is when the export that is scored
+    was made.
     """
     lock = decode(LockRecord, store.lock(cycle))
     deleted = store.deleted_history(cycle, lock.data_version)
     history = None if deleted is not None else _locked_history(store, lock)
-    runs = read_run_records(store, cycle - 1) if cycle > 1 else {}
-    before = run_of_result(runs, None if result is None else result.matches_sha256)
-    kept = _still_kept(store, before)
-    scored = None if kept is None else _read_if_possible(kept)
-    # A run that does not stand for the result still read codes.
-    read = kept or _still_kept(store, first_scoring_run(runs) or next(iter(runs.values()), None))
-    codes = _history_codes(history or ()).union(
+    codes = own_codes(store, cycle)
+    previous = previous_cycle(cycle, late)
+    first = previous if since is None else since
+    counting = [] if first is None else [one for one in range(first, cycle) if one not in late]
+    public = dict(reports or {})
+    if result is not None and first is not None:
+        public.setdefault(first, PublicReport(result))
+    logs = {one: read_run_records(store, one) for one in counting}
+    read = {one: _reads(one, log, public.get(one)) for one, log in logs.items()}
+    kept, rows = cache(partial(_still_kept, store)), cache(_read_if_possible)
+    bases = {one: _base(store, one, read, public, made_at, kept, rows) for one in counting}
+    for base in bases.values():
+        codes |= frozenset() if base.export is None else base.export.codes
+    if previous is not None and bases[previous].export is None:
+        # Its runs read codes all the same.
+        log = logs[previous]
+        runs = [one.run for one in read[previous]]
+        there = map(kept, [*runs, first_scoring_run(log), next(iter(log.values()), None)])
+        codes |= next((_codes_of(one) for one in there if one is not None), frozenset())
+    return Earlier(None if history is None else tuple(history), bases, codes, deleted)
+
+
+def own_codes(store: Records, cycle: int) -> frozenset[str]:
+    """The codes of what the cycle's own lock and runs read, as far as no rule had it deleted."""
+    lock = decode(LockRecord, store.lock(cycle))
+    deleted = store.deleted_history(cycle, lock.data_version)
+    return _history_codes(() if deleted is not None else _locked_history(store, lock)).union(
         _lock_codes(store, lock),
         _run_codes(store, read_run_records(store, cycle).values()),
-        _codes_of(read) if read is not None else (),
     )
-    unreadable = kept is not None and scored is None
-    return Earlier(None if history is None else tuple(history), scored, codes, unreadable, deleted)
+
+
+@dataclass(frozen=True)
+class _Read:
+    """The export that a run of a cycle read, which was made at the latest at this time.
+
+    run is None for a result that another machine made.
+    """
+
+    cycle: int
+    run: RunRecord | None
+    by: datetime
+
+
+def _reads(cycle: int, log: Mapping[int, RunRecord], report: PublicReport | None) -> list[_Read]:
+    """The exports that can stand for a cycle, or none when this log does not know them."""
+    result = None if report is None else report.result
+    sha256 = None if result is None else result.matches_sha256
+    found = [
+        _Read(
+            cycle,
+            run,
+            min(
+                one.started_at
+                for one in log.values()
+                if (one.matches_sha256, one.counts_sha256)
+                == (run.matches_sha256, run.counts_sha256)
+            ),
+        )
+        for run in runs_to_compare(log, sha256, () if report is None else report.deviations)
+    ]
+    return [_Read(cycle, None, result.decided_at)] if result is not None and not found else found
+
+
+def _base(
+    store: Records,
+    window: int,
+    read: Mapping[int, Sequence[_Read]],
+    public: Collection[int],
+    made_at: datetime,
+    kept: Callable[[RunRecord | None], Export | None],
+    rows: Callable[[Export], ScoringExport | None],
+) -> Base:
+    """The newest export that a public report on this window was made from.
+
+    Each report on this cycle or a later one covers the window, up to its export. Without one it
+    is the export of the cycle's own run. One that was made after made_at never is, because the
+    changes would be counted backwards. When the newest is gone, only a newer one of a cycle
+    without a report can stand for it: since an older one, some changes were reported already.
+    """
+    # Of a deleted export only the day is known. So the newest is the one that can be the newest.
+    covering = [one for one in read if one >= window and one in public]
+    choice = [one for cycle in covering or [window] for one in read[cycle]]
+    newest, made, later = None, _NO_TIME, False
+    # The time by which one was made spares reading each old export.
+    for one in sorted(choice, key=lambda one: (one.by, one.cycle), reverse=True):
+        if one.by <= made:
+            break
+        first, last = _made(store, kept(one.run), one)
+        if first > made_at:
+            later = True
+        elif last > made:
+            newest, made = one, last
+    if newest is None:
+        return Base(None, window, made_later=later)
+    export = kept(newest.run)
+    if export is not None and (found := rows(export)) is not None:
+        return Base(found, newest.cycle)
+    others = [
+        one for cycle in read if cycle > window and cycle not in public for one in read[cycle]
+    ]
+    there = [
+        (_made(store, export, one)[1], one, export) for one in others if (export := kept(one.run))
+    ]
+    for moment, one, other in sorted(there, key=lambda found: found[0]):
+        if made < moment <= made_at and (found := rows(other)) is not None:
+            return Base(found, one.cycle, instead_of=newest.cycle)
+    return Base(None, window, unreadable=export is not None)
+
+
+def _made(store: Records, export: Export | None, read: _Read) -> tuple[datetime, datetime]:
+    """The first and the last moment at which an export can have been made.
+
+    One that is there says it itself, or else it counts as made when the first run on it began.
+    One that is gone was made before that, and on the day that the record of its deletion gives.
+    """
+    if export is None:
+        return _made_and_deleted(store, read)
+    try:
+        made = parse_counts(export.counts or b"", export).exported_at
+    except UnreadableCountsError as error:
+        made = error.exported_at
+    except WindowCountsError:
+        made = None
+    made = read.by if made is None or made.utcoffset() is None else made
+    return made, made
+
+
+def _made_and_deleted(store: Records, read: _Read) -> tuple[datetime, datetime]:
+    run = read.run
+    if run is None:
+        return _NO_TIME, read.by
+    records = [
+        one for one in store.deletions(run.data_version) if one.matches_sha256 == run.matches_sha256
+    ]
+    if not records:
+        return _NO_TIME, read.by
+    start = datetime.combine(min(one.first_day for one in records), time.min, UTC)
+    # Exports with the same rows share a folder, and a record has the day of the first of them.
+    # So this one can be of a later day, unless the record has no other file of counts.
+    folder = f"exports/{run.data_version}"
+    alone = {f"{folder}/{MATCHES_FILE}", f"{folder}/{counts_file(run.counts_sha256)}"}
+    if any({name for name in one.files if name.startswith(folder)} != alone for one in records):
+        return start, read.by
+    return start, min(start + timedelta(days=1, microseconds=-1), read.by)
 
 
 def known_codes(store: Records, cycle: int) -> frozenset[str]:
     """Every code that a person who writes about a locked cycle can have in mind.
 
     They are those of the lock's history, and of every export that is still kept and that the
-    lock, a count or a run of the cycle names, or a run of the cycle before. An export can be
+    lock, a count or a run of the cycle names, or a run of a cycle before it. An export can be
     deleted, and then its history and the form of a code have to do. A score asks for more.
     """
     lock = read_lock(store, cycle)
     named = {(lock.data_version, lock.matches_sha256, None)}
     for count in read_runs(store, cycle):
         named.add((count.data_version, count.matches_sha256, None))
-    for one in (cycle, cycle - 1):
+    # Also of the cycles before the last one: after a cycle that ended without a report, the
+    # next report compares with their exports.
+    for one in range(1, cycle + 1):
         for run in read_run_records(store, one).values():
             named.add((run.data_version, run.matches_sha256, run.counts_sha256))
     deleted = store.deleted_history(cycle, lock.data_version)
@@ -275,36 +465,49 @@ def history_changes(
     return len(now - then), len(then - now)
 
 
-def previous_window(
-    earlier: Earlier, found: ScoringExport, locks: CycleLocks, scored: Collection[int]
-) -> PreviousWindow | None:
-    """How the previous cycle's window changed since the export that it was scored on.
+@dataclass(frozen=True)
+class WindowChanges:
+    """How the windows of the earlier cycles changed.
 
-    scored are the cycles that have a locked result on origin.
+    not_compared are the older cycles without an export, and made_later all those of which every
+    export was made after the one that is scored.
     """
+
+    previous: PreviousWindow | None
+    older: tuple[PreviousWindow, ...]
+    not_compared: tuple[int, ...]
+    made_later: tuple[int, ...]
+
+
+def window_changes(
+    earlier: Earlier, found: ScoringExport, locks: CycleLocks, scored: Collection[int]
+) -> WindowChanges:
+    """How each earlier window changed since the export of the last report that covered it.
+
+    That report has the changes up to its export. A public deviation beside a result is passed
+    by, so a change that its report has can be given again. scored are the cycles that have a
+    locked result on origin.
+    """
+    windows = [*locks.older_windows]
     before, stop = locks.previous, locks.lock.previous
-    if earlier.scored is None or before is None or stop is None:
-        return None
-    then = earlier.scored.window_ids(before.window_start, stop.played_on)
-    now = found.window_ids(before.window_start, stop.played_on)
-    has_result = before.cycle in scored
-    return PreviousWindow(before.cycle, len(then - now), len(now - then), has_result)
-
-
-def older_windows(
-    earlier: Earlier, found: ScoringExport, locks: CycleLocks, scored: Collection[int]
-) -> tuple[PreviousWindow, ...]:
-    """How the windows before the previous one changed since the previous cycle's export.
-
-    The report of the previous cycle has every change up to that export, so each change
-    is reported once.
-    """
-    if earlier.scored is None:
-        return ()
-    changes = []
-    for window in locks.older_windows:
-        then = earlier.scored.window_ids(window.start, window.stop)
+    if before is not None and stop is not None:
+        windows.append(OlderWindow(before.cycle, before.window_start, stop.played_on))
+    changes = {}
+    for window in windows:
+        base = earlier.bases[window.cycle]
+        if base.export is None:
+            continue
+        then = base.export.window_ids(window.start, window.stop)
         now = found.window_ids(window.start, window.stop)
-        has_result = window.cycle in scored
-        changes.append(PreviousWindow(window.cycle, len(then - now), len(now - then), has_result))
-    return tuple(changes)
+        changes[window.cycle] = PreviousWindow(
+            window.cycle,
+            len(then - now),
+            len(now - then),
+            window.cycle in scored,
+            base.since,
+            base.instead_of,
+        )
+    previous = None if before is None else changes.pop(before.cycle, None)
+    missing = (one.cycle for one in locks.older_windows if one.cycle not in changes)
+    later = (cycle for cycle, base in earlier.bases.items() if base.made_later)
+    return WindowChanges(previous, tuple(changes.values()), tuple(missing), tuple(later))

@@ -14,11 +14,15 @@ from .notes import About
 
 @dataclass(frozen=True)
 class NoteSubject:
-    """What a note is about, as the options of open-eval note give it."""
+    """What a note is about, as the options of open-eval note give it.
+
+    cycle is an earlier one that the note belongs to, and None is the cycle of the report.
+    """
 
     about: About
     dates: tuple[date, ...] = ()
     checkpoint: int | None = None
+    cycle: int | None = None
 
     @property
     def words(self) -> str:
@@ -31,12 +35,14 @@ class NoteSubject:
             case "missed-expiry":
                 return "the missed runs of the daily expiry job"
             case "alarm":
-                return f"the alarm of checkpoint {self.checkpoint}"
+                words = f"the alarm of checkpoint {self.checkpoint}"
+                return words if self.cycle is None else f"{words} of cycle {self.cycle}"
 
     def command(self, repo: Path, records: Path, cycle: int) -> str:
         """The command that records a note on this, with TEXT where its words go."""
         words = ["open-eval", "note", "--records", str(records), "--repo", str(repo)]
-        words += ["--cycle", str(cycle), "--about", self.about]
+        own = cycle if self.cycle is None else self.cycle
+        words += ["--cycle", str(own), "--about", self.about]
         for day in self.dates:
             words += ["--date", str(day)]
         if self.checkpoint is not None:

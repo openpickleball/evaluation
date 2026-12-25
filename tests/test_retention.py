@@ -482,8 +482,8 @@ def test_without_delete_the_command_only_lists(kept: Kept, command: Callable) ->
     first, weekly = AT_FIRST_LOCK.data_version, WEEKLY.data_version
     due = [line for line in lines if line.startswith("due: ")]
     assert set(due) == {
-        f"due: export {first} of {FIRST_LOCK}: an export goes 90 days after the report of its "
-        "cycle",
+        f"due: export {first} of {FIRST_LOCK}: an export goes 90 days after the last report of "
+        "its cycle, or after the cycle was declared ended",
         f"due: export {weekly} of {EARLY}: a weekly export goes at the next weekly count",
     }
     assert "- locks/cycle-01/history.csv" in lines

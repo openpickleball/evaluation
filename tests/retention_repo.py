@@ -23,6 +23,8 @@ from open_evaluation.lock_record import LockRecord, render_lock
 from open_evaluation.monitor_record import MonitorRun, counts_to_monitor
 from open_evaluation.records import Export, Records
 from open_evaluation.retention import Retention, read_retention
+from open_evaluation.run_record import read_run_records
+from open_evaluation.score_record import score_record_bytes
 from open_evaluation.typed_json import encode
 from open_evaluation.window import Stop
 from score_repo import ScorePlace
@@ -30,6 +32,7 @@ from test_cycle_plan import PARAMETERS
 from test_fixed_monitoring import KEPT
 from test_lock_record import FIRST as LOCK
 from test_run_record import RUN
+from test_score_record import NO_CANDIDATE
 
 # Mondays, and the days of the two scores.
 FIRST_LOCK, SECOND_LOCK = date(2027, 3, 1), date(2027, 3, 15)
@@ -129,7 +132,37 @@ class Kept:
         return git(self.repo, "rev-parse", "HEAD").strip()
 
     def report(self, cycle: int, day: date, name: str = "report.md") -> None:
+        """Bring a report onto main. That of the result comes after the result itself."""
+        if name == "report.md":
+            self._publish_result(cycle)
         self.publish({f"cycles/{cycle:02d}/{name}": f"Report of {day}.\n"}, day)
+
+    def _publish_result(self, cycle: int) -> None:
+        """Push the first locked run of the cycle, if there is one, as its result."""
+        tag = f"cycle-{cycle:02d}-score"
+        runs = read_run_records(self.store, cycle).items()
+        locked = [(number, run) for number, run in runs if run.kind == "locked"]
+        if not locked or git(self.repo, "tag", "--list", tag):
+            return
+        number, run = locked[0]
+        record = replace(
+            NO_CANDIDATE,
+            cycle=cycle,
+            data_version=run.data_version,
+            matches_sha256=run.matches_sha256,
+        )
+        data = score_record_bytes(record)
+        self.store.write_run_file(cycle, number, "report/score.json", data)
+        path = self.repo / f"cycles/{cycle:02d}/score.json"
+        git(self.repo, "switch", "-qc", "score")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-qm", f"Record the result of cycle {cycle}")
+        git(self.repo, "tag", tag)
+        git(self.repo, "switch", "-q", "main")
+        git(self.repo, "branch", "-qD", "score")
+        git(self.repo, "push", "-q", "origin", tag)
 
     def pending(self, cycle: int, export: Export, day: date, commit: str = "b" * 40) -> None:
         self._write_lock(self._lock_record(cycle, export, day, "c" * 40), export, commit)

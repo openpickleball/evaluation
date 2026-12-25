@@ -5,7 +5,9 @@ A plan that is not valid would stop its lock, and a change to what a cycle
 locked would show another plan than the one that ran (METHOD.md section 8). A
 report that changed after its score would show another result than the one that
 counts, and a release that no cycle tested must not become the current one
-(section 9). Everything is read from the commits and tags of this repository.
+(section 9). All this is read from the commits and tags of this repository. Only
+a new declaration that a cycle ended is also compared with what GitHub shows,
+because it is final once it is merged (section 14).
 """
 
 import argparse
@@ -13,6 +15,7 @@ import hashlib
 import os
 import re
 from collections.abc import Iterable, Iterator, Mapping
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import OpenEvalError
@@ -27,6 +30,7 @@ from .cycle_plan import (
     cycle_label,
     parse_cycle_plan,
 )
+from .ended import ENDED_FILE, LOCKED_LATE, EndedCycle, EndedError, ended_file, parse_ended
 from .engine_release import (
     ENGINE_RELEASE_FILE,
     EngineReleaseError,
@@ -34,6 +38,16 @@ from .engine_release import (
     parse_engine_release,
 )
 from .lock_correction import is_correction_file
+from .lock_record import lock_date_in
+from .lock_times import (
+    ANSWER_WAIT,
+    LockTimeError,
+    LockTimes,
+    UncountedLockError,
+    ask_github,
+    published_in_time,
+    within,
+)
 from .output import complain, say
 from .paths import checkout_top, git
 from .release import Release, ReleaseFileError, check_engine, parse_release, read_release
@@ -46,6 +60,7 @@ from .releases import (
 )
 from .score_record import SCORE_FILE
 from .source import files_at, package_at
+from .terms import in_github
 
 CYCLES = "cycles"
 PROBLEM_FOUND = 1
@@ -80,6 +95,7 @@ def check_cycles(repo: Path, base: str) -> list[str]:
             problems += _changes_after_lock(top, _lock_tag(cycle), cycle, files, changed)
         problems += _plan_problems(top, cycle, files, locked)
         problems += _correction_problems(top, cycle, files, published)
+        problems += _ended_problems(top, cycle, files, published, locked)
         problems += _report_problems(top, cycle, files)
         problems += _changes_after_publishing(cycle, files, published)
     new_records = {
@@ -91,6 +107,71 @@ def check_cycles(repo: Path, base: str) -> list[str]:
     }
     problems += _release_problems(top, base_commit, new_records)
     return problems
+
+
+@dataclass(frozen=True)
+class Compared:
+    """What GitHub shows against the new declarations. A warning is no problem."""
+
+    problems: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+
+
+def compare_with_github(repo: Path, base: str, ask: LockTimes = ask_github) -> Compared:
+    """Compare each new declaration that can count with the time of its lock on GitHub.
+
+    After the merge nobody can undo one. A wrong "locked late" would stop every later lock,
+    and a late lock that is declared in other words would count as one that was in time.
+    """
+    top = checkout_top(repo)
+    files = files_at(top, "HEAD", CYCLES)
+    published = files_at(top, _commit(top, base), CYCLES)
+    found = Compared()
+    for name in sorted(files.keys() - published.keys()):
+        cycle = _cycle_of(name)
+        if cycle is None or name != ended_file(cycle):
+            continue
+        if not _is_locked(top, cycle) or _is_scored(top, cycle):
+            continue
+        try:
+            declared = parse_ended(files[name], cycle)
+        except EndedError:
+            continue  # check_cycles names it
+        _compare_with_github(top, declared, within(ANSWER_WAIT, ask), found)
+    return found
+
+
+def _compare_with_github(top: Path, declared: EndedCycle, ask: LockTimes, found: Compared) -> None:
+    cycle = declared.cycle
+    name, tag = ended_file(cycle), _lock_tag(cycle)
+    late = declared.locked_late
+    try:
+        lock = files_at(top, tag, f"{CYCLES}/{cycle_label(cycle)}/lock.md")
+        lock_date = lock_date_in(b"".join(lock.values()).decode())
+        published = published_in_time(top, cycle, _commit(top, tag), lock_date, ask)
+    except UncountedLockError as error:
+        if not late:
+            found.problems.append(
+                f'{name}: {error}. So the reason has to be exactly "{LOCKED_LATE}"'
+            )
+    except (LockTimeError, ValueError) as error:
+        unknown = f"{name}: nothing shows when the lock of cycle {cycle} was published: {error}."
+        if late:
+            found.problems.append(
+                f'{unknown} "{LOCKED_LATE}" needs that proof. Run this check again, because '
+                "GitHub may answer later"
+            )
+        else:
+            found.warnings.append(
+                f"{unknown} If it was too late, this reason is wrong, and the declaration is "
+                "final once it is merged. So run this check again before you merge"
+            )
+    else:
+        if late:
+            found.problems.append(
+                f"{name}: GitHub shows that the lock of cycle {cycle} was in time: it was "
+                f"published at {published:%Y-%m-%d %H:%M:%S} UTC"
+            )
 
 
 def _entry_problems(top: Path) -> Iterator[str]:
@@ -139,6 +220,10 @@ def _commit(top: Path, revision: str) -> str:
 
 def _is_locked(top: Path, cycle: int) -> bool:
     return bool(git(top, "for-each-ref", _lock_tag(cycle)))
+
+
+def _is_scored(top: Path, cycle: int) -> bool:
+    return bool(git(top, "for-each-ref", f"refs/tags/cycle-{cycle_label(cycle)}-score"))
 
 
 def _lock_tag(cycle: int) -> str:
@@ -199,12 +284,14 @@ def _plan_problems(
 def _in_folder(cycle: int, files: Mapping[str, bytes]) -> dict[str, bytes]:
     """The files of a cycle by their names in its folder, without those of its lock.
 
-    The files of a lock and of its corrections have checks of their own.
+    The files of a lock and of its corrections have checks of their own, and so has the
+    declaration that the cycle ended without a result.
     """
+    own = (*_LOCKED_FILES, ENDED_FILE)
     return {
         short: data
         for short, data in _short_names(cycle, files).items()
-        if short not in _LOCKED_FILES and not is_correction_file(short)
+        if short not in own and not is_correction_file(short)
     }
 
 
@@ -235,6 +322,36 @@ def _correction_problems(
             )
         elif files_at(top, f"refs/tags/{tag}", name).get(name) != now[short]:
             yield f"{name}: this is not the file that the tag {tag} holds"
+
+
+def _ended_problems(
+    top: Path,
+    cycle: int,
+    files: Mapping[str, bytes],
+    published: Mapping[str, bytes],
+    locked: bool,
+) -> Iterator[str]:
+    """What is wrong with the declaration that a cycle ended without a result."""
+    label = cycle_label(cycle)
+    name = f"{CYCLES}/{label}/{ENDED_FILE}"
+    if name in published:
+        # The check of a new one is done, and a result that came at the same moment stands.
+        if files.get(name) != published[name]:
+            yield f"{name}: this declaration is published, so it can neither change nor go away"
+        return
+    if name not in files:
+        return
+    if not locked:
+        yield (
+            f"{name}: there is no tag cycle-{label}-lock, and only a cycle that locked can end. "
+            "If it did, git fetch --tags gets the tag"
+        )
+    if _is_scored(top, cycle):
+        yield f"{name}: the cycle has its result, so it cannot be declared ended without one"
+    try:
+        parse_ended(files[name], cycle)
+    except EndedError as error:
+        yield f"{name}: {error}"
 
 
 def _changes_after_publishing(
@@ -278,8 +395,9 @@ def _report_problems(top: Path, cycle: int, files: Mapping[str, bytes]) -> Itera
         for name in found:
             yield (
                 f"{folder}/{name}: there is no tag cycle-{label}-score, so the folder can only "
-                "have the plan, the lock, its corrections and folders deviation-1, deviation-2 "
-                "and so on. If the cycle was scored, git fetch --tags gets the tag"
+                f"have the plan, the lock, its corrections, {ENDED_FILE} and folders "
+                "deviation-1, deviation-2 and so on. If the cycle was scored, git fetch --tags "
+                "gets the tag"
             )
         return
     record = f"{folder}/{SCORE_FILE}"
@@ -425,8 +543,9 @@ def register(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") ->
         "check-cycles",
         help="check the plans and reports of the cycles, and any change of release.json",
         description="Check the plans and reports of the cycles, and any change of release.json. "
-        "The lock and score tags of this repository decide, and nothing is asked of the remote. "
-        "Run git fetch --tags first.",
+        "The lock and score tags of this repository decide, so run git fetch --tags first. "
+        "GitHub is only asked when a new ended.json is there: when the lock of that cycle was "
+        "published.",
     )
     parser.add_argument("--repo", type=Path, required=True, help="a folder in the checkout")
     parser.add_argument(
@@ -436,12 +555,19 @@ def register(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") ->
 
 
 def _run(args: argparse.Namespace) -> int:
-    problems = [*check_cycles(args.repo, args.base), *plans_that_must_wait(args.repo)]
+    compared = compare_with_github(args.repo, args.base)
+    problems = [
+        *check_cycles(args.repo, args.base),
+        *plans_that_must_wait(args.repo),
+        *compared.problems,
+    ]
     for problem in problems:
         complain(problem)
-    if problems:
-        return PROBLEM_FOUND
-    names = files_at(checkout_top(args.repo), "HEAD", CYCLES)
-    count = len({cycle for name in names if (cycle := _cycle_of(name))})
-    say(f"The cycle files are valid ({count} cycle{'' if count == 1 else 's'} checked).")
-    return 0
+    if not problems:
+        names = files_at(checkout_top(args.repo), "HEAD", CYCLES)
+        count = len({cycle for name in names if (cycle := _cycle_of(name))})
+        say(f"The cycle files are valid ({count} cycle{'' if count == 1 else 's'} checked).")
+    # Last, so that it stands beside the result.
+    for warning in compared.warnings:
+        say(f"WARNING: {warning}", warning=in_github())
+    return PROBLEM_FOUND if problems else 0

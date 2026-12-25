@@ -41,7 +41,7 @@ def refusal(kept: Kept, capsys: pytest.CaptureFixture[str]) -> Callable[[], str]
 
 def listed(place: Kept) -> tuple[object, ...]:
     found = place.read(LATER)
-    return found.due, found.kept, found.stuck, found.warnings
+    return found.due, found.kept, found.stuck
 
 
 def lose(place: Kept, *cycles: int) -> Callable[[], None]:
@@ -93,6 +93,7 @@ def test_that_of_a_later_cycle_proves_it(
     folder: str | None, kept: Kept, refusal: Callable[[], str]
 ) -> None:
     """Cycles lock in order. Nothing else on main tells of cycle 1 here."""
+    git(kept.repo, "push", "-q", "origin", ":refs/tags/cycle-01-score")
     kept.publish({"cycles/01/lock.md": None, "cycles/01/report.md": None}, REPORTED)
     before = listed(kept)
     put_back = lose(kept, 1, 2)

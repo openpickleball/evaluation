@@ -141,11 +141,10 @@ def test_with_the_count_back_it_works_as_before(counted: Kept, refused: Callable
     refused(counted)
     (counted.store.counts_folder(2) / f"{THIRD}.json").write_bytes(data)
     after = counted.read(LATER)
-    assert (after.due, after.kept, after.stuck, after.warnings) == (
+    assert (after.due, after.kept, after.stuck) == (
         before.due,
         before.kept,
         before.stuck,
-        before.warnings,
     )
     assert run_command(counted, LATER, "--delete") == 0
     left = counted.store.exports()

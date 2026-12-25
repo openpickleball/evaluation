@@ -259,6 +259,7 @@ def test_the_rest_of_an_export_that_nothing_names_stops_no_other(
 def test_a_scoring_export_that_no_run_names_stays(kept: Kept) -> None:
     """The disk of the score runs may be away, and no public file says that there was one."""
     kept.publish({"cycles/01/report.md": None}, REPORTED)
+    git(kept.repo, "push", "-q", "origin", ":refs/tags/cycle-01-score")
     shutil.rmtree(kept.store.root / "scores")
     [why] = [
         one.reason for one in kept.read(LATER).kept if one.data_version == SCORING.data_version

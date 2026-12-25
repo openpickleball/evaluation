@@ -106,6 +106,19 @@ def write_public_texts(
     written. No file is ever replaced. A disk error while writing, or a file that
     appears meanwhile, can leave earlier files.
     """
+    for path, data in check_public_texts(out, texts, codes=codes, hashes=hashes).items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            with path.open("xb") as file:
+                file.write(data)
+        except FileExistsError as error:
+            raise ExistingFileError(f"{path} appeared before it could be written") from error
+
+
+def check_public_texts(
+    out: Path, texts: Mapping[str, str], *, codes: Collection[str], hashes: Collection[str]
+) -> dict[Path, bytes]:
+    """What write_public_texts writes, by path, once every text and name has passed."""
     folder = resolve(out)
     encoded: dict[Path, bytes] = {}
     for number, (name, text) in enumerate(texts.items(), start=1):
@@ -119,10 +132,4 @@ def write_public_texts(
         if path.exists():
             raise ExistingFileError(f"{name} is already in {out}")
         encoded[path] = text.encode()
-    for path, data in encoded.items():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            with path.open("xb") as file:
-                file.write(data)
-        except FileExistsError as error:
-            raise ExistingFileError(f"{path} appeared before it could be written") from error
+    return encoded

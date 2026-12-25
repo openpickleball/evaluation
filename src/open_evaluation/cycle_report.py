@@ -7,7 +7,7 @@ has the same numbers, and no sentence that says what follows from them.
 
 import json
 import re
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from datetime import UTC, datetime
 
 from . import OpenEvalError
@@ -25,16 +25,19 @@ from .cycle_plan import (
 from .cycle_result import CycleResult
 from .deviations import (
     Deviations,
+    EndedBefore,
     FailedAttempt,
     OtherRun,
     PreviousWindow,
     ReportedCorrection,
     RunKind,
+    UnpublishedDeviation,
 )
+from .ended import ENDED_FILE, ended_file
 from .information import LOCKED, TUNED_ELO
 from .information_report import bias, calibration, information_only, self_submitted
 from .lock_correction import FirstScore, correction_file, correction_tag, is_correction_file
-from .monitoring_report import monitoring_blocks
+from .monitoring_report import ended_monitoring_blocks, monitoring_blocks
 from .published_sets import Compared
 from .records import RULES
 from .report_csv import csv_files
@@ -55,13 +58,22 @@ from .window import TARGET
 
 REPORT_FILE = "report.md"
 # The other files that can be in a cycle's folder, beside the corrections of its lock.
-_TAKEN = (SCORE_FILE, "plan.md", "cycle.json", "lock.md", "report.pdf", "engine-release.json")
+_TAKEN = (
+    SCORE_FILE,
+    "plan.md",
+    "cycle.json",
+    "lock.md",
+    ENDED_FILE,
+    "report.pdf",
+    "engine-release.json",
+)
 _CANDIDATE_METRICS = ("brier", "log_loss", "accuracy")
 # METHOD.md section 14 asks for a reason, and open-eval note keeps the one of each of these.
 _NO_REASON = "No reason is recorded"
 _CAN_BE_MISSING = (
     "So matches of a scored window that were voided or corrected later can be missing here."
 )
+_MADE_LATER = "each export that it could be compared with was made after the one of this report"
 # The export does not say why a match is gone, so this is said of all of them.
 _UNDER_13 = (
     "The matches that no longer count or were removed include any that was left out because a "
@@ -195,10 +207,12 @@ def _status(result: CycleResult) -> list[str]:
             )
         )
     if not result.differences:
-        return [
-            *blocks,
-            paragraph(f"Nothing that the lock fixed was changed (the tag {tag}). It is a rerun."),
-        ]
+        # A failed run that computed nothing is one too, because this one repeats it.
+        repeats = result.locked_result_exists or any(
+            run.kind == "locked" for run in result.deviations.other_runs
+        )
+        same = f"Nothing that the lock fixed was changed (the tag {tag})."
+        return [*blocks, paragraph(f"{same} It is a rerun." if repeats else same)]
     return [
         *blocks,
         paragraph(f"What differs from the lock (the tag {tag}):"),
@@ -680,7 +694,11 @@ def _scored(result: CycleResult) -> list[str]:
 def _deviations(result: CycleResult) -> list[str]:
     found = _found_deviations(result.deviations)
     corrections = list(_corrections(result.deviations))
-    present = [*(text for text in found.values() if text is not None), *corrections]
+    present = [
+        *(text for text in found.values() if text is not None),
+        *map(_ended, result.deviations.ended_before),
+        *corrections,
+    ]
     missing = [name for name, text in found.items() if text is None]
     absent = ", ".join(missing if corrections else [*missing, "corrections of a lock record"])
     if result.is_deviation:
@@ -704,12 +722,27 @@ def _deviations(result: CycleResult) -> list[str]:
             blocks.append(paragraph(f"Looked for and not found: {absent}."))
     else:
         blocks.append(paragraph(f"{none} Looked for: {absent}."))
-    if result.deviations.previous_window is None:
+    found_changes = result.deviations
+    apart = found_changes.windows_not_compared
+    if found_changes.previous_window is None:
         blocks.append(paragraph(_not_compared(result)))
-    elif left_out := result.deviations.windows_left_out:
-        blocks.append(paragraph(_windows_left_out(left_out)))
+        apart = _for_another_reason(result)
+    blocks += [paragraph(_older_not_compared(found_changes, cycle)) for cycle in apart]
+    windows = [found_changes.previous_window, *found_changes.older_windows]
+    if any(windows) and found_changes.windows_left_out:
+        blocks.append(paragraph(_windows_left_out(found_changes.windows_left_out)))
+    blocks += [
+        paragraph(_part_not_compared(one))
+        for one in windows
+        if one is not None and one.instead_of is not None
+    ]
     runs = result.deviations.other_runs
-    blocks += [*monitoring_blocks(result.monitoring), heading(3, "Other runs of this cycle")]
+    blocks += [
+        *monitoring_blocks(result.monitoring),
+        *ended_monitoring_blocks(result.ended_monitoring),
+        *_unpublished(found_changes.unpublished),
+        heading(3, "Other runs of this cycle"),
+    ]
     if not runs:
         return [*blocks, paragraph("The private log holds no other run of this cycle.")]
     # The log has only runs that started before this one.
@@ -728,6 +761,24 @@ def _deviations(result: CycleResult) -> list[str]:
     ]
 
 
+def _unpublished(found: Sequence[UnpublishedDeviation]) -> list[str]:
+    """The deviations of earlier cycles whose report somebody can have seen and nobody published."""
+    if not found:
+        return []
+    return [
+        heading(3, "Deviations of earlier cycles that are not public"),
+        bullets(
+            f"Cycle {cycle_label(one.cycle)}, {_named(one)}, {_time(one.started_at)}: "
+            f"{_RUNS['deviation']}. It made its report, and that report is not public"
+            for one in found
+        ),
+    ]
+
+
+def _named(one: UnpublishedDeviation) -> str:
+    return f"run {one.run}" if one.number is None else f"deviation {one.number} (run {one.run})"
+
+
 def _end(run: OtherRun) -> str:
     """How a locked run ended, when that is not with a report alone."""
     if run.ended is None:
@@ -735,6 +786,19 @@ def _end(run: OtherRun) -> str:
     if run.ended.error is None:
         return " that had no report and no recorded error when this run started"
     return f" that failed with an error of the kind {code(run.ended.error)}"
+
+
+def _ended(one: EndedBefore) -> str:
+    """A cycle that has no result and gets none."""
+    file = code(ended_file(one.cycle))
+    if one.reason is None:
+        reason = f"Its reason is in the file {file}"
+    else:
+        reason = f"Reason, from {file}: {escape_outside(one.reason)}"
+    return (
+        f"Cycle {cycle_label(one.cycle)} was declared ended without a result. It gets no official "
+        f"result any more. {reason}"
+    )
 
 
 def _corrections(found: Deviations) -> Iterator[str]:
@@ -803,15 +867,53 @@ def _not_compared(result: CycleResult) -> str:
     before = result.previous_lock
     if before is None:
         return "There is no earlier window to look back at."
-    older = ", and neither were the older ones" if before.cycle > 1 else ""
-    why = (
-        "this version cannot read the export that it was scored on"
-        if result.deviations.previous_unreadable
-        else "no export that it was scored on is there"
-    )
+    found = result.deviations
+    older = ""
+    apart = _for_another_reason(result)
+    missing = [one for one in found.windows_not_compared if one not in apart]
+    if found.older_windows or apart:
+        if missing:
+            labels = " and ".join(map(cycle_label, missing))
+            older = f", and neither was that of cycle {labels}"
+    elif missing or found.windows_left_out:
+        older = ", and neither were the older ones"
+    if found.previous_unreadable:
+        why = "this version cannot read the export that it was scored on"
+    elif before.cycle in found.made_later:
+        why = _MADE_LATER
+    elif any(one.cycle == before.cycle for one in found.ended_before):
+        why = "no export that a run of it read is there"
+    else:
+        why = "no export that it was scored on is there"
     return (
         f"The window of the previous cycle was not compared{older}, because {why}. "
         f"{_CAN_BE_MISSING}"
+    )
+
+
+def _for_another_reason(result: CycleResult) -> tuple[int, ...]:
+    """The older windows that were not compared for another reason than the previous one."""
+    found, before = result.deviations, result.previous_lock
+    later = before is not None and before.cycle in found.made_later
+    return tuple(one for one in found.windows_not_compared if (one in found.made_later) != later)
+
+
+def _older_not_compared(found: Deviations, cycle: int) -> str:
+    gone = "the export that it would be compared with is not there or cannot be read"
+    why = _MADE_LATER if cycle in found.made_later else gone
+    return (
+        f"The window of cycle {cycle_label(cycle)} was not compared, because {why}. "
+        f"{_CAN_BE_MISSING}"
+    )
+
+
+def _part_not_compared(found: PreviousWindow) -> str:
+    """Which changes no report has, because the export that they would show against is gone."""
+    first, second = cycle_label(found.instead_of), cycle_label(found.since)
+    return (
+        f"The changes to the window of cycle {cycle_label(found.cycle)} between the export of "
+        f"cycle {first} and that of cycle {second} were not compared, because the first is not "
+        f"there or cannot be read. {_CAN_BE_MISSING}"
     )
 
 
@@ -898,10 +1000,11 @@ def _found_deviations(found: Deviations) -> dict[str, str | None]:
     if previous is not None:
         name = "changes to the previous window after its export"
         texts[name] = _window_changes(previous, "its export")
-        since = f"the export of cycle {cycle_label(previous.cycle)}"
-        for one in found.older_windows:
-            name = f"changes to the window of cycle {cycle_label(one.cycle)} after {since}"
-            texts[name] = _window_changes(one, since)
+    for one in found.older_windows:
+        since = one.since if previous is None or one.since is not None else previous.cycle
+        after = "its export" if since == one.cycle else f"the export of cycle {cycle_label(since)}"
+        name = f"changes to the window of cycle {cycle_label(one.cycle)} after {after}"
+        texts[name] = _window_changes(one, after)
     return texts
 
 
@@ -924,7 +1027,15 @@ def _changes(result: CycleResult) -> list[str]:
     now, before = result.lock, result.previous_lock
     title = heading(2, "Changes since the previous cycle")
     if before is None:
-        return [title, paragraph("This is the first cycle, so there is no earlier lock.")]
+        first = now.cycle == 1
+        return [
+            title,
+            paragraph(
+                "This is the first cycle, so there is no earlier lock."
+                if first
+                else "No lock before this one counts, so there is none to compare with."
+            ),
+        ]
     hashes = {
         f"The method ({code('METHOD.md')})": (now.method_sha256, before.method_sha256),
         f"The evaluation code ({code('src/open_evaluation/')})": (

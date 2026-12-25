@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Everything that the report of one score run says, before it is put into words."""
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Literal
 
@@ -35,7 +36,9 @@ class CycleResult:
     then has their tags, and is empty otherwise. compared is how the matches
     behind the results compare with those of the cycle's other reports. failed_attempt is
     why there can be a deviation before any locked result. monitoring is what the public may
-    know of the monitoring of the open window.
+    know of the monitoring of the open window, and ended_monitoring the same of each earlier
+    cycle that ended without a result and has no public report, or None when its records cannot
+    be read.
     """
 
     kind: Literal["locked", "deviation"]
@@ -64,6 +67,7 @@ class CycleResult:
     compared: Compared = Compared()
     failed_attempt: FailedAttempt | None = None
     monitoring: Monitoring = Monitoring()
+    ended_monitoring: Mapping[int, Monitoring | None] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         has_candidate = self.data.plan.candidate is not None

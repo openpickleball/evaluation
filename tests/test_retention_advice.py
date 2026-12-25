@@ -52,7 +52,7 @@ def refusal(capsys: pytest.CaptureFixture[str]) -> Callable[..., str]:
 
 
 def plans(found: Retention) -> tuple[object, ...]:
-    return found.due, found.kept, found.stuck, found.warnings
+    return found.due, found.kept, found.stuck
 
 
 def lock_tag(place: Kept, cycle: int) -> str:

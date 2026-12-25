@@ -5,11 +5,12 @@ The scores of an open window stay private. So the report is written from Monitor
 has only what may be public, and it never gets a monitoring record.
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 
 from .count import CountRun
+from .cycle_plan import cycle_label
 from .monitor_record import CHECKPOINTS, MonitorRun
 from .notes import Note, alarm_finding
 from .report_text import bullets, code, escape_outside, heading, paragraph
@@ -90,6 +91,31 @@ def monitoring_blocks(found: Monitoring) -> list[str]:
     if found.not_monitored:
         items.append(f"Counts that were not monitored: {_dates(found.not_monitored)}")
     return [*blocks, bullets(items)] if items else blocks
+
+
+def ended_monitoring_blocks(found: Mapping[int, Monitoring | None]) -> list[str]:
+    """The alarms of the cycles that ended without a result, by cycle.
+
+    No report of their own gives them. None stands for records that cannot be read.
+    """
+    items = [
+        f"Cycle {cycle_label(cycle)}: {said}"
+        for cycle, one in found.items()
+        for said in _of_ended(one)
+    ]
+    if not items:
+        return []
+    title = heading(3, "Monitoring of cycles that ended without a result")
+    return [title, bullets(items)]
+
+
+def _of_ended(found: Monitoring | None) -> list[str]:
+    if found is None:
+        return ["Its monitoring records cannot be read, so an alarm can be missing here"]
+    if not found.monitored:
+        return ["No count was monitored, so no alarm was checked"]
+    alarms = [_alarm(look) for look in found.looks if look.alarm]
+    return alarms or ["No alarm went off at a count that was monitored"]
 
 
 def _checked(looks: Sequence[Look]) -> list[str]:

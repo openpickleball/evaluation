@@ -32,7 +32,7 @@ from open_evaluation.monitor_record import MonitoredBin, MonitorRun, read_monito
 from open_evaluation.score import SubmittersListed, run_score
 from open_evaluation.score_sources import ScoreError
 from open_evaluation.typed_json import encode
-from score_repo import FEW, NOW, SCORE_TAG, ScorePlace, copy_scoring, no_index
+from score_repo import FEW, NOW, SCORE_TAG, ScorePlace, copy_scoring, in_time, no_index
 from test_run_log_race import once
 
 # By its name in the record. Every field that is not here has to stay private.
@@ -118,7 +118,7 @@ def test_no_figure_of_monitoring_reaches_the_public_or_the_terminal(
 ) -> None:
     """The report is on a local branch, and origin has the score record alone."""
     place, figures = monitored, private_figures(monitored)
-    fixed = {"clock": lambda: NOW, "index": no_index, "resamples": FEW}
+    fixed = {"clock": lambda: NOW, "index": no_index, "resamples": FEW, "lock_times": in_time}
     monkeypatch.setattr(
         score, "run_score", lambda *args, **given: run_score(*args, **given, **fixed)
     )

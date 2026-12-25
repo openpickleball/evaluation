@@ -302,6 +302,11 @@ def register(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") ->
     parser.set_defaults(run=_run)
 
 
+def in_github() -> bool:
+    """Whether this runs in GitHub Actions. It only decides how a warning is printed."""
+    return os.environ.get("GITHUB_ACTIONS") == "true"
+
+
 def _run(args: argparse.Namespace) -> int:
     unset = [name for name in args.text_env if name not in os.environ]
     if unset:
@@ -312,8 +317,7 @@ def _run(args: argparse.Namespace) -> int:
     except MissingHashListError as error:
         if args.require_list:
             raise
-        in_github = os.environ.get("GITHUB_ACTIONS") == "true"
-        say(f"Warning: {error}, so nothing was checked against any term.", warning=in_github)
+        say(f"Warning: {error}, so nothing was checked against any term.", warning=in_github())
         return 0
 
     result = scan_repo(top, hashes)

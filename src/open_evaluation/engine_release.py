@@ -18,6 +18,7 @@ from open_engine import Config, ledger_order
 from . import OpenEvalError
 from .clock import Clock, utc_now
 from .commits import CheckoutError, check_addresses, check_clean, fetch, remote_refs
+from .ended import late_cycles, read_ended
 from .engine_run import CANDIDATE_PREDICTIONS, Prediction, by_id, parse_predictions
 from .lock import cycle_number
 from .output import say
@@ -190,7 +191,8 @@ def check_engine_release(
         )
     candidate = parse_predictions(predictions)
     export = parse_export(run.kept_export(store))
-    locks = read_locks(top, refs, store, cycle)
+    late = late_cycles(read_ended(top, refs[MAIN], refs, store))
+    locks = read_locks(top, refs, store, cycle, late)
     window_start, stop = locks.lock.window_start, locks.stopped.played_on
 
     result = compare(candidate, _predict_window(export, release, window_start, stop))

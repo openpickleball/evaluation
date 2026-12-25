@@ -49,7 +49,7 @@ def ask_pypi(version: str) -> tuple[PublishedWheel, ...] | None:
     Raises PackageIndexError for every other answer, because a guess could decide a ship.
     """
     # Installed for this whole process, where no other code asks anything of the network.
-    urllib.request.install_opener(_own_opener())
+    urllib.request.install_opener(own_opener())
     address = f"https://pypi.org/pypi/{DISTRIBUTION}/{quote(version, safe='')}/json"
     try:
         with urllib.request.urlopen(address, timeout=_TIMEOUT) as reply:
@@ -69,18 +69,19 @@ def ask_pypi(version: str) -> tuple[PublishedWheel, ...] | None:
         raise PackageIndexError(f"version {version} of {DISTRIBUTION}: {error}") from None
 
 
-def _own_opener() -> urllib.request.OpenerDirector:
+def own_opener(*handlers: urllib.request.BaseHandler) -> urllib.request.OpenerDirector:
     """Ask without a proxy, and trust the system's certificates only.
 
     The environment can name a proxy and other certificates, and no variable may change
-    who answers. So the paths are the ones that OpenSSL was built with.
+    who answers. So the paths are the ones that OpenSSL was built with. handlers are more of
+    the caller's own.
     """
     paths = ssl.get_default_verify_paths()
     file, folder = Path(paths.openssl_cafile), Path(paths.openssl_capath)
     if not file.is_file() and not folder.is_dir():
         raise PackageIndexError(
-            f"this system has no certificates at {file} or {folder}, so nothing can show that "
-            "an answer comes from PyPI. Install the system's CA certificates."
+            f"this system has no certificates at {file} or {folder}, so nothing can show who "
+            "gives an answer. Install the system's CA certificates."
         )
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     try:
@@ -90,7 +91,7 @@ def _own_opener() -> urllib.request.OpenerDirector:
     except OSError as error:
         raise PackageIndexError(f"the system's certificates cannot be read: {error}") from error
     return urllib.request.build_opener(
-        urllib.request.ProxyHandler({}), urllib.request.HTTPSHandler(context=context)
+        urllib.request.ProxyHandler({}), urllib.request.HTTPSHandler(context=context), *handlers
     )
 
 
