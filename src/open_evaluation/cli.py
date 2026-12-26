@@ -11,6 +11,7 @@ from typing import NoReturn
 from . import (
     OpenEvalError,
     __version__,
+    changelog,
     check_cycles,
     count,
     engine_release,
@@ -39,6 +40,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = _Parser(prog="open-eval", description="Evaluate the OPEN reference rating engine.")
     parser.add_argument("--version", action="version", version=f"open-eval {__version__}")
     commands = parser.add_subparsers(title="commands", required=True, metavar="command")
+    changelog.register(commands)
     check_cycles.register(commands)
     count.register(commands)
     engine_release.register(commands)

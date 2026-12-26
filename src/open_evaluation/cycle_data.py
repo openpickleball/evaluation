@@ -16,8 +16,15 @@ from .candidate import engine_settings, registered, start_settings, without_labe
 from .cycle_plan import CyclePlan, EngineCandidate, InRepositoryCandidate, ParametersCandidate
 from .dataset import MatchRecord
 from .eligibility import eligible
-from .engine_run import Prediction, by_id, parameters_config, predict_candidate
-from .predict import predict
+from .engine_run import (
+    Prediction,
+    by_id,
+    parameters_config,
+    predict_candidate,
+    rate_candidate,
+    rate_release,
+)
+from .predict import Ratings, predict
 from .release import Release
 
 # The value of a small group, next to its matches' predictions, points at single matches.
@@ -37,9 +44,16 @@ class CycleData:
     - engine: None, because this engine may not know the settings of the wheel's.
     - in_repository: None, because the candidate's code is not a setting of any engine.
     - no candidate: None.
-    So an engine or code of its own gives its predictions here and no ratings. #15
-    must extend engine_run for ratings, and never take cfg instead: that is the locked
-    release, so every rating would seem to stay as it was.
+    So a builder that needs more of another candidate than its predictions and its ratings has
+    to refuse, and never take cfg instead: that is the locked release, so the candidate would
+    seem to change nothing.
+
+    locked_ratings and candidate_ratings are what a full replay through the stop stores for each
+    player under the release that runs and under the candidate. Both are None without a
+    candidate, and with too few matches for any part of the report that needs them: then nothing
+    of the candidate is replayed for its ratings, so one that fails there keeps its outcome.
+    candidate_ratings is also None for code in this repository that gives none, and that never
+    means that its ratings stay as they were.
 
     candidate_settings are the candidate's settings by their names in Config.to_dict(), without
     its two labels. Only the check of the change caps reads them, so only a candidate under the
@@ -71,6 +85,8 @@ class CycleData:
     locked_version: str | None = None
     runs_instead: Release | None = None
     candidate_settings: Mapping[str, Any] | None = None
+    locked_ratings: Ratings | None = None
+    candidate_ratings: Ratings | None = None
 
     @property
     def ledger(self) -> tuple[Match, ...]:
@@ -118,7 +134,9 @@ def build_cycle_data(
     counted = eligible(ledger, cfg)
     in_window = tuple(match for match in counted if match.played_on >= window_start)
     locked = by_id(predict(ledger, cfg))
+    scored = tuple(match for match in in_window if match.match_id in locked)
     candidate = plan.candidate
+    rated = candidate is not None and len(scored) >= MIN_MATCHES
     return CycleData(
         records=kept,
         rows_after_stop=len(rows) - len(kept),
@@ -138,9 +156,11 @@ def build_cycle_data(
         locked_version=locked_version,
         runs_instead=runs_instead,
         candidate_settings=candidate_settings(plan, cfg, wheel),
+        locked_ratings=rate_release(ledger, cfg, stop) if rated else None,
+        candidate_ratings=rate_candidate(candidate, kept, cfg, wheel, stop) if rated else None,
         history_eligible=len(counted) - len(in_window),
         eligible_window=in_window,
-        scored=tuple(match for match in in_window if match.match_id in locked),
+        scored=scored,
     )
 
 

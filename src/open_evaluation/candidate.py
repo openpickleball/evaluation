@@ -12,13 +12,15 @@ import tempfile
 import zipfile
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from datetime import date
 from pathlib import Path
 from typing import Any
 
 import open_engine
-from open_engine import Config, Match, PrequentialPrediction
+from open_engine import Config, Match, PrequentialPrediction, RatingFormat
 
 from . import OpenEvalError
+from .checked import by_id, checked_ratings
 from .cycle_plan import (
     ApprovedMove,
     Candidate,
@@ -33,7 +35,7 @@ from .cycle_plan import (
 )
 from .engine_caps import EngineCapsError, caps_of
 from .lock_record import EngineLock
-from .predict import predict
+from .predict import Ratings, predict, rate
 from .release import DISTRIBUTION, EngineRecord, Release, files_digest, same_release
 from .source import Package
 from .standin import generate
@@ -80,11 +82,16 @@ class InRepository:
     no_change is the setting that repeats the release. changes_parameter says
     whether its setting is a parameter value, such as a team weight, which decides
     the rule of its cycle (METHOD.md section 9).
+
+    ratings gives the ratings from the ledger, the release's Config, the setting and the date
+    on which they are read, as predict.rate does for the release. Without it no report can say
+    how far the ratings move, so a cycle with this candidate has to wait.
     """
 
     predict: Callable[[Sequence[Match], Config, Mapping[str, Any]], Sequence[PrequentialPrediction]]
     no_change: Mapping[str, Any]
     changes_parameter: bool
+    ratings: Callable[[Sequence[Match], Config, Mapping[str, Any], date], Ratings] | None = None
 
 
 # The candidates by the name that a cycle.json gives them.
@@ -231,17 +238,48 @@ def _check_package(candidate: InRepositoryCandidate, package: Package) -> None:
 def parity_holds(candidate: InRepositoryCandidate, release: Release) -> bool:
     """Whether the candidate repeats the release exactly at its no-change setting.
 
-    It runs on the synthetic stand-in, so it reads no outcome of any window.
+    It runs on the synthetic stand-in, so it reads no outcome of any window. The ratings have to
+    be the same too, when the code gives any. Predictions and ratings that a score would refuse
+    do not count as the same, because nobody can change the code after the lock.
     """
     entry = registered(candidate)
     ledger = [record.match for record in generate(_PARITY_SEED)]
     cfg = Config.published(release.parameter_set)
     expected = predict(ledger, cfg)
+    last = max(match.played_on for match in ledger)
     try:
-        return list(entry.predict(ledger, cfg, entry.no_change)) == expected
-    # Whatever a candidate raises, it did not repeat the release.
-    except Exception:
+        predictions = list(entry.predict(ledger, cfg, entry.no_change))
+        by_id(predictions)
+        if predictions != expected:
+            return False
+        if entry.ratings is None:
+            return True
+        rated = _with_singles(ledger)
+        found = checked_ratings(entry.ratings(rated, cfg, entry.no_change, last), rated)
+        return found == rate(rated, cfg, last)
+    # Whatever a candidate raises, also to exit, it did not repeat the release.
+    except (Exception, SystemExit):
         return False
+
+
+def _with_singles(ledger: Iterable[Match]) -> list[Match]:
+    """These matches, each with one of singles after it between the first players of its teams.
+
+    The stand-in has doubles only, and a report shows the ratings of both.
+    """
+    both = []
+    for match in ledger:
+        a, b = match.team_a[:1], match.team_b[:1]
+        singles = replace(
+            match,
+            match_id=f"{match.match_id}-S",
+            team_a=a,
+            team_b=b,
+            rating_format=RatingFormat.SINGLES,
+            confirmed_by=match.confirmed_by & {*a, *b},
+        )
+        both += [match, singles]
+    return both
 
 
 def registered(candidate: InRepositoryCandidate) -> InRepository:
@@ -249,6 +287,14 @@ def registered(candidate: InRepositoryCandidate) -> InRepository:
     if candidate.name not in IN_REPOSITORY:
         raise CandidateError(f"this package has no candidate named {candidate.name}")
     return IN_REPOSITORY[candidate.name]
+
+
+def gives_ratings(candidate: Candidate) -> bool:
+    """Whether a report can say how far this candidate moves the ratings. An engine always can."""
+    if not isinstance(candidate, InRepositoryCandidate):
+        return True
+    entry = IN_REPOSITORY.get(candidate.name)
+    return entry is not None and entry.ratings is not None
 
 
 def engine_lock(candidate: EngineCandidate, wheel: Path | None, where: str = _PLAN) -> EngineLock:
