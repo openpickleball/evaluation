@@ -11,6 +11,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from .codes import looks_like_code
 from .criteria import CapResult
 from .cycle_plan import ApprovedMove, is_number, same_value, value_text
 from .report_text import bullets, code, escape_outside, paragraph, table
@@ -47,6 +48,29 @@ def uncovered(moves: Iterable[CapMove], approved: Iterable[ApprovedMove]) -> tup
     """The moves past a cap that no approved move covers."""
     listed = {one.setting: one for one in approved}
     return tuple(move for move in moves if not is_covered(move, listed.get(move.setting)))
+
+
+def say_uncovered(move: CapMove, approved: Iterable[ApprovedMove]) -> str:
+    """What a warning before the lock says of a move that no approved move covers.
+
+    The names and values come from the candidate, and nobody may have checked them yet. So a
+    text in the form of a code is not repeated.
+    """
+    said = (
+        f"the candidate moves {move.setting} from {value_text(move.old)} to "
+        f"{value_text(move.new)}, which is past the change caps (cap: {move.cap}), and "
+    )
+    one = {one.setting: one for one in approved}.get(move.setting)
+    if one is None:
+        said += "no approved move covers it"
+    else:
+        said += f"the plan approves only {value_text(one.old)} to {value_text(one.new)}"
+    if looks_like_code(said):
+        return (
+            "the candidate moves a setting whose name or value has the form of a code past the "
+            "change caps, and no approved move covers it"
+        )
+    return said
 
 
 def moves_csv(within: Iterable[CapMove], past: Iterable[CapMove]) -> str:

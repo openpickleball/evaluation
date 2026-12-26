@@ -19,7 +19,7 @@ from .candidate_sections import (
     SectionError,
     with_approved,
 )
-from .change_caps import NO_CAPS, CapMove, span, uncovered
+from .change_caps import NO_CAPS, CapMove, say_uncovered, span, uncovered
 from .cycle_data import CycleData
 from .cycle_plan import Candidate, CyclePlan, value_text
 from .engine_caps import Compared, caps_of, compare
@@ -73,8 +73,8 @@ def _section(
         )
         blocks.insert(1, says)
     body = "\n\n".join(blocks)
-    says = "broken" if found.past else "within"
-    return Section(_TITLE, body, {}, {}, says, found.past, found.within)
+    caps_were = "broken" if found.past else "within"
+    return Section(_TITLE, body, {}, {}, caps_were, found.past, found.within)
 
 
 def _moves(found: Compared) -> list[str]:
@@ -138,15 +138,16 @@ def _listed(names: Sequence[str]) -> str:
 
 def uncovered_moves(
     plan: CyclePlan, release: Release, settings: Mapping[str, Any]
-) -> tuple[CapMove, ...]:
-    """The moves past a cap of this release that no approved move of the plan covers.
+) -> tuple[str, ...]:
+    """What a warning says of each move past a cap that no approved move of the plan covers.
 
     The check in the report uses the same functions, and with any such move it says that the
     candidate broke the caps. settings are those of the candidate, as in CycleData.
     """
     cfg = Config.published(release.parameter_set)
     section = _section(release.engine_version, plan.candidate, cfg, settings)
-    return uncovered(section.moves, plan.approved_moves)
+    approved = plan.approved_moves
+    return tuple(say_uncovered(one, approved) for one in uncovered(section.moves, approved))
 
 
 def check_can_be_shown(

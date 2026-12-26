@@ -18,6 +18,8 @@ from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from open_engine import Config
+
 from . import OpenEvalError
 from .candidate import (
     candidate_lock,
@@ -26,8 +28,10 @@ from .candidate import (
     check_caps_known,
     is_stale,
 )
+from .candidate_caps import uncovered_moves
 from .candidate_sections import DESCRIPTIONS, missing, with_lacking
 from .codes import HAS_CODE_FORM, looks_like_code
+from .cycle_data import candidate_settings
 from .cycle_plan import (
     CyclePlan,
     CyclePlanError,
@@ -116,10 +120,14 @@ def check_cycles(repo: Path, base: str) -> list[str]:
 
 @dataclass(frozen=True)
 class Compared:
-    """What GitHub shows against the new declarations. A warning is no problem."""
+    """What a comparison with something outside the commit found.
+
+    A warning is no problem. A notice says what was not compared, or need not be.
+    """
 
     problems: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    notices: list[str] = field(default_factory=list)
 
 
 def compare_with_github(repo: Path, base: str, ask: LockTimes = ask_github) -> Compared:
@@ -556,6 +564,96 @@ def plans_that_must_wait(repo: Path) -> list[str]:
     return problems
 
 
+def compare_with_caps(repo: Path, wheel: Path | None = None) -> Compared:
+    """Say which moves of a candidate go past a change cap that the maintainer has not approved.
+
+    Only a plan that waits for its lock can still change. A candidate with an engine of its own
+    has its settings in its wheel, so without that wheel nothing is known of its moves.
+    """
+    top = checkout_top(repo)
+    files = files_at(top, "HEAD", CYCLES)
+    release = _release_in(files_at(top, "HEAD", RELEASE_FILE))
+    found = Compared()
+    digest = None if wheel is None else hashlib.sha256(wheel.read_bytes()).hexdigest()
+    waiting = {} if release is None else _waiting_plans(top, files, release)
+    engines = {
+        name: plan.candidate.wheel_sha256
+        for name, plan in waiting.items()
+        if isinstance(plan.candidate, EngineCandidate)
+    }
+    if wheel is not None and not engines:
+        found.problems.append(
+            "--candidate-wheel: no plan that waits for its lock has an engine candidate that was "
+            f"built on the release in {RELEASE_FILE}, so there is nothing to compare it with"
+        )
+    for name, plan in waiting.items():
+        given = None
+        if name in engines:
+            if digest == engines[name]:
+                given = wheel
+            # With two such plans the wheel can be that of the other one.
+            elif wheel is not None and digest not in engines.values():
+                found.problems.append(
+                    f"{name}: {wheel} has the wheel sha256 {digest}, not {engines[name]} as in the "
+                    "plan. Nothing in it was run"
+                )
+        _compare_with_caps(top, name, plan, release, given, found)
+    return found
+
+
+def _waiting_plans(top: Path, files: Mapping[str, bytes], release: Release) -> dict[str, CyclePlan]:
+    """The plans with a candidate that a lock could still use, by the names of their files."""
+    waiting = {}
+    for cycle in sorted({cycle for name in files if (cycle := _cycle_of(name))}):
+        name = f"{CYCLES}/{cycle_label(cycle)}/cycle.json"
+        if name not in files or _is_locked(top, cycle):
+            continue
+        try:
+            plan = parse_cycle_plan(files[name], cycle)
+        except CyclePlanError:
+            continue  # check_cycles names it
+        if plan.candidate is not None and not is_stale(plan.candidate, release):
+            waiting[name] = plan
+    return waiting
+
+
+def _compare_with_caps(
+    top: Path, name: str, plan: CyclePlan, release: Release, wheel: Path | None, found: Compared
+) -> None:
+    """Compare the moves of one plan. wheel is there only when it is the one of the plan."""
+    is_engine = isinstance(plan.candidate, EngineCandidate)
+    if plan.rule == "feature":
+        if wheel is not None:
+            found.notices.append(
+                f"{name}: this is the wheel that the plan names. The rule is feature, so no "
+                "change caps apply"
+            )
+        return
+    if is_engine and wheel is None:
+        found.notices.append(
+            f"{name}: the moves of this candidate were not compared with the change caps, because "
+            "its settings are in its own wheel. It may go past a cap that nobody approved. Before "
+            "the plan is merged, run this command again where the wheel is, and add "
+            "--candidate-wheel PATH"
+        )
+        return
+    try:
+        # The settings of the release come from the installed engine, so it has to be that one.
+        check_engine(release, top / "uv.lock")
+        cfg = Config.published(release.parameter_set)
+        moves = uncovered_moves(plan, release, candidate_settings(plan, cfg, wheel))
+    except OpenEvalError as error:
+        # check_cycles names what is wrong with another candidate.
+        if is_engine:
+            found.problems.append(f"{name}: {error}")
+        return
+    found.warnings.extend(
+        f"{name}: {one}. If this plan locks, the report will say that the candidate broke the "
+        "change caps, and the candidate does not ship. The plan cannot be changed after the lock"
+        for one in moves
+    )
+
+
 def register(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     parser = commands.add_parser(
         "check-cycles",
@@ -563,29 +661,41 @@ def register(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") ->
         description="Check the plans and reports of the cycles, and any change of release.json. "
         "The lock and score tags of this repository decide, so run git fetch --tags first. "
         "GitHub is only asked when a new ended.json is there: when the lock of that cycle was "
-        "published.",
+        "published. A move past a change cap that no plan approves is a warning.",
     )
     parser.add_argument("--repo", type=Path, required=True, help="a folder in the checkout")
     parser.add_argument(
         "--base", metavar="REV", required=True, help="the commit to compare the checkout with"
+    )
+    parser.add_argument(
+        "--candidate-wheel",
+        type=Path,
+        metavar="PATH",
+        help="the wheel of the engine candidate in a plan that waits for its lock, to compare "
+        "its settings with the change caps",
     )
     parser.set_defaults(run=_run)
 
 
 def _run(args: argparse.Namespace) -> int:
     compared = compare_with_github(args.repo, args.base)
+    caps = compare_with_caps(args.repo, args.candidate_wheel)
     problems = [
         *check_cycles(args.repo, args.base),
         *plans_that_must_wait(args.repo),
         *compared.problems,
+        *caps.problems,
     ]
-    for problem in problems:
+    # Two of these checks can find the same thing.
+    for problem in dict.fromkeys(problems):
         complain(problem)
     if not problems:
         names = files_at(checkout_top(args.repo), "HEAD", CYCLES)
         count = len({cycle for name in names if (cycle := _cycle_of(name))})
         say(f"The cycle files are valid ({count} cycle{'' if count == 1 else 's'} checked).")
     # Last, so that it stands beside the result.
-    for warning in compared.warnings:
+    for warning in (*compared.warnings, *caps.warnings):
         say(f"WARNING: {warning}", warning=in_github())
+    for notice in caps.notices:
+        say(f"NOTICE: {notice}", warning=in_github())
     return PROBLEM_FOUND if problems else 0

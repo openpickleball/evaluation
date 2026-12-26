@@ -35,7 +35,7 @@ from .candidate import (
     refreshed_fingerprint,
     release_lock,
 )
-from .candidate_caps import check_can_be_shown, public_texts
+from .candidate_caps import check_can_be_shown, public_texts, uncovered_moves
 from .clock import CLOSING_HOUR, Clock, seconds_left, session_date, utc_now
 from .commits import (
     CheckoutError,
@@ -160,6 +160,7 @@ class _Choice:
 
     reason is the one that the plan gives for its change, and moves are the texts of the
     moves that it approves. public_texts are what the report will say on the change caps.
+    uncovered says which moves go past a cap with no approval.
     """
 
     rule: Rule
@@ -168,6 +169,7 @@ class _Choice:
     reason: str | None = None
     moves: Mapping[str, str] = field(default_factory=dict)
     public_texts: tuple[str, ...] = ()
+    uncovered: tuple[str, ...] = ()
 
 
 def run_lock(
@@ -217,6 +219,13 @@ def run_lock(
         # Each text in it has passed alone. A term or a code can run from one into the next.
         where = "the report on the moves of the candidate and their reasons, one after another,"
         check_reason(text, found.codes, base.hashes, f"{where} in {names.cycle_json}")
+    for one in choice.uncovered:
+        # It stops nothing: the maintainer may want this result. Nothing is written yet.
+        say(
+            f"WARNING: {names.cycle_json}: {one}. So the report will say that the candidate broke "
+            "the change caps, and the candidate does not ship. This cannot be changed after the "
+            "lock"
+        )
 
     history = schedule_csv(found.history)
     with tempfile.TemporaryDirectory() as folder:
@@ -575,7 +584,11 @@ def _choose_plan(
     if settings is None:
         return choice
     check_can_be_shown(plan, release, settings, check)
-    return replace(choice, public_texts=public_texts(plan, release, settings))
+    return replace(
+        choice,
+        public_texts=public_texts(plan, release, settings),
+        uncovered=uncovered_moves(plan, release, settings),
+    )
 
 
 def _check_no_refresh(
