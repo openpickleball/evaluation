@@ -1,6 +1,6 @@
 # Cycles
 
-Each cycle of [`METHOD.md`](../METHOD.md) has a folder here, named with its number: `01`, `02` and so on.
+Each cycle of [`METHOD.md`](../METHOD.md) has a folder here, named with its number: `01`, `02` and so on. [`RUNBOOK.md`](../RUNBOOK.md) says what to do and when. This file has the details.
 
 | File | What it holds | Written by |
 | --- | --- | --- |
