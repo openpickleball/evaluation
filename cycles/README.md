@@ -475,7 +475,8 @@ CI runs `open-eval check-cycles` on each pull request. It fails when:
 - `plan.md`, `cycle.json` or `lock.md` of a locked cycle is not the file that the cycle's tag holds
 - there is a `lock.md` for a cycle with no tag
 - there is a `lock-r1.md` (or a later one) without the tag of that correction, it is not the file that the tag holds, or one that is on main changes or goes away
-- the plan of a cycle that has not locked has a candidate whose report this package cannot make yet
+- the plan of a cycle that has not locked has a candidate whose report this package cannot make yet, or one in this repository whose code gives no ratings
+- the plan of a cycle that has not locked has a candidate that moves a setting whose name a report cannot show. For an `engine` candidate this needs `--candidate-wheel`
 - a folder has files of a report without the tag `cycle-NN-score`, a `score.json` that is not the tag's, or a file that is missing, is not named in `score.json`, or has another hash than it names. The words of `report.md` can differ until it is on main, and `report.pdf` and `engine-release.json` need no name in `score.json`
 - a published file of a report changes or goes away, or the folder of a published deviation gains another file than `report.pdf`
 - `release.json` changes after the first lock, unless it moves to a decided ship that is not merged yet, or comes with a new `engine-release.json`
