@@ -271,7 +271,7 @@ This needs a cycle with a candidate, which is not possible yet (see the top).
 When the score says that a release ships, open a pull request of its own that moves the pin to it. **No later window can be scored before it is merged**, and a cycle that locks before then locks the old release. So merge it before the next lock.
 
 1. Move the pin and the lock file, here to an invented version: `uv add "openpickleball-engine==9.0.0"`
-2. Copy the four fields under `ship` in `cycles/NN/score.json` into `release.json`.
+2. Copy the four fields under `ship` in `cycles/NN/score.json` into `release.json`, and copy the change caps of the release into `src/open_evaluation/engine_caps.py`. "The caps of an engine release" in `cycles/README.md` says from where.
 3. `METHOD.md` and the tests name the release too. [#41](https://github.com/openpickleball/evaluation/pull/41) shows the places. One needs new words at the first ship: "The release that cycle 1 will lock" in section 4 must not name a release that cycle 1 did not lock, and `tests/test_method_release.py` compares that sentence with `release.json`. The maintainer approves the text of `METHOD.md`.
 4. Run all tests, open the pull request and merge it.
 

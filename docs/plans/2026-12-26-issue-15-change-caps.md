@@ -55,7 +55,7 @@ Domain skills: none applies. The change is plain Python in a command-line packag
 - `src/open_evaluation/score_sources.py`: `with_locked_moves` refuses a parameter-set plan when the caps of the lock's release are not known, as a `ScoreError`, before a run is logged.
 - `src/open_evaluation/lock.py`: `_choose_plan` calls the two new checks. `_check_no_refresh` calls `check_new_settings` on the refreshed plan, because a plan that is refused there after every refresh would block its cycle for good. It does not check the caps, and it goes on when the wheel cannot be read: neither may turn a plan that can be refreshed into the standard plan.
 - `src/open_evaluation/check_cycles.py`: `_check_candidate` checks the caps after the stale plan and before the early return for an engine candidate.
-- `cycles/README.md`: how a new setting is approved, and that a new engine release needs its caps copied. It keeps saying that the parts cannot be made yet.
+- `cycles/README.md`: how a new, a renamed and a left-out setting is approved, what CI and the lock refuse, that no check warns of a move without an approval, and that a new engine release needs its caps copied. `RUNBOOK.md`, "After a ship", has that last step too. It keeps saying that the parts cannot be made yet.
 - `tests/new_settings.py` (new): invented candidates with a setting that the release does not have.
 - `tests/engine_caps_script_1_1_0.py` (new): the engine's script at v1.1.0, unchanged, as a fixture. Its git blob id is `a4df14cf60fee9166d2ba7ee77685a25820464c8`. When a rule for files here (licence line, format) needs a header, the header comes first and the test takes it off before it checks the id. The header names the source, the tag, the blob id and the licence.
 

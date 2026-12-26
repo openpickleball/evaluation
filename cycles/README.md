@@ -102,6 +102,7 @@ A plan is used only when both of its files are on main when the cycle locks. Oth
 
 - a `reason` in `cycle.json`, also that of an approved move, that holds a code of the lock's export. CI has no export to compare with
 - an approved move from `null` of a setting that neither the locked release nor the engine in the wheel has, such as a name with a typing error, and an engine under the rule `parameter-set` that does not give its settings. CI does not have the wheel
+- under the rule `parameter-set`, a candidate that moves a setting whose name or text no report could show: one with a forbidden term, a code or the form of a code, or a name with a mark such as `|`. CI only looks at the names in `approved_moves`, and only for the form of a code
 - the wheel of an `engine` candidate that needs another package outside an extra, that holds files outside `open_engine` and its `.dist-info` folder, or that imports another engine. CI does not have the wheel
 - after a lock that was too late, a plan that is missing, is not the same, or can still be brought up to date ("After a lock that was too late" above). The standard plan does not take its place then
 
@@ -184,8 +185,14 @@ For example: `"approved_moves": [{"setting": "default_rating", "from": 3.5, "to"
 - For an `in_repository` candidate, `from` is the value at which the code repeats the release, as the code that registers it says. That goes for every setting of the code, also one with the name of an engine setting.
 - A `parameters` candidate runs on the locked release, so it cannot have such a setting.
 
+**A setting that the candidate does not have any more** moves to `null`, and that is past any cap:
+
+- An engine that renames a setting needs two approved moves: the old name from its value to `null`, and the new name from `null` to its value. When the old one holds a mapping, its removal cannot be approved.
+- For an `in_repository` candidate, a setting of the code that the plan leaves out counts as moved to `null`. So name every setting in `setting`, also one that does not change.
+
 For every move:
 
+- **No check warns before the lock** when a candidate moves a setting past its cap and the list has no move that covers it. The report then says that the candidate broke the caps, and it is too late to approve the move. So compare the candidate with the caps before the plan is merged.
 - **The merge of the plan is the approval.** So only the maintainer merges a plan with this field.
 - **Only the list in the lock counts**: the one in the `cycle.json` that the tag `cycle-NN-lock` holds. A move that a later commit adds, widens or rewords changes nothing, also not in a deviation that runs on that commit. The plan that takes the place of a late lock has to have the same list.
 - When `from` and `to` are numbers, every number from the one to the other is approved, both included. Any other value is approved only when it is exactly `to`.
@@ -372,7 +379,7 @@ A scoring export writes this file beside `matches.csv`. It holds counts only.
 A cycle with a candidate also needs a summary of the rating shifts and results by match type, club and rating band. A parameter set needs the check of the change caps too. This package cannot make these parts yet. Until it can, CI refuses a plan with a candidate, and a locked cycle that has one gets no locked result. Each part is a function that takes the cycle's data and gives a `Section`, registered in `BUILDERS` of `src/open_evaluation/candidate_sections.py`.
 
 - No part is made with fewer than 20 scored matches. The check of the change caps is not made for a candidate that is not tested either.
-- The check of the change caps gives `caps`: `"within"`, `"none"` when no caps applied, or `"broken"` for every candidate that goes past a cap. With `"broken"` it gives all moves past a cap in `moves`, each a `CapMove` of `src/open_evaluation/change_caps.py`. It names a setting as `approved_moves` does and takes its values from `Config.to_dict()`. A mapping that gets or loses a key is one move of the whole mapping. The part does not look at `approved_moves`, and its text does not say what follows from a move: this package compares the moves with the list, adds the table and sets the result. A part that says `"approved"` itself is refused, and so is one that gives no moves with `"broken"` when the plan has approved moves.
+- The check of the change caps gives `caps`: `"within"`, `"none"` when no caps applied, or `"broken"` for every candidate that goes past a cap. With `"broken"` it gives all moves past a cap in `moves`, each a `CapMove` of `src/open_evaluation/change_caps.py`. It names a setting as `approved_moves` does. The values have the form of `Config.to_dict()`: the old one is that of the release, or for code in this repository the one at which the code repeats it, and the new one is the candidate's. A mapping that gets or loses a key is one move of the whole mapping. The part does not look at `approved_moves`, and its text does not say what follows from a move: this package compares the moves with the list, adds the table and sets the result. A part that says `"approved"` itself is refused, and so is one that gives no moves with `"broken"` when the plan has approved moves.
 - A part with results by match leaves out every number of a system that `counts_only` in `src/open_evaluation/withheld.py` names, and those of the locked release on the matches that only this system's row or comparison is made of. No sum of its tables with the others may leave 1 to 19 matches.
 
 ## What later code must keep
@@ -396,7 +403,7 @@ The locked code uses the last correction of a lock (the tag with the highest num
 
 When the outcome is `evidence`, a published engine release that repeats the candidate's predictions can ship without a new cycle.
 
-1. Open a pull request that moves the pin, `uv.lock` and `release.json` to the release. The report of the cycle has to be on main before it, or in the same pull request.
+1. Open a pull request that moves the pin, `uv.lock` and `release.json` to the release, and that copies the change caps of the release into `src/open_evaluation/engine_caps.py` ("The caps of an engine release" above). The report of the cycle has to be on main before it, or in the same pull request.
 2. In a clean checkout of it, run `uv sync --locked` and `uv run open-eval check-engine-release --repo . --records DIR --cycle N`, on the machine with the records of the locked run.
 3. If every expected share and win probability agrees within 1e-12, the command writes `cycles/NN/engine-release.json`. Commit it in the same pull request. If not, it writes nothing and exits with 1, and the release can only be the candidate of a later cycle. The check is made within 90 days of the day on which the last report of the cycle came onto main, also when a run on that export came later. After that the command refuses, and the release can only be such a candidate too.
 4. Run the `cycles` job again just before the merge. A ship that was decided since its last run stops this pull request, and a new tag does not start the job by itself.
@@ -445,8 +452,9 @@ CI runs `open-eval check-cycles` on each pull request. It fails when:
 - a new `ended.json` does not agree with the time that GitHub shows for the lock, or says `locked late` while GitHub gives no clear answer. With another reason and no clear answer, the check passes with a `WARNING` at its end
 - a folder has one of the two plan files without the other, or a file is outside `README.md` and the numbered folders
 - a `cycle.json` is not valid, or has another number than its folder
-- the plan of a cycle that has not locked has a `reason`, or an approved move, with text in the form of a code. Reword it: `lock` refuses it too
-- the plan of a cycle that has not locked has an approved move for something that is not a single setting of the locked release, or with a `from` that is not the value there, unless the plan is stale. `lock` and `score` refuse it too
+- the plan of a cycle that has not locked has a `reason`, or an approved move, with text in the form of a code, also in the name of its setting. Reword it: `lock` refuses it too
+- the plan of a cycle that has not locked has an approved move for something that is not a single setting, or with a `from` that is not where the candidate starts, unless the plan is stale. The start is the value in the locked release, `null` for a setting that only an `engine` candidate has, and the value at which the code repeats the release for a setting of an `in_repository` candidate. `lock` and `score` refuse it too. CI takes any new name for an `engine` candidate, and the lock finds one that its engine does not have
+- the plan of a cycle that has not locked has the rule `parameter-set` on a release without a copy of its change caps, unless the plan is stale. `lock` and `score` refuse it too
 - the plan of a cycle that has not locked names a package source, a candidate or a fingerprint that this repository does not have, unless the plan is stale. The wheel, version and fingerprint of an `engine` candidate are checked only at the lock, because CI does not have the wheel
 - `plan.md`, `cycle.json` or `lock.md` of a locked cycle is not the file that the cycle's tag holds
 - there is a `lock.md` for a cycle with no tag
