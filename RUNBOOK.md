@@ -2,7 +2,7 @@
 
 What the maintainer does to run an evaluation cycle, and when. [`METHOD.md`](METHOD.md) has the rules, and it wins where the two differ. [`cycles/README.md`](cycles/README.md) has the details of each command, the file formats and what to do when something goes wrong. The section names in quotes below are headings there.
 
-> **Not possible yet.** No cycle has locked. The backend export that everything here starts from is not live ([openpickleball/backend#789](https://github.com/openpickleball/backend/issues/789)). The report on a candidate is not built either ([#15](https://github.com/openpickleball/evaluation/issues/15)), so CI refuses a plan with a candidate, and every cycle uses rule `none` until then. To see a whole cycle on invented matches, see "Running it" in the [README](README.md).
+> **Not possible yet.** No cycle has locked. The backend export that everything here starts from is not live ([openpickleball/backend#789](https://github.com/openpickleball/backend/issues/789)). A plan can name a candidate now, because the report on one can be made. Only a candidate that is code in this repository and gives no ratings has to wait. To see a whole cycle on invented matches, see "Running it" in the [README](README.md).
 
 ## The calendar
 
@@ -266,7 +266,7 @@ If the locked code cannot finish, see "A run that is not the locked one" and "A 
 
 ## After a ship
 
-This needs a cycle with a candidate, which is not possible yet (see the top).
+This needs a scored cycle with a candidate.
 
 When the score says that a release ships, open a pull request of its own that moves the pin to it. **No later window can be scored before it is merged**, and a cycle that locks before then locks the old release. So merge it before the next lock.
 
