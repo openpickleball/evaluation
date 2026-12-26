@@ -131,6 +131,9 @@ def make_pdf(folder: Path, *, codes: Collection[str], hashes: Collection[str]) -
         svg = _decode(figures[name], name)
         _check(svg, name, codes, hashes)
         figure_texts[name] = _figure_text(name, svg)
+    # Marks can part a word above, and the end of a line can part it in the PDF.
+    shown = "\n".join(_texts(blocks, figure_texts))
+    _check(shown, f"the words of {REPORT_FILE}, as {PDF_FILE} shows them", codes, hashes)
     pdf = _render(blocks, figures)
     pages, properties = read_pdf_pages(pdf)
     _check_same_words(pages, blocks, figure_texts)
@@ -163,7 +166,7 @@ def _figure_text(name: str, svg: str) -> str:
         raise ReportPdfError(f"{name} is not an SVG figure")
     if any(next(root.iter(_SVG + part), None) is not None for part in _UNCHECKED_PARTS):
         raise ReportPdfError(f"{name} has a part whose text cannot be checked")
-    return "".join("".join(one.itertext()) for one in root.iter(f"{_SVG}text"))
+    return "\n".join("".join(one.itertext()) for one in root.iter(f"{_SVG}text"))
 
 
 def _render(blocks: Sequence[Block], figures: Mapping[str, bytes]) -> bytes:

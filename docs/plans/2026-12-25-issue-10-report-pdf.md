@@ -46,7 +46,7 @@ No new dependency. No change to `METHOD.md`, `check_cycles.py`, `score.json` or 
 
 **Compile.** `typst.compile_with_warnings` with files in memory, an empty temporary folder as root (else a figure could link a file of the checkout), `timestamp=0`, and the standard PDF/UA-1, which makes a character that no font has an error. Any warning is an error too.
 
-**Comparison.** White space is removed on both sides. Each page loses its page number, and a repeated table header at its start. The rest, joined, must equal the text of the blocks, with the `<text>` elements of each figure before its caption. This is stricter than a search for hidden words: each source passed the checks unbroken, and the PDF is shown to have nothing else.
+**Comparison.** White space is removed on both sides. Each page loses its page number, and a repeated table header at its start. The rest, joined, must equal the text of the blocks, with the `<text>` elements of each figure before its caption. Marks can part a word in `report.md`, and the end of a line can part it in the PDF. So the plain words of the blocks and figures are checked too, before anything is drawn. The comparison then shows that the PDF has those words and nothing else.
 
 **Codes.** `known_codes(store, cycle)`, the same set as for a note, because the words of `report.md` can still be edited. The hash list is the one of the checkout. CI checks the PDF again with the list of main.
 
