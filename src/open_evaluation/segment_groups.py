@@ -10,6 +10,11 @@ those of the candidate, who won, and the chances that each of the two gave. For 
 the rows below hold the factor of every match in every published sum. A new sum is shown only
 when it gives nothing away of 1 to 19 matches together with all the rows before it.
 
+The ends of a date interval are numbers too. On at most 3 dates (intervals.SINGLE_DATES) they are
+the means of single dates, because d dates are all the same one in d to the power of -d of the
+resamples, and that is more than the 2.5% of each tail. So a set on so few dates also brings a
+row for each date, for every mean that has a date interval.
+
 The experience groups and the comparison with no burn-in add no row here. The group with 5 or
 more earlier matches is the common set of the baseline table. The other groups have no scored
 match, and no segment, bin or month divides them. The comparison with no burn-in is shown only
@@ -19,6 +24,7 @@ when each of their parts has 20 matches or more (information._no_burn_in).
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, fields, replace
+from datetime import date
 from typing import Literal
 
 from open_engine import Match, MatchType, Player, RatingEngine, ledger_order
@@ -26,6 +32,7 @@ from open_engine import Match, MatchType, Player, RatingEngine, ledger_order
 from .cycle_data import MIN_MATCHES, CycleData
 from .engine_run import Prediction
 from .few_sums import Factors, gives_a_few
+from .intervals import SINGLE_DATES
 from .kept_answer import kept
 from .metrics import bin_index
 from .withheld import CANDIDATE, DEFAULTS, shown_kinds, shown_systems
@@ -72,12 +79,16 @@ class Rows:
     locked_chances: list[Factors] = field(default_factory=list)
     candidate_chances: list[Factors] = field(default_factory=list)
 
-    def add(self, new: Mapping[str, Factors]) -> bool:
-        """Add a row to each of these quantities, unless one of them gives a few matches away."""
-        if any(gives_a_few(row, getattr(self, name)) for name, row in new.items()):
-            return False
-        for name, row in new.items():
-            getattr(self, name).append(row)
+    def add(self, new: Mapping[str, Sequence[Factors]]) -> bool:
+        """Add all these rows to their quantities, or none if one gives a few matches away."""
+        for name, rows in new.items():
+            given = [*getattr(self, name)]
+            for row in rows:
+                if gives_a_few(row, given):
+                    return False
+                given.append(row)
+        for name, rows in new.items():
+            getattr(self, name).extend(rows)
         return True
 
     def copy(self) -> "Rows":
@@ -134,14 +145,29 @@ def published_rows(data: CycleData) -> Rows:
     sets += [
         [match for match in scored if match.match_type is kind] for kind in shown_kinds(scored)
     ]
-    bins = [_ones(members) for _, members in _in_bins(scored, data.locked)]
-    compared = systems.get(CANDIDATE)
+    bins = [members for _, members in _in_bins(scored, data.locked)]
+    compared = [match for match in scored if match.match_id in systems.get(CANDIDATE, ())]
     return Rows(
-        locked_errors=[_ones(one) for one in sets],
-        candidate_errors=[] if compared is None else [dict.fromkeys(compared, 1)],
-        results=[*bins, *(favourites(one, data.locked) for one in sets)],
-        locked_chances=bins,
+        locked_errors=[row for one in sets for row in with_dates(one, ones(one))],
+        candidate_errors=with_dates(compared, ones(compared)) if compared else [],
+        results=[
+            *(row for one in bins for row in with_dates(one, ones(one))),
+            *(row for one in sets for row in with_dates(one, favourites(one, data.locked))),
+        ],
+        # The mean chance of a bin has no interval.
+        locked_chances=[ones(one) for one in bins],
     )
+
+
+def with_dates(matches: Iterable[Match], row: Factors) -> list[Factors]:
+    """The row of a mean over these matches, and those of the single dates that its ends give.
+
+    The dates are those of all the matches of the mean, also of those without a factor.
+    """
+    dates: defaultdict[date, dict[str, int]] = defaultdict(dict)
+    for match in matches:
+        dates[match.played_on][match.match_id] = row.get(match.match_id, 0)
+    return [row, *(dates.values() if 1 < len(dates) <= SINGLE_DATES else ())]
 
 
 def favourites(matches: Iterable[Match], predictions: Mapping[str, Prediction]) -> Factors:
@@ -177,7 +203,7 @@ def band_of(rating: float) -> str:
     return BANDS[sum(edge <= rating for edge in _EDGES)]
 
 
-def _ones(matches: Iterable[Match]) -> Factors:
+def ones(matches: Iterable[Match]) -> Factors:
     return {match.match_id: 1 for match in matches}
 
 
@@ -245,13 +271,23 @@ def _segment(kind: Kind, name: str, matches: Sequence[Match]) -> Segment:
     return Segment(kind, name, tuple(matches), (), FEW if 0 < len(matches) < MIN_MATCHES else None)
 
 
-def _line_rows(data: CycleData, matches: Sequence[Match], both: bool) -> dict[str, Factors]:
+def _line_rows(
+    data: CycleData, matches: Sequence[Match], both: bool
+) -> dict[str, Sequence[Factors]]:
     """The rows of the line for all matches of a segment, and of its Brier scores."""
-    signs = favourites(matches, data.locked)
-    rows = {"locked_errors": _ones(matches), "results": signs, "locked_chances": signs}
+    signs = with_dates(matches, favourites(matches, data.locked))
+    errors = with_dates(matches, ones(matches))
+    rows = {"locked_errors": errors, "results": signs, "locked_chances": signs}
     if both:
-        rows |= {"candidate_errors": _ones(matches), "candidate_chances": signs}
+        rows |= {"candidate_errors": errors, "candidate_chances": signs}
     return rows
+
+
+def _bin_rows(matches: Sequence[Match], both: bool) -> dict[str, Sequence[Factors]]:
+    """The rows of a bin. Only the share that team A won has an interval."""
+    row = ones(matches)
+    rows = {"results": with_dates(matches, row), "locked_chances": [row]}
+    return rows | ({"candidate_chances": [row]} if both else {})
 
 
 def _in_bins(
@@ -274,7 +310,6 @@ def _with_bins(segment: Segment, data: CycleData) -> Segment:
 
 def _with_shown_bins(segments: Sequence[Segment], rows: Rows, both: bool) -> list[Segment]:
     """The segments with the bins that give nothing away, the largest first."""
-    names = ("results", "locked_chances", *(("candidate_chances",) if both else ()))
     open_bins = [
         (place, position, one)
         for place, segment in enumerate(segments)
@@ -285,7 +320,7 @@ def _with_shown_bins(segments: Sequence[Segment], rows: Rows, both: bool) -> lis
     withheld = {
         (place, position)
         for place, position, one in open_bins
-        if not rows.add(dict.fromkeys(names, _ones(one.matches)))
+        if not rows.add(_bin_rows(one.matches, both))
     }
     return [
         replace(

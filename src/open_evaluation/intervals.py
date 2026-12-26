@@ -13,6 +13,10 @@ from . import OpenEvalError
 RESAMPLES = 2000
 SEED = 20261114
 _TAIL = 0.025  # 95% intervals
+# With so many dates or fewer, the ends of a date interval are the means of single dates. Of d
+# dates, one resample in d to the power of d draws the lowest date only: 1 in 4 for two dates and
+# 1 in 27 for three, which is more than the tail. Of four dates it is 1 in 256, so an end is a mix.
+SINGLE_DATES = 3
 
 
 class IntervalError(OpenEvalError):

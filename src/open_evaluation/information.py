@@ -18,6 +18,7 @@ from open_engine import Config, Match, MatchType, Player, RatingFormat, ScoringT
 from .baselines import team_a_won
 from .cycle_data import MIN_MATCHES, CycleData
 from .eligibility import eligible, with_fewest_earlier
+from .engine_run import Prediction
 from .few_sums import Factors
 from .game_share import expected_match_share
 from .intervals import RESAMPLES, Interval
@@ -36,7 +37,7 @@ from .rows import (
     point_share,
     win_values,
 )
-from .segment_groups import favourites, published_rows, segments_of
+from .segment_groups import favourites, ones, published_rows, segments_of, with_dates
 from .stability import (
     Settling,
     Stability,
@@ -415,15 +416,18 @@ def _by_month(data: CycleData) -> tuple[Mapping[str, Sequence[Match]], Collectio
         for month in sorted(months, key=lambda month: (-len(months[month]), month)):
             if month in withheld or len(months[month]) < MIN_MATCHES:
                 continue
-            errors = {match.match_id: 1 for match in months[month]}
-            won = favourites(months[month], data.locked)
+            own = months[month]
+            errors = with_dates(own, ones(own))
+            won = with_dates(own, favourites(own, data.locked))
             if not rows.add({"locked_errors": errors, "results": won}):
                 withheld.add(month)
     return months, withheld
 
 
 def published_results(data: CycleData) -> list[Factors]:
-    """The factor of each match in every published count of wins (see segment_groups).
+    """The factor of each match in every published count of wins, with those of single dates.
+
+    segment_groups says when a date interval gives those.
 
     These are the numbers of the locked release, the candidate and the engine's defaults. Those
     of the baselines are not among them (METHOD.md, section 13).
@@ -432,26 +436,25 @@ def published_results(data: CycleData) -> list[Factors]:
         return []
     rows = published_rows(data) if data.candidate is None else segments_of(data).rows
     months, withheld = _by_month(data)
-    found = [
-        *rows.results,
-        *(
-            favourites(matches, data.locked)
-            for month, matches in months.items()
-            if month not in withheld and len(matches) >= MIN_MATCHES
-        ),
-    ]
+    found = [*rows.results]
+
+    def add(matches: Sequence[Match], predictions: Mapping[str, Prediction]) -> None:
+        found.extend(with_dates(matches, favourites(matches, predictions)))
+
+    for month, matches in months.items():
+        if month not in withheld and len(matches) >= MIN_MATCHES:
+            add(matches, data.locked)
     systems = shown_systems(data)
     for name, predictions in ((DEFAULTS, data.default), (CANDIDATE, data.candidate)):
         if name in systems:
-            own = [match for match in data.scored if match.match_id in systems[name]]
-            found.append(favourites(own, predictions))
+            add([one for one in data.scored if one.match_id in systems[name]], predictions)
     fewest = {match.match_id: count for match, count in with_fewest_earlier(data.ledger, data.cfg)}
     in_window = [match for match in _eligible_window(data) if match.match_id in data.locked]
     for matches in _by_experience(_by_both_releases(data, in_window), fewest).values():
         if len(matches) >= MIN_MATCHES:
-            found.append(favourites(matches, data.locked))
+            add(matches, data.locked)
             if DEFAULTS in systems:
-                found.append(favourites(matches, data.default))
+                add(matches, data.default)
     return found
 
 
