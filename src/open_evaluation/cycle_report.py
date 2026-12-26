@@ -11,7 +11,7 @@ from collections.abc import Iterable, Iterator, Mapping, Sequence
 from datetime import UTC, datetime
 
 from . import OpenEvalError
-from .candidate_sections import DESCRIPTIONS
+from .candidate_sections import DESCRIPTIONS, RATING_SHIFTS, lacks_ratings
 from .change_caps import list_moves
 from .criteria import GAIN_BAR, NON_INFERIORITY_BAR, CapResult
 from .cycle_figures import draw_figures
@@ -209,19 +209,27 @@ def _blocks_without_results(result: CycleResult) -> list[str]:
     ]
 
 
+def _missing(result: CycleResult) -> list[str]:
+    """Why each missing part is missing. Only the ratings can be up to the candidate."""
+    plan, says = result.data.plan, []
+    own = [RATING_SHIFTS] if lacks_ratings(plan) and RATING_SHIFTS in result.missing else []
+    if parts := "; ".join(DESCRIPTIONS[part] for part in result.missing if part not in own):
+        says.append(f"These parts are missing, because the code cannot make them yet: {parts}.")
+    if own:
+        says.append(
+            "This part is missing, because the candidate's code gives no ratings: "
+            f"{DESCRIPTIONS[RATING_SHIFTS]}."
+        )
+    return says
+
+
 def _status(result: CycleResult) -> list[str]:
     label = cycle_label(result.lock.cycle)
     tag = code(f"cycle-{label}-lock")
     run = f", deviation run {result.deviation_number}" if result.is_deviation else ""
     blocks = [heading(1, f"Cycle {label}{run}: evaluation report")]
     if result.missing:
-        parts = "; ".join(DESCRIPTIONS[part] for part in result.missing)
-        blocks.append(
-            paragraph(
-                bold("This report is not complete."),
-                f"These parts are missing, because the code cannot make them yet: {parts}.",
-            )
-        )
+        blocks.append(paragraph(bold("This report is not complete."), *_missing(result)))
     if not result.is_deviation:
         return [
             *blocks,

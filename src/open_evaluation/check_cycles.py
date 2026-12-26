@@ -28,8 +28,8 @@ from .candidate import (
     check_caps_known,
     is_stale,
 )
-from .candidate_caps import uncovered_moves
-from .candidate_sections import DESCRIPTIONS, missing, with_lacking
+from .candidate_caps import names_can_be_shown, uncovered_moves
+from .candidate_sections import DESCRIPTIONS, lacks_ratings, missing
 from .codes import HAS_CODE_FORM, looks_like_code
 from .cycle_data import candidate_settings
 from .cycle_plan import (
@@ -554,12 +554,21 @@ def plans_that_must_wait(repo: Path) -> list[str]:
             plan = parse_cycle_plan(files[name], cycle)
         except CyclePlanError:
             continue
-        parts = with_lacking(plan, missing(plan.rule))
-        if parts and (release is None or not is_stale(plan.candidate, release)):
+        parts = missing(plan.rule)
+        if release is not None and plan.candidate and is_stale(plan.candidate, release):
+            continue
+        if parts:
             listed = "; ".join(DESCRIPTIONS[part] for part in parts)
             problems.append(
                 f"{name}: a cycle with a candidate has to wait, because this package cannot make "
                 f"these parts of its report yet: {listed}"
+            )
+        if lacks_ratings(plan):
+            problems.append(
+                f"{name}: the candidate's code gives no ratings, so no report can say how far it "
+                "moves them, and a cycle with it has to wait. Give its entry in IN_REPOSITORY a "
+                "function ratings, and update package_sha256 in the plan: cycles/README.md, "
+                "Candidates"
             )
     return problems
 
@@ -641,11 +650,20 @@ def _compare_with_caps(
         # The settings of the release come from the installed engine, so it has to be that one.
         check_engine(release, top / "uv.lock")
         cfg = Config.published(release.parameter_set)
-        moves = uncovered_moves(plan, release, candidate_settings(plan, cfg, wheel))
+        settings = candidate_settings(plan, cfg, wheel)
+        can_be_shown = names_can_be_shown(plan, release, settings)
+        moves = uncovered_moves(plan, release, settings)
     except OpenEvalError as error:
         # check_cycles names what is wrong with another candidate.
         if is_engine:
             found.problems.append(f"{name}: {error}")
+        return
+    if not can_be_shown:
+        # The name itself stays out: nobody knows what it holds.
+        found.problems.append(
+            f"{name}: a setting of the candidate has a name or a key that a report cannot show, so "
+            "this plan cannot lock. A name needs printable characters, and no backtick and no pipe"
+        )
         return
     found.warnings.extend(
         f"{name}: {one}. If this plan locks, the report will say that the candidate broke the "

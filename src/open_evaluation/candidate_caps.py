@@ -144,10 +144,26 @@ def uncovered_moves(
     The check in the report uses the same functions, and with any such move it says that the
     candidate broke the caps. settings are those of the candidate, as in CycleData.
     """
-    cfg = Config.published(release.parameter_set)
-    section = _section(release.engine_version, plan.candidate, cfg, settings)
+    # Nothing is rendered here, because a name that a report cannot show would stop that.
+    caps = caps_of(release.engine_version)
+    if caps is None:
+        return ()
+    start = start_settings(plan.candidate, Config.published(release.parameter_set))
+    past = compare(caps, start, settings).past
     approved = plan.approved_moves
-    return tuple(say_uncovered(one, approved) for one in uncovered(section.moves, approved))
+    return tuple(say_uncovered(one, approved) for one in uncovered(past, approved))
+
+
+def names_can_be_shown(plan: CyclePlan, release: Release, settings: Mapping[str, Any]) -> bool:
+    """Whether a report can show the name of every setting that the candidate moves or adds."""
+    found = _all_moves(plan, release, settings)
+    return all(map(_is_plain, (*(move.setting for move in found.past), *found.unset)))
+
+
+def _all_moves(plan: CyclePlan, release: Release, settings: Mapping[str, Any]) -> Compared:
+    """Every setting that differs. Without any cap each move is past one, so past has them all."""
+    cfg = Config.published(release.parameter_set)
+    return compare({}, start_settings(plan.candidate, cfg), settings)
 
 
 def check_can_be_shown(
@@ -166,8 +182,7 @@ def check_can_be_shown(
     report lists them too. public_texts has the rest of what the report puts side by side.
     """
     cfg = Config.published(release.parameter_set)
-    # Without any cap each move is past one, so every setting that differs is here.
-    found = compare({}, start_settings(plan.candidate, cfg), settings)
+    found = _all_moves(plan, release, settings)
     for name in (*(move.setting for move in found.past), *found.unset):
         if not _is_plain(name):
             raise CandidateError(

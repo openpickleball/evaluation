@@ -83,7 +83,7 @@ def reads_ratings[T: Callable](builder: T) -> T:
     return builder
 
 
-def _lacks_ratings(plan: CyclePlan) -> bool:
+def lacks_ratings(plan: CyclePlan) -> bool:
     """Whether the builder of the rating shifts needs ratings that the candidate does not give."""
     if plan.candidate is None or BUILDERS.get(RATING_SHIFTS) not in _READ_RATINGS:
         return False
@@ -97,7 +97,7 @@ def missing_for(plan: CyclePlan, *, tested: bool = True) -> tuple[str, ...]:
 
 def with_lacking(plan: CyclePlan, parts: tuple[str, ...]) -> tuple[str, ...]:
     """These missing parts, and the rating shifts when the candidate gives no ratings."""
-    lacking = (*parts, RATING_SHIFTS) if _lacks_ratings(plan) else parts
+    lacking = (*parts, RATING_SHIFTS) if lacks_ratings(plan) else parts
     return tuple(part for part in DESCRIPTIONS if part in lacking)
 
 
