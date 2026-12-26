@@ -10,7 +10,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -20,12 +20,15 @@ from open_engine import Config, Match, PrequentialPrediction
 
 from . import OpenEvalError
 from .cycle_plan import (
+    ApprovedMove,
     Candidate,
+    CyclePlanError,
     EngineCandidate,
     InRepositoryCandidate,
     ParametersCandidate,
     Rule,
     check_rule,
+    same_value,
 )
 from .lock_record import EngineLock
 from .predict import predict
@@ -111,6 +114,30 @@ def check_candidate_rule(candidate: Candidate, rule: Rule) -> None:
     """
     if isinstance(candidate, InRepositoryCandidate):
         check_rule(rule, registered(candidate).changes_parameter)
+
+
+def check_approved_moves(
+    moves: Iterable[ApprovedMove], release: Release, called: str = "the locked release"
+) -> None:
+    """Raise CyclePlanError unless each move starts at the value of the release.
+
+    The installed engine has to be that release, which the callers check.
+    """
+    settings = Config.published(release.parameter_set).to_dict()
+    for move in moves:
+        name, _, key = move.setting.removesuffix("]").partition("[")
+        value = settings.get(name)
+        found = name in settings
+        if key or isinstance(value, dict):
+            found = isinstance(value, dict) and key in value
+            value = value[key] if found else None
+        if not found or name in _LABELS:
+            raise CyclePlanError(f"approved_moves: {called} has no single value {move.setting}")
+        if not same_value(move.old, value):
+            raise CyclePlanError(
+                f"approved_moves: {move.setting} is {json.dumps(value)} in {called}, "
+                "and from is another value"
+            )
 
 
 def candidate_lock(

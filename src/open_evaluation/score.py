@@ -130,6 +130,7 @@ from .score_sources import (
     read_base,
     read_locks,
     read_public_lock,
+    with_locked_moves,
 )
 from .source import files_at, running_package
 from .terms import HASH_LIST, ForbiddenTermError, check_text, parse_hashes
@@ -439,6 +440,7 @@ def _prepare(
         )
     remote = _read_remote(top, names, refs)
     base = read_base(top, names, wheel)
+    base = with_locked_moves(top, names, base, locks)
     differs = differences(base, locks.lock)
     record_is_wrong = _record_is_wrong(locks, base, differs)
     if reason is None:
@@ -890,6 +892,9 @@ def _check_outside_texts(run: _Run) -> None:
     if run.base.plan.reason is not None:
         check_no_codes(run.base.plan.reason, run.codes, "the reason in the plan")
         check_text(run.base.plan.reason, "the reason in the plan", run.base.hashes)
+    for where, text in run.base.plan.move_texts.items():
+        check_no_codes(text, run.codes, where)
+        check_text(text, where, run.base.hashes)
 
 
 def _release_to_ship(run: _Run, index: PackageIndex) -> Release | None:

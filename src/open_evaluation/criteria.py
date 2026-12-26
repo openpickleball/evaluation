@@ -11,7 +11,7 @@ from typing import Literal
 from .cycle_plan import Rule
 from .intervals import Interval
 
-CapResult = Literal["within", "broken", "none"]
+CapResult = Literal["within", "approved", "broken", "none"]
 CriterionName = Literal["gain", "non_inferiority", "change_caps", "stated_reason"]
 Outcome = Literal[
     "no_candidate", "too_few_matches", "does_not_ship", "superseded", "evidence", "ships"
@@ -42,6 +42,10 @@ NO_GAIN = (
     "locked release's."
 )
 WITHIN_CAPS = "The candidate stayed within the change caps in force at the lock."
+APPROVED_MOVES = (
+    "The candidate moved past the change caps in force at the lock, only by moves that the "
+    "maintainer approved before the lock."
+)
 BROKE_CAPS = "The candidate broke the change caps in force at the lock."
 NO_CAPS = "No change caps applied at the lock."
 STATED_REASON = "The cycle plan gave this reason for the change:"
@@ -172,6 +176,8 @@ def _change_caps(caps: CapResult | None) -> Criterion:
     match caps:
         case "within":
             return Criterion("change_caps", True, WITHIN_CAPS)
+        case "approved":
+            return Criterion("change_caps", True, APPROVED_MOVES)
         case "broken":
             return Criterion("change_caps", False, BROKE_CAPS)
         case "none":

@@ -14,7 +14,7 @@ import re
 import tempfile
 import time
 from collections.abc import Mapping
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import UTC, date, timedelta
 from pathlib import Path
 from typing import Any
@@ -24,6 +24,7 @@ from open_engine import Match
 from . import OpenEvalError
 from .candidate import (
     candidate_lock,
+    check_approved_moves,
     check_candidate_rule,
     is_stale,
     parity_holds,
@@ -151,13 +152,15 @@ class _Data:
 class _Choice:
     """The rule that the cycle locks with. A standard reason means the standard plan.
 
-    reason is the one that the plan gives for its change.
+    reason is the one that the plan gives for its change, and moves are the texts of the
+    moves that it approves.
     """
 
     rule: Rule
     candidate: EngineLock | None
     standard_reason: StandardReason | None
     reason: str | None = None
+    moves: Mapping[str, str] = field(default_factory=dict)
 
 
 def run_lock(
@@ -201,6 +204,8 @@ def run_lock(
         # An export does not hold the codes of withheld matches, so the form of a code is
         # refused too. A plan can still be reworded here, and after the lock it cannot.
         check_reason(choice.reason, found.codes, base.hashes, f"the reason in {names.cycle_json}")
+    for where, text in choice.moves.items():
+        check_reason(text, found.codes, base.hashes, f"{where} in {names.cycle_json}")
 
     history = schedule_csv(found.history)
     with tempfile.TemporaryDirectory() as folder:
@@ -531,12 +536,13 @@ def _choose_plan(
         return _Choice("none", None, "stale_plan")
     try:
         check_candidate_rule(candidate, plan.rule)
+        check_approved_moves(plan.approved_moves, release)
     except CyclePlanError as error:
         raise LockError(f"{names.cycle_json}: {error}") from None
     record = candidate_lock(candidate, base.engine, base.package, wheel)
     if isinstance(candidate, InRepositoryCandidate) and not parity_holds(candidate, release):
         return _Choice("none", None, "parity_failed")
-    return _Choice(plan.rule, record, None, plan.reason)
+    return _Choice(plan.rule, record, None, plan.reason, plan.move_texts)
 
 
 def _check_no_refresh(data: bytes, candidate: Candidate, release: Release, names: _Names) -> None:
@@ -555,6 +561,7 @@ def _check_no_refresh(data: bytes, candidate: Candidate, release: Release, names
         plan = parse_cycle_plan(json.dumps(fields).encode(), names.cycle)
         if plan.candidate is not None:
             check_candidate_rule(plan.candidate, plan.rule)
+        check_approved_moves(plan.approved_moves, release)
     except OpenEvalError:
         return
     raise LockError(

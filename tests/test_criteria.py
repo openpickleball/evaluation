@@ -262,6 +262,6 @@ def test_the_other_sentences_are_built_from_the_methods_words() -> None:
 def test_no_sentence_says_that_anything_passed() -> None:
     constants = [value for name, value in vars(criteria).items() if name.isupper()]
     texts = [value for value in constants if isinstance(value, str)]
-    assert len(texts) == 16
+    assert len(texts) == 17
     for text in texts:
         assert not re.search(r"\bpass", text, re.IGNORECASE), text

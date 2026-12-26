@@ -99,7 +99,7 @@ A plan is used only when both of its files are on main when the cycle locks. Oth
 
 `open-eval lock` also refuses a few things that CI does not see, so a merged plan can still stop the lock:
 
-- a `reason` in `cycle.json` that holds a code of the lock's export. CI has no export to compare with
+- a `reason` in `cycle.json`, also that of an approved move, that holds a code of the lock's export. CI has no export to compare with
 - the wheel of an `engine` candidate that needs another package outside an extra, that holds files outside `open_engine` and its `.dist-info` folder, or that imports another engine. CI does not have the wheel
 - after a lock that was too late, a plan that is missing, is not the same, or can still be brought up to date ("After a lock that was too late" above). The standard plan does not take its place then
 
@@ -107,7 +107,7 @@ A plan for a cycle that has locked is never merged as that cycle's plan. Its can
 
 ## The format of `cycle.json`
 
-The file holds exactly these fields. None can be left out.
+The file holds exactly these fields. Only `approved_moves` can be left out.
 
 | Field | Allowed values |
 | --- | --- |
@@ -118,8 +118,9 @@ The file holds exactly these fields. None can be left out.
 | `standard_plan` | `false`. Only `open-eval lock` writes `true` |
 | `standard_plan_reason` | `null` |
 | `reason` | Why the change is made. Needed for the rule `feature`, otherwise text or `null` |
+| `approved_moves` | The moves past a change cap that the maintainer approves, as described below. Only for the rule `parameter-set`, and left out when there are none |
 
-The standard plan that `open-eval lock` writes is the one in Appendix A. It has no field `reason`.
+The standard plan that `open-eval lock` writes is the one in Appendix A. It has no field `reason` and no `approved_moves`.
 
 ### Candidates
 
@@ -161,6 +162,27 @@ A candidate that changes a parameter value, or adds a parameter, needs the rule 
 
 - `engine` and `parameters`: the candidate changes a value when its `parameter_fingerprint` is not the one in `built_on`. An engine that renames or removes a setting also has another fingerprint, so it needs `parameter-set` too, even if it changes no value. This is the strict side. A candidate of kind `parameters` with the same fingerprint changes nothing and is refused. So is one of kind `engine` with the version, wheel and fingerprint of `built_on`.
 - `in_repository`: the code that registers the candidate says whether its setting is a parameter value.
+
+### Approved moves past a change cap
+
+A parameter set may move a setting past its change cap when the maintainer approves that move (`METHOD.md`, section 10). That also goes for a setting that the caps list as "no move". `approved_moves` is a list with one object for each such setting:
+
+| Field | What it holds |
+| --- | --- |
+| `setting` | The setting, by its name in `Config.to_dict()`. A value of a mapping is named with its key, for example `match_weights[league]`. A mapping as a whole cannot be approved, and no setting can be there twice |
+| `from` | The value in the locked release |
+| `to` | The furthest value that is approved. It is of the same kind as `from`, unless one of them is `null` |
+| `reason` | Why the move is approved. The report shows it |
+
+For example: `"approved_moves": [{"setting": "default_rating", "from": 3.5, "to": 3.6, "reason": "An example."}]`
+
+- **The merge of the plan is the approval.** So only the maintainer merges a plan with this field.
+- **Only the list in the lock counts**: the one in the `cycle.json` that the tag `cycle-NN-lock` holds. A move that a later commit adds, widens or rewords changes nothing, also not in a deviation that runs on that commit. The plan that takes the place of a late lock has to have the same list.
+- When `from` and `to` are numbers, every number from the one to the other is approved, both included. Any other value is approved only when it is exactly `to`.
+- No approved move adds a key to a mapping or removes one.
+- One move past a cap that the list does not cover breaks the caps, also when it covers all the others.
+- The gain and non-inferiority criteria stay as they are.
+- The report shows every move of the list, also one that the candidate did not need, and all of them when the change caps were not checked.
 
 ### Example
 
@@ -281,7 +303,7 @@ Its report is on a local branch `score/cycle-NN-deviation-K`, nothing is pushed,
 | `decided_at` | When the result was made, in UTC, just before its push |
 | `data_version`, `matches_sha256` | The export that was scored |
 | `scored_matches` | How many matches were scored |
-| `criteria` | One entry for each criterion of the cycle's rule, in the order of the report: `name`, `passed`, and the `brier` and `log_loss` intervals that it was decided on, with `bar`, `estimate`, `low` and `high`. Differences are the locked release minus the candidate. `passed` is `null` when no change caps applied. Empty for the rule `none`, and when the outcome is `too_few_matches` |
+| `criteria` | One entry for each criterion of the cycle's rule, in the order of the report: `name`, `passed`, and the `brier` and `log_loss` intervals that it was decided on, with `bar`, `estimate`, `low` and `high`. Differences are the locked release minus the candidate. `passed` is `null` when no change caps applied. For the change caps it is `true` in two cases: the candidate stayed within them, or it moved past them only by approved moves. The sentence in the report says which. Empty for the rule `none`, and when the outcome is `too_few_matches` |
 | `outcome` | `no_candidate`, `too_few_matches` (the candidate was not tested, because fewer than 20 matches were scored or predicted by both sides), `does_not_ship`, `superseded`, `evidence` or `ships` |
 | `locked_release` | The four fields of `release.json` at the lock |
 | `ship` | The same four fields of the release that ships, or `null` |
@@ -316,6 +338,7 @@ A scoring export writes this file beside `matches.csv`. It holds counts only.
 A cycle with a candidate also needs a summary of the rating shifts and results by match type, club and rating band. A parameter set needs the check of the change caps too. This package cannot make these parts yet. Until it can, CI refuses a plan with a candidate, and a locked cycle that has one gets no locked result. Each part is a function that takes the cycle's data and gives a `Section`, registered in `BUILDERS` of `src/open_evaluation/candidate_sections.py`.
 
 - No part is made with fewer than 20 scored matches. The check of the change caps is not made for a candidate that is not tested either.
+- The check of the change caps gives `caps`: `"within"`, `"none"` when no caps applied, or `"broken"` for every candidate that goes past a cap. With `"broken"` it gives all moves past a cap in `moves`, each a `CapMove` of `src/open_evaluation/change_caps.py`. It names a setting as `approved_moves` does and takes its values from `Config.to_dict()`. A mapping that gets or loses a key is one move of the whole mapping. The part does not look at `approved_moves`, and its text does not say what follows from a move: this package compares the moves with the list, adds the table and sets the result. A part that says `"approved"` itself is refused, and so is one that gives no moves with `"broken"` when the plan has approved moves.
 - A part with results by match leaves out every number of a system that `counts_only` in `src/open_evaluation/withheld.py` names, and those of the locked release on the matches that only this system's row or comparison is made of. No sum of its tables with the others may leave 1 to 19 matches.
 
 ## What later code must keep
@@ -388,7 +411,8 @@ CI runs `open-eval check-cycles` on each pull request. It fails when:
 - a new `ended.json` does not agree with the time that GitHub shows for the lock, or says `locked late` while GitHub gives no clear answer. With another reason and no clear answer, the check passes with a `WARNING` at its end
 - a folder has one of the two plan files without the other, or a file is outside `README.md` and the numbered folders
 - a `cycle.json` is not valid, or has another number than its folder
-- the plan of a cycle that has not locked has a `reason` with text in the form of a code. Reword it: `lock` refuses it too
+- the plan of a cycle that has not locked has a `reason`, or an approved move, with text in the form of a code. Reword it: `lock` refuses it too
+- the plan of a cycle that has not locked has an approved move for something that is not a single setting of the locked release, or with a `from` that is not the value there, unless the plan is stale. `lock` and `score` refuse it too
 - the plan of a cycle that has not locked names a package source, a candidate or a fingerprint that this repository does not have, unless the plan is stale. The wheel, version and fingerprint of an `engine` candidate are checked only at the lock, because CI does not have the wheel
 - `plan.md`, `cycle.json` or `lock.md` of a locked cycle is not the file that the cycle's tag holds
 - there is a `lock.md` for a cycle with no tag

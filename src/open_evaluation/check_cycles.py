@@ -19,14 +19,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import OpenEvalError
-from .candidate import candidate_lock, check_candidate_rule, is_stale
+from .candidate import candidate_lock, check_approved_moves, check_candidate_rule, is_stale
 from .candidate_sections import DESCRIPTIONS, missing
 from .codes import HAS_CODE_FORM, looks_like_code
 from .cycle_plan import (
-    Candidate,
+    CyclePlan,
     CyclePlanError,
     EngineCandidate,
-    Rule,
     cycle_label,
     parse_cycle_plan,
 )
@@ -274,9 +273,12 @@ def _plan_problems(
         if not locked and plan.standard_plan:
             raise CyclePlanError("only a lock writes the standard plan")
         if not locked and plan.candidate is not None:
-            _check_candidate(top, plan.candidate, plan.rule)
+            _check_candidate(top, plan)
         if not locked and plan.reason is not None and looks_like_code(plan.reason):
             raise CyclePlanError(f"the reason {HAS_CODE_FORM}")
+        for where, text in () if locked else plan.move_texts.items():
+            if looks_like_code(text):
+                raise CyclePlanError(f"{where} {HAS_CODE_FORM}")
     except OpenEvalError as error:
         yield f"{name}: {error}"
 
@@ -496,17 +498,22 @@ def _check_engine_release(
     check_can_follow(release, scored, current)
 
 
-def _check_candidate(top: Path, candidate: Candidate, rule: Rule) -> None:
+def _check_candidate(top: Path, plan: CyclePlan) -> None:
     """Raise when the lock would refuse the candidate for what is in this repository.
 
     An engine's wheel is not here, so only its lock can check it. The lock
     replaces a stale plan and never reads its candidate.
     """
-    release = read_release(top / RELEASE_FILE)
-    if isinstance(candidate, EngineCandidate) or is_stale(candidate, release):
+    candidate, release = plan.candidate, read_release(top / RELEASE_FILE)
+    if is_stale(candidate, release):
         return
-    check_candidate_rule(candidate, rule)
+    if isinstance(candidate, EngineCandidate) and not plan.approved_moves:
+        return
+    check_candidate_rule(candidate, plan.rule)
     engine = check_engine(release, top / "uv.lock")
+    check_approved_moves(plan.approved_moves, release)
+    if isinstance(candidate, EngineCandidate):
+        return
     candidate_lock(candidate, engine, package_at(top, "HEAD"), None)
 
 
