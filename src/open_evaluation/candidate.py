@@ -12,6 +12,7 @@ import tempfile
 import zipfile
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -33,7 +34,7 @@ from .cycle_plan import (
 )
 from .engine_caps import EngineCapsError, caps_of
 from .lock_record import EngineLock
-from .predict import predict
+from .predict import RATED_FORMATS, Ratings, predict, rate
 from .release import DISTRIBUTION, EngineRecord, Release, files_digest, same_release
 from .source import Package
 from .standin import generate
@@ -80,11 +81,16 @@ class InRepository:
     no_change is the setting that repeats the release. changes_parameter says
     whether its setting is a parameter value, such as a team weight, which decides
     the rule of its cycle (METHOD.md section 9).
+
+    ratings gives the ratings from the ledger, the release's Config, the setting and the date
+    on which they are read, as predict.rate does for the release. Without it no report can say
+    how far the ratings move, so a cycle with this candidate has to wait.
     """
 
     predict: Callable[[Sequence[Match], Config, Mapping[str, Any]], Sequence[PrequentialPrediction]]
     no_change: Mapping[str, Any]
     changes_parameter: bool
+    ratings: Callable[[Sequence[Match], Config, Mapping[str, Any], date], Ratings] | None = None
 
 
 # The candidates by the name that a cycle.json gives them.
@@ -231,14 +237,22 @@ def _check_package(candidate: InRepositoryCandidate, package: Package) -> None:
 def parity_holds(candidate: InRepositoryCandidate, release: Release) -> bool:
     """Whether the candidate repeats the release exactly at its no-change setting.
 
-    It runs on the synthetic stand-in, so it reads no outcome of any window.
+    It runs on the synthetic stand-in, so it reads no outcome of any window. The ratings have to
+    be the same too, when the code gives any.
     """
     entry = registered(candidate)
     ledger = [record.match for record in generate(_PARITY_SEED)]
     cfg = Config.published(release.parameter_set)
     expected = predict(ledger, cfg)
+    last = max(match.played_on for match in ledger)
     try:
-        return list(entry.predict(ledger, cfg, entry.no_change)) == expected
+        if list(entry.predict(ledger, cfg, entry.no_change)) != expected:
+            return False
+        if entry.ratings is None:
+            return True
+        found = entry.ratings(ledger, cfg, entry.no_change, last)
+        shown = {form.value: found[form.value] for form in RATED_FORMATS}
+        return shown == rate(ledger, cfg, last)
     # Whatever a candidate raises, it did not repeat the release.
     except Exception:
         return False
@@ -249,6 +263,14 @@ def registered(candidate: InRepositoryCandidate) -> InRepository:
     if candidate.name not in IN_REPOSITORY:
         raise CandidateError(f"this package has no candidate named {candidate.name}")
     return IN_REPOSITORY[candidate.name]
+
+
+def gives_ratings(candidate: Candidate) -> bool:
+    """Whether a report can say how far this candidate moves the ratings. An engine always can."""
+    if not isinstance(candidate, InRepositoryCandidate):
+        return True
+    entry = IN_REPOSITORY.get(candidate.name)
+    return entry is not None and entry.ratings is not None
 
 
 def engine_lock(candidate: EngineCandidate, wheel: Path | None, where: str = _PLAN) -> EngineLock:
