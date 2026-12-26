@@ -10,7 +10,13 @@ import io
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from .candidate_sections import DESCRIPTIONS, Section, SectionError
+from .candidate_sections import (
+    DESCRIPTIONS,
+    RATING_SHIFTS,
+    Section,
+    SectionError,
+    reads_ratings,
+)
 from .cycle_data import CycleData
 from .predict import RATED_FORMATS
 from .published_sets import publishes
@@ -57,11 +63,12 @@ class _Shifts:
     one_side_only: int
 
 
+@reads_ratings
 def build_rating_shifts(data: CycleData) -> Section:
     """The rating-shift summary. It raises without the ratings, and never shows that as zero."""
     if data.locked_ratings is None or data.candidate_ratings is None:
         raise SectionError(
-            f"{DESCRIPTIONS['rating_shifts']} needs the ratings of the locked release and of the "
+            f"{DESCRIPTIONS[RATING_SHIFTS]} needs the ratings of the locked release and of the "
             "candidate"
         )
     found = [_shifts(data, form.value) for form in RATED_FORMATS]

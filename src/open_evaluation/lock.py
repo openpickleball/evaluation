@@ -15,12 +15,12 @@ import tempfile
 import time
 from collections.abc import Mapping
 from contextlib import suppress
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, date, timedelta
 from pathlib import Path
 from typing import Any
 
-from open_engine import Match
+from open_engine import Config, Match
 
 from . import OpenEvalError
 from .candidate import (
@@ -35,7 +35,7 @@ from .candidate import (
     refreshed_fingerprint,
     release_lock,
 )
-from .candidate_caps import check_can_be_shown
+from .candidate_caps import check_can_be_shown, public_texts
 from .clock import CLOSING_HOUR, Clock, seconds_left, session_date, utc_now
 from .commits import (
     CheckoutError,
@@ -45,6 +45,7 @@ from .commits import (
     parse_refs,
 )
 from .count import read_runs
+from .cycle_data import candidate_settings
 from .cycle_plan import (
     Candidate,
     CyclePlanError,
@@ -158,7 +159,7 @@ class _Choice:
     """The rule that the cycle locks with. A standard reason means the standard plan.
 
     reason is the one that the plan gives for its change, and moves are the texts of the
-    moves that it approves.
+    moves that it approves. public_texts are what the report will say on the change caps.
     """
 
     rule: Rule
@@ -166,6 +167,7 @@ class _Choice:
     standard_reason: StandardReason | None
     reason: str | None = None
     moves: Mapping[str, str] = field(default_factory=dict)
+    public_texts: tuple[str, ...] = ()
 
 
 def run_lock(
@@ -210,6 +212,10 @@ def run_lock(
         # refused too. A plan can still be reworded here, and after the lock it cannot.
         check_reason(choice.reason, found.codes, base.hashes, f"the reason in {names.cycle_json}")
     for where, text in choice.moves.items():
+        check_reason(text, found.codes, base.hashes, f"{where} in {names.cycle_json}")
+    for text in choice.public_texts:
+        # Each text in it has passed alone. A term or a code can run from one into the next.
+        where = "the report on the moves of the candidate and their reasons, one after another,"
         check_reason(text, found.codes, base.hashes, f"{where} in {names.cycle_json}")
 
     history = schedule_csv(found.history)
@@ -564,8 +570,12 @@ def _choose_plan(
         raise LockError(f"{names.cycle_json}: {error}") from None
     if isinstance(candidate, InRepositoryCandidate) and not parity_holds(candidate, release):
         return _Choice("none", None, "parity_failed")
-    check_can_be_shown(plan, release, wheel, check)
-    return _Choice(plan.rule, record, None, plan.reason, plan.move_texts)
+    settings = candidate_settings(plan, Config.published(release.parameter_set), wheel)
+    choice = _Choice(plan.rule, record, None, plan.reason, plan.move_texts)
+    if settings is None:
+        return choice
+    check_can_be_shown(plan, release, settings, check)
+    return replace(choice, public_texts=public_texts(plan, release, settings))
 
 
 def _check_no_refresh(

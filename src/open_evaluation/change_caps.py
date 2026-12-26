@@ -5,6 +5,8 @@ The caps themselves are not here. The part change_caps finds the moves that go p
 only this module compares them with the moves that the plan of the lock approves.
 """
 
+import csv
+import io
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -12,6 +14,11 @@ from typing import Any
 from .criteria import CapResult
 from .cycle_plan import ApprovedMove, is_number, same_value, value_text
 from .report_text import bullets, code, escape_outside, paragraph, table
+
+CAPS_FILE = "change-caps.csv"
+CAPS_COLUMNS = ("setting", "cap", "from", "to", "within_cap")
+# The cap of every move when the release in the lock has none at all.
+NO_CAPS = "no caps"
 
 
 @dataclass(frozen=True)
@@ -33,9 +40,34 @@ class CapMove:
 
 def judge(moves: Sequence[CapMove], approved: Iterable[ApprovedMove]) -> CapResult:
     """The result of the caps for a candidate with these moves past one. There must be one."""
+    return "broken" if uncovered(moves, approved) else "approved"
+
+
+def uncovered(moves: Iterable[CapMove], approved: Iterable[ApprovedMove]) -> tuple[CapMove, ...]:
+    """The moves past a cap that no approved move covers."""
     listed = {one.setting: one for one in approved}
-    covered = all(_is_covered(move, listed.get(move.setting)) for move in moves)
-    return "approved" if covered else "broken"
+    return tuple(move for move in moves if not is_covered(move, listed.get(move.setting)))
+
+
+def moves_csv(within: Iterable[CapMove], past: Iterable[CapMove]) -> str:
+    """The public table of the moves. It has nothing on approvals, which are in the plan."""
+    rows = [
+        (move.setting, move.cap, value_text(move.old), value_text(move.new), is_within)
+        for moves, is_within in ((within, "yes"), (past, "no"))
+        for move in moves
+    ]
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator="\n")
+    writer.writerow(CAPS_COLUMNS)
+    for row in sorted(rows):
+        *cells, is_within = row
+        is_within = NO_CAPS if row[1] == NO_CAPS else is_within
+        writer.writerow([*map(_printable, cells), is_within])
+    return out.getvalue()
+
+
+def _printable(text: str) -> str:
+    return "".join(char if char.isprintable() else " " for char in text)
 
 
 def report_moves(moves: Sequence[CapMove], approved: Sequence[ApprovedMove]) -> list[str]:
@@ -80,7 +112,7 @@ def list_moves(approved: Iterable[ApprovedMove]) -> str:
 def _row(move: CapMove, one: ApprovedMove | None) -> tuple[str, ...]:
     exception, reason = "no", "none"
     if one is not None:
-        if _is_covered(move, one):
+        if is_covered(move, one):
             exception = "yes,"
         elif same_value(move.old, one.old):
             exception = "no, the plan approves only"
@@ -106,7 +138,7 @@ def _shown(value: Any) -> str:
     return text if is_number(value) else escape_outside(text)
 
 
-def _is_covered(move: CapMove, one: ApprovedMove | None) -> bool:
+def is_covered(move: CapMove, one: ApprovedMove | None) -> bool:
     """Whether the approved move of the setting starts at the same value and goes as far."""
     if one is None or not same_value(one.old, move.old):
         return False
