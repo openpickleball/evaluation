@@ -64,6 +64,7 @@ if changes:
 # What a message calls the source of an engine's values. A release is not from a plan.
 _PLAN = "the plan"
 _FINGERPRINT_SCRIPT = f"{ENGINE_SCRIPT}print(cfg.parameter_fingerprint())\n"
+_SETTINGS_SCRIPT = f"{ENGINE_SCRIPT}print(json.dumps(cfg.to_dict()))\n"
 
 
 class CandidateError(OpenEvalError):
@@ -217,6 +218,36 @@ def engine_lock(candidate: EngineCandidate, wheel: Path | None, where: str = _PL
     )
 
 
+def without_labels(settings: Mapping[str, Any]) -> dict[str, Any]:
+    """The output of Config.to_dict() without the two values that only name a Config."""
+    return {name: value for name, value in settings.items() if name not in _LABELS}
+
+
+def start_settings(candidate: Candidate, cfg: Config) -> dict[str, Any]:
+    """The settings that the moves of a candidate start from. cfg is the locked release's.
+
+    Code in this repository starts at the values where it repeats the release.
+    """
+    settings = without_labels(cfg.to_dict())
+    if isinstance(candidate, InRepositoryCandidate):
+        settings |= registered(candidate).no_change
+    return settings
+
+
+def engine_settings(candidate: EngineCandidate, wheel: Path | None) -> dict[str, Any]:
+    """The settings of an engine candidate, as its own engine gives them, without the labels."""
+    with tempfile.TemporaryDirectory() as name:
+        unpack_engine(candidate, wheel, Path(name))
+        printed = _run_engine(_SETTINGS_SCRIPT, candidate, Path(name), _PLAN)
+    try:
+        found = json.loads(printed)
+    except ValueError:
+        found = None
+    if not isinstance(found, dict):
+        raise CandidateError("the candidate's engine printed something other than its settings")
+    return without_labels(found)
+
+
 def unpack_engine(
     candidate: EngineCandidate, wheel: Path | None, folder: Path, where: str = _PLAN
 ) -> dict[str, bytes]:
@@ -320,14 +351,21 @@ def _checked_fingerprint(
 def _fingerprint(
     candidate: EngineCandidate | ParametersCandidate, folder: Path, where: str = _PLAN
 ) -> str:
-    """The fingerprint of the candidate's settings, from the engine in folder.
+    """The fingerprint of the candidate's settings, from the engine in folder."""
+    return _run_engine(_FINGERPRINT_SCRIPT, candidate, folder, where)
 
-    A process of its own reads it, so that two engines never mix in this one.
+
+def _run_engine(
+    script: str, candidate: EngineCandidate | ParametersCandidate, folder: Path, where: str
+) -> str:
+    """What the script prints on the candidate's settings, with the engine in folder.
+
+    It runs in a process of its own, so that two engines never mix in this one.
     """
     changes = candidate.parameters or {}
     check_labels(changes)
     # -I keeps the current folder and the environment out, and -B writes nothing.
-    command = [sys.executable, "-I", "-B", "-c", _FINGERPRINT_SCRIPT]
+    command = [sys.executable, "-I", "-B", "-c", script]
     arguments = [str(folder), candidate.parameter_set, json.dumps(changes)]
     result = subprocess.run([*command, *arguments], capture_output=True, text=True)
     if result.returncode != 0:

@@ -69,7 +69,7 @@ def report_moves(moves: Sequence[CapMove], approved: Sequence[ApprovedMove]) -> 
 
 def list_moves(approved: Iterable[ApprovedMove]) -> str:
     return bullets(
-        f"{code(one.setting)}: {_span(one.old, one.new)}. The reason in the plan: "
+        f"{code(one.setting)}: {span(one.old, one.new)}. The reason in the plan: "
         f"{escape_outside(one.reason)}"
         for one in approved
     )
@@ -84,17 +84,18 @@ def _row(move: CapMove, one: ApprovedMove | None) -> tuple[str, ...]:
             exception = "no, the plan approves only"
         else:
             exception = "no, the approved move starts at another value:"
-        exception, reason = f"{exception} {_span(one.old, one.new)}", escape_outside(one.reason)
+        exception, reason = f"{exception} {span(one.old, one.new)}", escape_outside(one.reason)
     return (
         code(move.setting),
         escape_outside(move.cap),
-        _span(move.old, move.new),
+        span(move.old, move.new),
         exception,
         reason,
     )
 
 
-def _span(old: Any, new: Any) -> str:
+def span(old: Any, new: Any) -> str:
+    """A move as a report shows it, from the old value to the new one."""
     return f"{_shown(old)} to {_shown(new)}"
 
 
