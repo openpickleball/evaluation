@@ -58,16 +58,19 @@
   let widths(size) = column-widths(rows, size, space.width)
   let size = table-sizes.find(size => widths(size) != none)
   if size == none { panic("a table is too wide for the page") }
-  set text(size: size)
-  show table.cell.where(y: 0): set text(weight: "bold")
-  let draw(..body) = table(
-    columns: widths(size),
-    inset: (x: pad, y: 3.5pt),
-    align: left + top,
-    stroke: (_, y) => (bottom: if y == 0 { 0.8pt + luma(40%) } else { 0.4pt + luma(80%) }),
-    table.header(..rows.first().map(draw-line)),
-    ..body,
-  )
+  // The styles are set in here, because measure does not see one that is set beside it.
+  let draw(..body) = {
+    set text(size: size)
+    show table.cell.where(y: 0): set text(weight: "bold")
+    table(
+      columns: widths(size),
+      inset: (x: pad, y: 3.5pt),
+      align: left + top,
+      stroke: (_, y) => (bottom: if y == 0 { 0.8pt + luma(40%) } else { 0.4pt + luma(80%) }),
+      table.header(..rows.first().map(draw-line)),
+      ..body,
+    )
+  }
   // The header is repeated on each page, so a tall one leaves no room for the rows.
   if measure(draw(), width: space.width).height > space.height / 2 {
     panic("the header of a table is too tall for the page")
