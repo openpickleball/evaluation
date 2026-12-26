@@ -196,8 +196,8 @@ For example: `"approved_moves": [{"setting": "default_rating", "from": 3.5, "to"
     "parameters": {"default_rating": 3.6},
     "parameter_fingerprint": "0123456789abcdef",
     "built_on": {
-      "engine_version": "1.0.0",
-      "wheel_sha256": "403201b8d2e543726e322adef2d96dadeb58d067fd703bb7f02f71766133c9c3",
+      "engine_version": "1.1.0",
+      "wheel_sha256": "cbaa2b235ec3228af82d7d82c65f54e5c392cc2bb18e46463ba2f2a2f51f0792",
       "parameter_set": "v1",
       "parameter_fingerprint": "f9149f3c38a01efc"
     }

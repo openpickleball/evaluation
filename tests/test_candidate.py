@@ -31,6 +31,7 @@ from open_evaluation.lock_record import EngineLock
 from open_evaluation.predict import predict
 from open_evaluation.release import EngineRecord, Release
 from open_evaluation.source import Package
+from test_release import FILES_SHA256
 
 ENGINE_FOLDER = Path(open_engine.__file__).parent
 CFG = Config.published("v1")
@@ -38,6 +39,7 @@ RELEASE = Release("1.0.0", "4" * 64, "v1", CFG.parameter_fingerprint())
 LOCKED = EngineRecord(RELEASE, "2" * 64)
 PACKAGE = Package("0.1.0", "6" * 64)
 CHANGE = {"rd_shrink_per_match": 0.5, "default_rating": 3.6}
+LATER_VERSION = "9.0.0"  # an invented release that comes after every real one
 IN_REPO = InRepositoryCandidate("in_repository", "test", {"w": 0.4}, "0.1.0", "6" * 64, RELEASE)
 
 
@@ -46,7 +48,7 @@ def changed_fingerprint(changes: dict[str, Any]) -> str:
 
 
 def make_wheel(
-    path: Path, version: str = "1.1.0", edit: str = "", requires: Sequence[str] = ()
+    path: Path, version: str = LATER_VERSION, edit: str = "", requires: Sequence[str] = ()
 ) -> Path:
     """A wheel with the installed engine's files, another version, and more code at the end."""
     with zipfile.ZipFile(path, "w") as wheel:
@@ -69,8 +71,8 @@ def make_wheel(
 def engine_candidate(wheel: Path, **changes: Any) -> EngineCandidate:
     plan = EngineCandidate(
         kind="engine",
-        source="v1.1.0",
-        engine_version="1.1.0",
+        source=f"v{LATER_VERSION}",
+        engine_version=LATER_VERSION,
         wheel_sha256=hashlib.sha256(wheel.read_bytes()).hexdigest(),
         parameter_set="v1",
         parameters=None,
@@ -106,9 +108,13 @@ def test_the_locked_release_is_recorded() -> None:
 def test_an_engine_is_recorded_from_its_own_wheel(wheel: Path) -> None:
     plan = engine_candidate(wheel)
     found = candidate_lock(plan, LOCKED, PACKAGE, wheel)
-    assert (found.kind, found.version, found.wheel_sha256) == ("engine", "1.1.0", plan.wheel_sha256)
+    assert (found.kind, found.version, found.wheel_sha256) == (
+        "engine",
+        LATER_VERSION,
+        plan.wheel_sha256,
+    )
     # The files are the installed engine's, and METHOD.md section 4 names their digest.
-    assert found.installed_files_sha256.startswith("b3452fe1ae75a39e")
+    assert found.installed_files_sha256 == FILES_SHA256
     assert found.parameter_fingerprint == RELEASE.parameter_fingerprint
 
 
@@ -135,7 +141,7 @@ def test_an_engine_can_have_changed_settings(wheel: Path) -> None:
     ("change", "reason"),
     [
         ({"wheel_sha256": "0" * 64}, "wheel sha256"),
-        ({"engine_version": "1.2.0"}, "version 1.1.0, not 1.2.0"),
+        ({"engine_version": "1.2.0"}, f"version {LATER_VERSION}, not 1.2.0"),
         ({"parameter_fingerprint": "0" * 16}, "fingerprint"),
         ({"parameter_set": "v9"}, "parameter"),
         ({"parameters": {"no_such_setting": 1}}, "parameter"),
@@ -203,7 +209,7 @@ def test_an_engine_can_name_packages_for_an_extra(tmp_path: Path) -> None:
         "mypy; python_version >= '3.12' and extra == 'dev'",
     ]
     path = make_wheel(tmp_path / "engine.whl", requires=requires)
-    assert candidate_lock(engine_candidate(path), LOCKED, PACKAGE, path).version == "1.1.0"
+    assert candidate_lock(engine_candidate(path), LOCKED, PACKAGE, path).version == LATER_VERSION
 
 
 def test_changed_parameters_run_on_the_locked_engine() -> None:

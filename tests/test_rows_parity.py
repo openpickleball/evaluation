@@ -11,14 +11,14 @@ from open_evaluation.cycle_data import build_cycle_data
 from open_evaluation.rows import Estimate, build_table
 from open_evaluation.standin import generate
 from score_data import NO_CANDIDATE
-from test_parity import ENGINE, LOCK, TOLERANCE, read_goldens
+from test_parity import ENGINES, LOCK, TOLERANCE, read_goldens
 
 STOP = date(2026, 11, 20)  # the last date of the stand-in
 
 
 @pytest.mark.skipif(
-    version("openpickleball-engine") != ENGINE,
-    reason=f"the goldens hold the predictions of engine {ENGINE}",
+    version("openpickleball-engine") not in ENGINES,
+    reason=f"the goldens hold the predictions of the engines {' and '.join(ENGINES)}",
 )
 def test_the_table_matches_the_original_code() -> None:
     records = generate(1)

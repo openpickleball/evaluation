@@ -34,7 +34,7 @@ from open_evaluation.score_sources import ScoreError
 from open_evaluation.source import Package, package_at, running_package
 from open_evaluation.standin import generate
 from score_repo import SECOND_LOCK, ScorePlace, build_scoring, copy_scoring, published
-from test_candidate import changed_fingerprint, engine_candidate, make_wheel
+from test_candidate import LATER_VERSION, changed_fingerprint, engine_candidate, make_wheel
 from test_releases import release_text
 
 CHANGE = {"default_rating": 3.6}
@@ -131,7 +131,7 @@ def test_a_published_candidate_that_passes_ships(engine: ScorePlace) -> None:
     release = read_release(engine.repo / "release.json")
     assert record.outcome == "ships"
     assert record.ship == replace(
-        release, engine_version="1.1.0", wheel_sha256=record.ship.wheel_sha256
+        release, engine_version=LATER_VERSION, wheel_sha256=record.ship.wheel_sha256
     )
     assert [(one.name, one.passed) for one in record.criteria] == [
         ("non_inferiority", True),

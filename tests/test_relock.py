@@ -51,6 +51,7 @@ from relock_repo import (
 )
 from score_repo import LOCK_TAG, MAIN, SCORE_TAG, ScorePlace, copy_scoring
 from test_candidate import make_wheel
+from test_release import RELEASE
 
 __all__ = ["release_template", "wrong_template"]  # fixtures
 
@@ -365,7 +366,9 @@ def test_a_file_of_the_next_correction_on_main_is_refused(
 
 
 def test_another_wheel_of_the_same_files_is_refused(wrong: ScorePlace, refused: Refused) -> None:
-    other = make_wheel(wrong.folder / "other.whl", version="1.0.0", requires=["x; extra == 'y'"])
+    other = make_wheel(
+        wrong.folder / "other.whl", version=RELEASE.engine_version, requires=["x; extra == 'y'"]
+    )
     refused("other.whl has the sha256 .* release.json", release_wheel=other)
 
 

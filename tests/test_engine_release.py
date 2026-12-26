@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """open-eval check-engine-release, on a cycle whose engine candidate became evidence.
 
-Only engine 1.0.0 is installed here. So most tests replace check_engine_against, which
+Only one engine is installed here. So most tests replace check_engine_against, which
 then takes the installed engine for the new release, whose code is the same. The tests
 of a release that predicts something else also replace the predictions.
 """
@@ -36,6 +36,8 @@ from open_evaluation.score_sources import ScoreError
 from open_evaluation.terms import term_hash
 from proposal import release_text
 from score_repo import SCORE_TAG, ScorePlace, copy_scoring
+from test_candidate import LATER_VERSION
+from test_release import RELEASE
 from test_score_candidate import engine_template, section, wheel_of
 from test_score_record import SHIPPED
 
@@ -245,7 +247,9 @@ def no_prediction(installed: None, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_the_installed_engine_must_be_the_new_release(evidence: ScorePlace) -> None:
-    check_refused(evidence, EngineMismatchError, "version 1.0.0, not 1.1.0")
+    check_refused(
+        evidence, EngineMismatchError, f"version {RELEASE.engine_version}, not {LATER_VERSION}"
+    )
 
 
 @pytest.mark.usefixtures("no_prediction")

@@ -34,6 +34,7 @@ from score_repo import (
     after_the_stop,
     build_scoring,
 )
+from test_release import RELEASE
 
 SCORED = 24  # the doubles matches of the window with side-out scoring
 
@@ -114,7 +115,7 @@ def test_the_public_record_says_what_was_scored(scoring: ScorePlace) -> None:
     assert record.matches_sha256 == scoring.runs()[1].matches_sha256
     assert (record.scored_matches, record.criteria) == (SCORED, ())
     assert (record.outcome, record.ship) == ("no_candidate", None)
-    assert record.locked_release.engine_version == "1.0.0"
+    assert record.locked_release.engine_version == RELEASE.engine_version
 
 
 def test_the_report_waits_on_a_local_branch(scoring: ScorePlace) -> None:

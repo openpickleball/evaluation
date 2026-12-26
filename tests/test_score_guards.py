@@ -37,6 +37,7 @@ from score_repo import (
     ScorePlace,
     add_third_lock,
 )
+from test_release import RELEASE
 from test_releases import SHIPPED, release_text
 from test_releases import score as publish_score
 
@@ -398,4 +399,4 @@ def test_the_lock_records_of_the_template_are_as_the_tests_say(scoring: ScorePla
     lock = decode(LockRecord, scoring.store.lock(1))
     assert (lock.cycle, str(lock.lock_date), lock.history.matches) == (1, "2027-03-01", 21)
     assert LATE["match_id"] not in scoring.store.history(1).decode()
-    assert asdict(lock.locked_release)["version"] == "1.0.0"
+    assert asdict(lock.locked_release)["version"] == RELEASE.engine_version
