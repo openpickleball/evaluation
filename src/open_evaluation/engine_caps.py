@@ -152,7 +152,7 @@ def compare(caps: Caps, old: Mapping[str, Any], new: Mapping[str, Any]) -> Compa
 def _values(name: str, old: Any, new: Any) -> list[tuple[str, Any, Any]]:
     """The values that a cap is for: each one of a mapping, while its keys stay the same."""
     if isinstance(old, dict) and isinstance(new, dict) and old.keys() == new.keys():
-        return [(f"{name}[{key}]", old[key], new[key]) for key in sorted(old)]
+        return [(f"{name}[{key}]", old[key], new[key]) for key in sorted(old, key=str)]
     return [(name, old, new)]
 
 
@@ -165,7 +165,9 @@ def _is_finite(value: Any) -> bool:
 
 
 def _same(old: Any, new: Any) -> bool:
-    """As same_value, also inside a mapping, where == would take True for 1."""
+    """As same_value, also inside mappings and lists of them, where == would take True for 1."""
     if isinstance(old, dict) and isinstance(new, dict):
         return old.keys() == new.keys() and all(_same(old[key], new[key]) for key in old)
+    if isinstance(old, list | tuple) and isinstance(new, list | tuple):
+        return len(old) == len(new) and all(map(_same, old, new))
     return same_value(old, new)
