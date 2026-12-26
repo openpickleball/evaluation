@@ -29,8 +29,9 @@ from open_evaluation.score_sources import ScoreError
 from open_evaluation.terms import HASH_LIST, ForbiddenTermError, MissingHashListError
 from relock_repo import BRANCH_1, TAG_1, correct, everything, release_template, wrong_template
 from score_repo import LOCK_TAG, MAIN, ScorePlace
-from test_candidate import engine_candidate, make_wheel
+from test_candidate import LATER_VERSION, engine_candidate, make_wheel
 from test_lock import CYCLE_JSON, LOCK_MD, PLAN, cycle_json, in_repository
+from test_release import RELEASE
 from test_relock import Refused, refused, wrong
 
 __all__ = ["refused", "release_template", "wrong", "wrong_template"]  # fixtures
@@ -238,7 +239,7 @@ def test_an_engine_that_is_not_from_the_index_is_refused(
     refused: Refused, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     class Direct:
-        version = "1.0.0"
+        version = RELEASE.engine_version
 
         def read_text(self, name: str) -> str:
             return "{}"
@@ -250,8 +251,8 @@ def test_an_engine_that_is_not_from_the_index_is_refused(
 @pytest.mark.parametrize(
     ("version", "requires", "why"),
     [
-        ("2.0.0", (), "is version 2.0.0, not 1.0.0 as in release.json"),
-        ("1.0.0", ("numpy>=2",), "needs another package outside an extra"),
+        ("2.0.0", (), f"is version 2.0.0, not {RELEASE.engine_version} as in release.json"),
+        (RELEASE.engine_version, ("numpy>=2",), "needs another package outside an extra"),
     ],
 )
 def test_a_release_wheel_is_refused_in_words_of_its_own(
@@ -352,7 +353,7 @@ def test_the_wheel_of_an_engine_candidate_is_checked(wrong: ScorePlace, refused:
     refused("other.whl has the wheel sha256", CandidateError, candidate_wheel=other)
     lock = correct(wrong, candidate_wheel=wheel).correction.lock
     assert lock.candidate is not None
-    assert lock.candidate.version == "1.1.0"
+    assert lock.candidate.version == LATER_VERSION
 
 
 # 10. The whole public file, and not only the reason.

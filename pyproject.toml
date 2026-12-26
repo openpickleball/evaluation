@@ -13,7 +13,7 @@ license-files = ["LICENSE-CODE"]
 authors = [{ name = "OPEN contributors" }]
 dependencies = [
     "matplotlib",
-    "openpickleball-engine==1.0.0",
+    "openpickleball-engine==1.1.0",
     "pypdf",
     "typst",
 ]

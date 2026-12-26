@@ -25,6 +25,7 @@ from open_evaluation.run_record import RunRecord
 from open_evaluation.typed_json import encode
 from open_evaluation.window import Stop
 from test_lock_record import FIRST
+from test_release import FILES_SHA256, RELEASE
 
 type Row = dict[str, str]
 
@@ -33,15 +34,15 @@ LOCK_DATE = date(2027, 3, 1)
 MONDAYS = tuple(LOCK_DATE + timedelta(weeks=week) for week in range(1, 6))
 NOW = datetime(2027, 3, 30, 12, 0, 5, tzinfo=UTC)
 CFG = Config.published("v1")
-# The digest and the fingerprint that METHOD.md section 4 names.
+# The release that METHOD.md section 4 names.
 ENGINE = EngineLock(
     kind="release",
-    version="1.0.0",
-    wheel_sha256="403201b8d2e543726e322adef2d96dadeb58d067fd703bb7f02f71766133c9c3",
+    version=RELEASE.engine_version,
+    wheel_sha256=RELEASE.wheel_sha256,
     package_sha256=None,
-    installed_files_sha256="b3452fe1ae75a39e676638fd18fabf0b5f4c5ba777e92c8a874dc92f656de4f9",
-    parameter_set="v1",
-    parameter_fingerprint="f9149f3c38a01efc",
+    installed_files_sha256=FILES_SHA256,
+    parameter_set=RELEASE.parameter_set,
+    parameter_fingerprint=RELEASE.parameter_fingerprint,
 )
 OTHER_ENGINE = replace(ENGINE, installed_files_sha256="e" * 64)
 COMMIT = "a" * 40

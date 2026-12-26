@@ -19,6 +19,7 @@ from conftest import git
 from lock_repo import FakeClock, Place, at, copy_place
 from open_evaluation import lock, relock
 from open_evaluation.lock_record import EngineLock, LockRecord, render_lock
+from open_evaluation.release import read_release
 from open_evaluation.relock import Relocked, run_relock
 from open_evaluation.score_record import ScoreRecord
 from open_evaluation.score_sources import Base
@@ -87,7 +88,8 @@ def wrong_locks(changes: Mapping[int, Change]) -> Iterator[None]:
 def build_release(template: Place, folder: Path) -> Place:
     """The repository of a lock test, whose release.json and uv.lock name a wheel beside it."""
     place = copy_place(template, folder)
-    wheel = make_wheel(release_wheel(place), version="1.0.0")
+    version = read_release(place.repo / "release.json").engine_version
+    wheel = make_wheel(release_wheel(place), version=version)
     digest = hashlib.sha256(wheel.read_bytes()).hexdigest()
     old = json.loads((place.repo / "release.json").read_text())["wheel_sha256"]
     for name in ("release.json", "uv.lock"):

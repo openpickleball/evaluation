@@ -20,13 +20,14 @@ from open_evaluation.release import (
 ROOT = Path(__file__).parent.parent
 UV_LOCK = ROOT / "uv.lock"
 RELEASE = Release(
-    engine_version="1.0.0",
-    wheel_sha256="403201b8d2e543726e322adef2d96dadeb58d067fd703bb7f02f71766133c9c3",
+    engine_version="1.1.0",
+    wheel_sha256="cbaa2b235ec3228af82d7d82c65f54e5c392cc2bb18e46463ba2f2a2f51f0792",
     parameter_set="v1",
     parameter_fingerprint="f9149f3c38a01efc",
 )
 # METHOD.md section 4 names this digest.
-FILES_SHA256 = "b3452fe1ae75a39e676638fd18fabf0b5f4c5ba777e92c8a874dc92f656de4f9"
+FILES_SHA256 = "2c28e55d906ba7035d8dd313f143fc116d740a8fa33603a4adf3c23ac03c13ed"
+VERSION = f'version = "{RELEASE.engine_version}"'  # its line in uv.lock
 
 
 @pytest.fixture
@@ -49,7 +50,7 @@ def test_the_repository_records_the_installed_engine() -> None:
 @pytest.mark.parametrize(
     ("change", "named"),
     [
-        ({"engine_version": "1.0.1"}, "version 1.0.0, not 1.0.1"),
+        ({"engine_version": "1.0.1"}, f"version {RELEASE.engine_version}, not 1.0.1"),
         ({"wheel_sha256": "0" * 64}, "wheel sha256"),
         ({"parameter_set": "v0"}, "parameter set v0"),
         ({"parameter_fingerprint": "0" * 16}, "fingerprint f9149f3c38a01efc"),
@@ -100,9 +101,9 @@ def test_an_engine_installed_from_elsewhere_is_refused(
 @pytest.mark.parametrize(
     ("old", "new"),
     [
-        ('name = "openpickleball-engine"\nversion = "1.0.0"', 'name = "other"\nversion = "1.0.0"'),
-        ('name = "openpickleball-engine"\nversion = "1.0.0"\nsource = { registry =',
-         'name = "openpickleball-engine"\nversion = "1.0.0"\nsource = { url ='),
+        (f'name = "openpickleball-engine"\n{VERSION}', f'name = "other"\n{VERSION}'),
+        (f'name = "openpickleball-engine"\n{VERSION}\nsource = {{ registry =',
+         f'name = "openpickleball-engine"\n{VERSION}\nsource = {{ url ='),
         ("[[package]]", "[[package"),
     ],
 )  # fmt: skip

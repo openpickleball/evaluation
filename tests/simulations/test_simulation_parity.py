@@ -14,7 +14,7 @@ from small import SMALL_BEHAVIOR, SMALL_GAMING, leaves
 
 from open_evaluation.simulations import behavior, gaming
 
-ENGINE = "1.0.0"
+ENGINES = ("1.0.0", "1.1.0")  # both give the numbers of the goldens
 GOLDENS = Path(__file__).parents[1] / "parity" / "simulations-seed0.csv"
 SEED, REPLICATES = 0, 2
 TOLERANCE = 1e-12
@@ -32,8 +32,8 @@ SCENARIOS = {
 }
 
 pytestmark = pytest.mark.skipif(
-    version("openpickleball-engine") != ENGINE,
-    reason=f"the goldens hold the ratings of engine {ENGINE}",
+    version("openpickleball-engine") not in ENGINES,
+    reason=f"the goldens hold the ratings of the engines {' and '.join(ENGINES)}",
 )
 
 

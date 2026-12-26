@@ -216,7 +216,7 @@ def test_the_installed_engine_is_the_locked_one() -> None:
 
 
 WRONG = [
-    ({"version": "1.0.1"}, "version 1.0.0, not 1.0.1"),
+    ({"version": "1.0.1"}, f"version {ENGINE.version}, not 1.0.1"),
     ({"installed_files_sha256": "e" * 64}, "files"),
     ({"parameter_set": "v0"}, "no parameter set v0"),
     ({"parameter_fingerprint": "e" * 16}, "fingerprint f9149f3c38a01efc"),

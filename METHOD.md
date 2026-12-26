@@ -40,7 +40,7 @@ These limits apply to every result produced under this method. Sections 2 to 15 
 
 This method carries over the rules of the withdrawn pre-registered test (`preregistration/analysis-plan-v3.md`, called "v3" below), the design for running the evaluation in cycles, and the method and validation design of the first evaluation (`writeup.md`, sections 1 and 3). The rules are recast for matches submitted through OPEN. Where a rule differs from its source, the reason is given in the same paragraph. Published records (`writeup.md`, `reports/` and `preregistration/`) are not changed by this file.
 
-The engine's model is described in its [model description](https://github.com/openpickleball/engine/blob/v1.0.0/docs/model.md) at release 1.0.0. `writeup.md`, section 1, summarises it.
+The engine's model is described in its [model description](https://github.com/openpickleball/engine/blob/v1.1.0/docs/model.md) at release 1.1.0. `writeup.md`, section 1, summarises it.
 
 ## 2. Input
 
@@ -70,7 +70,7 @@ The evaluation reads `matches.csv`, exported from the OPEN backend. It holds one
 | `submitter` | The account that submitted the match | A player code, or an `S-` code | The submitting user's player code when that user has a player profile; otherwise an export-only private code for the user account or application (see below) |
 | `submitter_team` | The team of the submitting user, if they played | `A`, `B` or empty | `A` or `B` when the submitting user is a participant; empty for an app or for a user who did not play |
 
-`confirmed_teams` is added to issue #7's columns because engine 1.0.0 with `v1` counts a self-reported match only when a player on each team has confirmed it. Without the column, the replay would drop every self-reported match the backend counts, and the evaluation would not score the matches OPEN rates. The engine asks for a confirming player on each team, so the evaluation names one player of each team listed here to it. Which one changes nothing.
+`confirmed_teams` is added to issue #7's columns because engine 1.1.0 with `v1` counts a self-reported match only when a player on each team has confirmed it. Without the column, the replay would drop every self-reported match the backend counts, and the evaluation would not score the matches OPEN rates. The engine asks for a confirming player on each team, so the evaluation names one player of each team listed here to it. Which one changes nothing.
 
 `event`, `club`, `submitter` and `submitter_team` are there for the checks of sections 10 and 13: segment calibration by club, the per-submitter summary and the one-sided submission check. `submitted_via` has only the values `user` and `app` because the backend stores no field that says a user submitted as an organizer, so an `organizer` value could not be exported the same way twice. A match entered by an organizer is recognised by its `match_type` and `event` instead.
 
@@ -169,7 +169,7 @@ When a cycle ends with fewer than 20 scored matches, its report gives their numb
 
 This method uses two terms. The locked release of a cycle is the release recorded in that cycle's lock: every score, scored set, baseline comparison, criterion, paired difference, rating band, rating shift and monitoring run of the cycle uses it. The current release is used only for the ship check in section 9, "Ship guarantees", and is defined there. Keeping the two apart means a cycle is always judged against what it locked, while a ship is always checked against what OPEN would actually be running.
 
-The release that cycle 1 will lock is engine 1.0.0 (`openpickleball-engine==1.0.0`, wheel sha256 `403201b8d2e543726e322adef2d96dadeb58d067fd703bb7f02f71766133c9c3`, installed-files digest `b3452fe1ae75a39e676638fd18fabf0b5f4c5ba777e92c8a874dc92f656de4f9`) with the published parameter set `Config.published("v1")`, parameter fingerprint `f9149f3c38a01efc`. These values come from v3's "Engine" section. The repository records the release a new lock takes up in a committed file, `release.json` (engine version, wheel sha256, parameter set name and parameter fingerprint), starting with this release, and every lock records it again.
+The release that cycle 1 will lock is engine 1.1.0 (`openpickleball-engine==1.1.0`, wheel sha256 `cbaa2b235ec3228af82d7d82c65f54e5c392cc2bb18e46463ba2f2a2f51f0792`, installed-files digest `2c28e55d906ba7035d8dd313f143fc116d740a8fa33603a4adf3c23ac03c13ed`) with the published parameter set `Config.published("v1")`, parameter fingerprint `f9149f3c38a01efc`. The wheel is the one on PyPI, and the signed provenance of the engine's GitHub release confirms it. v3 named engine 1.0.0, with the same parameter set and fingerprint. The release changed so that cycle 1 tests the engine that OPEN runs in the pilot. The repository records the release a new lock takes up in a committed file, `release.json` (engine version, wheel sha256, parameter set name and parameter fingerprint), starting with this release, and every lock records it again.
 
 Every cycle report scores the locked release, and every candidate is compared with it. `Config()` (the engine defaults, parameter fingerprint `1058623faf5d9367`) is reported beside it for information. That release is the named set `v1`, not `Config()`.
 
@@ -361,7 +361,7 @@ The repository pins the engine of the release in `release.json`, and each lock r
 
 A candidate may also be code in this repository's evaluation package (issue #14's weighting can be built this way). It is named in its cycle plan by its repository version and the package source sha256, and it must reproduce the locked release exactly at its no-change setting (for issue #14, `w = 0.5` reproduces `v1`), shown by a parity test before the lock. The parity test runs on the synthetic stand-in data, never on real data, so it reads no outcome of any window. The lock records the source hash in place of a wheel. The parity test makes sure any difference in the scores comes from the change itself and not from the reimplementation. This parity test is required whatever engine is installed.
 
-The public code's golden-number parity tests, which pin its numbers to the first evaluation's code, are tied to engine 1.0.0. Only those tests are skipped, with a stated reason, when the installed engine differs ([issue #11](https://github.com/openpickleball/evaluation/issues/11)).
+The public code's golden-number parity tests pin its numbers to the first evaluation's code. The golden numbers were made with engine 1.0.0, and engine 1.1.0 gives the same ones, so the tests run on both. Only those tests are skipped, with a stated reason, when another engine is installed ([issue #11](https://github.com/openpickleball/evaluation/issues/11)).
 
 ### Evidence for an engine change
 

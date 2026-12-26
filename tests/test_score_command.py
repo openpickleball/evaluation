@@ -19,6 +19,7 @@ from open_evaluation.intervals import RESAMPLES
 from open_evaluation.package_index import ask_pypi
 from open_evaluation.release import read_release
 from score_repo import BRANCH, FEW, NOW, SCORE_TAG, ScorePlace, in_time, no_index
+from test_release import RELEASE
 from test_score_candidate import built, engine, engine_template, published, wheel_of
 
 __all__ = ["built", "engine", "engine_template"]  # fixtures
@@ -138,7 +139,7 @@ def test_a_ship_is_told_with_its_criteria_and_its_next_step(engine: ScorePlace, 
     _, out, _ = run(engine)
     assert "outcome: ships" in out
     assert "before any later window is scored" in out
-    assert read_release(engine.repo / "release.json").engine_version == "1.0.0"
+    assert read_release(engine.repo / "release.json").engine_version == RELEASE.engine_version
 
 
 def test_a_deviation_is_told_as_evidence_only(scoring: ScorePlace, run: Run) -> None:

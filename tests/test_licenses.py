@@ -4,6 +4,8 @@ import subprocess
 from importlib.metadata import requires
 from pathlib import Path
 
+from test_release import RELEASE
+
 ROOT = Path(__file__).resolve().parents[1]
 SPDX_LINE = "# SPDX-License-Identifier: AGPL-3.0-or-later"
 
@@ -36,4 +38,4 @@ def test_license_is_still_cc_by() -> None:
 
 
 def test_engine_version_is_pinned_exactly() -> None:
-    assert "openpickleball-engine==1.0.0" in (requires("open-evaluation") or [])
+    assert f"openpickleball-engine=={RELEASE.engine_version}" in (requires("open-evaluation") or [])
