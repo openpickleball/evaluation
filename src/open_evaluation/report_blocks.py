@@ -108,10 +108,18 @@ def read_blocks(markdown: str) -> tuple[Block, ...]:
             raise ReportFormError(number, "it holds a character that is not printable")
         if line != line.strip():
             raise ReportFormError(number, "it starts or ends with a space")
-    blocks = tuple(_read_block(first, group) for first, group in _groups(lines))
+    blocks = []
+    level = 0
+    for first, group in _groups(lines):
+        block = _read_block(first, group)
+        if isinstance(block, Heading):
+            if blocks and block.level > level + 1:
+                raise ReportFormError(first, "a heading skips a level")
+            level = block.level
+        blocks.append(block)
     if not blocks or not isinstance(blocks[0], Heading) or blocks[0].level != 1:
         raise ReportFormError(1, "a report starts with its title, as in # Title")
-    return blocks
+    return tuple(blocks)
 
 
 def _groups(lines: Sequence[str]) -> Iterator[tuple[int, list[str]]]:
@@ -156,6 +164,8 @@ def _read_item(number: int, line: str) -> Words:
     if not line.startswith("- "):
         raise ReportFormError(number, "each line of a list starts with - and a space")
     item = line[2:]
+    if item.startswith(" "):
+        raise ReportFormError(number, "an item of a list has more than one space after its -")
     if _BLOCK_IN_ITEM.match(item):
         raise ReportFormError(number, "an item of a list starts like another block")
     return _read_words(number, item)
@@ -207,6 +217,8 @@ def _read_words(number: int, line: str) -> Words:
                 word[-1] = replace(word[-1], text=word[-1].text + part)
             else:
                 word.append(Piece(part, bold, code))
+    if not any(words):
+        raise ReportFormError(number, "it has a text without a word")
     return tuple(_boxed(word) for word in words if word)
 
 

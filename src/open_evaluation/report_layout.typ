@@ -72,7 +72,14 @@
   if measure(draw(), width: space.width).height > space.height / 2 {
     panic("the header of a table is too tall for the page")
   }
-  draw(..rows.slice(1).map(row => row.map(draw-line)).flatten())
+  // A page break inside a row would mix the lines of its cells. So a row stays whole, and
+  // one that does not fit below the header would run off the page.
+  let whole(row) = row.map(cell => table.cell(breakable: false, draw-line(cell)))
+  let body = rows.slice(1).map(whole)
+  if body.any(row => measure(draw(..row), width: space.width).height > space.height) {
+    panic("a row of a table is too tall for the page")
+  }
+  draw(..body.flatten())
 })
 
 // A figure is as wide as the page, or smaller when it would be too tall for its words.

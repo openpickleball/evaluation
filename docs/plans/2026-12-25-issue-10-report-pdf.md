@@ -59,9 +59,10 @@ No new dependency. No change to `METHOD.md`, `check_cycles.py`, `score.json` or 
 - `score` prints no line with the `pdf` command. `test_score_command.py` and `test_score_moments.py`, which are on main, take the last three printed lines as read, push and pull request. The README has the step.
 - `test_cli.py`, which is on main, lists every command with its options and has no `pdf`. It fails until its list has `"pdf": {"--repo", "--records", "--cycle", "--deviation"}`. That change needs an approval of its own.
 - The reader also refuses a single `~` and a bare `$`, which GitHub can read as marks, and a figure with a picture or foreign object inside, whose text cannot be checked.
-
 - The command first finds the logged run that made the report, and reads its export. Without them it refuses, because `known_codes` leaves out what the records lack.
 - The printed commit command takes `report.md` and `report.pdf` together. `<feImage>` in a figure is refused like `<image>`.
+- A row of a table stays whole on one page, because a page break inside it mixes the lines of its cells in the text of the PDF. A row that does not fit below its header on one page is an error.
+- The reader also refuses more than one space after the `-` of an item, a heading that skips a level, and a text without a word, such as the alternative text of `![ ](a.svg)`.
 
 ## Risks
 
