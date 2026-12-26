@@ -45,6 +45,8 @@ SEED = 20261226
 COST_SEED = 0  # that of the published padding scenario
 NO_MAXIMUM = 1_000_000
 
+WEIGHTS = "weights"  # the parts
+REPEATS = "repeats"
 PRESENT = "present"
 CONTROLLED = (0.20, 0.60, 0.90)  # the weights that have a control
 
@@ -228,7 +230,7 @@ def noise_ratio(looks: Sequence[tuple[float, ...]]) -> float | None:
 
 PARTS = (
     Part(
-        "weights",
+        WEIGHTS,
         tuple(
             _weight_world(replace(assumption, step_sd=step), skill)
             for assumption in _WEIGHT_ASSUMPTIONS
@@ -238,7 +240,7 @@ PARTS = (
         entry_noise,
     ),
     Part(
-        "repeats",
+        REPEATS,
         tuple(
             _repeat_world(population, assumption)
             for population in _POPULATIONS

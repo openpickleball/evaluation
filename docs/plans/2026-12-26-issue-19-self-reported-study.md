@@ -143,9 +143,9 @@ New in `src/open_evaluation/simulations/`:
 - `study_report.py` and `study_figures.py`: the text files and the figures.
 - `study_command.py`: `open-eval study`.
 
-Edited: `cli.py` (registers the command); `suite.py` (its process pool becomes a function that both use); `compare.py` (the comparison of lines becomes a function that both use); `league.py` and `gaming.py` only to make a private helper public; `command.py` where the two commands share a helper; `tests/test_cli.py` (the approved line).
+Edited: `cli.py` (registers the command); `suite.py` (its process pool becomes a function that both use); `compare.py` (the comparison of lines becomes a function that both use); `league.py` and `gaming.py` only to make a private helper public; `command.py` where the two commands share a helper; `report.py` only to make its helpers for tables and CSV text public; `tests/test_cli.py` (the approved line).
 
-New tests under `tests/simulations/`, one file per module.
+New tests under `tests/simulations/`, one file per module, and `small_study.py` with the tiny and the made-up results that they share.
 
 The README rows come with the report, in the second pull request.
 

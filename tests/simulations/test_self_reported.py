@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 from open_engine import Config, MatchType, RatingEngine, RejectionReason
 
+from open_evaluation.simulations import study_command
 from open_evaluation.simulations.gaming import GamingSizes
 from open_evaluation.simulations.league import seeded
 from open_evaluation.simulations.noisy_league import (
@@ -69,6 +70,10 @@ def test_no_test_of_a_simulation_holds_the_seed() -> None:
 def test_the_sizes_are_those_of_the_plan() -> None:
     assert SIZES.study == StudySizes(tuning=50, test=200, nights=26)
     assert (SIZES.cost_replicates, SIZES.cost) == (20, GamingSizes())
+
+
+def test_the_command_has_the_seed_and_the_sizes_of_the_study() -> None:
+    assert (study_command.SEED, study_command.SIZES) == (SEED, SIZES)
 
 
 def test_the_rule_is_that_of_the_plan() -> None:
