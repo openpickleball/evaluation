@@ -682,3 +682,42 @@ def test_a_row_is_measured_in_the_size_in_which_it_is_drawn() -> None:
     assert in_the_margin(data) == []
     last = pypdf.PdfReader(io.BytesIO(data)).pages[-1].extract_text().split()
     assert "w0" in last and "w959" in last
+
+
+# A term whose parts have different styles.
+
+LONG = "abcdefg-abcdefg-abcdefg"  # it makes a word so long that a line can end inside it
+
+
+@pytest.mark.parametrize("term", ["quux**frob**", "**quux**frob", "quux`frob`", "`quux`**frob**"])
+def test_a_term_in_two_styles_is_refused_wherever_its_line_ends(term: str) -> None:
+    for padding in range(70, 91):
+        with pytest.raises(ForbiddenTermError, match="report.md") as caught:
+            make(f"# Title\n\nmmm {'x' * padding} {LONG}-{term} ends\n")
+        assert "quux" not in str(caught.value) and "frob" not in str(caught.value)
+
+
+@pytest.mark.parametrize("term", ["quux**frob**", "quux`frob`"])
+def test_a_term_in_two_styles_in_a_cell_is_refused(term: str) -> None:
+    for padding in range(1, 25):
+        cell = f"{'x' * padding} {LONG}-{term}"
+        row = " | ".join([cell] * 6)
+        with pytest.raises(ForbiddenTermError, match="report.md"):
+            make(f"# Title\n\n| {' | '.join('ABCDEF')} |\n|{' --- |' * 6}\n| {row} |\n")
+
+
+def test_a_term_in_two_parts_of_a_figure_is_refused() -> None:
+    drawn = svg("a", "quux<tspan>frob</tspan>", "b")
+    with pytest.raises(ForbiddenTermError, match="report.md"):
+        make(SAMPLE, {"sample.svg": drawn})
+
+
+def test_a_term_in_two_styles_is_refused_before_anything_is_drawn(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fail(*_: object, **__: object) -> None:
+        raise AssertionError("a PDF was made")
+
+    monkeypatch.setattr("typst.compile_with_warnings", fail)
+    with pytest.raises(ForbiddenTermError, match="report.md"):
+        make("# Title\n\nSome quux**frob** here.\n")
