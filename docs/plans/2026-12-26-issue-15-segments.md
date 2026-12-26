@@ -61,7 +61,7 @@ One row for each number: `kind` (`match_type`, `club`, `rating_band`), `segment`
 
 - **A group that can be worked out.** The search in the tests uses its own algebra and its own definitions of the sets, and reads what is shown from the files.
 - **A code in public.** Tests have clubs in the data and look for their codes everywhere.
-- **A slow search.** It is measured on a window of realistic size, with a limit after which it hides. The first search reached that limit for the share in a few cycles of 420 matches and left it out without need. It now uses that a sum can lack only one of the groups whose factors differ in the new row alone.
+- **A slow search.** It is measured on a window of realistic size, with a limit after which it hides. The first search reached that limit for the share in a few cycles of 420 matches and left it out without need. It now uses that a sum can lack only one of the groups whose factors differ in the new row alone. After the review the limit is 200,000 steps instead of 20,000.
 - **Reports without a candidate.** One is compared byte for byte with that of main.
 - **Frozen tests.** Each setup edit is proven: the test fails without it on the new code, and still catches a planted defect. A test on main that loses a share it expected is not edited: that goes to Brad.
 
@@ -71,8 +71,25 @@ One row for each number: `kind` (`match_type`, `club`, `rating_band`), `segment`
 | --- | --- |
 | 1, 2, 4 | `tests/test_segments.py`, with numbers worked out by hand and by an own calculation |
 | 3 | `tests/test_segment_groups.py` |
-| 5 | `tests/test_few_sums.py`, `tests/test_segments_apart.py` |
+| 5 | `tests/test_few_sums.py`, `tests/test_segments_apart.py`, and for the review `tests/test_date_ends.py`, `tests/test_odd_and_even.py`, `tests/test_even_chances.py`, `tests/test_published_rows.py`, `tests/test_long_search.py` |
 | 6 | `tests/test_share_beside_tables.py` |
 | 7, 8 | `tests/test_candidate_report.py`, a scored cycle from the plan to the published report with the real parts |
 | 9 | a comparison with the report of main |
 | 10, 11 | the diff against main |
+
+## Changes after the review
+
+- **Single dates.** On 2 or 3 dates the ends of a date interval are the means of single dates. So a set on so few dates also brings a row for each date, for every mean that has a date interval. A segment, bin or month is added with all its rows or not at all. The older tables bring theirs as given rows.
+- **Odd and even.** Wins are whole numbers. So for the results the search also counts modulo 2, and hides what would leave an odd factor for one match alone.
+- **Even chances.** A chance of exactly 0.5 is known, so it has no factor in the rows of the locked chances.
+- **Given rows.** They are the sets of the tables: the common set of the baselines, the comparison and the shown match types. The accuracy on all scored matches is no longer among them when no table has it.
+
+## Known limits after the review
+
+- **Four dates or more.** From four dates on, an end of a date interval is a mix of dates that nobody can name, so no row stands for it. One resample in 256 draws only one of four dates, which is less than the 2.5% of each tail.
+- **Odd and even of several matches.** A sum that has odd factors for more than one match says only whether their wins together are odd or even. That is no result, so nothing gives way to it.
+- **Halves of sums.** The search modulo 2 adds the published rows as they are. Two rows whose factors are 1 or -1 on the same matches have a sum with only even factors, and half of it is a whole number again. The search does not add such halves modulo 2. That gives a result away only if the matches on which two sides agree are those of another sum, but for one match.
+- **The limit of the search.** A search that takes more than 200,000 steps answers yes, so it hides a number that may be harmless. In ordinary invented cycles of 420 matches the longest took about 10,000. When the chances of the locked release, the candidate and the defaults have nothing to do with each other, 2 of 8 shares reached the limit.
+- **Small bins.** A bin with a small count has no result, but its count stays visible.
+- **The count of a club.** A club needs 50 scored matches. Its count in the tables is of the matches that both sides predicted, so it can be below 50 when the candidate declined some.
+- **Months without a candidate.** They follow the rule that main has, which does not count single dates.
