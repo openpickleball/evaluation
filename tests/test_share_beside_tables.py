@@ -8,23 +8,19 @@ import random
 from collections import Counter
 from collections.abc import Iterator, Sequence
 from dataclasses import replace
-from itertools import count
 
 import pytest
 from open_engine import Match, MatchType
 
-from conftest import engine_match
 from few_matches import Publisher, make_parts
 from open_evaluation.cycle_data import CycleData
-from open_evaluation.engine_run import Prediction
 from open_evaluation.information import build_information
 from open_evaluation.play_checks import SubmittingTeam, build_play_checks
 from open_evaluation.rows import build_table
 from open_evaluation.segment_groups import segments_of
 from report_data import COUNTS
-from score_data import records_of
 from score_repo import FEW, ScorePlace, copy_scoring
-from segment_data import Played, club, cycle, match_of, rate_as_chosen
+from segment_data import Played, club, cycle, many_submitters, match_of, rate_as_chosen, with_newer
 from test_words_for_few import share_of, with_submissions
 
 
@@ -52,16 +48,6 @@ def team(data: CycleData) -> SubmittingTeam:
     return build_play_checks(data, COUNTS).submitting_team
 
 
-def many_submitters(data: CycleData) -> CycleData:
-    """The same submitting teams, with twenty players who submitted for them."""
-    turn = count()
-    records = [
-        one if one.submitter_team is None else replace(one, submitter=f"S-test{next(turn) % 20}")
-        for one in data.records
-    ]
-    return replace(data, records=tuple(records))
-
-
 def test_the_share_gives_way_to_a_club(monkeypatch: pytest.MonkeyPatch) -> None:
     # Players submitted the matches of the club and seven others.
     played = [
@@ -79,24 +65,7 @@ def test_the_share_gives_way_to_a_club(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_the_share_gives_way_to_an_experience_group(submitted: int, reason: str | None) -> None:
     # Forty matches of new players are in no scored set, and their accuracy is public.
     data = cycle([Played()] * 60, "none")
-    newer = [
-        engine_match(
-            5000 + n, day=12 + n % 20, a=(100 + 4 * n, 101 + 4 * n), b=(102 + 4 * n, 103 + 4 * n)
-        )
-        for n in range(40)
-    ]
-    more = [
-        one if number < submitted else replace(one, submitter="S-test", submitter_team=None)
-        for number, one in enumerate(records_of(newer))
-    ]
-    sides = {
-        side: {
-            **getattr(data, side),
-            **{m.match_id: Prediction(m.match_id, 0.6, 0.7) for m in newer},
-        }
-        for side in ("locked", "default")
-    }
-    data = replace(data, records=(*data.records, *more), **sides)
+    data = with_newer(data, 40, submitted)
     found = team(many_submitters(data))
     assert (found.matches, found.withheld) == (60 + submitted, reason)
 

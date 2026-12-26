@@ -73,7 +73,6 @@ One row for each number: `kind` (`match_type`, `club`, `rating_band`), `segment`
 | 3 | `tests/test_segment_groups.py` |
 | 5 | `tests/test_few_sums.py`, `tests/test_segments_apart.py` |
 | 6 | `tests/test_share_beside_tables.py` |
-| 7 | `tests/test_segments_private.py`, on a scored cycle |
-| 8 | `tests/test_candidate_report.py`, from the plan to the published report with the real parts |
+| 7, 8 | `tests/test_candidate_report.py`, a scored cycle from the plan to the published report with the real parts |
 | 9 | a comparison with the report of main |
 | 10, 11 | the diff against main |

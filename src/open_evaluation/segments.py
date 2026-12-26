@@ -269,7 +269,7 @@ def _kind(
     yield table(
         (
             *(first, "Bin", "Matches"),
-            *(f"Mean, {_lower(name)}" for name in names),
+            *(f"Mean chance, {_lower(name)}" for name in names),
             *("Share won", "Date interval"),
         ),
         [*_bin_rows(shown, len(sides))],

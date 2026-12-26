@@ -9,7 +9,7 @@ import pytest
 
 from open_evaluation import few_sums
 from set_algebra import few_apart
-from signed_sums import few_left
+from signed_sums import few_left, light_sum
 
 
 def gives_a_few(new: Sequence[int], given: Sequence[Sequence[int]]) -> bool:
@@ -86,6 +86,16 @@ def test_it_agrees_with_a_search_through_every_small_group() -> None:
             assert found is (few_apart(sets[:1], sets[1:]) is not None)
             seen["sets"] += 1
     assert min(seen[True], seen[False], seen["sets"]) >= 300
+
+
+def test_the_quick_search_of_the_tests_finds_the_same() -> None:
+    rng, seen = random.Random(16), Counter()
+    for _ in range(300):
+        new, *given = random_rows(rng)
+        found = light_sum([new], given, rng, tries=12) is not None
+        assert found is few_left([new], given), (new, given)
+        seen[found] += 1
+    assert min(seen[True], seen[False]) >= 60
 
 
 def test_a_search_that_gets_too_long_answers_yes(monkeypatch: pytest.MonkeyPatch) -> None:

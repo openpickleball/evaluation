@@ -3,6 +3,7 @@
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
+from itertools import count
 
 import pytest
 from open_engine import Match, MatchType
@@ -14,7 +15,7 @@ from open_evaluation.cycle_data import CycleData
 from open_evaluation.cycle_plan import Rule
 from open_evaluation.dataset import MatchRecord, SubmittedVia
 from open_evaluation.engine_run import Prediction
-from score_data import cycle_of
+from score_data import cycle_of, records_of
 
 # Four players each. Everybody has five matches before the window.
 GROUPS = 10
@@ -109,3 +110,40 @@ def rate_as_chosen(
         for data, played in cycles
     }
     monkeypatch.setattr(segment_groups, "ratings_before", lambda data: chosen[id(data)])
+
+
+def many_submitters(data: CycleData) -> CycleData:
+    """The same submitting teams, with twenty players who submitted for them."""
+    turn = count()
+    records = [
+        one if one.submitter_team is None else replace(one, submitter=f"S-test{next(turn) % 20}")
+        for one in data.records
+    ]
+    return replace(data, records=tuple(records))
+
+
+def with_newer(data: CycleData, number: int, submitted: int) -> CycleData:
+    """The cycle with so many more matches of players who never played, which are not scored.
+
+    Players submitted the first of them and an app the rest.
+    """
+    newer = [
+        engine_match(
+            5000 + n,
+            day=12 + n % 20,
+            a=(100 + 4 * n, 101 + 4 * n),
+            b=(102 + 4 * n, 103 + 4 * n),
+        )
+        for n in range(number)
+    ]
+    more = [
+        one
+        if place < submitted
+        else replace(one, submitted_via=SubmittedVia.APP, submitter="S-test", submitter_team=None)
+        for place, one in enumerate(records_of(newer))
+    ]
+    extra = {match.match_id: Prediction(match.match_id, 0.6, 0.7) for match in newer}
+    sides = {side: {**getattr(data, side), **extra} for side in ("locked", "default")}
+    if data.candidate is not None:
+        sides["candidate"] = {**data.candidate, **extra}
+    return replace(data, records=(*data.records, *more), **sides)

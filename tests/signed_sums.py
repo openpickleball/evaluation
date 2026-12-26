@@ -5,10 +5,13 @@ This knows nothing of the rules in the package. set_algebra.py does the same for
 every match counts alike.
 """
 
+import random
 from collections import Counter
 from collections.abc import Collection, Iterator, Sequence
 
-from set_algebra import rank
+import numpy as np
+
+from set_algebra import PRIME, rank
 
 type Row = Sequence[int]
 
@@ -43,3 +46,55 @@ def few_left(new: Collection[Row], given: Collection[Row] = (), few: int = 19) -
         if chosen and told(chosen, 0) > told(chosen, len(new)):
             return True
     return False
+
+
+def light_sum(
+    new: Collection[Row], given: Collection[Row], rng: random.Random, *, tries: int, few: int = 19
+) -> int | None:
+    """The size of a small group that a sum of the rows leaves and the given rows do not.
+
+    It solves the rows for randomly chosen matches, again and again, and looks at each row that
+    comes out. Such a row has one of the chosen matches and none of the others, so a sum over a
+    small group soon is one of them. It can miss a group, but what it finds is there. It is
+    quick for many rows, for which few_left would never end.
+    """
+    every = [*new, *given]
+    cells = Counter(column for column in zip(*every, strict=True) if any(column))
+    names = list(cells)
+    sizes = np.array([cells[name] for name in names])
+    table = np.array(names, dtype=np.int64).reshape(len(names), len(every)).T % PRIME
+    for _ in range(tries):
+        # The large cells come first, because a small group has none of them.
+        order = sorted(
+            range(len(names)),
+            key=lambda place: (sizes[place] <= few, -sizes[place] * rng.random() ** 2),
+        )
+        for row in _solved(table[:, order]):
+            left = row != 0
+            size = int(sizes[order][left].sum())
+            if size <= few and not _is_sum(row, table[len(new) :, order]):
+                return size
+    return None
+
+
+def _solved(table: np.ndarray) -> np.ndarray:
+    """The rows in reduced form: each has its own first column, which no other row has."""
+    table, done = table.copy(), 0
+    for column in range(table.shape[1]):
+        having = np.nonzero(table[done:, column])[0]
+        if not len(having):
+            continue
+        pivot = done + int(having[0])
+        table[[done, pivot]] = table[[pivot, done]]
+        table[done] = table[done] * pow(int(table[done, column]), -1, PRIME) % PRIME
+        factors = table[:, column].copy()
+        factors[done] = 0
+        table = (table - factors[:, None] * table[done] % PRIME) % PRIME
+        done += 1
+        if done == len(table):
+            break
+    return table[:done]
+
+
+def _is_sum(row: np.ndarray, given: np.ndarray) -> bool:
+    return len(_solved(np.vstack([given, row]))) == len(_solved(given))
