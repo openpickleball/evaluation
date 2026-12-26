@@ -21,6 +21,7 @@ OPTIONS = {
     "lock": {"--repo", "--data", "--records", "--cycle", "--candidate-wheel", "--late-reason"},
     "monitor": {"--records"},
     "note": {"--records", "--repo", "--cycle", "--about", "--date", "--checkpoint", "--text"},
+    "pdf": {"--repo", "--records", "--cycle", "--deviation"},
     "relock": {
         "--repo",
         "--records",

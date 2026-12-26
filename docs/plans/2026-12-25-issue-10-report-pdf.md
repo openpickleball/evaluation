@@ -34,7 +34,7 @@ Domain skills: test-driven development, invoke. All others (Django, UI, email, p
 - `cycles/README.md`: `report.pdf` in the table, the step after the score, and the sentence that says no command checks an edit for codes.
 - `tests/test_report_blocks.py`, `tests/test_report_pdf.py` (new).
 
-No new dependency. No change to `METHOD.md`, `check_cycles.py`, `score.json` or any test that is on main.
+No new dependency. No change to `METHOD.md`, `check_cycles.py`, `score.json` or any test that is on main, but for one entry in `tests/test_cli.py` (below).
 
 ## Design
 
@@ -57,7 +57,7 @@ No new dependency. No change to `METHOD.md`, `check_cycles.py`, `score.json` or 
 ## Changed while it was built
 
 - `score` prints no line with the `pdf` command. `test_score_command.py` and `test_score_moments.py`, which are on main, take the last three printed lines as read, push and pull request. The README has the step.
-- `test_cli.py`, which is on main, lists every command with its options and has no `pdf`. It fails until its list has `"pdf": {"--repo", "--records", "--cycle", "--deviation"}`. That change needs an approval of its own.
+- `test_cli.py`, which is on main, lists every command with its options and has no `pdf`. Its list gets `"pdf": {"--repo", "--records", "--cycle", "--deviation"}`. Brad approved this one entry on 2026-12-25. The test still fails for any other new command or option.
 - The reader also refuses a single `~` and a bare `$`, which GitHub can read as marks, and a figure with a picture or foreign object inside, whose text cannot be checked.
 - The command first finds the logged run that made the report, and reads its export. Without them it refuses, because `known_codes` leaves out what the records lack.
 - The printed commit command takes `report.md` and `report.pdf` together. `<feImage>` in a figure is refused like `<image>`.
@@ -83,3 +83,12 @@ No new dependency. No change to `METHOD.md`, `check_cycles.py`, `score.json` or 
 | 8 | A long hash in a narrow cell, a table that cannot fit, a tall figure. The pages are looked at as images |
 
 Measured before this plan, with a prototype on three rendered reports of `tests/report_data.py`: the comparison held for all 18402, 20349 and 18715 characters. A figure that links a picture reads it from the working folder unless the root is another folder. `h(0pt)` does not allow a line break, and boxes do. PDF/UA-1 refuses a character without a glyph.
+
+## Known limits after the review
+
+There was one review round, and then one verifier. The last fix, a forbidden term that is partly bold and is parted by the end of a line, came after the verifier. It has tests, and no new agent verified it.
+
+- An address that somebody writes by hand with `\_` or `**` in it, and an emoji code such as `:smile:`, are taken as text. GitHub shows them in another way.
+- A table whose rows repeat its own header is refused when it runs over a page.
+- Text outside the visible area of a figure counts as shown. `score.json` fixes the hash of each figure.
+- The PDF has to be made while the export of the score is still kept.
