@@ -98,4 +98,5 @@ Tests first in each step.
 - The settings of an engine of its own are the ones that its `to_dict()` gives. An engine that leaves out a value there is not found out.
 - A setting that is `null` in the release and that the candidate's engine no longer has is no move, and the report does not name it.
 - After a late lock, a refreshed plan with a text that the screening has only refused since then can still stop the lock of its cycle. A `reason` in a plan has the same limit on main.
+- The lock screens each name of a setting alone. A forbidden term of two words that runs from one new setting's name into the next in the report's list is only found at the score. It takes two or more new settings side by side whose names end and begin with those words.
 - `candidate_caps.py` imports `Section` from `candidate_sections.py`, so the third pull request has to move `Section` before it can register the part there.
