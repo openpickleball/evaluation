@@ -14,9 +14,9 @@ from collections.abc import Iterable, Sequence
 _MARKUP = re.compile(r"[\\`*_\[\]<>#!|~&${}]")
 _LINE_START = re.compile(r"(\d*)([-+=.)])")
 _WWW = re.compile(r"(www)\. ?", re.IGNORECASE)
-_OTHER_BLOCK = re.compile(r"#|[-+*>|=] ?|!\[|\d+[.)]")
-_BARE_PIPE = re.compile(r"(?<!\\)(?:\\\\)*\|")
-_FILE_NAME = re.compile(r"[0-9A-Za-z][0-9A-Za-z._-]*")
+OTHER_BLOCK = re.compile(r"#|[-+*>|=] ?|!\[|\d+[.)]")
+BARE_PIPE = re.compile(r"(?<!\\)(?:\\\\)*\|")
+FILE_NAME = re.compile(r"[0-9A-Za-z][0-9A-Za-z._-]*")
 
 
 def heading(level: int, text: str) -> str:
@@ -28,7 +28,7 @@ def heading(level: int, text: str) -> str:
 def paragraph(*sentences: str) -> str:
     text = _one_line(" ".join(sentences))
     # Bold is the one mark that a paragraph can start with.
-    if _OTHER_BLOCK.match(text) and not text.startswith("**"):
+    if OTHER_BLOCK.match(text) and not text.startswith("**"):
         raise ValueError("a paragraph starts like another block")
     return text
 
@@ -46,13 +46,13 @@ def table(header: Sequence[str], rows: Iterable[Sequence[str]]) -> str:
         raise ValueError("a table needs a row")
     if any(len(row) != len(header) for row in cells):
         raise ValueError("a row of a table has another number of cells than its header")
-    if any(_BARE_PIPE.search(cell) for row in cells for cell in row):
+    if any(BARE_PIPE.search(cell) for row in cells for cell in row):
         raise ValueError("a cell holds a pipe that is not escaped")
     return "\n".join(f"| {' | '.join(map(_one_line, row))} |" for row in cells)
 
 
 def image(alt: str, file_name: str) -> str:
-    if re.search(r"[\[\]\\]", alt) or not _FILE_NAME.fullmatch(file_name):
+    if re.search(r"[\[\]\\]", alt) or not FILE_NAME.fullmatch(file_name):
         raise ValueError("an image needs a plain text and a plain file name")
     return f"![{_one_line(alt)}]({file_name})"
 
