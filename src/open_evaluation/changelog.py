@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from . import OpenEvalError
-from .change_caps import CAPS_COLUMNS, CAPS_FILE, CapMove, is_covered
+from .change_caps import CAPS_COLUMNS, CAPS_FILE, CapMove, exception_text, shown_value
 from .criteria import (
     APPROVED_MOVES,
     BROKE_CAPS,
@@ -40,13 +40,11 @@ from .criteria import (
 from .criteria import NO_CAPS as NO_CAPS_APPLIED
 from .cycle_data import MIN_MATCHES
 from .cycle_plan import (
-    ApprovedMove,
     CyclePlan,
     EngineCandidate,
     InRepositoryCandidate,
     cycle_label,
     parse_cycle_plan,
-    value_text,
 )
 from .lock import cycle_number
 from .lock_record import lock_date_in
@@ -202,7 +200,8 @@ def _reason(plan: CyclePlan) -> str:
         return paragraph(
             "The plan gives no reason in `cycle.json`. Its reasons are in the `plan.md` beside it."
         )
-    return escape_outside(plan.reason)
+    # A line that starts with a text of the plan could be a command for GitHub Actions.
+    return paragraph(f"The plan gives this reason: {escape_outside(plan.reason)}")
 
 
 def _values(public: Public) -> list[str]:
@@ -259,7 +258,7 @@ def _planned(plan: CyclePlan) -> list[str]:
         return [
             paragraph(f"The published set {escape_outside(candidate.parameter_set)}, as it is.")
         ]
-    return [bullets(f"{_name(name)}: {_shown(value_text(one))}" for name, one in values.items())]
+    return [bullets(f"{_name(name)}: {shown_value(one)}" for name, one in values.items())]
 
 
 def _name(text: str) -> str:
@@ -271,41 +270,27 @@ def _name(text: str) -> str:
 
 
 def _move(public: Public, row: Mapping[str, str]) -> tuple[str, ...]:
+    move = CapMove(row["setting"], row["cap"], _value(row["from"]), _value(row["to"]))
     return (
-        code(row["setting"]),
-        _shown(row["from"]),
-        _shown(row["to"]),
-        escape_outside(row["cap"]),
-        _approval(public, row) if row["within_cap"] == "no" else "not needed",
+        code(move.setting),
+        shown_value(move.old),
+        shown_value(move.new),
+        escape_outside(move.cap),
+        _approval(public, move) if row["within_cap"] == "no" else "not needed",
     )
 
 
-def _approval(public: Public, row: Mapping[str, str]) -> str:
-    listed = {one.setting: one for one in public.plan.approved_moves}
-    if (one := listed.get(row["setting"])) is None:
-        return "no"
-    covered = "yes," if _is_covered(row, one) else "no, the plan approves only"
-    span = f"{_shown(value_text(one.old))} to {_shown(value_text(one.new))}"
-    return f"{covered} {span}: {escape_outside(one.reason)}"
-
-
-def _is_covered(row: Mapping[str, str], one: ApprovedMove) -> bool:
-    if (row["from"], row["to"]) == (value_text(one.old), value_text(one.new)):
-        return True
-    old, new = _value(row["from"]), _value(row["to"])
-    return is_covered(CapMove(row["setting"], row["cap"], old, new), one)
+def _approval(public: Public, move: CapMove) -> str:
+    one = {one.setting: one for one in public.plan.approved_moves}.get(move.setting)
+    says = exception_text(move, one)
+    return says if one is None else f"{says}: {escape_outside(one.reason)}"
 
 
 def _value(text: str) -> Any:
-    """The value that value_text wrote. One that is no JSON stays a text, which equals no other."""
     try:
         return json.loads(text)
     except ValueError:
-        return text
-
-
-def _shown(text: str) -> str:
-    return text if isinstance(_value(text), int | float) else escape_outside(text)
+        raise ChangelogError(f"{CAPS_FILE} has a value that is not JSON") from None
 
 
 def _data(public: Public) -> str:
@@ -330,12 +315,16 @@ def _result(public: Public) -> list[str]:
     record, plan = public.record, public.plan
     said = [
         f"The rule {code(plan.rule)} of METHOD.md, section 9, was fixed before the window began.",
-        "The candidate was compared with the locked release, engine "
-        f"{code(record.locked_release.engine_version)} with the set "
-        f"{code(record.locked_release.parameter_set)}, match by match.",
     ]
+    release = (
+        f"the locked release, engine {code(record.locked_release.engine_version)} with the set "
+        f"{code(record.locked_release.parameter_set)}"
+    )
     blocks = []
-    if record.criteria:
+    if record.outcome == "too_few_matches":
+        said.append(f"The candidate was not compared with {release}, so there is no result.")
+    else:
+        said.append(f"The candidate was compared with {release}, match by match.")
         said.append(
             "A difference is the locked release minus the candidate, so a positive value favours "
             "the candidate. The intervals are two-way 95% intervals."

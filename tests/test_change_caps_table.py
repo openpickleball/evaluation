@@ -11,7 +11,8 @@ import pytest
 from cycle_ends import with_plan
 from lock_repo import TERM, Place
 from new_settings import candidate_with, wheel_with
-from open_evaluation.candidate_caps import build_change_caps
+from open_evaluation.candidate import without_labels
+from open_evaluation.candidate_caps import build_change_caps, public_texts
 from open_evaluation.candidate_sections import (
     BUILDERS,
     CHANGE_CAPS,
@@ -24,7 +25,7 @@ from open_evaluation.cycle_data import CycleData
 from open_evaluation.cycle_plan import ApprovedMove
 from open_evaluation.standin import generate
 from open_evaluation.terms import ForbiddenTermError
-from score_data import RELEASE
+from score_data import CFG, RELEASE
 from test_candidate_caps import FIFTH, Register, cycle, in_repository, register, with_parameters
 from test_lock import in_repository as code_of_the_plan
 from test_names_of_settings import check_refused
@@ -120,3 +121,12 @@ def test_a_term_over_two_cells_of_the_table_stops_the_lock(
     candidate = code_of_the_plan(place, setting={"mode": second})
     with_plan(place, 1, rule="parameter-set", candidate=candidate)
     check_refused(place, ForbiddenTermError, first, second)
+
+
+def test_the_checks_of_the_lock_read_the_values_without_escapes(register: Register) -> None:
+    register(mode="a")
+    plan = cycle(in_repository(mode="b\u00e9")).plan
+    settings = {**without_labels(CFG.to_dict()), "mode": "b\u00e9"}
+    body, table, plain = public_texts(plan, RELEASE, settings)
+    assert "b\\u00e9" in table and "b\u00e9" not in table
+    assert '"a" "b\u00e9"' in plain

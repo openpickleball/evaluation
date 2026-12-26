@@ -19,7 +19,7 @@ from .candidate_sections import (
     SectionError,
     with_approved,
 )
-from .change_caps import NO_CAPS, CapMove, say_uncovered, span, uncovered
+from .change_caps import NO_CAPS, CapMove, moves_text, say_uncovered, span, uncovered
 from .cycle_data import CycleData
 from .cycle_plan import Candidate, CyclePlan, value_text
 from .engine_caps import Compared, caps_of, compare
@@ -201,7 +201,9 @@ def public_texts(plan: CyclePlan, release: Release, settings: Mapping[str, Any])
     cfg = Config.published(release.parameter_set)
     section = _section(release.engine_version, plan.candidate, cfg, settings)
     shown = with_approved(section, plan.approved_moves)
-    return (shown.body, *shown.files.values())
+    moves = moves_text((*section.within, *section.moves))
+    # An empty text has no words to check.
+    return tuple(text for text in (shown.body, *shown.files.values(), moves) if text)
 
 
 def _is_plain(name: str) -> bool:
