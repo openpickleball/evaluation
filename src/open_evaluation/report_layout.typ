@@ -85,7 +85,7 @@
   let is-tall = measure(picture(width: space.width)).height > room
   block(breakable: false, {
     set block(above: 0pt, below: 0pt)
-    if is-tall { align(center, picture(height: room)) } else { picture(width: 100%) }
+    if is-tall { picture(height: room) } else { picture(width: 100%) }
     v(gap, weak: false)
     words
   })
