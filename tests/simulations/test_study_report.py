@@ -99,14 +99,12 @@ def test_the_three_kinds_of_world_read_differently() -> None:
             return OPEN
         return WORSE if setting == "weight 1.00" else SMALL_DIFFERENCE
 
-    better, open_, settled = (
-        section(markdown(made_up(interval)), "Part 1: the weight, `v1`").strip().splitlines()[-3:]
+    better, _, open_, _, settled = (
+        section(markdown(made_up(interval)), "Part 1: the weight, `v1`").strip().splitlines()[-5:]
     )
-    assert "At least one setting was better than the present one:** 6 of 14 worlds." in better
+    assert "at least one setting was better than the present one:** 6 of 14 worlds." in better
     assert "noise x2: fixed skill (weight 0.10; weight 0.20)." in better
-    assert "at least one was not settled:** 2 of 14 worlds." in open_
-    assert "not ruled out" in open_
-    assert "wrong scores: fixed skill (1 of 12 not settled)" in open_
+    assert "a better setting is not ruled out:** 2 of 14 worlds." in open_
     assert "every one was settled:** 6 of 14 worlds." in settled
     assert "as league: changing skill" in settled
 
@@ -155,22 +153,13 @@ def test_the_controls_stand_beside_their_weights() -> None:
         }
         return BETTER if setting in winners.get(world.split(":")[0], ()) else OPEN
 
-    text = section(markdown(made_up(interval)), "Controls, `v1`")
-    weights = rows_of(text.split("In how many")[1])
-    assert weights == [
-        [
-            "Weight",
-            "Both better",
-            "Only the weight better",
-            "Only the control better",
-            "Neither better",
-        ],
-        ["0.20", "2", "2", "2", "8"],
-        ["0.60", "0", "0", "0", "14"],
-        ["0.90", "0", "0", "0", "14"],
-    ]
-    rows = {row[0]: row for row in rows_of(text.split("In how many")[0])}
-    assert rows["noise x2: fixed skill"][1:3] == ["+0.00300 better", "+0.00400 not settled"]
+    rows = {
+        row[0]: row[1:] for row in rows_of(section(markdown(made_up(interval)), "Controls, `v1`"))
+    }
+    better, open_ = "+0.00300 better", "+0.00400 not settled"
+    assert rows["as league: fixed skill"] == [better, better, *[open_] * 4]
+    assert rows["noise x2: fixed skill"] == [better, open_, *[open_] * 4]
+    assert rows["noise x3: fixed skill"] == [open_, better, *[open_] * 4]
 
 
 def test_a_value_that_rounds_to_zero_has_no_sign() -> None:
@@ -189,7 +178,7 @@ def test_a_calibration_at_an_end_of_the_grid_is_told() -> None:
 
 
 def test_a_world_without_both_kinds_of_entries_has_no_noise() -> None:
-    results = made_up(lambda *_: OPEN, look=(0.0, 0.0, 0.1, 5.0))
+    results = made_up(lambda *_: OPEN, look=(0.0, 0.0, 0.1, 5.0, *[0.0] * 6))
     assert "| as league: fixed skill | n/a |" in markdown(results)
     assert {
         row["self_reported_noise_divided_by_league_noise"] for row in rows_in("noise.csv", results)
@@ -284,7 +273,7 @@ def test_every_sentence_passes_the_wording_check() -> None:
         return kinds[(len(world) + len(setting) + second) % 4]
 
     for results in (
-        *(always(x) for x in (WORSE, OPEN)),
-        made_up(mixed, best="limit off", at_bound=True, look=(0.0, 0.0, 0.0, 0.0)),
+        *(always(x) for x in (WORSE, OPEN, Interval(-0.0008, -0.0021, 0.0005))),
+        made_up(mixed, best="limit off", at_bound=True, look=(0.0,) * 10),
     ):
         check_text(markdown(results), "report", HASHES)

@@ -29,6 +29,7 @@ from .self_reported import (
     WEIGHTS,
     SelfReportedResults,
     control_name,
+    limit_shares,
     noise_ratio,
     weight_name,
 )
@@ -56,6 +57,9 @@ COST = "fabricated-gain.csv"
 CSV_NAMES = (COMPARISONS, SCORES, BESTS, CALIBRATIONS, ERRORS, NOISE, COST)
 
 _PART_TITLES = {WEIGHTS: "Part 1: the weight", REPEATS: "Part 2: the repeat limit"}
+
+_SHORT_LIST = 5  # worlds that a sentence names. More of them are only counted.
+_SELDOM = 0.05  # the share of matches below which the limit hardly applied
 
 type _Case = tuple[str, str]  # a world and a place
 
@@ -141,7 +145,7 @@ def _limits() -> list[str]:
                 "that noise, the members of each league and who plays whom.",
                 f"**Real leagues may differ.** The form noise of league play, {LEAGUE_FORM_SD:g}, "
                 "was chosen so that simulated leagues roughly match numbers published on real "
-                "play. That was checked at the present settings only.",
+                "play. That was checked with `v1` at its present settings only.",
                 "**It is no ship verdict.** `METHOD.md` section 9 decides on real matches, and "
                 "this study has none.",
                 "**No setting can go into a release from here.** The engine's change caps list "
@@ -211,13 +215,16 @@ def _summary(results: SelfReportedResults, tables: _Tables) -> list[str]:
                 f"-{MATERIAL:g}.",
                 f"**{Verdict.NO_MATERIAL_DIFFERENCE}**: the whole interval lies within "
                 f"-{MATERIAL:g} to {MATERIAL:g}. The study shows that the difference is small.",
-                f"**{Verdict.NOT_SETTLED}**: anything else. The study does not show whether the "
-                "setting is better, worse or neither.",
+                f"**{Verdict.NOT_SETTLED}**: none of the three above fits, and the study does not "
+                "settle which of them is true. The interval shows what is still possible.",
             ]
         ),
+        "A verdict uses the unrounded numbers. So a difference that prints as "
+        f"{_signed(MATERIAL)} can be just below {MATERIAL:g}.",
         f"The limit of {MATERIAL:g} is our assumption. It is about a fifth of the lead of `v1` "
-        "over `Config()` in the first evaluation (0.0047), and far below the 0.014 that one "
-        "cycle of about 400 matches can resolve.",
+        "over `Config()` in the first evaluation. That lead is a point estimate, and its 95% "
+        "interval includes 0: +0.0047 [-0.0044, +0.0139]. The limit is also far below the 0.014 "
+        "that one cycle of about 400 matches can resolve.",
         "There are two measures. The main one gives each setting its own win calibration. The "
         "second one keeps the calibration of the present setting, and so asks what happens when "
         "only this setting changes. Both are under all comparisons here:",
@@ -233,7 +240,13 @@ def _summary(results: SelfReportedResults, tables: _Tables) -> list[str]:
         "settings it was picked from, with the present one, stands beside it. Its difference is "
         "that of the test leagues, which had no part in the pick. The brackets hold the "
         "corrected interval. The last column counts the settings whose verdict differs between "
-        'the two measures (see "Where the two measures disagree").',
+        'the two measures (see "Where the two measures disagree"). The column before the best '
+        "setting counts the settings that are not settled and whose interval reaches "
+        f"{MATERIAL:g} or more.",
+        "The worlds of one part share the skills of their players, their schedules and their "
+        "other draws, and both base settings rate the same matches. So the "
+        "worlds in a count are not independent confirmations.",
+        *_seldom_limited(results),
     ]
     for part, title in _PART_TITLES.items():
         for base in BASES:
@@ -244,11 +257,42 @@ def _summary(results: SelfReportedResults, tables: _Tables) -> list[str]:
             ]
         if part == WEIGHTS:
             blocks += [
-                "The controls, which change all four weights together, are among the settings "
-                'that these tables count. "The controls" below compares them with the settings '
-                "that they belong to.",
+                "The controls (all weights as at another one) are among the settings that these "
+                "tables count. They change all four weights together, and with them the speed of "
+                "all ratings and not the trust in self-reports. "
+                '"The controls" below shows each beside the weight that it belongs to.',
             ]
     return blocks
+
+
+def _seldom_limited(results: SelfReportedResults) -> list[str]:
+    """Where a verdict on the limit is about something that hardly happened."""
+    lines = []
+    for part, title in _PART_TITLES.items():
+        changed = {
+            world: limit_shares(looks).changed
+            for (found, world), looks in results.study.looks.items()
+            if found == part
+        }
+        seldom = [w for w, share in changed.items() if share is not None and share < _SELDOM]
+        line = f"{title}: {_of(len(seldom), len(changed))} worlds"
+        if 0 < len(seldom) <= _SHORT_LIST:
+            line += f" ({'; '.join(seldom)})"
+        lines.append(f"{line}.")
+    return [
+        "A setting of the repeat limit can only matter where the same teams meet again. Where the "
+        "present limit applied to few matches, a verdict on such a setting says little about the "
+        "limit. These are the worlds in which the present limit declined, or counted at a reduced "
+        f"weight, less than {_SELDOM:.0%} of the self-reported matches. In a world with a group, "
+        "only the group's own matches count for this. The tables below the noise of each world "
+        "have the shares.",
+        _bullets(lines),
+    ]
+
+
+def _can_be_better(row: ContrastRow) -> bool:
+    """Whether a comparison that is not settled leaves room for a gain that would matter."""
+    return row.verdict is Verdict.NOT_SETTLED and row.corrected.high >= MATERIAL
 
 
 def _summary_table(tables: _Tables, part: str, base: str) -> str:
@@ -261,11 +305,13 @@ def _summary_table(tables: _Tables, part: str, base: str) -> str:
             [
                 *case,
                 *(str(verdicts[verdict]) for verdict in Verdict),
+                str(sum(_can_be_better(row) for row in main)),
                 *_best(tables, part, tables.bests[part, *case, base]),
                 _of(differing, len(main)),
             ]
         )
     header = ["World", "Scored on", *(str(verdict) for verdict in Verdict)]
+    header += [f"{Verdict.NOT_SETTLED}, and {MATERIAL:g} or more is possible"]
     header += ["Best setting", "Its difference", "Its verdict", "Measures disagree"]
     return table(header, rows)
 
@@ -285,45 +331,72 @@ def _case_name(part: str, case: _Case) -> str:
 
 
 def _reading(tables: _Tables, part: str, base: str) -> str:
-    """The worlds in three groups that read differently."""
-    better, open_, settled = [], [], []
+    """The worlds in groups that read differently. Each world is in one of the main four."""
+    better, only_controls, possible, ruled_out, settled = [], [], [], [], []
+    controls = {control_name(weight) for weight in CONTROLLED}
     cases = tables.cases(part)
     for case in cases:
         rows = tables.rows(part, case, base, second=False)
         name = _case_name(part, case)
         winners = [row.setting for row in rows if row.verdict is Verdict.BETTER]
-        unknown = sum(row.verdict is Verdict.NOT_SETTLED for row in rows)
         if winners:
             better.append(f"{name} ({'; '.join(winners)})")
-        elif unknown:
-            open_.append(f"{name} ({_of(unknown, len(rows))} {Verdict.NOT_SETTLED})")
+            if controls.issuperset(winners):
+                only_controls.append(name)
+        elif any(_can_be_better(row) for row in rows):
+            possible.append(name)
+        elif any(row.verdict is Verdict.NOT_SETTLED for row in rows):
+            ruled_out.append(name)
         else:
             settled.append(name)
 
-    def group(heading: str, found: Sequence[str], meaning: str) -> str:
+    def group(heading: str, found: Sequence[str], meaning: str, *, named: bool = True) -> str:
         what = "worlds" if part == WEIGHTS else "worlds and places"
-        text = f"**{heading}** {_of(len(found), len(cases))} {what}."
-        return f"{text} {meaning} {'. '.join(found)}." if found else text
+        text = f"**On the main measure, {heading}:** {_of(len(found), len(cases))} {what}."
+        if not found:
+            return text
+        return f"{text} {meaning} {'. '.join(found)}." if named else f"{text} {meaning}"
 
-    return _bullets(
-        [
+    lines = [
+        group(
+            "at least one setting was better than the present one",
+            better,
+            "The settings that were better stand in brackets.",
+        )
+    ]
+    if part == WEIGHTS:
+        lines.append(
             group(
-                "At least one setting was better than the present one:",
-                better,
-                "The settings that were better stand in brackets.",
-            ),
-            group(
-                "No setting was better, and at least one was not settled:",
-                open_,
-                "A better setting is not ruled out here.",
-            ),
-            group(
-                "No setting was better, and every one was settled:",
-                settled,
-                "Here each setting was worse or showed no material difference.",
-            ),
-        ]
-    )
+                "only controls were better",
+                only_controls,
+                "These worlds are among those of the line above. The settings that were better "
+                "there change the speed of all ratings and not the trust in self-reports.",
+            )
+        )
+    short = len(ruled_out) <= _SHORT_LIST
+    lines += [
+        group(
+            "no setting was better, at least one was not settled, and a better setting is not "
+            "ruled out",
+            possible,
+            f"The table counts the settings whose interval reaches {MATERIAL:g} or more.",
+            named=False,
+        ),
+        group(
+            "no setting was better, at least one was not settled, and no interval reaches a "
+            f"gain of {MATERIAL:g}",
+            ruled_out,
+            f"A loss of more than {MATERIAL:g} is not ruled out for the settings that are not "
+            f"settled.{'' if short else ' The table has these worlds.'}",
+            named=short,
+        ),
+        group(
+            "no setting was better, and every one was settled",
+            settled,
+            "Here each setting was worse or showed no material difference.",
+        ),
+    ]
+    return _bullets(lines)
 
 
 def _settings() -> list[str]:
@@ -406,9 +479,12 @@ def _method(results: SelfReportedResults) -> list[str]:
                 "not it is entered. A fabricated match is never scored, and a match with a "
                 "wrong score is scored by what was played.",
                 "The comparisons use settled matches: each of the four players has at least "
-                f"{SETTLED_MATCHES} earlier entered matches. The others are called early.",
-                "A number is the mean over the test leagues of the mean of each league. The "
-                "intervals are t intervals of the differences, paired by league.",
+                f"{SETTLED_MATCHES} earlier entered matches. Fabricated matches, and "
+                "matches that the repeat limit declines, are entered matches too. The others are "
+                "called early.",
+                "A number is the mean over the test leagues of the mean of each league. A "
+                "league without a match to score, such as a settled one, is left out of that "
+                "number. The intervals are t intervals of the differences, paired by league.",
                 f"The win calibration `a` is searched from {A_GRID[0]:g} to {A_GRID[-1]:g} in "
                 f"steps of {A_GRID[1] - A_GRID[0]:.3f}, for the lowest Brier score on the "
                 "settled played matches of the tuning leagues. The published values are "
@@ -416,6 +492,37 @@ def _method(results: SelfReportedResults) -> list[str]:
             ]
         ),
     ]
+
+
+def _limit_table(results: SelfReportedResults, part: str) -> str:
+    return table(
+        [
+            "World",
+            "Declined",
+            "Counted at a reduced weight",
+            "Declined, group's own matches",
+            "Counted at a reduced weight, group's own matches",
+        ],
+        [
+            [world, *("n/a" if share is None else f"{share:.1%}" for share in _shares(looks))]
+            for (found, world), looks in results.study.looks.items()
+            if found == part
+        ],
+    )
+
+
+def _shares(looks: Sequence[tuple[float, ...]]) -> list[float | None]:
+    found = limit_shares(looks)
+    return [found.declined, found.reduced, found.group_declined, found.group_reduced]
+
+
+_LIMIT_TEXT = (
+    "How often the present repeat limit applied, with `v1` on the test leagues. These are shares "
+    "of the entered self-reported matches, as the engine itself reports them: those that it "
+    "declined for the limit, and those that it counted at a reduced weight as repeats. The last "
+    "two columns are for the matches of a group among itself. This is for information, and has "
+    "no verdict."
+)
 
 
 def _noise_table(results: SelfReportedResults, part: str) -> str:
@@ -484,6 +591,8 @@ def _weights(results: SelfReportedResults, tables: _Tables) -> list[str]:
         "random step with an SD of 0.05 before each night after the first.",
         _NOISE_TEXT,
         _noise_table(results, WEIGHTS),
+        _LIMIT_TEXT,
+        _limit_table(results, WEIGHTS),
         *_figures(WEIGHTS),
         *_difference_tables(tables, WEIGHTS),
     ]
@@ -513,15 +622,13 @@ def _controls(tables: _Tables) -> list[str]:
     blocks = [
         "## The controls",
         "A lower self-reported weight also makes all ratings move more slowly, and a higher one "
-        "makes them move faster. The controls separate the two: they change the speed of all "
-        "matches alike, and keep the ratio between the match types. This table sets each weight "
-        "beside its control (main measure, a difference above 0 favours the setting).",
+        "makes them move faster. The controls help to tell the two apart: they change the speed "
+        "of all matches alike, and keep the ratio between the match types. This table sets each "
+        "weight beside its control (main measure, a difference above 0 favours the setting).",
     ]
     for base in BASES:
         rows = []
-        pairs: dict[float, Counter[tuple[bool, bool]]] = {w: Counter() for w in CONTROLLED}
-        cases = tables.cases(WEIGHTS)
-        for case in cases:
+        for case in tables.cases(WEIGHTS):
             cells = [case[0]]
             for weight in CONTROLLED:
                 own, control = (
@@ -529,46 +636,24 @@ def _controls(tables: _Tables) -> list[str]:
                     for name in (weight_name(weight), control_name(weight))
                 )
                 cells += [_cell(own), _cell(control)]
-                better = tuple(row.verdict is Verdict.BETTER for row in (own, control))
-                pairs[weight][better] += 1
             rows.append(cells)
         header = ["World"]
         for weight in CONTROLLED:
             header += [weight_name(weight), f"its control ({control_name(weight)})"]
-        kinds = (
-            ("Both better", (True, True)),
-            ("Only the weight better", (True, False)),
-            ("Only the control better", (False, True)),
-            ("Neither better", (False, False)),
-        )
-        blocks += [
-            f"### Controls, `{base.name}`",
-            table(header, rows),
-            f"In how many of the {len(cases)} worlds each of the two was better than the present "
-            "setting:",
-            table(
-                ["Weight", *(name for name, _ in kinds)],
-                [
-                    [f"{weight:.2f}", *(str(found[kind]) for _, kind in kinds)]
-                    for weight, found in pairs.items()
-                ],
-            ),
-        ]
+        blocks += [f"### Controls, `{base.name}`", table(header, rows)]
     return [
         *blocks,
-        "How to read this:",
+        "How to read a pair:",
         _bullets(
             [
-                "Where both were better, changing the speed of every match also helped. Such a "
-                "gain is no evidence that self-reported matches in particular deserve another "
-                "weight.",
-                "Where only the weight was better, the same change of speed for every match was "
-                "not shown to help.",
-                "Where only the control was better, changing the speed of every match helped, "
-                "and changing the self-reported weight alone was not shown to help.",
-                "Where neither was better, this pair shows no gain from another weight.",
-                "A weight and its control were each compared with the present setting, and not "
-                "with each other. Two different verdicts do not show that the two differ.",
+                "The control has the same mean match weight, and it treats all match types "
+                "alike. So its difference says what a change of speed alone did, and nothing "
+                "about self-reported matches in particular.",
+                "If a weight and its control have similar differences, the change of speed could "
+                "explain that of the weight.",
+                "Each of the two was compared with the present setting, and not with each other. "
+                "So neither two equal verdicts nor two different ones show whether a weight and "
+                "its control differ.",
             ]
         ),
     ]
@@ -609,6 +694,8 @@ def _repeats(results: SelfReportedResults, tables: _Tables) -> list[str]:
         "has 12 among all its players. Their form is that of a league match.",
         _NOISE_TEXT,
         _noise_table(results, REPEATS),
+        _LIMIT_TEXT,
+        _limit_table(results, REPEATS),
         *_figures(REPEATS),
         *_difference_tables(tables, REPEATS),
     ]
@@ -660,9 +747,13 @@ def _information(results: SelfReportedResults, tables: _Tables) -> list[str]:
         "These numbers have no verdict, and nothing should be read into a small difference "
         f"between two of them. The tables are for the present setting. `{SCORES}` and "
         f"`{ERRORS}` have the same numbers for every setting, with their differences.",
-        f"- For every Brier score, log loss and rating error, lower is better.\n"
+        "- For every Brier score, log loss and rating error, and for the group's offset, lower "
+        "is better.\n"
         f"- Everybody starts new. So a setting that moves ratings faster can do well on nights 1 "
-        f"to {FIRST_NIGHTS} and badly later, or the other way round.\n"
+        f"to {FIRST_NIGHTS} and badly later, or the other way round. The columns for nights 1 to "
+        f"{FIRST_NIGHTS} and for later nights hold settled matches only.\n"
+        "- A league without a settled match is left out of the numbers on settled matches, and "
+        "one without an early match out of those on early ones.\n"
         "- The rating error is the root mean square of rating minus true skill at the end of the "
         "season, each taken from the mean of the pool, or of the group for the group's error. "
         "The group's offset is how far its lead over the outsiders is from the true one.\n"
@@ -729,10 +820,12 @@ def _cost(results: SelfReportedResults) -> list[str]:
         f"{sizes.collusion_established} honest nights. Then {COLLUSION_GROUP} of them enter "
         "self-reported matches that were never played, and one of the four wins each 11-0. "
         f"Seed: {COST_SEED}. Leagues: {results.sizes.cost_replicates}.",
-        "- Counted: the mean share of the fabricated matches that the engine counted.\n"
+        "- Counted: the mean share of the fabricated matches that the engine counted. By itself a "
+        "higher or lower share is neither good nor bad: the gain says what the matches did.\n"
         "- Gain: how much the rating of the one who wins them rises against the pool, on the "
         "scale of true skill. A lower gain is a better protection.\n"
-        "- Others: the mean change of the other three.",
+        "- Others: the mean change of the ratings of the other three against the pool, on the same "
+        "scale. They lose most of these matches. By itself this is neither good nor bad.",
         f"Gain and others are medians over the leagues. `{COST}` has the 10th and 90th "
         "percentiles too.",
     ]
@@ -788,7 +881,8 @@ def _files() -> list[str]:
                 "from.",
                 f"`{CALIBRATIONS}`: the fitted win calibration of every setting.",
                 f"`{ERRORS}`: the rating error of every setting at the end ({difference}).",
-                f"`{NOISE}`: how noisy the self-reported entries of each world are.",
+                f"`{NOISE}`: how noisy the self-reported entries of each world are, and how often "
+                "the present repeat limit applied to them.",
                 f"`{COST}`: what fabricated matches gain under every setting.",
             ]
         ),
@@ -925,8 +1019,19 @@ def csv_files(results: SelfReportedResults) -> dict[str, str]:
             _error_rows(results),
         ),
         csv_text(
-            ["part", "world", "self_reported_noise_divided_by_league_noise"],
-            [[part, world, _six(ratio)] for part, world, ratio in _noise(results)],
+            [
+                "part",
+                "world",
+                "self_reported_noise_divided_by_league_noise",
+                "limit_declined",
+                "limit_reduced",
+                "group_limit_declined",
+                "group_limit_reduced",
+            ],
+            [
+                [part, world, _six(ratio), *map(_six, _shares(study.looks[part, world]))]
+                for part, world, ratio in _noise(results)
+            ],
         ),
         csv_text(
             [

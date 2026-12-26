@@ -11,7 +11,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from functools import partial
 
-from open_engine import Config, MatchType
+from open_engine import Config, MatchType, RejectionReason
 
 from .gaming import CollusionRun, GamingSizes, collusion_leagues, rate_collusion
 from .noisy_league import (
@@ -25,7 +25,7 @@ from .noisy_league import (
     foursome,
     play_noisy,
 )
-from .rating import Variant
+from .rating import V1, Variant
 from .study import (
     BASES,
     PLAYED,
@@ -196,7 +196,9 @@ def _repeat_world(population: Population, assumption: Assumption) -> World:
     )
 
 
-# How noisy the entries of a world are
+# What is kept of each test league: how noisy its entries are, and how often the limit applies
+
+_NOISE_SUMS = 4
 
 
 def entry_noise(league: SimulatedLeague) -> tuple[float, ...]:
@@ -222,10 +224,73 @@ def entry_noise(league: SimulatedLeague) -> tuple[float, ...]:
 
 def noise_ratio(looks: Sequence[tuple[float, ...]]) -> float | None:
     """The mean squared difference of self-reported matches, divided by that of the others."""
-    own, own_count, others, others_count = (math.fsum(sums) for sums in zip(*looks, strict=True))
+    noise = [look[:_NOISE_SUMS] for look in looks]
+    own, own_count, others, others_count = (math.fsum(sums) for sums in zip(*noise, strict=True))
     if not own_count or not others:
         return None
     return (own / own_count) / (others / others_count)
+
+
+def limit_counts(league: SimulatedLeague) -> tuple[float, ...]:
+    """What the present setting of v1 does with the self-reported matches, as the engine says.
+
+    How many are entered, declined for the repeat limit, and counted at a reduced weight. The
+    same three follow for the matches of a group among itself.
+    """
+    live = V1.start()
+    # Each match is a single game to 11, so nothing but a repeat changes its weight.
+    full = V1.cfg.match_weights[MatchType.SELF_REPORTED]
+    group = set(league.group)
+    every, own = [0.0] * 3, [0.0] * 3
+    for moment in league.moments:
+        if moment.entered is None:
+            continue
+        result = live.record(moment.entered)
+        if moment.entered.match_type is not MatchType.SELF_REPORTED:
+            continue
+        declined = result.reason is RejectionReason.SELF_REPORTED_REPEAT_LIMIT
+        reduced = result.counted and result.effective_weight < full
+        inside = bool(group) and group >= {*moment.team_a, *moment.team_b}
+        for counts in (every, own) if inside else (every,):
+            for at, holds in enumerate((True, declined, reduced)):
+                counts[at] += holds
+    return (*every, *own)
+
+
+@dataclass(frozen=True)
+class LimitShares:
+    """Of the entered self-reported matches, the shares that the present limit changes."""
+
+    declined: float | None
+    reduced: float | None  # counted, at a reduced weight
+    group_declined: float | None  # of the matches of a group among itself
+    group_reduced: float | None
+
+    @property
+    def changed(self) -> float | None:
+        """The share that the limit changes, of the group's own matches if there is a group."""
+        declined, reduced = self.declined, self.reduced
+        if self.group_declined is not None:
+            declined, reduced = self.group_declined, self.group_reduced
+        return None if declined is None or reduced is None else declined + reduced
+
+
+def limit_shares(looks: Sequence[tuple[float, ...]]) -> LimitShares:
+    """The shares over the matches of all leagues."""
+    counts = [look[_NOISE_SUMS:] for look in looks]
+    entered, declined, reduced, own, own_declined, own_reduced = (
+        math.fsum(sums) for sums in zip(*counts, strict=True)
+    )
+    return LimitShares(
+        declined / entered if entered else None,
+        reduced / entered if entered else None,
+        own_declined / own if own else None,
+        own_reduced / own if own else None,
+    )
+
+
+def look_at(league: SimulatedLeague) -> tuple[float, ...]:
+    return (*entry_noise(league), *limit_counts(league))
 
 
 PARTS = (
@@ -237,7 +302,7 @@ PARTS = (
             for skill, step in (("fixed skill", 0.0), ("changing skill", _STEP_SD))
         ),
         WEIGHT_SETTINGS,
-        entry_noise,
+        look_at,
     ),
     Part(
         REPEATS,
@@ -247,7 +312,7 @@ PARTS = (
             for assumption in _REPEAT_ASSUMPTIONS
         ),
         REPEAT_SETTINGS,
-        entry_noise,
+        look_at,
     ),
 )
 

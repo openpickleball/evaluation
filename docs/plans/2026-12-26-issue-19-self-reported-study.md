@@ -21,7 +21,7 @@ No two settings were compared for accuracy. Three scripts ran, with seeds 777, 7
 
 - **Form noise of league play.** `v1` at its present settings only, 20 leagues at each of six noise levels. At 0.6 the fitted win calibration `a` is 0.45, accuracy 65% and the point-share squared error 0.033. The published values on real play are 0.476, 61 to 63% and 0.039. So 0.6 is taken as the noise of league play. A real league may differ.
 - **Spread.** Only standard deviations over leagues were printed, no mean and no sign. Weight 0.40 against 0.90: about 0.002 Brier a league. Limit on against off, inside a group of four or of four fixed pairs: about 0.010, and against outsiders 0.004. More exhibition matches hardly lower it.
-- **What the present limit declines,** by counting: 69% of the matches of a foursome or of four fixed pairs, 0% of those of eight rotating players (mean weight factor 0.88) or of a pool of 32.
+- **What the present limit declines,** by counting: 69% of the matches of a foursome or of four fixed pairs, 0% of those of eight rotating players (mean weight factor 0.88) or of a pool of 32. The 69% is without joint nights. With every fourth night joint it is about 60% (36 of 60 matches of a foursome, and 72 of 120 of four fixed pairs).
 
 With 200 leagues and the correction below, the half-width of an interval is about 0.0006 in part 1, and about 0.003 inside a small group. So small effects inside a group can stay "not settled".
 
@@ -92,6 +92,7 @@ Exhibition matches: on every night, before its matches, 12 matches inside the gr
 - **Win calibration:** the `a` with the lowest Brier score on the settled played matches of the tuning leagues, pooled, for one world, base and setting. The grid is 0.05 to 3.00 in steps of 0.025, a tie picks the smaller, and an `a` at an end is reported as at its bound.
 - For information, with no finding of their own: the main measure for nights 1 to 8 and nights 9 to 26 (everyone starts new, so a faster weight can win early and lose later); early matches; log loss under both calibrations; the Brier score with the published `a` (0.476 for `v1`, 1 for `Config()`); the played matches in part 2; and the rating error at the end. That error is the root mean square of the rating minus true skill, each taken from the pool's mean, on the scale of true skill. In a group it is taken from the group's own mean, and the group's offset is its mean lead over the outsiders minus the true one, in absolute value.
 - **How noisy a world's self-reports are:** the mean squared difference between the entered point share and the one that true skill gives, self-reported divided by league, over the test leagues. All entered matches of the test leagues are pooled for it, fabricated ones too.
+- **How often the limit applies,** for information and with no finding of its own: at the present setting of `v1`, over the test leagues, the share of the entered self-reported matches that the limit declines, and the share that it counts at a reduced weight. In a world with a group, also the same two shares of the group's own matches. The engine's own results give them. The summary names or counts the worlds where the two shares together are below 5% (of the group's own matches, if there is a group), because a verdict on a setting of the limit says little about the limit there. The 5% is our choice and only changes that sentence.
 
 ### What counts as a finding
 
@@ -118,7 +119,7 @@ Every setting of both parts (23 different ones) under both bases rates the self-
 `open-eval study --name self-reported --out DIR [--jobs N] [--compare DIR]` writes `self-reported.md`, CSV files with every number for every setting, and figures. All text comes from the code and the numbers, so that `--compare` can check every line of the text files. The report opens with, in this order:
 - what it can't say: the best weight follows from the noise somebody assumed; members, rounds and noise were chosen by us; 0.6 was chosen to match published numbers at the present settings only, and a real league may differ; this is no ship verdict, and `METHOD.md` section 9 decides on real matches; the engine's change caps list these settings as "no move", so a candidate would need the maintainer's approval in a cycle plan;
 - the engine release, the seed, the numbers of leagues, settings and comparisons;
-- a summary for each world: how many settings were better, worse, no material difference and not settled against the present one, the best setting, and where the two measures disagree. A world where no setting was better, one where some were, and what the controls show, read differently.
+- a summary for each world: how many settings were better, worse, no material difference and not settled against the present one, the best setting, and where the two measures disagree. These read differently: a world where some setting was better, one where only controls were, one where none was better but an interval that is not settled reaches 0.001, one where no such interval does, and one where every setting was worse or showed no material difference. The controls stand beside their weights with both verdicts, and no pair of verdicts is merged.
 
 It also says that the other three weights have no grid, because in a simulation a match type is only a noise level; that a pool where all play is self-reported is the same as a control; and that nobody joins during the season.
 
@@ -128,7 +129,7 @@ It also says that the other three weights have no grid, because in a simulation 
 2. The only options are `--name`, `--out`, `--jobs` and `--compare`. `OPTIONS` gets exactly the approved line.
 3. `--compare DIR` compares every line of every text file, prints how many numbers it compared and what differs, and exits 1 on a difference.
 4. The grid, worlds, seeds, measures and rule in the code are those above, and tests pin them, the 2,544 included.
-5. No test or trial run uses the seed 20261226.
+5. No test or trial of the study uses the seed 20261226. (`tests/test_engine_caps.py` has the number for something unrelated.)
 6. `open-eval simulate --compare reports/behavior-2026-11` still compares 16,165 numbers with 0 differences. No existing random stream or test changes, apart from the approved line.
 7. The grid of settings, the calibration split, the paired intervals, the verdicts and the process pool know nothing about self-reports, so #16 and #14 can use them.
 8. `reports/`, `writeup.md`, `preregistration/`, `release.json` and `METHOD.md` do not change.

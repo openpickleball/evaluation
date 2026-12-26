@@ -77,7 +77,7 @@ def made_up(
     best: str = PRESENT,
     parts: Sequence[Part] = PARTS,
     at_bound: bool = False,
-    look: tuple[float, ...] = (0.3, 10.0, 0.1, 5.0),
+    look: tuple[float, ...] = (0.3, 10.0, 0.1, 5.0, 100.0, 10.0, 5.0, 0.0, 0.0, 0.0),
 ) -> SelfReportedResults:
     """Results in which each comparison has the interval of its world, setting and measure."""
     runs = [
