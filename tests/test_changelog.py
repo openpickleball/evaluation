@@ -449,3 +449,44 @@ def test_a_result_without_the_tables(lock_template: Place, tmp_path: Path, refus
         place.score()
     to_report(place)
     assert "names no rating-shifts.csv" in refused(place)
+
+
+# The name of a set, and what an approval says.
+
+
+def test_a_published_set_is_named(engine: ScorePlace, shown: Print) -> None:
+    wheel = wheel_of(engine)
+    engine.score(candidate_wheel=wheel, index=published(wheel))
+    to_report(engine)
+    assert "Candidate: the published set `v1`, with the fingerprint " in shown(engine)
+
+
+@pytest.mark.parametrize("parameters", [None, {"default_rating": 3.6}])
+def test_a_ship_asks_only_for_a_name_that_is_not_known(
+    parameters: dict[str, float] | None, public: Public
+) -> None:
+    given = with_criteria(public, GOOD, True, True, outcome="ships")
+    candidate = replace(given.plan.candidate, parameter_set="v2", parameters=parameters)
+    text = entry(replace(given, plan=replace(given.plan, candidate=candidate)))
+    top = text.split("### Reason")[0]
+    prints = section(text, "Fingerprints")
+    if parameters is None:
+        assert "The set is `v2`, so that name goes in the place of this heading." in top
+        assert "Candidate: the published set `v2`, with the fingerprint " in prints
+    else:
+        assert "put its name in the place of this heading" in top
+        assert "`v2`" not in text
+
+
+def test_evidence_can_ship_only_on_the_release_that_it_was_tested_against(public: Public) -> None:
+    top = entry(with_criteria(public, GOOD, True, True, outcome="evidence")).split("###")[0]
+    assert (
+        "can still ship on this evidence, but only if the locked release that this candidate was "
+        "tested against is still the current one then"
+    ) in top
+
+
+def test_an_approval_from_another_value_says_so(public: Public) -> None:
+    rows = "setting,cap,from,to,within_cap\ndefault_rating,no move,3.4,3.6,no\n"
+    text = entry(replace(public, tables=dict(public.tables) | {"change-caps.csv": rows}))
+    assert "| no, the approved move starts at another value: 3.5 to 3.6: Two " in text

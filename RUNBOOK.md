@@ -306,7 +306,7 @@ Merge the plan of the next cycle as soon as the present one has locked. Nobody k
    uv run open-eval check-terms --repo . --require-list
    ```
 
-   A `WARNING` about a change cap means that the report will say that the candidate broke the caps, and that it cannot ship. Approve the move in the plan or change the candidate now, because after the lock it is too late. For a candidate with its own engine, only this command can see that, with the wheel of the plan:
+   A `WARNING` about a change cap means that the report will say that the candidate broke the caps, and that it cannot ship. Approve the move in the plan or change the candidate now, because after the lock it is too late. `lock` gives the same warning, but in the lock session it is too late to change the plan calmly. A plan that takes the place of a late lock has to stay the same, so there the warning changes nothing. For a candidate with its own engine, the check needs the wheel of the plan:
 
    ```sh
    uv run open-eval check-cycles --repo . --base origin/main --candidate-wheel PATH

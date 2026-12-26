@@ -187,7 +187,11 @@ def test_without_the_ratings_of_the_candidate_there_is_no_part() -> None:
 
 def test_ratings_that_did_not_move_are_exactly_zero() -> None:
     found = build_rating_shifts(data_of(MANY, MANY))
-    assert [row(found, "doubles", "change")[one] for one in ("q1", "median", "q3")] == ["0.0"] * 3
+    change = row(found, "doubles", "change")
+    assert [change[one] for one in ("q1", "median", "q3")] == ["0.0000"] * 3
+    # The private file has every digit.
+    private = csv.DictReader(io.StringIO(found.private["rating-movers.csv"].decode()))
+    assert {one["change"] for one in private} == {"0.0"}
     assert "| Doubles | 40 | 0.0000 | 0.0000 | 0.0000 |" in found.body
 
 
@@ -267,3 +271,16 @@ def test_the_other_missing_parts_stay_in_their_order(monkeypatch: pytest.MonkeyP
     monkeypatch.setitem(BUILDERS, "rating_shifts", build_rating_shifts)
     assert missing_for(given) == ("rating_shifts", "segments", CHANGE_CAPS)
     assert missing_for(plan("feature")) == ("segments",)
+
+
+def test_the_table_has_the_numbers_of_the_report_and_no_more_digits() -> None:
+    """With 21 players each quartile can be the change of one player."""
+    small = dict(list(MANY.items())[:21])
+    changed = {name: 3.3 + place / 7 for place, name in enumerate(small)}
+    found = build_rating_shifts(data_of(small, changed))
+    for measure, sign in (("change", "+"), ("size", "")):
+        values = [row(found, "doubles", measure)[one] for one in ("q1", "median", "q3")]
+        assert all(len(value.partition(".")[2]) == 4 for value in values)
+        assert (
+            f"| Doubles | 21 | {' | '.join(f'{sign}{value}' for value in values)} |" in found.body
+        )

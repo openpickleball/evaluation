@@ -68,7 +68,8 @@ _LEADS: Mapping[Outcome, tuple[str, str]] = {
     "evidence": (
         "This is evidence only. The candidate does not ship.",
         "It is no entry of a released set. An engine release that repeats this candidate can "
-        "still ship on this evidence, and can then use this text.",
+        "still ship on this evidence, but only if the locked release that this candidate was "
+        "tested against is still the current one then. It can then use this text.",
     ),
     "superseded": (
         "This candidate does not ship, because the release that it was tested against was "
@@ -180,6 +181,11 @@ def entry(public: Public) -> str:
     lead, then = _LEADS[record.outcome]
     if record.outcome == "ships" and plan.rule == "feature":
         then = _NO_NEW_SET
+    elif record.outcome == "ships" and (name := _published_set(plan)) is not None:
+        then = (
+            "This entry is for the changelog of the engine. The set is "
+            f"{_name(name)}, so that name goes in the place of this heading."
+        )
     parts: dict[str, list[str]] = {
         "Reason": [_reason(plan)],
         "Values": _values(public),
@@ -259,6 +265,14 @@ def _planned(plan: CyclePlan) -> list[str]:
             paragraph(f"The published set {escape_outside(candidate.parameter_set)}, as it is.")
         ]
     return [bullets(f"{_name(name)}: {shown_value(one)}" for name, one in values.items())]
+
+
+def _published_set(plan: CyclePlan) -> str | None:
+    """The name of the candidate's parameter set, when it uses a published one as it is."""
+    candidate = plan.candidate
+    if isinstance(candidate, InRepositoryCandidate) or candidate.parameters:
+        return None
+    return candidate.parameter_set
 
 
 def _name(text: str) -> str:
@@ -465,7 +479,11 @@ def _fingerprints(public: Public) -> str:
                 f"({escape_outside(candidate.source)}), whose wheel has the sha256 "
                 f"{code(candidate.wheel_sha256)}"
             )
-        own = f"Candidate: {code(candidate.parameter_fingerprint)} on {engine}."
+        own = f"{code(candidate.parameter_fingerprint)} on {engine}."
+        name = _published_set(public.plan)
+        if name is not None:
+            own = f"the published set {_name(name)}, with the fingerprint {own}"
+        own = f"Candidate: {own}"
     return bullets(
         (
             own,

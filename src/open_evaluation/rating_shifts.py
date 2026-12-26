@@ -162,14 +162,14 @@ def _apart(one: _Shifts) -> str:
 
 
 def _public_file(found: Iterable[_Shifts]) -> str:
-    """What the tables show, with every digit."""
+    """What the tables show. More digits could be the exact change of one player."""
     rows = []
     for one in found:
         for measure, spread in (("change", one.change), ("size", one.size)):
             if spread is None:
                 rows.append((one.form, measure, *[None] * 5, FEW))
                 continue
-            values = (repr(value) for value in (spread.q1, spread.median, spread.q3))
+            values = (number(value) for value in (spread.q1, spread.median, spread.q3))
             rows.append((one.form, measure, spread.members, *values, one.one_side_only, None))
     return _csv(SHIFTS_COLUMNS, rows)
 
