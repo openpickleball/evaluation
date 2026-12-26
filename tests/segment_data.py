@@ -23,7 +23,10 @@ GROUPS = 10
 
 @dataclass(frozen=True)
 class Played:
-    """A match of the window. A chance of None means that this side declined it."""
+    """A match of the window. A chance of None means that this side declined it.
+
+    A day of None spreads the matches over 29 days.
+    """
 
     kind: MatchType = MatchType.LEAGUE
     club: str | None = None
@@ -33,6 +36,7 @@ class Played:
     default: float | None = 0.55
     won: bool = True
     submitter: str | None = "A"
+    day: int | None = None
 
 
 def club(number: int) -> str:
@@ -83,7 +87,7 @@ def _match(number: int, one: Played) -> Match:
     group = number % GROUPS
     return engine_match(
         1000 + number,
-        day=11 + number % 29,
+        day=11 + number % 29 if one.day is None else one.day,
         a=_team(group, 0),
         b=_team(group, 1),
         games=((11, 5),) if one.won else ((5, 11),),
