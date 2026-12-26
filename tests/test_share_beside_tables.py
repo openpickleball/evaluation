@@ -70,6 +70,23 @@ def test_the_share_gives_way_to_an_experience_group(submitted: int, reason: str 
     assert (found.matches, found.withheld) == (60 + submitted, reason)
 
 
+@pytest.mark.parametrize(
+    ("apart", "reason"), [(1, "few_together"), (19, "few_together"), (20, None)]
+)
+def test_the_share_gives_way_to_the_favourites_of_the_defaults(
+    apart: int, reason: str | None
+) -> None:
+    # For the locked release team A is the favourite in every match, and for the defaults team B
+    # is in half of them. Team B submitted those too, but for a few. So only the wins of the
+    # favourites of the defaults, less the share, leave those few.
+    played = [
+        Played(default=0.3 if n % 2 else 0.7, submitter="B" if n % 2 and n >= 2 * apart else "A")
+        for n in range(80)
+    ]
+    found = team(many_submitters(cycle(played, "none")))
+    assert (found.matches, found.withheld) == (80, reason)
+
+
 # The months.
 
 

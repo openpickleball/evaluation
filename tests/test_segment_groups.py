@@ -5,9 +5,9 @@ from collections.abc import Sequence
 from dataclasses import replace
 
 import pytest
-from open_engine import Config, MatchType, RatingFormat, replay
+from open_engine import Config, Match, MatchType, RatingFormat, replay
 
-from conftest import engine_match
+from conftest import engine_match, player
 from open_evaluation.segment_groups import Segment, band_of, ratings_before, segments_of
 from open_evaluation.standin import generate
 from score_data import cycle_of
@@ -115,6 +115,39 @@ def test_a_club_needs_20_different_players(monkeypatch: pytest.MonkeyPatch) -> N
     clubs = found(monkeypatch, of_groups(4), "club")
     assert sizes(clubs) == {"Club 1": 180, "other clubs": 120, "no club": 0}
     assert clubs["other clubs"].hidden == SMALL_POOL
+
+
+@pytest.mark.parametrize(
+    ("players", "own_row", "hidden"), [(19, False, SMALL_POOL), (20, True, None)]
+)
+def test_a_club_with_50_matches_needs_its_20th_player(
+    players: int, own_row: bool, hidden: str | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Five groups of four play for the club. With 19 players, one of them stands in for another.
+    played = [Played(club=club(1) if n % 10 < 5 else None) for n in range(100)]
+    data = cycle(played)
+    if players == 19:
+        stand_in = {player(17): player(1)}
+
+        def changed(match: Match) -> Match:
+            teams = (
+                [stand_in.get(one, one) for one in team] for team in (match.team_a, match.team_b)
+            )
+            team_a, team_b = map(tuple, teams)
+            return replace(match, team_a=team_a, team_b=team_b)
+
+        data = replace(
+            data,
+            records=tuple(replace(one, match=changed(one.match)) for one in data.records),
+            scored=tuple(map(changed, data.scored)),
+        )
+    rate_as_chosen(monkeypatch, [(data, played)])
+    clubs = {one.name: one for one in segments_of(data).segments if one.kind == "club"}
+    [own] = [one for one in clubs.values() if len(one.matches) == 50 and one.name != "no club"]
+    assert len({one for match in own.matches for one in match.team_a + match.team_b}) == players
+    assert ("Club 1" in clubs) == own_row
+    assert own.name == ("Club 1" if own_row else "other clubs")
+    assert own.hidden == hidden
 
 
 @pytest.mark.parametrize(("count", "hidden"), [(49, SMALL_POOL), (5, SMALL_POOL), (50, None)])
