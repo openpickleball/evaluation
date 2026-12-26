@@ -1,26 +1,31 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The parts of a report that only a cycle with a candidate has (METHOD.md section 10).
 
-This package cannot build any of them yet. Until it can, a cycle with a candidate
-has no locked result, because its report would leave out what the method asks for.
+A cycle whose report would leave out what the method asks for has no locked result. That
+is so for a candidate that is code in this repository and gives no ratings, and for a part
+that nothing here can build.
 """
 
 from collections.abc import Callable
 
 from .candidate import gives_ratings
+from .candidate_caps import build_change_caps
 from .cycle_data import CycleData
 from .cycle_plan import CyclePlan, Rule
+from .rating_shifts import build_rating_shifts
 from .report_section import (
     CHANGE_CAPS,
     DESCRIPTIONS,
     RATING_SHIFTS,
     READ_RATINGS,
     REQUIRED,
+    SEGMENTS,
     Section,
     SectionError,
     reads_ratings,
     with_approved,
 )
+from .segments import build_segments
 
 __all__ = [
     "BUILDERS",
@@ -28,6 +33,7 @@ __all__ = [
     "DESCRIPTIONS",
     "RATING_SHIFTS",
     "REQUIRED",
+    "SEGMENTS",
     "Section",
     "SectionError",
     "build_sections",
@@ -44,7 +50,11 @@ __all__ = [
 # needs the ratings of another candidate has to refuse without them, never use cfg. A part
 # with results by match has to leave out the numbers of a system that withheld.counts_only
 # names, and those of the locked release on the matches of that system alone.
-BUILDERS: dict[str, Callable[[CycleData], Section]] = {}
+BUILDERS: dict[str, Callable[[CycleData], Section]] = {
+    RATING_SHIFTS: build_rating_shifts,
+    SEGMENTS: build_segments,
+    CHANGE_CAPS: build_change_caps,
+}
 
 
 def _required(rule: Rule, tested: bool) -> tuple[str, ...]:

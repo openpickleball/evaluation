@@ -12,6 +12,7 @@ import pytest
 
 from conftest import git
 from lock_repo import Place, at
+from no_parts import without_parts
 from open_evaluation import score
 from open_evaluation.candidate import IN_REPOSITORY, CandidateError, InRepository
 from open_evaluation.candidate_sections import BUILDERS, Section
@@ -241,6 +242,7 @@ def test_the_decision_reads_the_two_way_interval(
 
 
 @pytest.mark.parametrize("options", [{}, {"submitter_check": None}])
+@without_parts
 def test_a_locked_run_waits_for_the_parts_of_its_report(
     options: dict[str, object], parameters: ScorePlace
 ) -> None:
@@ -255,6 +257,7 @@ def test_a_locked_run_waits_for_the_parts_of_its_report(
     }
 
 
+@without_parts
 def test_a_deviation_says_that_its_report_is_not_complete(parameters: ScorePlace) -> None:
     with pytest.raises(ScoreError, match="cannot make these parts"):
         parameters.score()

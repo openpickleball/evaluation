@@ -13,12 +13,13 @@ from .criteria import CapResult
 from .cycle_plan import ApprovedMove
 
 RATING_SHIFTS = "rating_shifts"
-REQUIRED = (RATING_SHIFTS, "segments")
+SEGMENTS = "segments"
+REQUIRED = (RATING_SHIFTS, SEGMENTS)
 CHANGE_CAPS = "change_caps"
 # What messages and the report call each part, in the order of the report.
 DESCRIPTIONS = {
     RATING_SHIFTS: "the rating-shift summary",
-    "segments": "the results by match type, club and rating band",
+    SEGMENTS: "the results by match type, club and rating band",
     CHANGE_CAPS: "the check of the change caps",
 }
 

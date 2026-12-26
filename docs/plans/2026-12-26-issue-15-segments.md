@@ -47,7 +47,7 @@ Domain skills: none applies.
 - `src/open_evaluation/information.py`: with a candidate the months also give way to the segments and to the reliability bins. `src/open_evaluation/play_checks.py`: the share of the submitting team, as above, beside the four causes that it has today and after them, as the reason `few_together` with its own sentence in `information_report.py`. `src/open_evaluation/kept_answer.py` (new) keeps the choice of the segments and the months, so that one report works each out once.
 - `src/open_evaluation/candidate_sections.py`: `BUILDERS` has the three builders.
 - `METHOD.md`: the two approved texts. `cycles/README.md`, `RUNBOOK.md`, `README.md` and the messages in the code: candidate reports can be made. `cycles/README.md` also gets the columns of `segments.csv` and the reading on the 20 players.
-- Tests on main, setup only: a helper takes the registered parts out in `test_candidate_sections.py`, `test_approved_moves.py`, `test_early_deviation.py`, `test_score_candidate.py`, `test_check_cycles.py`, `test_change_caps_table.py`, `test_candidate_caps.py` and `test_rating_shifts.py`.
+- Tests on main, setup only: a helper (`tests/no_parts.py`) takes the registered parts out in `test_candidate_sections.py`, `test_approved_moves.py`, `test_early_deviation.py`, `test_score_candidate.py`, `test_check_cycles.py`, `test_change_caps_table.py`, `test_candidate_caps.py` and `test_rating_shifts.py`.
 
 ### `segments.csv`
 

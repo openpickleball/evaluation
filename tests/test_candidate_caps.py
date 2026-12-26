@@ -11,6 +11,7 @@ import pytest
 from open_engine import Config
 
 from new_settings import candidate_with, same_ratings, settings_of, wheel_with
+from no_parts import take_parts_out
 from open_evaluation import engine_caps
 from open_evaluation.candidate import (
     IN_REPOSITORY,
@@ -288,6 +289,7 @@ def test_missing_data_are_an_error_and_not_a_result() -> None:
 def test_a_new_setting_of_an_engine_is_approved_at_its_value(
     to: float, result: str, words: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    take_parts_out(monkeypatch)
     monkeypatch.setitem(BUILDERS, "change_caps", build_change_caps)
     wheel = wheel_with(tmp_path / "engine.whl", team_weight=0.4)
     candidate = candidate_with(wheel, RELEASE, team_weight=0.4)
@@ -308,6 +310,7 @@ def test_a_new_setting_of_an_engine_is_approved_at_its_value(
 def test_an_approval_that_is_narrower_than_the_move_does_not_cover_it(
     setting: float, to: float, result: str, register: Register, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    take_parts_out(monkeypatch)
     monkeypatch.setitem(BUILDERS, "change_caps", build_change_caps)
     register(w=0.5)
     approved = (ApprovedMove("w", 0.5, to, "Why."),)

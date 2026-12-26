@@ -11,6 +11,7 @@ import pytest
 from cycle_ends import with_plan
 from lock_repo import TERM, Place
 from new_settings import candidate_with, wheel_with
+from no_parts import take_parts_out
 from open_evaluation.candidate import without_labels
 from open_evaluation.candidate_caps import build_change_caps, public_texts
 from open_evaluation.candidate_sections import (
@@ -39,6 +40,7 @@ type Row = tuple[str, ...]
 @pytest.fixture(autouse=True)
 def untested_too(monkeypatch: pytest.MonkeyPatch) -> None:
     """The cycles here are small, and the check is only made for a candidate that was tested."""
+    take_parts_out(monkeypatch)
     monkeypatch.setitem(BUILDERS, CHANGE_CAPS, build_change_caps)
     monkeypatch.setattr(CycleData, "untested", False)
 

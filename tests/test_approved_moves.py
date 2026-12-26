@@ -14,6 +14,7 @@ from open_engine import Config
 from conftest import git
 from cycle_ends import activity, ended, with_plan
 from lock_repo import FIRST_LOCK, FakeClock, Place, at
+from no_parts import take_parts_out
 from open_evaluation import lock
 from open_evaluation.candidate_sections import (
     BUILDERS,
@@ -144,6 +145,7 @@ def past(old: object, new: object, setting: str = SETTING, cap: str = "10%") -> 
 @pytest.fixture
 def caps(monkeypatch: pytest.MonkeyPatch) -> Callable[..., Section]:
     """The check of the caps, from what an invented part gives and what the plan approves."""
+    take_parts_out(monkeypatch)
     cycle = cycle_of(small_ledger())
 
     def check(
