@@ -104,7 +104,7 @@ def segments_of(data: CycleData) -> Segments:
     both = predicted is not None
     matches = [one for one in data.scored if predicted is None or one.match_id in predicted]
     rows = published_rows(data)
-    kept: dict[tuple[str, str], str | None] = {}
+    reasons: dict[tuple[str, str], str | None] = {}
     found = [*_match_types(matches), *_clubs(data, matches), *_bands(data, matches)]
     # Clubs stand in the order of their rank, with the pooled ones last.
     order = [
@@ -115,9 +115,9 @@ def segments_of(data: CycleData) -> Segments:
     for one in order:
         if one.matches and one.hidden is None:
             shown = rows.add(_line_rows(data, one.matches, both))
-            kept[one.kind, one.name] = None if shown else WITHHELD
+            reasons[one.kind, one.name] = None if shown else WITHHELD
     segments = [
-        _with_bins(replace(one, hidden=kept.get((one.kind, one.name), one.hidden)), data)
+        _with_bins(replace(one, hidden=reasons.get((one.kind, one.name), one.hidden)), data)
         for one in found
     ]
     return Segments(both, tuple(_with_shown_bins(segments, rows, both)), rows)
