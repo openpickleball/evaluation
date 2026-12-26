@@ -40,9 +40,14 @@ def already_run(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture(scope="module")
 def first_run(tmp_path_factory: pytest.TempPathFactory, small_sizes: None) -> Path:
-    """The files of one run with one job. Tests that change them work on a copy."""
+    """The files of one run with one job. Tests that change them work on a copy.
+
+    The run itself is the one that the other tests of the study share.
+    """
     out = tmp_path_factory.mktemp("study") / "new" / "folder"
-    assert main([*STUDY, "--out", str(out), "--jobs", "1"]) == 0
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(study_command, "run_self_reported", lambda *args: small_study())
+        assert main([*STUDY, "--out", str(out), "--jobs", "1"]) == 0
     return out
 
 
