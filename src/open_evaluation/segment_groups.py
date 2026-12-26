@@ -135,13 +135,16 @@ def segments_of(data: CycleData) -> Segments:
 
 
 def published_rows(data: CycleData) -> Rows:
-    """The rows of the tables that every report has, of the locked release and the candidate."""
+    """The rows of the tables that every report has, of the locked release and the candidate.
+
+    The table of the baselines is on what the defaults predicted too, or on all scored matches
+    when those get counts only. Without that, no table has the locked release on all of them.
+    """
     scored = data.scored
     systems = shown_systems(data)
-    sets = [scored]
-    for name in (DEFAULTS, CANDIDATE):
-        if name in systems:
-            sets.append([match for match in scored if match.match_id in systems[name]])
+    sets = [[one for one in scored if one.match_id in systems.get(DEFAULTS, {one.match_id})]]
+    if CANDIDATE in systems:
+        sets.append([one for one in scored if one.match_id in systems[CANDIDATE]])
     sets += [
         [match for match in scored if match.match_type is kind] for kind in shown_kinds(scored)
     ]
