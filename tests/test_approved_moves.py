@@ -293,6 +293,7 @@ def test_a_part_that_contradicts_itself_is_refused(
 
 
 def test_no_other_part_can_give_moves(monkeypatch: pytest.MonkeyPatch) -> None:
+    take_parts_out(monkeypatch)
     cycle = cycle_of(small_ledger())
     given = Section("Segments", "Text.", {}, {}, None, (past(1, 2),))
     monkeypatch.setitem(BUILDERS, "segments", lambda data: given)
