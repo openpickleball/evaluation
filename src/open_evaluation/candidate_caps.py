@@ -39,7 +39,17 @@ def build_change_caps(data: CycleData) -> Section:
         f"This check uses the change caps of engine {version}, the release in the lock. A cap "
         "is the most that one change may move a setting."
     )
-    body = "\n\n".join((intro, *_moves(found)))
+    blocks = [intro, *_moves(found)]
+    if (other := data.runs_instead) is not None:
+        # The result can be another one than from the locked values, so the report says why.
+        start = paragraph(
+            "This run scored another release than the one in the lock: engine "
+            f"{other.engine_version} with the settings {code(other.parameter_set)}. The moves "
+            "start at the values of that release, and not at those of the release in the lock. "
+            "So a move can look smaller or larger here than it is from the lock."
+        )
+        blocks.insert(1, start)
+    body = "\n\n".join(blocks)
     return Section(_TITLE, body, {}, {}, "broken" if found.past else "within", found.past)
 
 

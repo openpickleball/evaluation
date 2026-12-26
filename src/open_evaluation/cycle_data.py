@@ -18,6 +18,7 @@ from .dataset import MatchRecord
 from .eligibility import eligible
 from .engine_run import Prediction, by_id, parameters_config, predict_candidate
 from .predict import predict
+from .release import Release
 
 # The value of a small group, next to its matches' predictions, points at single matches.
 MIN_MATCHES = 20
@@ -49,7 +50,8 @@ class CycleData:
       beside them. One that the code has at no change, and that the plan leaves out, is not there.
 
     locked_version is the engine version in the cycle's lock. A deviation can run on another
-    release, and cfg is then that one's.
+    release, and cfg is then that one's. runs_instead is that release, and None when the one in
+    the lock runs.
     """
 
     records: tuple[MatchRecord, ...]
@@ -67,6 +69,7 @@ class CycleData:
     eligible_window: tuple[Match, ...]
     scored: tuple[Match, ...]
     locked_version: str | None = None
+    runs_instead: Release | None = None
     candidate_settings: Mapping[str, Any] | None = None
 
     @property
@@ -105,6 +108,7 @@ def build_cycle_data(
     plan: CyclePlan,
     wheel: Path | None,
     locked_version: str | None = None,
+    runs_instead: Release | None = None,
 ) -> CycleData:
     """Predict the cycle's matches. cfg is the locked release's, and wheel its candidate's."""
     rows = sorted(records, key=lambda record: ledger_order(record.match))
@@ -132,6 +136,7 @@ def build_cycle_data(
         if isinstance(candidate, ParametersCandidate)
         else None,
         locked_version=locked_version,
+        runs_instead=runs_instead,
         candidate_settings=candidate_settings(plan, cfg, wheel),
         history_eligible=len(counted) - len(in_window),
         eligible_window=in_window,

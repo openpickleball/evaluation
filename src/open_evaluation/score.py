@@ -23,6 +23,7 @@ from typing import get_args
 from open_engine import Config
 
 from . import OpenEvalError
+from .candidate import release_lock
 from .candidate_sections import DESCRIPTIONS, Section, build_sections, missing
 from .clock import Clock, utc_now
 from .commits import (
@@ -1085,6 +1086,7 @@ def _compute(
         plan=plan,
         wheel=run.wheel,
         locked_version=lock.locked_release.version,
+        runs_instead=release if release_lock(run.base.engine) != lock.locked_release else None,
     )
     with recorded_sets() as sets:
         table = information = comparison = None
