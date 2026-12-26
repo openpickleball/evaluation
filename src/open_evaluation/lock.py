@@ -14,6 +14,7 @@ import re
 import tempfile
 import time
 from collections.abc import Mapping
+from contextlib import suppress
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, date, timedelta
 from pathlib import Path
@@ -23,6 +24,7 @@ from open_engine import Match
 
 from . import OpenEvalError
 from .candidate import (
+    CandidateError,
     candidate_lock,
     check_approved_moves,
     check_candidate_rule,
@@ -534,7 +536,7 @@ def _choose_plan(
     release = base.engine.release
     if is_stale(candidate, release):
         if replaced is not None and replaced.original.standard_plan_reason != "stale_plan":
-            _check_no_refresh(files[names.cycle_json], candidate, release, names)
+            _check_no_refresh(files[names.cycle_json], candidate, release, names, wheel)
         return _Choice("none", None, "stale_plan")
     try:
         check_candidate_rule(candidate, plan.rule)
@@ -549,12 +551,16 @@ def _choose_plan(
     return _Choice(plan.rule, record, None, plan.reason, plan.move_texts)
 
 
-def _check_no_refresh(data: bytes, candidate: Candidate, release: Release, names: _Names) -> None:
+def _check_no_refresh(
+    data: bytes, candidate: Candidate, release: Release, names: _Names, wheel: Path | None
+) -> None:
     """Refuse a plan that only became stale after the late lock, while it can be refreshed.
 
     This lock takes the place of the late one with the same plan, and the standard plan would
     drop it. When the same plan is not valid with the present release, there is no way to refresh
-    it, and the standard plan locks as for every stale plan.
+    it, and the standard plan locks as for every stale plan. A copy of the change caps that is
+    missing, or a wheel that cannot be read, says nothing on the plan, so neither of them leads
+    to the standard plan.
     """
     changed: dict[str, Any] = {"built_on": asdict(release)}
     try:
@@ -566,6 +572,8 @@ def _check_no_refresh(data: bytes, candidate: Candidate, release: Release, names
         if plan.candidate is not None:
             check_candidate_rule(plan.candidate, plan.rule)
         check_approved_moves(plan.approved_moves, plan.candidate, release)
+        with suppress(CandidateError, OSError):
+            check_new_settings(plan, release, wheel)
     except OpenEvalError:
         return
     raise LockError(

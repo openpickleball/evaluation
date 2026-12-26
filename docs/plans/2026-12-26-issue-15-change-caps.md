@@ -50,7 +50,7 @@ Domain skills: none applies. The change is plain Python in a command-line packag
 - `src/open_evaluation/cycle_data.py`: `CycleData` gets `locked_version: str | None = None`, the engine version in the lock, and `candidate_settings: Mapping[str, Any] | None = None`, the candidate's settings under the names of `Config.to_dict()`, without the two labels. The second is filled only for the rule `parameter-set`. `build_cycle_data` gets the keyword `locked_version` with the default None, and the docstring says what each kind of candidate has.
 - `src/open_evaluation/score.py`: passes the version of `run.locks.lock.locked_release`, not that of the release that runs.
 - `src/open_evaluation/score_sources.py`: `with_locked_moves` refuses a parameter-set plan when the caps of the lock's release are not known, as a `ScoreError`, before a run is logged.
-- `src/open_evaluation/lock.py`: `_choose_plan` calls the two new checks. `_check_no_refresh` does not check the caps: a missing copy must not turn a plan that can be refreshed into the standard plan.
+- `src/open_evaluation/lock.py`: `_choose_plan` calls the two new checks. `_check_no_refresh` calls `check_new_settings` on the refreshed plan, because a plan that is refused there after every refresh would block its cycle for good. It does not check the caps, and it goes on when the wheel cannot be read: neither may turn a plan that can be refreshed into the standard plan.
 - `src/open_evaluation/check_cycles.py`: `_check_candidate` checks the caps after the stale plan and before the early return for an engine candidate.
 - `cycles/README.md`: how a new setting is approved, and that a new engine release needs its caps copied. It keeps saying that the parts cannot be made yet.
 - `tests/new_settings.py` (new): invented candidates with a setting that the release does not have.
@@ -82,5 +82,6 @@ Tests first in each step.
 | 3 | `tests/test_candidate_caps.py` and `tests/test_caps_from_plan_to_report.py` |
 | 4 | `tests/test_caps_of_unknown_release.py` |
 | 5 | `tests/test_candidate_caps.py` and `tests/test_approved_new_settings.py`, with an engine wheel that has one more setting and with code in this repository |
+| 5 | `tests/test_refresh_with_new_settings.py`, for a plan in the place of a late lock's |
 | 6 | `tests/test_caps_from_plan_to_report.py`, with the real part in `BUILDERS` for the test |
 | 8 | the diff of `tests/` against main has only new files, and the setup of one test in `tests/test_replaced_plans.py` |
