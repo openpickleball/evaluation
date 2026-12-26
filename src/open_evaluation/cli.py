@@ -19,6 +19,7 @@ from . import (
     monitor,
     note,
     relock,
+    report_pdf,
     retention,
     score,
     standin,
@@ -46,6 +47,7 @@ def build_parser() -> argparse.ArgumentParser:
     monitor.register(commands)
     note.register(commands)
     relock.register(commands)
+    report_pdf.register(commands)
     retention.register(commands)
     score.register(commands)
     simulate.register(commands)

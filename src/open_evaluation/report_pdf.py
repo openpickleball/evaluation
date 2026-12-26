@@ -6,7 +6,10 @@ has to be the text of the report, so it can lack nothing and add nothing. The sa
 gives the same bytes with the same versions of typst and matplotlib, which uv.lock fixes.
 """
 
+import argparse
 import json
+import os
+import shlex
 import shutil
 import tempfile
 import xml.etree.ElementTree as ElementTree
@@ -19,9 +22,15 @@ import typst
 
 from . import OpenEvalError
 from .cycle_report import REPORT_FILE
+from .lock import cycle_number
+from .output import say
+from .paths import checkout_top
 from .publish import check_no_codes
+from .records import open_records
 from .report_blocks import Block, Bullets, Figure, Heading, Paragraph, Table, plain, read_blocks
-from .terms import check_text, pdf_readings, read_pdf_pages
+from .score_export import known_codes
+from .score_sources import CycleNames
+from .terms import HASH_LIST, check_text, load_hashes, pdf_readings, read_pdf_pages
 
 PDF_FILE = "report.pdf"
 LAYOUT = Path(__file__).with_name("report_layout.typ")
@@ -34,10 +43,51 @@ _SVG = "{http://www.w3.org/2000/svg}"
 _UNCHECKED_PARTS = ("image", "foreignObject")
 
 
+class NoReportError(OpenEvalError):
+    """There is no report here to make a PDF from."""
+
+
 class ReportPdfError(OpenEvalError):
     """The PDF of a report cannot be made as it has to be."""
 
     exit_code = 1
+
+
+def write_pdf(repo: Path, records: Path, cycle: int, deviation: int | None = None) -> Path:
+    """Write the PDF beside the report in this checkout, and give its path.
+
+    A refusal writes nothing, and a PDF that is there already stays as it is.
+    """
+    top, names = checkout_top(repo), CycleNames(cycle)
+    folder, branch = top / names.folder, names.branch
+    if deviation is not None:
+        folder, branch = folder / f"deviation-{deviation}", names.deviation_branch(deviation)
+    if not (folder / REPORT_FILE).is_file():
+        raise NoReportError(
+            f"there is no {(folder / REPORT_FILE).relative_to(top)} in this checkout. Switch to "
+            f"the branch {branch.removeprefix('refs/heads/')} and run this again"
+        )
+    store = open_records(records)
+    if cycle not in store.locked_cycles():
+        raise NoReportError(f"cycle {cycle} has no finished lock record in {store.root}")
+    hashes = load_hashes(top / HASH_LIST)
+    pdf = make_pdf(folder, codes=known_codes(store, cycle), hashes=hashes)
+    _replace(folder / PDF_FILE, pdf)
+    return folder / PDF_FILE
+
+
+def _replace(path: Path, data: bytes) -> None:
+    """Write a file in one step, so that it is the old one or the whole new one."""
+    handle, name = tempfile.mkstemp(prefix=".new-", dir=path.parent)
+    temporary = Path(name)
+    try:
+        with os.fdopen(handle, "wb") as file:
+            file.write(data)
+        temporary.chmod(0o644)
+        os.replace(temporary, path)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        raise
 
 
 def make_pdf(folder: Path, *, codes: Collection[str], hashes: Collection[str]) -> bytes:
@@ -184,3 +234,30 @@ def _texts(blocks: Sequence[Block], figure_texts: Mapping[str, str]) -> Iterator
 
 def _squeeze(text: str) -> str:
     return "".join(text.split())
+
+
+def register(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    parser = commands.add_parser(
+        "pdf", help="make report.pdf from the report.md of a scored cycle, once it is final"
+    )
+    parser.add_argument(
+        "--repo", type=Path, required=True, help="a checkout of the branch with the report"
+    )
+    parser.add_argument("--records", type=Path, required=True, help="the private records folder")
+    parser.add_argument("--cycle", type=cycle_number, required=True, help="the cycle")
+    parser.add_argument(
+        "--deviation",
+        type=cycle_number,
+        metavar="NUMBER",
+        help="the number of a deviation, for the PDF of its report",
+    )
+    parser.set_defaults(run=_run)
+
+
+def _run(args: argparse.Namespace) -> int:
+    path = write_pdf(args.repo, args.records, args.cycle, args.deviation)
+    say(f"The PDF is in {path}")
+    say("Look at each page. After another edit of report.md, make the PDF again.")
+    here, name = shlex.quote(str(path.parent)), PDF_FILE
+    say(f"commit: git -C {here} add {name} && git -C {here} commit -s -m 'Add the PDF' -- {name}")
+    return 0

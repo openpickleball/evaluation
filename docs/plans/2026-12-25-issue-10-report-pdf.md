@@ -30,7 +30,7 @@ Domain skills: test-driven development, invoke. All others (Django, UI, email, p
 - `src/open_evaluation/report_pdf.py` (new): renders, compares, checks, writes, and registers the command.
 - `src/open_evaluation/report_text.py`: only what the reader has to share, such as the pattern of other blocks.
 - `src/open_evaluation/cli.py`: the command.
-- `src/open_evaluation/score.py`: one more printed line with the `pdf` command, between "read" and "push".
+- `src/open_evaluation/terms.py`: the pages of a PDF one by one, and the reading without line-end hyphens, which the `pdf` command shares with `check-terms`.
 - `cycles/README.md`: `report.pdf` in the table, the step after the score, and the sentence that says no command checks an edit for codes.
 - `tests/test_report_blocks.py`, `tests/test_report_pdf.py` (new).
 
@@ -52,7 +52,13 @@ No new dependency. No change to `METHOD.md`, `check_cycles.py`, `score.json` or 
 
 ## Order of work
 
-1. Reader and its tests. 2. Layout, renderer, comparison and their tests. 3. Command, checks and writing. 4. The printed line and the README. 5. An end-to-end test on a scored throwaway repository, then an example PDF of a simulated cycle with a candidate, looked at page by page.
+1. Reader and its tests. 2. Layout, renderer, comparison and their tests. 3. Command, checks and writing. 4. The README. 5. An end-to-end test on a scored throwaway repository, then an example PDF of a simulated cycle with a candidate, looked at page by page.
+
+## Changed while it was built
+
+- `score` prints no line with the `pdf` command. `test_score_command.py` and `test_score_moments.py`, which are on main, take the last three printed lines as read, push and pull request. The README has the step.
+- `test_cli.py`, which is on main, lists every command with its options and has no `pdf`. It fails until its list has `"pdf": {"--repo", "--records", "--cycle", "--deviation"}`. That change needs an approval of its own.
+- The reader also refuses a single `~` and a bare `$`, which GitHub can read as marks, and a figure with a picture or foreign object inside, whose text cannot be checked.
 
 ## Risks
 

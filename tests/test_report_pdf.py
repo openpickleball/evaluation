@@ -4,6 +4,7 @@
 import hashlib
 import io
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -16,15 +17,27 @@ import matplotlib
 import pypdf
 import pytest
 
+from conftest import git
+from lock_repo import TERM
 from open_evaluation import report_pdf
+from open_evaluation.check_cycles import check_cycles
+from open_evaluation.cli import main
 from open_evaluation.cycle_report import REPORT_FILE, render
 from open_evaluation.publish import IdentifierError
 from open_evaluation.report_blocks import ReportFormError
 from open_evaluation.report_pdf import ReportPdfError, make_pdf
 from open_evaluation.report_text import bullets, document, escape_outside, heading, paragraph, table
-from open_evaluation.terms import ForbiddenTermError, read_pdf, term_hash
+from open_evaluation.terms import (
+    HASH_LIST,
+    ForbiddenTermError,
+    load_hashes,
+    read_pdf,
+    scan_repo,
+    term_hash,
+)
 from report_data import deviation, result_of, with_candidate
 from score_data import cycle_of
+from score_repo import ScorePlace
 from test_report_text import HOSTILE, shown
 
 HASHES = frozenset({term_hash("quuxfrob"), term_hash("florp wibble")})
@@ -366,3 +379,139 @@ def _fonts() -> dict[str, str]:
 )
 def test_a_known_report_has_its_known_bytes() -> None:
     assert hashlib.sha256(make(SAMPLE, FIGURES)).hexdigest() == KNOWN_PDF
+
+
+# The command.
+
+
+@pytest.fixture
+def scored(scored_place: ScorePlace) -> ScorePlace:
+    """A place whose checkout is at the branch with its report."""
+    git(scored_place.repo, "switch", "-q", "score/cycle-01")
+    return scored_place
+
+
+def pdf(place: ScorePlace, *options: str, cycle: int = 1) -> int:
+    folders = ["--repo", str(place.repo), "--records", str(place.records)]
+    return main(["pdf", *folders, "--cycle", str(cycle), *options])
+
+
+def files_of(folder: Path) -> dict[str, bytes]:
+    return {
+        str(path.relative_to(folder)): path.read_bytes()
+        for path in folder.rglob("*")
+        if path.is_file() and ".git" not in path.relative_to(folder).parts
+    }
+
+
+def test_the_command_adds_the_pdf_and_changes_nothing_else(
+    scored: ScorePlace, capsys: pytest.CaptureFixture[str]
+) -> None:
+    before, kept = files_of(scored.repo), files_of(scored.records)
+    assert pdf(scored) == 0
+    assert "cycles/01/report.pdf" in capsys.readouterr().out
+    after = files_of(scored.repo)
+    data = after.pop("cycles/01/report.pdf")
+    assert (after, files_of(scored.records)) == (before, kept)
+    assert text_of(data).startswith("Cycle01:evaluationreport")
+    assert (scored.repo / "cycles/01/report.pdf").stat().st_mode & 0o777 == 0o644
+    # A second run gives the same file.
+    assert pdf(scored) == 0
+    assert files_of(scored.repo)["cycles/01/report.pdf"] == data
+
+
+def test_the_checks_of_a_pull_request_take_the_pdf(scored: ScorePlace) -> None:
+    assert pdf(scored) == 0
+    git(scored.repo, "add", "cycles/01/report.pdf")
+    git(scored.repo, "commit", "-q", "-m", "Add the PDF")
+    git(scored.repo, "fetch", "-q", "--tags", "origin")
+    assert check_cycles(scored.repo, "origin/main") == []
+    result = scan_repo(scored.repo, load_hashes(scored.repo / HASH_LIST))
+    assert result.problems == []
+    assert not [one for one in result.not_checked if "report.pdf" in one]
+
+
+def test_a_deviation_has_its_own_pdf(scored: ScorePlace) -> None:
+    scored.to_tag()
+    scored.score(deviation="To see it again.")
+    git(scored.repo, "switch", "-q", "score/cycle-01-deviation-1")
+    assert pdf(scored, "--deviation", "1") == 0
+    folder = scored.repo / "cycles/01/deviation-1"
+    assert "Toseeitagain." in text_of((folder / "report.pdf").read_bytes())
+    assert not (scored.repo / "cycles/01/report.pdf").exists()
+
+
+@pytest.mark.parametrize("old", [None, b"an older PDF"])
+@pytest.mark.parametrize(
+    ("added", "code", "message"),
+    [
+        (f"\nSome {TERM} here.\n", 1, "forbidden term"),
+        ("\nThe player P-TEST-0001 won.\n", 1, "holds 1 code"),
+        ("\n1. A numbered list\n", 1, "line [0-9]+: "),
+        ("\nA word \u0e01\n", 1, "cannot be made"),
+    ],
+)
+def test_a_failed_run_writes_nothing(
+    scored: ScorePlace,
+    capsys: pytest.CaptureFixture[str],
+    old: bytes | None,
+    added: str,
+    code: int,
+    message: str,
+) -> None:
+    folder = scored.repo / "cycles/01"
+    with (folder / REPORT_FILE).open("a") as report:
+        report.write(added)
+    if old is not None:
+        (folder / "report.pdf").write_bytes(old)
+    before = files_of(scored.repo)
+    assert pdf(scored) == code
+    out, error = capsys.readouterr()
+    assert out == ""
+    assert re.search(message, error)
+    assert TERM not in error and "0001" not in error
+    assert files_of(scored.repo) == before
+
+
+def test_an_error_while_writing_leaves_the_old_pdf_and_no_other_file(
+    scored: ScorePlace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (scored.repo / "cycles/01/report.pdf").write_bytes(b"old")
+    before = files_of(scored.repo)
+
+    def fail(*_: object) -> None:
+        raise OSError("the disk is full")
+
+    monkeypatch.setattr("os.replace", fail)
+    monkeypatch.setattr("pathlib.Path.replace", fail)
+    assert pdf(scored) == 2
+    assert files_of(scored.repo) == before
+
+
+def test_without_the_report_the_command_names_the_branch(
+    scored: ScorePlace, capsys: pytest.CaptureFixture[str]
+) -> None:
+    scored.to_tag()
+    assert pdf(scored) == 2
+    assert "score/cycle-01 " in capsys.readouterr().err
+    assert pdf(scored, "--deviation", "2") == 2
+    assert "score/cycle-01-deviation-2 " in capsys.readouterr().err
+
+
+def test_a_missing_hash_list_is_an_error(
+    scored: ScorePlace, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (scored.repo / HASH_LIST).unlink()
+    assert pdf(scored) == 2
+    assert "there is no hash list" in capsys.readouterr().err
+    assert not (scored.repo / "cycles/01/report.pdf").exists()
+
+
+def test_a_cycle_that_these_records_do_not_have_is_refused(
+    scored: ScorePlace, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    other = tmp_path / "other-records"
+    other.mkdir()
+    assert main(["pdf", "--repo", str(scored.repo), "--records", str(other), "--cycle", "1"]) == 2
+    assert "no finished lock record" in capsys.readouterr().err
+    assert not (scored.repo / "cycles/01/report.pdf").exists()

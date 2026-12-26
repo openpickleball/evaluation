@@ -11,6 +11,7 @@ Each cycle of [`METHOD.md`](../METHOD.md) has a folder here, named with its numb
 | `ended.json` | That the cycle ended without a result, and why | A pull request, by hand |
 | `score.json` | The one result of the cycle: its criteria, its outcome and the hashes of its report | `open-eval score` |
 | `report.md` | The report, for readers. Its figures are `reliability.svg` and `differences.svg` | The same |
+| `report.pdf` | The same report as a PDF, with the same words and figures | `open-eval pdf` |
 | `rows.csv`, `differences.csv`, `reliability.csv`, `point-share.csv`, `information.csv`, `chains.csv` | The numbers of the report, unrounded. With fewer than 20 scored matches there are none of these files and no figure | The same |
 | `deviation-1/`, `deviation-2/` and so on | The report of a run that is not the locked one. It is evidence only and decides nothing | `open-eval score --deviation` |
 | `engine-release.json` | That a published engine release repeats the candidate that this cycle tested | `open-eval check-engine-release` |
@@ -260,9 +261,24 @@ A cycle is scored once, from exactly what its lock fixed. This needs the lock of
 3. Run `uv run open-eval score --repo . --data DIR --records DIR --cycle 1`. An `engine` candidate also needs `--candidate-wheel`. This computes no result. It writes the matches per submitter to the private records folder and says where. It also names each count that `monitor` can still do, and each reason or finding that is not recorded, with the command for it.
 4. Look at that list (`METHOD.md`, section 13). Then run the same command with `--submitter-check nothing-found` or `--submitter-check found`. The command refuses this answer when no run wrote the list for the same `matches.csv`. A deviation on another export needs a look of its own, with the same `--deviation`.
 5. The command computes everything, then pushes a branch `score/cycle-NN` and a tag `cycle-NN-score` together, with `score.json` only. **From that moment the result counts**, a ship included, and it cannot be taken back.
-6. The report is on the local branch `score/cycle-NN`. Read it through. The command prints how to read it, push it and open its pull request, with `Refs #9` in the description. The other files must keep the hashes that `score.json` names, but the words of `report.md` can still change. To change them, run `git switch score/cycle-NN`, edit `report.md` and run `git commit -as` before you push. Where the report says "No reason is recorded", such an edit can still give the reason. No command checks the edited text for codes of players, matches, events, clubs or submitters again, and CI checks it for forbidden terms only. So make sure yourself that it holds no code.
+6. The report is on the local branch `score/cycle-NN`. Read it through. The command prints how to read it, push it and open its pull request, with `Refs #9` in the description. The other files must keep the hashes that `score.json` names, but the words of `report.md` can still change. To change them, run `git switch score/cycle-NN`, edit `report.md` and run `git commit -as` before you push. Where the report says "No reason is recorded", such an edit can still give the reason. CI checks the edited text for forbidden terms only. The next step also checks it for codes of players, matches, events, clubs and submitters, so do not push an edit before it.
+7. Make the PDF after the last edit of `report.md`, as the next section says. It goes in the same pull request.
 
 After a ship, move the pin and `release.json` to it in a pull request of its own. No cycle is scored until that pull request is merged.
+
+### The PDF of the report
+
+`open-eval score` does not make `report.pdf`, because the words of `report.md` can still change. Make it on the machine with the private records, in the checkout of the lock that made the score, so that the locked code and the versions in its `uv.lock` make it:
+
+1. Run `git switch score/cycle-NN`, and commit the last edit of `report.md`.
+2. Run `uv run open-eval pdf --repo . --records DIR --cycle N`. For a deviation, switch to `score/cycle-NN-deviation-K` and add `--deviation K`. The command writes `report.pdf` beside `report.md` and changes no other file.
+3. Look at each page, and commit `report.pdf` on the same branch. The command prints how.
+
+After another edit of `report.md`, run it again and commit the new PDF. Once it is on main, it cannot change any more.
+
+The command checks `report.md`, its figures and the PDF for forbidden terms and for the codes of the kept exports. It reads the PDF back, and its words have to be those of `report.md` and the figures. When a check fails, it writes nothing, and a PDF that is there already stays as it is. It takes only the forms that "What a report is written in" below names, and gives the number of the first line with another one. A mark that is only text needs a backslash, as in `k\_min`.
+
+The same report gives the same bytes, but only with the versions of typst and matplotlib in `uv.lock`.
 
 ### When something goes wrong
 

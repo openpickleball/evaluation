@@ -44,7 +44,7 @@ class ReportFormError(OpenEvalError):
     exit_code = 1
 
     def __init__(self, line: int, why: str) -> None:
-        super().__init__(f"line {line}: {why}")
+        super().__init__(f"report.md, line {line}: {why}")
 
 
 @dataclass(frozen=True)

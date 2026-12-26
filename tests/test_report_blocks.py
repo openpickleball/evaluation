@@ -208,14 +208,16 @@ _LINES = {
 
 @pytest.mark.parametrize("name", BAD)
 def test_another_form_is_refused_with_its_line(name: str) -> None:
-    with pytest.raises(ReportFormError, match=rf"^line {_LINES.get(name, 5)}: ") as caught:
+    with pytest.raises(
+        ReportFormError, match=rf"^report.md, line {_LINES.get(name, 5)}: "
+    ) as caught:
         read_blocks(f"# Title\n\nSome text.\n\n{BAD[name]}\n\nMore text.\n")
     assert caught.value.exit_code == 1
 
 
 @pytest.mark.parametrize("text", ["", "\n", "Text.\n", "## Part\n\nText.\n"])
 def test_a_report_starts_with_its_title(text: str) -> None:
-    with pytest.raises(ReportFormError, match="^line 1: "):
+    with pytest.raises(ReportFormError, match="^report.md, line 1: "):
         read_blocks(text)
 
 
