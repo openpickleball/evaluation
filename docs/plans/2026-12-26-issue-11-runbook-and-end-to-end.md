@@ -55,7 +55,7 @@ Session fixtures are built once for each worker, in its own temporary folder.
 
 ### Documents
 
-The runbook says what to do and when. `cycles/README.md` keeps the detail and the cases that go wrong. `tests/test_documents.py` parses every `open-eval` command of the README and the runbook with the real parser, so that a renamed option fails there, and checks that CI runs the README's command.
+The runbook says what to do and when. `cycles/README.md` keeps the detail and the cases that go wrong. `tests/test_documents.py` parses every `open-eval` command of the README, the runbook and `cycles/README.md` with the real parser, so that a renamed option fails there, and checks that CI runs the README's command.
 
 ## Order of work
 
