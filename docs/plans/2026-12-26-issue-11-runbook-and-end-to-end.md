@@ -26,7 +26,7 @@ Domain skills: test-driven development, invoke. All others (Django, UI, email, p
 - `tests/stand_in_cycle.py` (new): the demonstration.
 - `tests/test_stand_in_cycle.py`, `tests/test_documents.py` (new).
 - `tests/test_report_pdf.py`: one new test. Nothing on main in it changes.
-- `.github/workflows/ci.yml`: `pytest -n 4` in `test`, and the job `stand-in`.
+- `.github/workflows/ci.yml`: `pytest -n 4` in `test` with a limit of 30 minutes in place of 60, and the job `stand-in`.
 - `pyproject.toml`, `uv.lock`: `pytest-xdist` as a development dependency.
 - `RUNBOOK.md` (new), `README.md`, and `cycles/README.md` for a pointer to the runbook.
 

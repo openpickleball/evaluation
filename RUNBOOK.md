@@ -58,7 +58,13 @@ Then look at the settings of every cloud or sync program on the computer. None m
 
 ### 2. The backup
 
-Keep one backup, on an encrypted disk that is offline except while you copy. Connect it, and run the `lsblk` check above with `BACKUP` in place of `RECORDS`. The copy itself is a step of the weekly session.
+Keep one backup, on an encrypted disk that is offline except while you copy. Connect it, and run the `lsblk` check above with `BACKUP` in place of `RECORDS`. Then check that `BACKUP` really is on that disk. This has to print two different lines, because an empty folder for a disk that is not connected is on your own disk:
+
+```sh
+findmnt -nvo SOURCE --target RECORDS && findmnt -nvo SOURCE --target BACKUP
+```
+
+The copy itself is a step of the weekly session.
 
 ### 3. Access
 
@@ -80,9 +86,11 @@ The first test checks that the installed engine is the one in `release.json`, an
 
 Cycle 1 locks at the first Monday session at which all of these hold ([`METHOD.md`](METHOD.md), section 8):
 
-- the backend export exists, and submitted matches have started to arrive
+- the Privacy Policy that covers the export is published. No export may run before that (section 2)
+- the backend export exists and has run, and submitted matches have started to arrive
 - the code, `release.json` and the hash list are merged
-- the plan of cycle 1 is merged ("[Plan the next cycle](#plan-the-next-cycle)"). Without one it locks with the standard plan, and the report says so as a deviation
+
+Merge a plan for cycle 1 before that Monday ("[Plan the next cycle](#plan-the-next-cycle)"). A missing plan does not hold up the lock: the cycle then takes the standard plan, and the report says so as a deviation.
 
 On that Monday, do steps 1 to 3 of the weekly session, lock, and make the backup. The first count is a week later.
 
@@ -97,6 +105,13 @@ Every Monday, before 10:00 UTC. Start early, so that there is time to try again.
    git switch main && git pull --ff-only && git fetch --tags origin && uv sync --locked
    ```
 
+   **When main has changed a rule for eligible matches, the stopping date or the metrics since the open cycle locked**, run `count` and `monitor` from a checkout of that cycle's lock instead, here cycle 1. No command notices such a change. `lock` always runs from main.
+
+   ```sh
+   git worktree add ../count-01 cycle-01-lock
+   cd ../count-01 && uv sync --locked
+   ```
+
 2. Make today's export from OPEN, and put it in a new folder of its own, `DATA`. Do the rest on the day on which it is made, because its 18 months are counted from the day on which `count` or `lock` first reads it.
 3. Check it:
 
@@ -104,7 +119,7 @@ Every Monday, before 10:00 UTC. Start early, so that there is time to try again.
    uv run open-eval validate --data DATA
    ```
 
-   It stops at the first bad row. Correct nothing by hand: the export has to be mended in the backend and made again.
+   It stops at the first bad row. Correct nothing by hand: the export has to be mended in the backend and made again. **Delete an export that was refused or replaced before `count`, `lock` or `score` read it**, from `incoming` and at once. No record names it, so no command will ever tell you to. Keep the printed `data_version` in mind, because deletions go by it.
 
 4. Count:
 
@@ -115,7 +130,7 @@ Every Monday, before 10:00 UTC. Start early, so that there is time to try again.
    Only one count a day is possible, and it stands. If it names missed Mondays, record the reason ("Recording a reason or a finding").
 
 5. **When the count says "Cycle 2 locks in this session", [lock that cycle](#lock-a-cycle) now**, before anything else.
-6. Monitor. This can also be done later in the day:
+6. Monitor, after any lock. This can also be done later in the day:
 
    ```sh
    uv run open-eval monitor --records RECORDS
@@ -129,7 +144,7 @@ Every Monday, before 10:00 UTC. Start early, so that there is time to try again.
    uv run open-eval delete-exports --records RECORDS --repo .
    ```
 
-8. Connect the backup disk, and copy what is new. No file in the records ever changes, so the copy leaves the files that are there alone:
+8. Connect the backup disk, check again that it is there ("[The backup](#2-the-backup)"), and copy what is new. No file in the records ever changes, so the copy leaves the files that are there alone:
 
    ```sh
    rsync -a --ignore-existing RECORDS/ BACKUP/records/
@@ -183,7 +198,7 @@ The lock of the next cycle belongs to the session whose count set the stopping d
 There are two cases, and they are not the same:
 
 - **You did not lock in the session of the count**, and nothing was pushed. Lock in the next Monday session, before 10:00 UTC. Do that day's count first, and give the reason, which becomes public: `uv run open-eval lock --repo . --data DATA --records RECORDS --cycle 2 --late-reason "The session ended before the lock."`
-- **The lock was published at 10:00:00 UTC or later.** It never counts, and its number is used up. Do not delete its tag or branch. Follow "After a lock that was too late": declare that cycle ended with the reason `locked late`, and lock the same plan under the next number in the next Monday session.
+- **The lock was published at 10:00:00 UTC or later.** It never counts, and its number is used up. Do not delete its tag or branch. Follow "After a lock that was too late": declare that cycle ended with the reason `locked late`, and lock the same plan under the next number in the next Monday session. A plan that was already merged for that next number has to make way for it.
 
 ## Close a cycle
 
@@ -257,7 +272,7 @@ When the score says that a release ships, open a pull request of its own that mo
 
 1. Move the pin and the lock file, here to an invented version: `uv add "openpickleball-engine==9.0.0"`
 2. Copy the four fields under `ship` in `cycles/NN/score.json` into `release.json`.
-3. `METHOD.md`, section 4, and the tests name the release too. Change them as [#41](https://github.com/openpickleball/evaluation/pull/41) did. The maintainer approves the text of `METHOD.md`.
+3. `METHOD.md` and the tests name the release too. [#41](https://github.com/openpickleball/evaluation/pull/41) shows the places. One needs new words at the first ship: "The release that cycle 1 will lock" in section 4 must not name a release that cycle 1 did not lock, and `tests/test_method_release.py` compares that sentence with `release.json`. The maintainer approves the text of `METHOD.md`.
 4. Run all tests, open the pull request and merge it.
 
 When the outcome is `evidence`, nothing ships yet. "An engine release after evidence" says what can follow within 90 days of the report.
@@ -283,9 +298,10 @@ Merge the plan of the next cycle as soon as the present one has locked. Nobody k
 
    "The format of `cycle.json`" has the other rules.
 
-3. Commit both, and check them:
+3. Commit both with `git commit -s`, because a check wants each commit signed off. Then check them:
 
    ```sh
+   git fetch --tags origin main && git merge origin/main
    uv run open-eval check-cycles --repo . --base origin/main
    uv run open-eval check-terms --repo . --require-list
    ```
@@ -299,14 +315,14 @@ If the engine release changes after a plan with a candidate was merged, bring th
 Exports have to go when their time is over ([`METHOD.md`](METHOD.md), section 14). The command knows which ones. "Deleting the exports that are due" explains each rule.
 
 1. Read the list of `delete-exports`. Check the date, the `origin` and each export that is `due`. While you fit a value for a plan on a weekly export, keep that export with `--keep DATA_VERSION`.
-2. Delete them. **This is final.** Run no other `open-eval` command meanwhile:
+2. Delete them. **This is final.** The command remembers nothing from the last run, so add every `--keep DATA_VERSION` here again. Run no other `open-eval` command meanwhile:
 
    ```sh
    uv run open-eval delete-exports --records RECORDS --repo . --delete
    ```
 
-3. The command prints the data versions of the exports that went and the files that went with them. **Delete the same ones by hand** in the folders that they came in under `incoming`, and in `BACKUP/records/`. The command cannot reach either.
-4. With the backup disk connected, list what the backup still has and the records do not. Every file in the list has to be one of those that you were told to delete. Delete these, and only these. A folder with `.pending-` in its name is left from a lock that did not finish: look at "Deleting the exports that are due" before you touch it. Any other file has gone missing from the records: find out why, and put it back from the backup.
+3. The command prints the data versions of the exports that went and the files that went with them. **Delete the same ones by hand** in the folders that they came in under `incoming`, and in `BACKUP/records/`. The command cannot reach either. A data version is the start of the file's sha256, and two weeks without new matches can share one, so look at every folder: `sha256sum ~/open-evaluation/incoming/*/matches.csv`
+4. With the backup disk connected, list what the backup still has and the records do not. Every file in the list has to be one of those that you were told to delete. Delete these, and only these. A file or folder with `.pending-` in its name was copied while a lock or a correction was unfinished. Once `RECORDS` has the finished one, delete it from the backup too, because it can hold codes. Any other file has gone missing from the records: find out why, and put it back from the backup.
 
    ```sh
    rsync -rn --ignore-existing --itemize-changes BACKUP/records/ RECORDS/
@@ -316,7 +332,7 @@ Exports have to go when their time is over ([`METHOD.md`](METHOD.md), section 14
 
 - **Never score a cycle again to get a better answer**, and never declare a cycle ended because you do not like its result.
 - **Never change the computer's clock**, and never lock or count at another time than the session.
-- **Never create, move or delete a branch or tag named `lock/*`, `score/*` or `cycle-*` by hand.** An admin can bypass the rules of the repository. Don't, and never force a push. The one exception is a leftover `score/` branch of a cycle without a result ("When something goes wrong").
+- **Never create, move or delete a branch or tag named `lock/*`, `score/*` or `cycle-*` by hand**, apart from the push of the report in "[Close a cycle](#close-a-cycle)". An admin can bypass the rules of the repository. Don't, and never force a push. Another exception is a leftover `score/` branch of a cycle without a result ("When something goes wrong").
 - **Never put an export or the records in a checkout, a cloud folder, an email or a chat**, and never reach them through a link.
 - **Never edit or delete a file in the records folder**, except as `cycles/README.md` says for a damaged file or a deletion.
 - **Never share a number of the monitoring while the window is open**, or the list of submitters at any time.
