@@ -12,6 +12,7 @@ from open_evaluation.cli import build_parser, main
 # Every option of every command. A clock, a package index, a number of resamples or a way
 # past a guard must never be one, so a new option needs a look at this list.
 OPTIONS = {
+    "changelog": {"--repo", "--cycle"},
     "check-cycles": {"--repo", "--base", "--candidate-wheel"},
     "check-engine-release": {"--repo", "--records", "--cycle"},
     "check-terms": {"--repo", "--hashes", "--text-env", "--require-list"},

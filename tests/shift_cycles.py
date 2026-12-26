@@ -75,6 +75,7 @@ def score_command(place: ScorePlace, *more: str, **options: object) -> int:
 
 def to_report(place: ScorePlace) -> None:
     """Stand on the branch with the report, as main does after its pull request."""
+    git(place.repo, "fetch", "-q", "--tags", "origin")
     git(place.repo, "switch", "-q", "score/cycle-01")
 
 
