@@ -5,14 +5,15 @@ cycles/README.md describes the file for the people who write one.
 """
 
 import json
+import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Any, Literal, NoReturn, get_args
 
 from . import OpenEvalError
 from .release import Release, same_release
-from .typed_json import JsonError, load, read
+from .typed_json import LEFT_OUT, JsonError, load, read
 
 Rule = Literal["none", "feature", "parameter-set"]
 StandardReason = Literal["no_plan_merged", "parity_failed", "stale_plan"]
@@ -22,6 +23,10 @@ STANDARD_REASONS: tuple[StandardReason, ...] = get_args(StandardReason)
 _SHA256 = 64
 _FINGERPRINT = 16
 _DATA_VERSION = 12
+
+_MOVE_FIELDS = ("setting", "from", "to", "reason")
+# A field of the engine's Config, or one value of a field that is a mapping.
+_SETTING = re.compile(r"[a-z][a-z0-9_]{0,63}(\[[a-z0-9_]{1,64}\])?")
 
 _PLAN_TEXT = """\
 Cycle {label}: standard plan, rule `none`.
@@ -108,8 +113,23 @@ class FittedValue:
 
 
 @dataclass(frozen=True)
+class ApprovedMove:
+    """A move of one setting past its change cap, approved by the merge of the plan.
+
+    setting names a value of a mapping as the engine's own check does, for example
+    win_calibration_by_scoring[rally]. old and new are the fields from and to of cycle.json:
+    the value in the locked release, and the furthest one that is approved.
+    """
+
+    setting: str
+    old: Any
+    new: Any
+    reason: str
+
+
+@dataclass(frozen=True)
 class CyclePlan:
-    """The content of a cycle.json."""
+    """The content of a cycle.json. approved_moves is empty when the file has none."""
 
     cycle: int
     rule: Rule
@@ -118,6 +138,15 @@ class CyclePlan:
     standard_plan: bool
     standard_plan_reason: StandardReason | None
     reason: str | None
+    approved_moves: tuple[ApprovedMove, ...] = field(default=(), metadata=LEFT_OUT)
+
+    @property
+    def move_texts(self) -> dict[str, str]:
+        """What a person wrote on each approved move, by what a message calls it."""
+        return {
+            f"the approved move of {one.setting}": f"{json.dumps([one.old, one.new])} {one.reason}"
+            for one in self.approved_moves
+        }
 
 
 def cycle_label(cycle: int) -> str:
@@ -148,7 +177,8 @@ def parse_cycle_plan(data: bytes, cycle: int) -> CyclePlan:
             if "reason" in found:
                 _refuse("a standard plan has no field reason")
             found["reason"] = None
-        plan = read(CyclePlan, found)
+        moves = _read_moves(found.pop("approved_moves")) if "approved_moves" in found else ()
+        plan = replace(read(CyclePlan, found), approved_moves=moves)
     except JsonError as error:
         raise CyclePlanError(str(error)) from None
     if plan.cycle != cycle:
@@ -161,11 +191,68 @@ def parse_cycle_plan(data: bytes, cycle: int) -> CyclePlan:
         _refuse("rule must be none in a standard plan")
     if plan.rule == "feature" and not (plan.reason or "").strip():
         _refuse("reason must say why the change is made, for the rule feature")
+    if plan.approved_moves and plan.rule != "parameter-set":
+        _refuse("approved_moves is only for the rule parameter-set")
     if plan.fitted_value is not None:
         _check_fitted(plan)
     if plan.candidate is not None:
         _check_candidate(plan.candidate, plan.rule)
     return plan
+
+
+def _read_moves(value: object) -> tuple[ApprovedMove, ...]:
+    """The approved moves of a cycle.json, once each has the right form."""
+    if not isinstance(value, list) or not value:
+        _refuse("approved_moves must be a list with at least one move, or be left out")
+    moves = []
+    for number, one in enumerate(value):
+        where = f"approved_moves.{number}"
+        if not isinstance(one, dict) or one.keys() != set(_MOVE_FIELDS):
+            _refuse(f"{where} must have exactly these fields: {', '.join(_MOVE_FIELDS)}")
+        setting, old, new, reason = (one[name] for name in _MOVE_FIELDS)
+        if not isinstance(setting, str) or not _SETTING.fullmatch(setting):
+            _refuse(f"{where}.setting must name one setting, such as match_weights[league]")
+        if not (_is_value(old) and _is_value(new)):
+            _refuse(f"{where} can have no mapping in from or to, and only finite numbers")
+        if None in (old, new):
+            if "[" in setting:
+                _refuse(f"{where} cannot add or remove a key of a mapping")
+        elif _kind(old) is not _kind(new):
+            _refuse(f"{where}.to must be of the same kind as from")
+        if same_value(old, new):
+            _refuse(f"{where}.to must be another value than from")
+        if not isinstance(reason, str) or not reason.strip():
+            _refuse(f"{where}.reason must say why the move is approved")
+        moves.append(ApprovedMove(setting, old, new, reason))
+    if len({one.setting for one in moves}) != len(moves):
+        _refuse("approved_moves names a setting twice")
+    return tuple(moves)
+
+
+def _is_value(value: object) -> bool:
+    """Whether this can be one value of a setting: no mapping, and only finite numbers."""
+    if isinstance(value, list):
+        return all(map(_is_value, value))
+    return not isinstance(value, dict) and not (
+        isinstance(value, float) and not math.isfinite(value)
+    )
+
+
+def _kind(value: object) -> type:
+    return float if is_number(value) else type(value)
+
+
+def is_number(value: object) -> bool:
+    return isinstance(value, int | float) and not isinstance(value, bool)
+
+
+def same_value(one: object, other: object) -> bool:
+    """Whether two values of a setting are the same. True is not the number 1."""
+    if isinstance(one, list | tuple) and isinstance(other, list | tuple):
+        return len(one) == len(other) and all(map(same_value, one, other))
+    if is_number(one) and is_number(other):
+        return one == other
+    return type(one) is type(other) and one == other
 
 
 def check_rule(rule: Rule, changes_a_value: bool) -> None:

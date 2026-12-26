@@ -12,7 +12,8 @@ from datetime import UTC, datetime
 
 from . import OpenEvalError
 from .candidate_sections import DESCRIPTIONS
-from .criteria import GAIN_BAR, NON_INFERIORITY_BAR
+from .change_caps import list_moves
+from .criteria import GAIN_BAR, NON_INFERIORITY_BAR, CapResult
 from .cycle_figures import draw_figures
 from .cycle_plan import (
     REASON_TEXTS,
@@ -161,6 +162,7 @@ def _blocks(result: CycleResult) -> list[str]:
     ]
     for section in result.sections:
         blocks += [heading(2, section.title), section.body.strip()]
+    blocks += _unchecked_moves(result)
     return [
         *blocks,
         *information_only(result),
@@ -172,12 +174,33 @@ def _blocks(result: CycleResult) -> list[str]:
     ]
 
 
+def _unchecked_moves(result: CycleResult) -> list[str]:
+    """The moves that the plan approves, when no part of the report has compared them."""
+    approved = result.data.plan.approved_moves
+    if not approved or _caps(result) is not None:
+        return []
+    return [
+        heading(2, "Approved moves past the change caps"),
+        paragraph(
+            "The plan in the lock approves these moves past a cap. This report has no check of "
+            "the change caps, so it does not say whether the candidate made such a move:"
+        ),
+        list_moves(approved),
+    ]
+
+
+def _caps(result: CycleResult) -> CapResult | None:
+    """The result of the change-cap check, or None without one."""
+    return next((one.caps for one in result.sections if one.caps is not None), None)
+
+
 def _blocks_without_results(result: CycleResult) -> list[str]:
     """The report of a cycle with too few scored matches (METHOD.md, section 3)."""
     return [
         *_status(result),
         *_privacy(result.compared),
         *_summary(result),
+        *_unchecked_moves(result),
         *self_submitted_counts(result),
         *_scored(result),
         *_deviations(result),
@@ -534,14 +557,14 @@ def _plain_facts(result: CycleResult) -> list[str]:
     plan = result.data.plan
     if plan.rule == "feature":
         return [paragraph(f"The reason in the plan: {escape_outside(plan.reason or '')}")]
-    caps = next((one.caps for one in result.sections if one.caps is not None), None)
     texts = {
         "within": "within",
+        "approved": "past the caps, only by moves that the maintainer approved before the lock",
         "broken": "broken",
         "none": "none, because there were no caps at the lock",
         None: "none, because this code cannot make that check yet",
     }
-    return [paragraph(f"Result of the change-cap check: {texts[caps]}.")]
+    return [paragraph(f"Result of the change-cap check: {texts[_caps(result)]}.")]
 
 
 def _facts(result: CycleResult) -> list[str]:

@@ -15,7 +15,13 @@ from itertools import pairwise
 from pathlib import Path
 
 from . import OpenEvalError
-from .candidate import candidate_lock, check_candidate_rule, release_lock
+from .candidate import (
+    candidate_lock,
+    check_approved_moves,
+    check_candidate_rule,
+    is_stale,
+    release_lock,
+)
 from .commits import adds_only, fetch, parents_of
 from .count import read_runs
 from .cycle_plan import (
@@ -486,6 +492,9 @@ def read_base(top: Path, names: CycleNames, wheel: Path | None) -> Base:
         plan = parse_cycle_plan(files[cycle_json], names.cycle)
         if plan.candidate is not None:
             check_candidate_rule(plan.candidate, plan.rule)
+            # A deviation can run on another release, which the moves were not approved for.
+            if not is_stale(plan.candidate, engine.release):
+                check_approved_moves(plan.approved_moves, engine.release)
     except CyclePlanError as error:
         raise ScoreError(f"{cycle_json}: {error}") from None
     if wheel is not None and not isinstance(plan.candidate, EngineCandidate):
@@ -499,6 +508,20 @@ def read_base(top: Path, names: CycleNames, wheel: Path | None) -> Base:
         files={name: _sha256(files.get(name)) for name in fixed},
         hashes=running.hashes,
     )
+
+
+def with_locked_moves(top: Path, names: CycleNames, base: Base, locked: str) -> Base:
+    """The same base, with the approved moves of the plan that the lock's commit holds.
+
+    Only these were approved before the lock (METHOD.md section 10). A deviation can run on a
+    commit whose cycle.json has got another list since.
+    """
+    cycle_json = f"{names.folder}/cycle.json"
+    try:
+        plan = parse_cycle_plan(files_at(top, locked, cycle_json)[cycle_json], names.cycle)
+    except CyclePlanError as error:
+        raise ScoreError(f"{cycle_json} of the lock: {error}") from None
+    return replace(base, plan=replace(base.plan, approved_moves=plan.approved_moves))
 
 
 def _sha256(data: bytes | None) -> str | None:

@@ -6,12 +6,13 @@ has no locked result, because its report would leave out what the method asks fo
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from . import OpenEvalError
+from .change_caps import CapMove, judge, report_moves
 from .criteria import CapResult
 from .cycle_data import CycleData
-from .cycle_plan import Rule
+from .cycle_plan import ApprovedMove, Rule
 
 REQUIRED = ("rating_shifts", "segments")
 CHANGE_CAPS = "change_caps"
@@ -33,6 +34,10 @@ class Section:
 
     body is Markdown. files are the CSV files that are published with the report,
     and private are the files that stay in the run's folder.
+
+    The change caps are "broken" for every candidate that goes past one, and moves then has all
+    of its moves past a cap. Whether the plan approves them is worked out here, so no builder
+    says "approved", and its body has no words on it.
     """
 
     title: str
@@ -40,6 +45,7 @@ class Section:
     files: dict[str, str]
     private: dict[str, bytes]
     caps: CapResult | None = None
+    moves: tuple[CapMove, ...] = ()
 
 
 # The builder of each part, by the names in DESCRIPTIONS. Each gets the predictions of any
@@ -81,4 +87,20 @@ def _build(part: str, data: CycleData) -> Section:
             f"{DESCRIPTIONS[part]} gave a result of the change caps, "
             f"and only {DESCRIPTIONS[CHANGE_CAPS]} can"
         )
-    return section
+    if section.caps == "approved":
+        raise SectionError(f"{DESCRIPTIONS[part]} cannot say itself that a move is approved")
+    if section.moves and section.caps != "broken":
+        raise SectionError(f"{DESCRIPTIONS[part]} gave moves past a cap, and no broken cap")
+    return section if part != CHANGE_CAPS else _with_approved(section, data.plan.approved_moves)
+
+
+def _with_approved(section: Section, approved: tuple[ApprovedMove, ...]) -> Section:
+    """The check of the change caps, once its moves are compared with the approved ones."""
+    if section.caps == "broken" and approved and not section.moves:
+        raise SectionError(
+            f"{DESCRIPTIONS[CHANGE_CAPS]} found a broken cap and gave no move, so it cannot be "
+            "compared with the moves that the plan approves"
+        )
+    body = "\n\n".join((section.body.strip(), *report_moves(section.moves, approved)))
+    caps = judge(section.moves, approved) if section.moves else section.caps
+    return replace(section, body=body, caps=caps)
