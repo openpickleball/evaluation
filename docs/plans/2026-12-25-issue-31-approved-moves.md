@@ -48,7 +48,7 @@ The review and the verifier found the verdicts right. They found these faults, a
 
 | Finding | What was done |
 | --- | --- |
-| A code in full-width characters or with an invisible character inside, or a term with an accent, passed the checks when it stood in `from` or `to`, because JSON writes such characters as escapes. The escapes of a line end and a tab hid a code too | The checks and the report use the characters as people read them, without the escapes of JSON |
+| A code in full-width characters or with an invisible character inside, or a term with an accent, passed the checks when it stood in `from` or `to`, because JSON writes such characters as escapes. The escapes of a line end and a tab hid a code too | The checks and the report use the characters as people read them, without the escapes of JSON. So `from` and `to` are checked as well as a reason is, with the gap named below |
 | The plan approves one value of a mapping, and the candidate sets it and also adds a key. The report said that the candidate did not need the approved move | Such moves have a sentence of their own: the candidate changed which keys the mapping has, and no approved move covers that. The caps stay broken |
 | When the approved move starts at another value than the candidate's, the table said "the plan approves only", also for a value between the two ends | It says that the approved move starts at another value |
 | In a deviation on another release, a refusal called that release the locked one | It names the release that runs |
@@ -61,3 +61,5 @@ The review and the verifier found the verdicts right. They found these faults, a
 - A part that finds a broken cap and names no move stops the score when the plan has approved moves.
 - A reason made only of invisible characters passes, as the plan's own reason does.
 - After a late lock, the comparison of the two plans treats `1` and `true` as the same value.
+- A match code still passes `check-cycles` and `lock` when it is written with a letter of another alphabet that looks the same, or with one of a few invisible characters that `codes.py` keeps (such as U+FE0F, U+034F and U+3164). This goes for every reason, also on main. A later score stops for some of these spellings and not for others. Nobody writes a code like that by accident, and the maintainer reads each plan before it is merged.
+- When the part of #15 gives a whole mapping and also one of its values as moves, the report names the approved move of that value twice. The guide tells the part not to do so.
