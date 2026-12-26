@@ -243,9 +243,11 @@ def _summary(results: SelfReportedResults, tables: _Tables) -> list[str]:
         'the two measures (see "Where the two measures disagree"). The column before the best '
         "setting counts the settings that are not settled and whose interval reaches "
         f"{MATERIAL:g} or more.",
-        "The worlds of one part share the skills of their players, their schedules and their "
-        "other draws, and both base settings rate the same matches. So the "
-        "worlds in a count are not independent confirmations.",
+        "In every world of a part, leagues with the same number start their random draws from the "
+        "same seeds, kind by kind. So players that two worlds share start with the same true "
+        "skills. All worlds of part 1 also have the same schedules, and so do the worlds of one "
+        "population in part 2, such as `foursome`. Both base settings rate the same matches. So "
+        "the worlds in a count are not independent confirmations.",
         *_seldom_limited(results),
     ]
     for part, title in _PART_TITLES.items():
@@ -282,10 +284,11 @@ def _seldom_limited(results: SelfReportedResults) -> list[str]:
     return [
         "A setting of the repeat limit can only matter where the same teams meet again. Where the "
         "present limit applied to few matches, a verdict on such a setting says little about the "
-        "limit. These are the worlds in which the present limit declined, or counted at a reduced "
-        f"weight, less than {_SELDOM:.0%} of the self-reported matches. In a world with a group, "
-        "only the group's own matches count for this. The tables below the noise of each world "
-        "have the shares.",
+        "limit. In a world with a group, only the group's own matches count for this. The "
+        f'sections "{_PART_TITLES[WEIGHTS]}" and "{_PART_TITLES[REPEATS]}" have the shares of '
+        'every world, in the table under "How often the present repeat limit applied".',
+        "In how many worlds the present limit declined, or counted at a reduced weight, less than "
+        f"{_SELDOM:.0%} of these self-reported matches:",
         _bullets(lines),
     ]
 
