@@ -12,12 +12,13 @@ import random
 from collections import Counter, defaultdict
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
+from datetime import date
 
 import pytest
 from open_engine import MatchType
 
 from few_matches import Published, Publisher, team_a_won
-from open_evaluation import play_checks, segment_groups, segments
+from open_evaluation import few_sums, play_checks, segment_groups, segments
 from open_evaluation.candidate import without_labels
 from open_evaluation.cycle_data import CycleData
 from score_repo import FEW, ScorePlace, copy_scoring
@@ -31,7 +32,7 @@ from segment_data import (
     with_newer,
 )
 from set_algebra import rank
-from signed_sums import light_sum
+from signed_sums import light_sum, odd_ones
 
 CYCLES = 48
 NAMES = {"Locked release": "locked", "Candidate": "candidate", "Engine defaults": "default"}
@@ -50,6 +51,24 @@ def declines(rng: random.Random, size: int) -> range:
     return range(first, first + gone)
 
 
+def play_days(rng: random.Random, clubs: Sequence[str]) -> Callable[[str | None], int | None]:
+    """The day of a match of this club: any of 29, one of a few, or one of a few of the club."""
+    # The days after the 30th are in April. Some days have far fewer matches than others.
+    few = [rng.sample(range(11, 40), rng.choice((2, 3, 3, 4))) for _ in range(6)]
+    weights = rng.choice(([1, 1, 1, 1], [20, 10, 1, 1], [9, 1, 1, 1]))
+
+    def one_of(days: Sequence[int]) -> int:
+        return rng.choices(days, weights[: len(days)])[0]
+
+    match rng.choice(("any", "any", "few", "of a club", "of a club")):
+        case "any":
+            return lambda own: None
+        case "few":
+            return lambda own: one_of(few[0])
+        case _:
+            return lambda own: None if own is None else one_of(few[clubs.index(own)])
+
+
 def random_play(rng: random.Random) -> list[Played]:
     size = rng.choice((70, 120, 180, 240, 300))
     clubs = [club(number) for number in range(rng.choice((0, 1, 1, 2, 3, 5)))]
@@ -61,8 +80,14 @@ def random_play(rng: random.Random) -> list[Played]:
     chances = [round(rng.uniform(0.05, 0.95), 4) for _ in range(rng.choice((3, 8, 400)))]
     if rng.random() < 0.3:
         chances += [0.5] * (1 + len(chances) // 6)
+    even = rng.choice((0, 0, 1, 3, 19, 20))
     sent = rng.choice((("A",), (*"A" * 9, "B"), ("A", "B"), ("A", None), ("A", "B", None)))
-    gone = declines(rng, size), declines(rng, size)
+    gone = [declines(rng, size), declines(rng, size)]
+    if rng.random() < 0.2:
+        # Both sides declined a few, and most of them are the same.
+        first, count = rng.randrange(size - 50), rng.choice((5, 20, 24, 45))
+        gone = [range(first, first + count), range(first + 1, first + 1 + count)]
+    day_of = play_days(rng, clubs)
     found = []
     for place in range(size):
         own = None if rng.random() < alone else rng.choices(clubs, weights)[0]
@@ -71,21 +96,71 @@ def random_play(rng: random.Random) -> list[Played]:
                 kind=rng.choice(kinds),
                 club=own,
                 rating=rng.choice(ratings),
-                chance=rng.choice(chances),
+                chance=0.5 if place < even else rng.choice(chances),
                 candidate=None if place in gone[0] else round(rng.uniform(0.05, 0.95), 4),
                 default=None if place in gone[1] else round(rng.uniform(0.05, 0.95), 4),
                 won=rng.random() < 0.6,
                 submitter=rng.choice(sent),
+                day=day_of(own),
             )
         )
     return found
 
 
+def odd_play() -> list[Played]:
+    """The club and a band share thirty matches, and the others of the two are the tournament.
+
+    But one of the band is not. So the two less the tournament have that one alone modulo 2.
+    """
+    league, tournament = MatchType.LEAGUE, MatchType.TOURNAMENT
+    return [
+        *[Played(league, club(1), 4.2, won=n % 3 > 0, submitter=None) for n in range(30)],
+        *[Played(tournament, club(1), 3.7, won=n % 3 > 0, submitter=None) for n in range(30)],
+        *[Played(tournament, None, 4.2, won=n % 3 > 0, submitter=None) for n in range(30)],
+        Played(league, None, 4.2, submitter=None),
+        *[Played(league, None, 3.7, won=n % 3 > 0, submitter=None) for n in range(40)],
+    ]
+
+
+def odd_share_play() -> list[Played]:
+    """Players submitted all self-reported matches and one more, half of them for the outsider."""
+    return [
+        *[
+            Played(
+                MatchType.SELF_REPORTED,
+                chance=0.7 if n % 2 else 0.3,
+                submitter="A" if n % 4 < 2 else "B",
+                won=n % 3 > 0,
+            )
+            for n in range(60)
+        ],
+        Played(),
+        *[Played(chance=0.7 if n % 2 else 0.3, won=n % 5 > 1, submitter=None) for n in range(100)],
+    ]
+
+
+def uncounted_play() -> list[Played]:
+    """The defaults declined the club, so no table has the locked release on all matches."""
+    rest = [
+        *[Played(chance=0.5, won=n % 5 > 1) for n in range(3)],
+        *[Played(chance=0.55, won=n % 5 > 1) for n in range(80)],
+        *[Played(chance=0.3, won=n % 5 > 1) for n in range(60)],
+        *[Played(chance=0.3, candidate=None, won=n % 5 > 1) for n in range(30)],
+        *[Played(MatchType.REC_VERIFIED, chance=0.3, won=n % 5 > 1) for n in range(16)],
+    ]
+    own = [Played(club=club(1), chance=0.7 if n % 2 else 0.3, default=None) for n in range(50)]
+    return [*own, *rest]
+
+
+# Beside the random cycles, by a number below zero.
+CHOSEN = {-1: odd_play, -2: odd_share_play, -3: uncounted_play}
+
+
 def built(seed: int) -> tuple[CycleData, list[Played]]:
     rng = random.Random(seed)
-    played = random_play(rng)
-    data = cycle(played, "none" if seed % 6 == 0 else "parameter-set")
-    newer = rng.choice((0, 0, 25, 40))
+    played = CHOSEN[seed]() if seed in CHOSEN else random_play(rng)
+    data = cycle(played, "none" if seed % 6 == 0 or seed == -2 else "parameter-set")
+    newer = 0 if seed in CHOSEN else rng.choice((0, 0, 25, 40))
     data = many_submitters(with_newer(data, newer, rng.choice((0, newer // 2, newer))))
     if data.candidate is not None:
         # The two other parts are real too, and they are not what this is about.
@@ -129,7 +204,7 @@ def published(publisher: Publisher, seeds: Collection[int]) -> list[Report]:
 
 @pytest.fixture(scope="module")
 def reports(publisher: Publisher) -> list[Report]:
-    return published(publisher, range(CYCLES))
+    return published(publisher, [*range(CYCLES), *CHOSEN])
 
 
 # What the numbers are about, by the definitions of METHOD.md.
@@ -221,27 +296,45 @@ def read(report: Report) -> Read:
         assert int(count) == len(names) >= 1, line
         assert float(line["value"]) == pytest.approx(sum(values) / len(values)), line
 
+    def of_dates(
+        line: Mapping[str, str], names: Sequence[str], values: Sequence[float], row: Factors
+    ) -> list[Factors]:
+        """The rows of the single dates that the ends of a date interval give."""
+        dates: defaultdict[date, list[str]] = defaultdict(list)
+        for name in names:
+            dates[every[name].played_on].append(name)
+        if not 2 <= len(dates) <= 3:
+            return []
+        value_of = dict(zip(names, values, strict=True))
+        means = [sum(value_of[n] for n in own) / len(own) for own in dates.values()]
+        # Here only a few resamples are drawn. With all of them the ends are these means.
+        low, high = float(line["by_date_low"]), float(line["by_date_high"])
+        assert min(means) - 1e-9 <= low <= high <= max(means) + 1e-9, line
+        counted["dates"] += len(dates)
+        return [{n: row.get(n, 0) for n in own} for own in dates.values()]
+
     def metric(line: Mapping[str, str], side: str, names: Sequence[str], *, new: bool) -> None:
         """A Brier score or an accuracy of one side."""
         found = [chance[side][name] for name in names]
         if (kind := line.get("metric") or line["measure"]) == "brier":
-            check(line, names, [(p - won[n]) ** 2 for p, n in zip(found, names, strict=True)])
+            values = [(p - won[n]) ** 2 for p, n in zip(found, names, strict=True)]
             row, quantity = dict.fromkeys(names, 1), f"errors {side}"
         elif kind == "accuracy":
-            check(
-                line,
-                names,
-                [0.5 + sign(p) * (won[n] - 0.5) for p, n in zip(found, names, strict=True)],
-            )
+            values = [0.5 + sign(p) * (won[n] - 0.5) for p, n in zip(found, names, strict=True)]
             row, quantity = {n: sign(p) for p, n in zip(found, names, strict=True)}, "results"
         else:
             return
+        check(line, names, values)
+        dates = of_dates(line, names, values, row)
         counted[f"{'new' if new else 'given'} {kind} {side}"] += 1
         if quantity == "results" and side != "locked":
             # Two systems together are the exception that section 10 names.
-            others.append(row)
+            others.extend([row, *dates])
         elif side != "default":
             (sums[quantity].new if new else sums[quantity].given).append(row)
+            # Without a candidate the months are those of the older rule, which knows no dates.
+            newer_rule = new and data.candidate is not None
+            (sums[quantity].new if newer_rule else sums[quantity].given).extend(dates)
 
     for line in rows:
         if line["row"] in NAMES:
@@ -287,9 +380,11 @@ def read(report: Report) -> Read:
     for line in report.lines("reliability.csv"):
         if line["row"] == "Locked release":
             names = in_bin(scored, line["from"])
-            check(line | {"value": line["observed"]}, names, [won[n] for n in names])
+            wins = [won[n] for n in names]
+            check(line | {"value": line["observed"]}, names, wins)
             check(line | {"value": line["predicted"]}, names, [chance["locked"][n] for n in names])
-            sums["results"].given.append(dict.fromkeys(names, 1))
+            ones = dict.fromkeys(names, 1)
+            sums["results"].given.extend([ones, *of_dates(line, names, wins, ones)])
             sums["chances locked"].given.append(uneven(names))
     if data.candidate is None:
         assert "segments.csv" not in report.found.files
@@ -311,20 +406,25 @@ def read(report: Report) -> Read:
         ones = dict.fromkeys(names, 1)
         match line["measure"]:
             case "favourite_won":
-                check(line, names, [0.5 + signs[n] * (won[n] - 0.5) for n in names])
-                sums["results"].new.append(signs)
+                quantity, row = "results", signs
+                values = [0.5 + signs[n] * (won[n] - 0.5) for n in names]
             case "observed":
-                check(line, names, [won[n] for n in names])
-                sums["results"].new.append(ones)
+                quantity, row, values = "results", ones, [won[n] for n in names]
             case "brier":
-                check(line, names, [(chance[side][n] - won[n]) ** 2 for n in names])
-                sums[f"errors {side}"].new.append(ones)
+                quantity, row = f"errors {side}", ones
+                values = [(chance[side][n] - won[n]) ** 2 for n in names]
             case "favourite_chance":
-                check(line, names, [0.5 + signs[n] * (chance[side][n] - 0.5) for n in names])
-                sums[f"chances {side}"].new.append(signs)
+                quantity, row = f"chances {side}", signs
+                values = [0.5 + signs[n] * (chance[side][n] - 0.5) for n in names]
             case "predicted":
-                check(line, names, [chance[side][n] for n in names])
-                sums[f"chances {side}"].new.append(uneven(names) if side == "locked" else ones)
+                quantity, row = f"chances {side}", uneven(names) if side == "locked" else ones
+                values = [chance[side][n] for n in names]
+        check(line, names, values)
+        sums[quantity].new.append(row)
+        if line["measure"] == "predicted":
+            assert not line["by_date_low"]
+        else:
+            sums[quantity].new.extend(of_dates(line, names, values, row))
     return Read(sums, others, share, counted)
 
 
@@ -339,22 +439,26 @@ def leaks(report: Report, found: Read) -> list[str]:
     """The quantities of which a sum leaves a few matches that no older table leaves alone."""
     names = [match.match_id for match in report.data.window]
     rng, given_away = random.Random(1), []
+    results = found.sums["results"]
+    if odd_ones(rows_of(results.new, names), rows_of(results.given, names)):
+        given_away.append("odd or even")
     for quantity, sums in found.sums.items():
         new = rows_of(sums.new, names)
         if new and light_sum(new, rows_of(sums.given, names), rng, tries=TRIES) is not None:
             given_away.append(quantity)
     if found.share is not None:
-        results = found.sums["results"]
         given = rows_of([*results.given, *results.new, *found.others], names)
         share = rows_of([found.share], names)
         if light_sum(share, given, rng, tries=TRIES) is not None:
             given_away.append("share")
+        if odd_ones(share, given):
+            given_away.append("odd or even share")
     return given_away
 
 
 def test_no_sum_of_one_report_gives_a_few_matches(reports: list[Report]) -> None:
     counted, shown, found = Counter(), Counter(), {}
-    for seed, report in enumerate(reports):
+    for seed, report in zip([*range(CYCLES), *CHOSEN], reports, strict=True):
         numbers = read(report)
         counted += numbers.counted
         shown[numbers.share is not None] += 1
@@ -366,6 +470,7 @@ def test_no_sum_of_one_report_gives_a_few_matches(reports: list[Report]) -> None
     for measure in ("favourite_won", "favourite_chance", "brier", "observed", "predicted"):
         assert counted[f"segments {measure}"] >= 60, counted
     assert min(counted["new brier locked"], counted["new accuracy locked"]) >= 10, counted
+    assert counted["dates"] >= 300, counted
     reasons = Counter(
         line["hidden"]
         for report in reports
@@ -393,9 +498,18 @@ def test_the_search_finds_what_would_be_given_away(
         found.update(leaks(report, read(report)))
     assert set(found) >= {
         *("errors locked", "errors candidate", "results"),
-        *("chances locked", "chances candidate", "share"),
+        *("chances locked", "chances candidate", "share", "odd or even"),
     }, found
     assert found.total() >= 25, found
+
+
+def test_the_search_sees_a_result_that_is_odd_or_even(
+    publisher: Publisher, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(few_sums, "_leaves_an_odd_one", lambda new, given: False)
+    segment, share = published(publisher, (-1, -2))
+    assert leaks(segment, read(segment)) == ["odd or even"]
+    assert leaks(share, read(share)) == ["odd or even share"]
 
 
 # What a reader can do with a pencil.

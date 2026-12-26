@@ -98,3 +98,30 @@ def _solved(table: np.ndarray) -> np.ndarray:
 
 def _is_sum(row: np.ndarray, given: np.ndarray) -> bool:
     return len(_solved(np.vstack([given, row]))) == len(_solved(given))
+
+
+def odd_ones(new: Collection[Row], given: Collection[Row]) -> set[int]:
+    """The matches that a sum of all the rows has alone modulo 2, and no sum of the given ones.
+
+    A sum has a match alone just when the solved rows have one with that match and no other.
+    """
+    return _alone([*new, *given]) - _alone(given)
+
+
+def _alone(rows: Collection[Row]) -> set[int]:
+    if not rows:
+        return set()
+    table = np.array([*rows], dtype=np.int64) % 2
+    done = 0
+    for column in range(table.shape[1]):
+        having = done + np.nonzero(table[done:, column])[0]
+        if not len(having):
+            continue
+        table[[done, having[0]]] = table[[having[0], done]]
+        others = table[:, column] == 1
+        others[done] = False
+        table[others] ^= table[done]
+        done += 1
+        if done == len(table):
+            break
+    return {int(np.nonzero(row)[0][0]) for row in table if row.sum() == 1}
