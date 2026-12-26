@@ -12,7 +12,7 @@ from open_engine import Config
 from conftest import git
 from cycle_ends import activity, ended, with_plan
 from lock_repo import FIRST_LOCK, FakeClock, Place, at
-from open_evaluation import lock
+from open_evaluation import engine_caps, lock
 from open_evaluation.lock import LockError
 from open_evaluation.records import read_export
 from open_evaluation.release import EngineRecord, Release, read_release
@@ -148,6 +148,8 @@ def test_a_plan_that_became_stale_has_to_be_brought_up_to_date(
 ) -> None:
     late_with(place, candidate(release))
     new = replace(release, engine_version="9.0.0")
+    caps = engine_caps.CAPS_BY_RELEASE | {"9.0.0": engine_caps.caps_of("1.1.0")}
+    monkeypatch.setattr(engine_caps, "CAPS_BY_RELEASE", caps)
     move_release(place, new, monkeypatch)
     with_plan(place, 2, rule="parameter-set", candidate=candidate(release))
     before = place.state()

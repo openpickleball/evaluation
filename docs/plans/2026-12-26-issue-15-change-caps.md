@@ -23,7 +23,7 @@ Domain skills: none applies. The change is plain Python in a command-line packag
 5. A setting that the locked release does not have is a move past the caps, for an engine of its own and for code in this repository. The plan can approve it.
 6. A real approved move goes from the plan through the lock and the score to the sentence for approved moves. A move that goes further than its approval breaks the caps.
 7. `METHOD.md` has the three approved texts. No document says that a candidate report can be made.
-8. No test on main changes.
+8. No assertion on main changes; one test gets a setup-only edit.
 
 ## Readings
 
@@ -71,7 +71,7 @@ Tests first in each step.
 - **A missing copy that reads as no caps.** `None` in the table means a release that has no caps, and a version that is not in it is an error. A test takes the list away and looks at the plan, the lock and the score.
 - **The caps of the wrong release.** The version comes from the lock record. A test gives newer code another list, and scores a deviation on another release.
 - **Another arithmetic than the engine's at the exact cap.** The comparison with the script uses many random pairs with values at the cap, one float past it and past the tolerance.
-- **Frozen tests with invented releases** such as 9.0.0. Only a parameter-set plan that is not stale is checked.
+- **Tests on main with invented releases** such as 9.0.0. A stale plan is not checked, but `tests/test_replaced_plans.py::test_a_plan_that_became_stale_has_to_be_brought_up_to_date` locks a plan that was refreshed for 9.0.0, and criterion 4 refuses that without a copy of the caps. Its setup now gives 9.0.0 the caps of 1.1.0, and no assertion changes. The session that coordinates this run approved that edit.
 
 ## Proof
 
@@ -83,4 +83,4 @@ Tests first in each step.
 | 4 | `tests/test_caps_of_unknown_release.py` |
 | 5 | `tests/test_candidate_caps.py` and `tests/test_approved_new_settings.py`, with an engine wheel that has one more setting and with code in this repository |
 | 6 | `tests/test_caps_from_plan_to_report.py`, with the real part in `BUILDERS` for the test |
-| 8 | the diff of `tests/` against main has only new files |
+| 8 | the diff of `tests/` against main has only new files, and the setup of one test in `tests/test_replaced_plans.py` |
