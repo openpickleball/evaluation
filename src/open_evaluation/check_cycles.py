@@ -26,7 +26,7 @@ from .candidate import (
     check_caps_known,
     is_stale,
 )
-from .candidate_sections import DESCRIPTIONS, missing
+from .candidate_sections import DESCRIPTIONS, missing, with_lacking
 from .codes import HAS_CODE_FORM, looks_like_code
 from .cycle_plan import (
     CyclePlan,
@@ -546,7 +546,7 @@ def plans_that_must_wait(repo: Path) -> list[str]:
             plan = parse_cycle_plan(files[name], cycle)
         except CyclePlanError:
             continue
-        parts = missing(plan.rule)
+        parts = with_lacking(plan, missing(plan.rule))
         if parts and (release is None or not is_stale(plan.candidate, release)):
             listed = "; ".join(DESCRIPTIONS[part] for part in parts)
             problems.append(

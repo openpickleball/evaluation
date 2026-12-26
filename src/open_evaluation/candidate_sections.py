@@ -9,16 +9,18 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 from . import OpenEvalError
+from .candidate import gives_ratings
 from .change_caps import CapMove, judge, report_moves
 from .criteria import CapResult
 from .cycle_data import CycleData
-from .cycle_plan import ApprovedMove, Rule
+from .cycle_plan import ApprovedMove, CyclePlan, Rule
 
-REQUIRED = ("rating_shifts", "segments")
+RATING_SHIFTS = "rating_shifts"
+REQUIRED = (RATING_SHIFTS, "segments")
 CHANGE_CAPS = "change_caps"
 # What messages and the report call each part, in the order of the report.
 DESCRIPTIONS = {
-    "rating_shifts": "the rating-shift summary",
+    RATING_SHIFTS: "the rating-shift summary",
     "segments": "the results by match type, club and rating band",
     CHANGE_CAPS: "the check of the change caps",
 }
@@ -72,10 +74,31 @@ def missing(rule: Rule, *, tested: bool = True) -> tuple[str, ...]:
     return tuple(part for part in _required(rule, tested) if part not in BUILDERS)
 
 
+def lacks_ratings(plan: CyclePlan) -> bool:
+    """Whether the candidate is code in this repository that gives no ratings.
+
+    Then nothing can build the rating shifts for it, whatever builders there are.
+    """
+    return plan.candidate is not None and not gives_ratings(plan.candidate)
+
+
+def missing_for(plan: CyclePlan, *, tested: bool = True) -> tuple[str, ...]:
+    """The parts that a report on this plan needs and that nothing here can build for it."""
+    return with_lacking(plan, missing(plan.rule, tested=tested))
+
+
+def with_lacking(plan: CyclePlan, parts: tuple[str, ...]) -> tuple[str, ...]:
+    """These missing parts, and the rating shifts when the candidate gives no ratings."""
+    lacking = (*parts, RATING_SHIFTS) if lacks_ratings(plan) else parts
+    return tuple(part for part in DESCRIPTIONS if part in lacking)
+
+
 def build_sections(data: CycleData) -> tuple[Section, ...]:
-    """The sections that the cycle's rule needs, without the missing ones."""
-    parts = _required(data.plan.rule, tested=not data.untested)
-    return tuple(_build(part, data) for part in parts if part in BUILDERS)
+    """The sections that the cycle's plan needs, without the missing ones."""
+    tested = not data.untested
+    lacking = missing_for(data.plan, tested=tested)
+    parts = _required(data.plan.rule, tested)
+    return tuple(_build(part, data) for part in parts if part not in lacking)
 
 
 def _build(part: str, data: CycleData) -> Section:

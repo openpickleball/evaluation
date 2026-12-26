@@ -24,7 +24,14 @@ from open_engine import Config
 
 from . import OpenEvalError
 from .candidate import release_lock
-from .candidate_sections import DESCRIPTIONS, Section, build_sections, missing
+from .candidate_sections import (
+    DESCRIPTIONS,
+    Section,
+    build_sections,
+    missing,
+    missing_for,
+    with_lacking,
+)
 from .clock import Clock, utc_now
 from .commits import (
     CheckoutError,
@@ -475,7 +482,7 @@ def _prepare(
             _log_refusal(store, names, base, export, now, log, "unreadable-export")
         raise
     if reason is None:
-        if parts := missing(base.plan.rule):
+        if parts := with_lacking(base.plan, missing(base.plan.rule)):
             _log_refusal(store, names, base, export, now, log, "missing-parts")
             raise ScoreError(_missing_parts(names.cycle, parts))
         if not look:
@@ -1115,7 +1122,7 @@ def _compute(
         comparison=None if comparison is None else comparison.shown(),
         decision=None if run.is_deviation else _decide(run, data, comparison, sections, ship),
         sections=sections,
-        missing=() if data.too_few else missing(plan.rule, tested=not data.untested),
+        missing=() if data.too_few else missing_for(plan, tested=not data.untested),
         information=information,
         checks=checks,
         submitter_check=submitter_check,
