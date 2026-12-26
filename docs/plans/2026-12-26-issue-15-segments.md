@@ -61,7 +61,7 @@ One row for each number: `kind` (`match_type`, `club`, `rating_band`), `segment`
 
 - **A group that can be worked out.** The search in the tests uses its own algebra and its own definitions of the sets, and reads what is shown from the files.
 - **A code in public.** Tests have clubs in the data and look for their codes everywhere.
-- **A slow search.** It is measured on a window of realistic size, with a limit after which it hides.
+- **A slow search.** It is measured on a window of realistic size, with a limit after which it hides. The first search reached that limit for the share in a few cycles of 420 matches and left it out without need. It now uses that a sum can lack only one of the groups whose factors differ in the new row alone.
 - **Reports without a candidate.** One is compared byte for byte with that of main.
 - **Frozen tests.** Each setup edit is proven: the test fails without it on the new code, and still catches a planted defect. A test on main that loses a share it expected is not edited: that goes to Brad.
 

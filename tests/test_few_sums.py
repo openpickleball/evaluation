@@ -98,6 +98,16 @@ def test_the_quick_search_of_the_tests_finds_the_same() -> None:
     assert min(seen[True], seen[False]) >= 60
 
 
+def test_a_share_beside_many_groups_needs_a_short_search(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Of the matches of one cell, a sum can lack those of one team or the other, never both."""
+    rng = random.Random(15)
+    # Every match is in one group of each of four tables, and each group has a row.
+    tables = [[rng.randrange(count) for _ in range(420)] for count in (4, 7, 4, 9)]
+    given = [[int(one == group) for one in table] for table in tables for group in set(table)]
+    monkeypatch.setattr(few_sums, "_MOST_STEPS", 20)
+    assert not gives_a_few([rng.choice((1, -1)) for _ in range(420)], given)
+
+
 def test_a_search_that_gets_too_long_answers_yes(monkeypatch: pytest.MonkeyPatch) -> None:
     rng = random.Random(3)
     rows = [[rng.choice((0, 1)) for _ in range(60)] for _ in range(5)]

@@ -8,6 +8,7 @@ to 19 matches.
 
 from collections import Counter, defaultdict
 from collections.abc import Collection, Mapping, Sequence
+from dataclasses import dataclass
 
 from .cycle_data import MIN_MATCHES
 
@@ -44,33 +45,41 @@ def gives_a_few(new: Factors, given: Collection[Factors]) -> bool:
         for number, factor in cell:
             rows[number][place] = factor % _PRIME
     rows[0][_NEW] = 1
-    heavy = {place for place, cell in enumerate(cells) if sizes[cell] >= MIN_MATCHES}
-    left = _without(rows, heavy, range(len(cells)))
+    large = sum(size >= MIN_MATCHES for size in sizes.values())
+    left = _without(rows, large, len(cells))
     if left is None:
         return False
     return _search(left, [sizes[cell] for cell in cells])
 
 
-def _without(rows: list[_Row], heavy: Collection[int], order: Collection[int]) -> list[_Row] | None:
-    """Independent rows for every sum that has none of the heavy cells.
+def _without(rows: list[_Row], large: int, places: int) -> list[_Row] | None:
+    """Independent rows for every sum that has none of the large cells, which come first.
 
-    None when the new row is a sum of the given ones.
+    None when no such sum has the new row, or when the new row is a sum of the given ones.
     """
     kept = []
-    for place in order:
+    for place in range(places):
         rows, pivot = _take_out(rows, place)
-        if pivot is not None and place not in heavy:
+        if pivot is None:
+            continue
+        if place >= large:
             kept.append(pivot)
+        elif _NEW in pivot:
+            return None
     # Every cell is gone from these, so what is left of the new row in them is nothing.
     return None if any(rows) else kept
 
 
 def _take_out(rows: list[_Row], place: int) -> tuple[list[_Row], _Row | None]:
-    """The rows for every sum without this cell, and the row that was used to take it out."""
+    """The rows for every sum without this cell, and the row that was used to take it out.
+
+    One row at most has the new one in it. It is used only when no other row has the cell, and
+    then no sum with the new row is left.
+    """
     having = [row for row in rows if place in row]
     if not having:
         return rows, None
-    pivot = min(having, key=len)
+    pivot = min(having, key=lambda row: (_NEW in row, len(row)))
     inverse = pow(pivot[place], -1, _PRIME)
     left = []
     for row in rows:
@@ -88,11 +97,23 @@ def _take_out(rows: list[_Row], place: int) -> tuple[list[_Row], _Row | None]:
     return left, pivot
 
 
+@dataclass(frozen=True)
+class _Group:
+    """Cells that every sum of the rows has or lacks together, and their matches.
+
+    rival is the same for the groups of which a sum with the new row can lack only one.
+    """
+
+    places: tuple[int, ...]
+    size: int
+    rival: tuple[tuple[int, int], ...]
+
+
 def _search(rows: list[_Row], sizes: Sequence[int]) -> bool:
     """Whether some sum of these rows that has the new one leaves few enough matches.
 
     Each step takes the largest group of cells that is still open. Either the sum has none of
-    it, or it has all of it, and then these matches count.
+    it, or it has all of it, and then the group is chosen.
     """
     waiting: list[tuple[list[_Row], frozenset[int]]] = [(rows, frozenset())]
     for _ in range(_MOST_STEPS):
@@ -101,37 +122,59 @@ def _search(rows: list[_Row], sizes: Sequence[int]) -> bool:
         rows, chosen = waiting.pop()
         if not any(_NEW in row for row in rows):
             continue
-        groups = _groups(rows)
-        if not chosen <= {place for group in groups for place in group}:
+        groups = _groups(rows, sizes)
+        # A chosen cell that no row has any more cannot be in a sum.
+        if not chosen <= {place for group in groups for place in group.places}:
             continue
-        counted = [(sum(sizes[place] for place in group), group) for group in groups]
-        used = sum(size for size, group in counted if not chosen.isdisjoint(group))
-        still = [(size, group) for size, group in counted if chosen.isdisjoint(group)]
-        if used >= MIN_MATCHES:
+        still = [group for group in groups if chosen.isdisjoint(group.places)]
+        if _fewest(groups, still) >= MIN_MATCHES:
             continue
-        if used + sum(size for size, _ in still) < MIN_MATCHES:
+        if sum(group.size for group in groups) < MIN_MATCHES:
             return True
-        size, group = max(still, key=lambda one: (one[0], -one[1][0]))
-        if used + size < MIN_MATCHES:
-            waiting.append((rows, chosen | {group[0]}))
-        waiting.append((_take_out(rows, group[0])[0], chosen))
+        largest = max(still, key=lambda group: (group.size, -group.places[0]))
+        used = sum(group.size for group in groups) - sum(group.size for group in still)
+        if used + largest.size < MIN_MATCHES:
+            waiting.append((rows, chosen | {largest.places[0]}))
+        waiting.append((_take_out(rows, largest.places[0])[0], chosen))
     return True
 
 
-def _groups(rows: Sequence[_Row]) -> list[list[int]]:
-    """The cells that every sum of the rows has or lacks together.
+def _fewest(groups: Collection[_Group], still: Collection[_Group]) -> int:
+    """So many matches at least are in every sum with the new row and with the chosen groups.
 
-    Their factors in the rows are the same but for one factor.
+    Among rivals it can lack one group at most, and at best that is the largest open one.
+    """
+    lacked: dict[tuple[tuple[int, int], ...], int] = {}
+    for group in still:
+        # Without any factor in the given rows, a group is in every sum with the new one.
+        if group.rival:
+            lacked[group.rival] = max(lacked.get(group.rival, 0), group.size)
+    return sum(group.size for group in groups) - sum(lacked.values())
+
+
+def _groups(rows: Sequence[_Row], sizes: Sequence[int]) -> list[_Group]:
+    """The groups of cells whose factors in the rows are the same but for one factor.
+
+    Rivals have that in the given rows alone. The new row then sets them apart, whatever sum of
+    the others is added to it, so it can cancel in one of them only.
     """
     columns: defaultdict[int, list[tuple[int, int]]] = defaultdict(list)
+    new = next(row for row in rows if _NEW in row)
     for number, row in enumerate(rows):
         for place, factor in row.items():
-            if place != _NEW:
+            if place != _NEW and row is not new:
                 columns[place].append((number, factor))
-    groups: defaultdict[tuple[tuple[int, int], ...], list[int]] = defaultdict(list)
-    for place, column in columns.items():
-        if (first := column[0][1]) != 1:
+    places: defaultdict[tuple[tuple[tuple[int, int], ...], int], list[int]] = defaultdict(list)
+    for place in sorted(columns.keys() | new.keys() - {_NEW}):
+        column, own = columns.get(place, []), new.get(place, 0)
+        if not column:
+            own = 1
+        elif (first := column[0][1]) != 1:
             inverse = pow(first, -1, _PRIME)
             column = [(number, factor * inverse % _PRIME) for number, factor in column]
-        groups[tuple(column)].append(place)
-    return [sorted(group) for group in groups.values()]
+            own = own * inverse % _PRIME
+        places[tuple(column), own].append(place)
+    return [
+        _Group(tuple(found), sum(sizes[place] for place in found), rival)
+        for (rival, _), found in places.items()
+    ]

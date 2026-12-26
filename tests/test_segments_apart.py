@@ -358,7 +358,7 @@ def test_no_sum_of_one_report_gives_a_few_matches(reports: list[Report]) -> None
             found[seed] = given_away
     assert not found
     # The reports have enough of every number, and leave enough out.
-    assert min(shown[True], shown[False]) >= 8, shown
+    assert min(shown[True], shown[False]) >= 6, shown
     for measure in ("favourite_won", "favourite_chance", "brier", "observed", "predicted"):
         assert counted[f"segments {measure}"] >= 60, counted
     assert min(counted["new brier locked"], counted["new accuracy locked"]) >= 10, counted

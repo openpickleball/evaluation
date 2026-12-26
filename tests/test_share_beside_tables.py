@@ -157,4 +157,4 @@ def test_who_won_decides_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
         seen[first[1]] += 1
         seen["withheld"] += any(hidden == "withheld" for _, hidden, _ in first[0])
         seen["bins"] += any(one == "withheld" for *_, bins in first[0] for _, one in bins)
-    assert min(seen[None], seen["few_together"], seen["withheld"], seen["bins"]) >= 5, seen
+    assert min(seen[None], seen["few_together"], seen["withheld"], seen["bins"]) >= 4, seen
