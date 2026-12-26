@@ -87,6 +87,11 @@ _LEADS: Mapping[Outcome, tuple[str, str]] = {
     ),
 }
 
+_NO_NEW_SET = (
+    "This entry is for the engine. It changes code, and brings no new parameter set. So the "
+    "engine decides where the entry goes."
+)
+
 
 class ChangelogError(OpenEvalError):
     """The public files of the cycle do not give an entry."""
@@ -175,6 +180,8 @@ def entry(public: Public) -> str:
             ]
         )
     lead, then = _LEADS[record.outcome]
+    if record.outcome == "ships" and plan.rule == "feature":
+        then = _NO_NEW_SET
     parts: dict[str, list[str]] = {
         "Reason": [_reason(plan)],
         "Values": _values(public),
@@ -335,6 +342,7 @@ def _result(public: Public) -> list[str]:
         )
         blocks += [
             _numbers(record),
+            paragraph("This is what the rule asks for, and what was found:"),
             bullets(_sentence(public, criterion) for criterion in record.criteria),
         ]
     return [paragraph(*said), *blocks, paragraph(_outcome(public))]
