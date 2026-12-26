@@ -534,6 +534,11 @@ def _share_won(team: SubmittingTeam) -> str:
             "defaults declined. The share and the tables above could then give away who won a "
             "few matches"
         )
+    if team.withheld == "few_together":
+        return (
+            "withheld, because the share and the tables above could together give away who won a "
+            "few matches"
+        )
     return FEW_MATCHES
 
 

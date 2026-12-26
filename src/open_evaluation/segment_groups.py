@@ -18,7 +18,7 @@ when each of their parts has 20 matches or more (information._no_burn_in).
 
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field, fields, replace
 from typing import Literal
 
 from open_engine import Match, MatchType, Player, RatingEngine, ledger_order
@@ -26,6 +26,7 @@ from open_engine import Match, MatchType, Player, RatingEngine, ledger_order
 from .cycle_data import MIN_MATCHES, CycleData
 from .engine_run import Prediction
 from .few_sums import Factors, gives_a_few
+from .kept_answer import kept
 from .metrics import bin_index
 from .withheld import CANDIDATE, DEFAULTS, shown_kinds, shown_systems
 
@@ -61,7 +62,7 @@ class Segment:
     hidden: str | None = None
 
 
-@dataclass
+@dataclass(frozen=True)
 class Rows:
     """The published sums of each quantity, by the factors of the matches in them."""
 
@@ -79,10 +80,13 @@ class Rows:
             getattr(self, name).append(row)
         return True
 
+    def copy(self) -> "Rows":
+        return Rows(**{one.name: [*getattr(self, one.name)] for one in fields(self)})
+
 
 @dataclass(frozen=True)
 class Segments:
-    """The segments in the order of the report, and the rows that they leave behind.
+    """The segments in the order of the report, and the rows of all that is shown with them.
 
     both says that they are of the matches that both sides predicted. Otherwise the candidate
     gets counts only, and they are of all scored matches and have only the locked release.
@@ -93,6 +97,7 @@ class Segments:
     rows: Rows
 
 
+@kept
 def segments_of(data: CycleData) -> Segments:
     """The segments of the cycle. Who won a match changes nothing in them."""
     predicted = shown_systems(data).get(CANDIDATE)

@@ -17,6 +17,8 @@ from open_engine import Match, MatchType
 from .baselines import team_a_won
 from .cycle_data import MIN_MATCHES, CycleData
 from .dataset import MatchRecord, SubmittedVia
+from .few_sums import gives_a_few
+from .information import published_results
 from .published_sets import publishes
 from .quartiles import Quartiles, quartiles
 from .window_counts import State, WindowCounts
@@ -35,12 +37,13 @@ class SubmittingTeam:
     here or in the scored set, the common set or that of the candidate, but not in both, and
     the results of that set would give theirs. "few_declined": the same goes for the scored
     matches that the engine's defaults declined. The bins of all scored matches less those of
-    the common set are theirs.
+    the common set are theirs. "few_together": a sum of the share with any of the numbers for
+    the locked release, the engine's defaults and the candidate leaves 1 to 19 matches.
     """
 
     matches: int
     share_won: float | None
-    withheld: Literal["submitters", "few_apart", "few_declined"] | None = None
+    withheld: Literal["submitters", "few_apart", "few_declined", "few_together"] | None = None
 
 
 @dataclass(frozen=True)
@@ -123,6 +126,10 @@ def _submitting_team(window: Iterable[MatchRecord], data: CycleData) -> Submitti
         return SubmittingTeam(len(found), None, "few_apart")
     if 0 < len(codes ^ (scored - systems.get(DEFAULTS, scored))) < MIN_MATCHES:
         return SubmittingTeam(len(found), None, "few_declined")
+    # This reads which team submitted and never who won, so no result decides it.
+    share = {one.match.match_id: 1 if one.submitter_team == "A" else -1 for one in found}
+    if gives_a_few(share, published_results(data)):
+        return SubmittingTeam(len(found), None, "few_together")
     won = sum(team_a_won(record.match) == (record.submitter_team == "A") for record in found)
     return SubmittingTeam(len(found), won / len(found))
 

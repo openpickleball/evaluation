@@ -18,8 +18,10 @@ from open_engine import Config, Match, MatchType, Player, RatingFormat, ScoringT
 from .baselines import team_a_won
 from .cycle_data import MIN_MATCHES, CycleData
 from .eligibility import eligible, with_fewest_earlier
+from .few_sums import Factors
 from .game_share import expected_match_share
 from .intervals import RESAMPLES, Interval
+from .kept_answer import kept
 from .metrics import Bin, bin_index, bins
 from .published_sets import publishes
 from .rows import (
@@ -34,6 +36,7 @@ from .rows import (
     point_share,
     win_values,
 )
+from .segment_groups import favourites, published_rows, segments_of
 from .stability import (
     Settling,
     Stability,
@@ -46,6 +49,7 @@ from .withheld import (
     CANDIDATE,
     DEFAULTS,
     counts_only,
+    shown_kinds,
     shown_systems,
     withheld_group,
 )
@@ -140,11 +144,7 @@ class Information:
 
 def build_information(data: CycleData, table: Table, resamples: int = RESAMPLES) -> Information:
     """Every analysis of the cycle. table is the baselines' and gives their tuned settings."""
-    every = [
-        match
-        for match in eligible(data.ledger, data.cfg, burn_in=0)
-        if match.played_on >= data.window_start
-    ]
+    every = _eligible_window(data)
     in_window = [match for match in every if match.match_id in data.locked]
     tournament = [match for match in in_window if match.match_type is MatchType.TOURNAMENT]
     fewest = {match.match_id: count for match, count in with_fewest_earlier(data.ledger, data.cfg)}
@@ -169,6 +169,15 @@ def build_information(data: CycleData, table: Table, resamples: int = RESAMPLES)
         stability=stability,
         no_burn_in_declined=declined,
     )
+
+
+def _eligible_window(data: CycleData) -> list[Match]:
+    """The matches of the window that could be scored if there were no burn-in."""
+    return [
+        match
+        for match in eligible(data.ledger, data.cfg, burn_in=0)
+        if match.played_on >= data.window_start
+    ]
 
 
 def _withheld_months(
@@ -264,17 +273,6 @@ def _by_type(matches: Iterable[Match]) -> dict[str, list[Match]]:
     return groups
 
 
-def _shown_kinds(scored: Iterable[Match]) -> list[MatchType]:
-    """The match types that _match_types gives results for."""
-    counts = _sizes(_by_type(scored))
-    withheld = withheld_group(counts)
-    return [
-        kind
-        for kind in MatchType
-        if counts[kind.value] >= MIN_MATCHES and kind.value not in withheld
-    ]
-
-
 def _match_types(data: CycleData, resamples: int) -> Iterator[Measure]:
     groups = _by_type(data.scored)
     withheld = withheld_group(_sizes(groups))
@@ -296,6 +294,16 @@ def _by_experience(matches: Iterable[Match], fewest: Mapping[str, int]) -> dict[
     }
 
 
+def _by_both_releases(data: CycleData, in_window: Iterable[Match]) -> list[Match]:
+    """The matches that the defaults predicted too.
+
+    With counts only they take no match out, as in the table of the baselines.
+    """
+    if DEFAULTS in counts_only(data):
+        return [*in_window]
+    return [match for match in in_window if match.match_id in data.default]
+
+
 def _experience(
     data: CycleData,
     table: Table,
@@ -305,13 +313,8 @@ def _experience(
 ) -> Iterator[Measure]:
     """The locked release against the defaults and tuned Elo, on what all three predict."""
     elo = table.tuned["Elo"].calibrated
-    # With counts only, the defaults take no match out, as in the table of the baselines.
     withheld = DEFAULTS in counts_only(data)
-    common = [
-        match
-        for match in in_window
-        if match.match_id in elo and (withheld or match.match_id in data.default)
-    ]
+    common = [match for match in _by_both_releases(data, in_window) if match.match_id in elo]
     # No total of these matches is published, so a small group hides no other one.
     for group, matches in _by_experience(common, fewest).items():
         # The defaults have no value for a match that they declined.
@@ -390,17 +393,66 @@ def _months(data: CycleData, resamples: int) -> Iterator[Measure]:
     one from the other would give the few matches that only one of the two has. METHOD.md
     asks for the match types and not for the months, so where the two together would give a
     few matches, a month is withheld. All of them are when a system has numbers on only a part
-    of the scored matches.
+    of the scored matches. With a candidate they also give way to its segments and their bins.
     """
-    months: defaultdict[str, list[Match]] = defaultdict(list)
-    for match in sorted(data.scored, key=lambda one: one.played_on):
-        months[f"{match.played_on:%Y-%m}"].append(match)
-    withheld = _withheld_months(months, _shown_kinds(data.scored))
-    if any(len(one) < len(data.scored) for one in shown_systems(data).values()):
-        withheld = months
+    months, withheld = _by_month(data)
     for month, matches in months.items():
         values = _only(engine_values(matches, data.locked), "brier", "accuracy")
         yield from _group_measures("month", month, LOCKED, matches, values, resamples, withheld)
+
+
+@kept
+def _by_month(data: CycleData) -> tuple[Mapping[str, Sequence[Match]], Collection[str]]:
+    """The scored matches of each month, and the months that are withheld."""
+    months: defaultdict[str, list[Match]] = defaultdict(list)
+    for match in sorted(data.scored, key=lambda one: one.played_on):
+        months[f"{match.played_on:%Y-%m}"].append(match)
+    if any(len(one) < len(data.scored) for one in shown_systems(data).values()):
+        return months, months
+    withheld = {*_withheld_months(months, shown_kinds(data.scored))}
+    if data.candidate is not None:
+        rows = segments_of(data).rows.copy()
+        for month in sorted(months, key=lambda month: (-len(months[month]), month)):
+            if month in withheld or len(months[month]) < MIN_MATCHES:
+                continue
+            errors = {match.match_id: 1 for match in months[month]}
+            won = favourites(months[month], data.locked)
+            if not rows.add({"locked_errors": errors, "results": won}):
+                withheld.add(month)
+    return months, withheld
+
+
+def published_results(data: CycleData) -> list[Factors]:
+    """The factor of each match in every published count of wins (see segment_groups).
+
+    These are the numbers of the locked release, the candidate and the engine's defaults. Those
+    of the baselines are not among them (METHOD.md, section 13).
+    """
+    if data.too_few:
+        return []
+    rows = published_rows(data) if data.candidate is None else segments_of(data).rows
+    months, withheld = _by_month(data)
+    found = [
+        *rows.results,
+        *(
+            favourites(matches, data.locked)
+            for month, matches in months.items()
+            if month not in withheld and len(matches) >= MIN_MATCHES
+        ),
+    ]
+    systems = shown_systems(data)
+    for name, predictions in ((DEFAULTS, data.default), (CANDIDATE, data.candidate)):
+        if name in systems:
+            own = [match for match in data.scored if match.match_id in systems[name]]
+            found.append(favourites(own, predictions))
+    fewest = {match.match_id: count for match, count in with_fewest_earlier(data.ledger, data.cfg)}
+    in_window = [match for match in _eligible_window(data) if match.match_id in data.locked]
+    for matches in _by_experience(_by_both_releases(data, in_window), fewest).values():
+        if len(matches) >= MIN_MATCHES:
+            found.append(favourites(matches, data.locked))
+            if DEFAULTS in systems:
+                found.append(favourites(matches, data.default))
+    return found
 
 
 def _exact_share(data: CycleData, resamples: int) -> Iterator[Measure]:

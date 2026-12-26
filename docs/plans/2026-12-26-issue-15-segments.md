@@ -10,8 +10,8 @@ Domain skills: none applies.
 
 ## Who decided what
 
-- Brad approved two texts for `METHOD.md` on 2026-12-26, word for word. The first goes into the segment bullet of section 10: small bins are a count only, both sides use the bins of the locked release, and the tables of section 11 stay as they are, with their limit stated. The second goes into section 13 and says when the share won by the submitting team is left out. He also approved the removal of `assert BUILDERS == {}` from `test_no_part_can_be_built_yet`.
-- The session that coordinates this run decided that the 20 players of a club are counted over its scored matches, which is the stricter reading, that the share of the submitting team gives way to the new tables and not the other way round, that this is checked in every cycle, that the existing tests may take the new parts out in their setup where they assume an empty `BUILDERS`, each with a proof, and that a search over the published files has to test the withholding.
+- Brad approved two texts for `METHOD.md` on 2026-12-26, word for word. The first goes into the segment bullet of section 10: small bins are a count only, both sides use the bins of the locked release, and the tables of section 11 stay as they are, with their limit stated. The second goes into section 13 and says when the share won by the submitting team is left out. He also approved the removal of `assert BUILDERS == {}` from `test_no_part_can_be_built_yet`, and a change to `tests/test_words_for_few.py`: three cases of `test_the_share_beside_the_matches_that_the_defaults_declined` go, because the share and the reliability bins together give away 8, 19 and 15 matches in them, against the new text of section 13. The same cases are in `test_the_share_gives_way_to_the_bins`, which expects no share.
+- The session that coordinates this run decided that the 20 players of a club are counted over its scored matches, which is the stricter reading, that the share of the submitting team gives way to the new tables and not the other way round, that this is checked in every cycle, that the existing tests may take the new parts out in their setup where they assume an empty `BUILDERS`, each with a proof, that the new cause has a reason of its own with the sentence "withheld, because the share and the tables above could together give away who won a few matches", and that a search over the published files has to test the withholding.
 - The other readings below are of the session that wrote this.
 
 ## Acceptance criteria
@@ -26,7 +26,7 @@ Domain skills: none applies.
 8. All three parts are in `BUILDERS`. A cycle with a candidate gets a locked result, and CI takes a plan with one. A candidate that is code without ratings still has to wait.
 9. A report of a cycle without a candidate stays the same, except where criterion 6 leaves the share out.
 10. `METHOD.md` changes by the two approved texts only. No document or message says that the parts of a candidate's report cannot be made yet, except for code without ratings.
-11. In the tests on main only setup changes, apart from the one approved assertion.
+11. In the tests on main only setup changes, apart from the approved assertion and the three approved cases.
 
 ## Readings
 
@@ -44,7 +44,7 @@ Domain skills: none applies.
 - `src/open_evaluation/few_sums.py` (new): `gives_a_few(new, given) -> bool`. Each row has one whole-number factor for each match. It says whether some sum of the rows leaves 1 to 19 matches and is not already one of the given rows alone. It is exact, modulo a large prime, and answers yes when a search gets too long.
 - `src/open_evaluation/segment_groups.py` (new): the segment of each match, the rating before it, and which segments, bins and months are shown. It works on factors for five sums: the squared errors of each side, the results, and the chances of each side.
 - `src/open_evaluation/segments.py` (new): `build_segments(data) -> Section`, with its text, tables and `segments.csv`. Every shown set is named by `publishes`.
-- `src/open_evaluation/information.py`: with a candidate the months also give way to the segments and to the reliability bins. `src/open_evaluation/play_checks.py`: the share of the submitting team, as above, beside the four causes that it has today.
+- `src/open_evaluation/information.py`: with a candidate the months also give way to the segments and to the reliability bins. `src/open_evaluation/play_checks.py`: the share of the submitting team, as above, beside the four causes that it has today and after them, as the reason `few_together` with its own sentence in `information_report.py`. `src/open_evaluation/kept_answer.py` (new) keeps the choice of the segments and the months, so that one report works each out once.
 - `src/open_evaluation/candidate_sections.py`: `BUILDERS` has the three builders.
 - `METHOD.md`: the two approved texts. `cycles/README.md`, `RUNBOOK.md`, `README.md` and the messages in the code: candidate reports can be made. `cycles/README.md` also gets the columns of `segments.csv` and the reading on the 20 players.
 - Tests on main, setup only: a helper takes the registered parts out in `test_candidate_sections.py`, `test_approved_moves.py`, `test_early_deviation.py`, `test_score_candidate.py`, `test_check_cycles.py`, `test_change_caps_table.py`, `test_candidate_caps.py` and `test_rating_shifts.py`.
