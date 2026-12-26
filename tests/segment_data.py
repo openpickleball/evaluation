@@ -1,0 +1,111 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Invented cycles with clubs, rating bands and match types that a test chooses."""
+
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, replace
+
+import pytest
+from open_engine import Match, MatchType
+
+from conftest import engine_match, match_id
+from few_matches import plan
+from open_evaluation import segment_groups
+from open_evaluation.cycle_data import CycleData
+from open_evaluation.cycle_plan import Rule
+from open_evaluation.dataset import MatchRecord, SubmittedVia
+from open_evaluation.engine_run import Prediction
+from score_data import cycle_of
+
+# Four players each. Everybody has five matches before the window.
+GROUPS = 10
+
+
+@dataclass(frozen=True)
+class Played:
+    """A match of the window. A chance of None means that this side declined it."""
+
+    kind: MatchType = MatchType.LEAGUE
+    club: str | None = None
+    rating: float = 3.7
+    chance: float = 0.7
+    candidate: float | None = 0.6
+    default: float | None = 0.55
+    won: bool = True
+    submitter: str | None = "A"
+
+
+def club(number: int) -> str:
+    return f"C-TEST-{number:04d}"
+
+
+def cycle(played: Sequence[Played], rule: Rule = "parameter-set") -> CycleData:
+    """A cycle in which exactly these matches are scored, in this order."""
+    history = [
+        engine_match(10 * group + n, day=n, a=_team(group, 0), b=_team(group, 1))
+        for group in range(GROUPS)
+        for n in range(5)
+    ]
+    window = [_match(number, one) for number, one in enumerate(played)]
+    data = cycle_of([*history, *window])
+    records = [_record(one, match_of(played, one.match.match_id)) for one in data.records]
+    sides = {
+        "locked": {one.match_id: Prediction(one.match_id, 0.6, 0.6) for one in history},
+        "default": {},
+        "candidate": {},
+    }
+    for number, one in enumerate(played):
+        name = match_id(1000 + number)
+        for side, chance in (
+            ("locked", one.chance),
+            ("default", one.default),
+            ("candidate", one.candidate),
+        ):
+            if chance is not None:
+                sides[side][name] = Prediction(name, 0.55 if chance > 0.5 else 0.45, chance)
+    data = replace(data, records=tuple(records), scored=data.eligible_window, plan=plan(rule))
+    assert len(data.scored) == len(played)
+    return replace(data, **sides | ({"candidate": None} if rule == "none" else {}))
+
+
+def match_of(played: Sequence[Played], name: str) -> Played | None:
+    """What was chosen for the match of this code, or None for one before the window."""
+    number = int(name[-4:]) - 1000
+    return played[number] if number >= 0 else None
+
+
+def _team(group: int, team: int) -> tuple[int, int]:
+    first = 4 * group + 2 * team
+    return first + 1, first + 2
+
+
+def _match(number: int, one: Played) -> Match:
+    group = number % GROUPS
+    return engine_match(
+        1000 + number,
+        day=11 + number % 29,
+        a=_team(group, 0),
+        b=_team(group, 1),
+        games=((11, 5),) if one.won else ((5, 11),),
+        match_type=one.kind,
+    )
+
+
+def _record(record: MatchRecord, one: Played | None) -> MatchRecord:
+    if one is None:
+        return record
+    if one.submitter is None:
+        app = {"submitted_via": SubmittedVia.APP, "submitter": "S-test", "submitter_team": None}
+        return replace(record, club=one.club, **app)
+    team = record.match.team_a if one.submitter == "A" else record.match.team_b
+    return replace(record, club=one.club, submitter=team[0], submitter_team=one.submitter)
+
+
+def rate_as_chosen(
+    monkeypatch: pytest.MonkeyPatch, cycles: Iterable[tuple[CycleData, Sequence[Played]]]
+) -> None:
+    """Give each match of these cycles the rating that the test chose, in place of a replay."""
+    chosen = {
+        id(data): {match.match_id: match_of(played, match.match_id).rating for match in data.scored}
+        for data, played in cycles
+    }
+    monkeypatch.setattr(segment_groups, "ratings_before", lambda data: chosen[id(data)])

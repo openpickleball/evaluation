@@ -51,7 +51,7 @@ Domain skills: none applies.
 
 ### `segments.csv`
 
-One row for each number: `kind` (`match_type`, `club`, `rating_band`), `segment`, `from` and `to` (the bin, empty for the whole segment), `side` (`locked` or `candidate`, empty for what happened), `measure` (`favourite_won`, `favourite_chance`, `brier`, `observed`, `predicted`), `matches`, `value`, the two intervals and `hidden` (`fewer than 20`, `withheld`, or empty). Every digit, as in the other tables of numbers. A whole segment that is hidden still has its counts, and its bins too. An empty bin is left out.
+One row for each number: `kind` (`match_type`, `club`, `rating_band`), `segment`, `from` and `to` (the bin, empty for the whole segment), `side` (`locked` or `candidate`, empty for what happened), `measure` (`favourite_won`, `favourite_chance`, `brier`, `observed`, `predicted`), `matches`, `value`, the two intervals and `hidden` (`fewer than 20`, `fewer than 50 matches or 20 players` for a pooled segment under its limits, `withheld`, or empty). Every digit, as in the other tables of numbers. A whole segment that is hidden still has its counts, and its bins too. An empty bin is left out.
 
 ## Order of work
 
