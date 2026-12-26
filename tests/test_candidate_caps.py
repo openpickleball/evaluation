@@ -192,6 +192,50 @@ def test_each_value_of_a_mapping_of_code_here_is_a_move(register: Register) -> N
     assert moves(found) == [("w[a]", NEW_SETTING, 0.5, 0.4)]
 
 
+PAST = "The candidate moved these settings past a cap"
+COUNTS = "which counts as a move past the caps"
+
+
+def about_past(section: Section) -> str:
+    [line] = [one for one in section.body.splitlines() if one.startswith(PAST)]
+    return line
+
+
+def test_the_body_explains_a_new_setting_of_an_engine(tmp_path: Path) -> None:
+    one, two = {"team_weight": 0.4}, {"team_weight": 0.4, "new_mode": "a", "default_rating": 3.6}
+    said = []
+    for number, changes in enumerate((one, two)):
+        wheel = wheel_with(tmp_path / f"{number}.whl", **changes)
+        data = cycle(candidate_with(wheel, RELEASE, **changes), wheel)
+        said.append(about_past(build_change_caps(data)))
+    assert said == [
+        f"{PAST}. `team_weight` is a new setting that the release does not have, {COUNTS}, and "
+        "`null` as the start of `team_weight` means that there is no such setting there.",
+        f"{PAST}. `new_mode` and `team_weight` are new settings that the release does not have, "
+        f"{COUNTS}, and `null` as the start of `new_mode` and `team_weight` means that there is "
+        "no such setting there.",
+    ]
+
+
+def test_the_body_explains_a_new_setting_of_code_here(register: Register) -> None:
+    """It has a start of its own, so null is only there for one that the code does not name."""
+    register(w={"a": 0.5, "b": 0.5})
+    found = build_change_caps(cycle(in_repository(w={"a": 0.4, "b": 0.4})))
+    known = f"{PAST}. `w` is a new setting that the release does not have, {COUNTS}."
+    assert about_past(found) == known
+    found = build_change_caps(cycle(in_repository(w={"a": 0.4, "b": 0.4}, v=1)))
+    assert about_past(found) == (
+        f"{PAST}. `v` and `w` are new settings that the release does not have, {COUNTS}, and "
+        "`null` as the start of `v` means that there is no such setting there."
+    )
+
+
+def test_a_null_of_the_release_is_not_explained_as_a_new_setting() -> None:
+    found = build_change_caps(cycle(with_parameters(connectivity_reliability_cap=50)))
+    assert moves(found) == [("connectivity_reliability_cap", NO_MOVE, None, 50)]
+    assert about_past(found) == f"{PAST}:"
+
+
 # Which release's caps.
 
 
@@ -255,7 +299,7 @@ def test_a_new_setting_of_an_engine_is_approved_at_its_value(
     [found] = build_sections(replace(data, scored=scored))
     assert found.caps == result
     assert words in found.body
-    assert re.search(r"past a cap:\n\n\| Setting \|", found.body)
+    assert re.search(r"past a cap\. [^\n]+\n\n\| Setting \|", found.body)
 
 
 @pytest.mark.parametrize(

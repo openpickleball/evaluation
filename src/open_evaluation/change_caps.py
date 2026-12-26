@@ -16,11 +16,13 @@ from .report_text import bullets, code, escape_outside, paragraph, table
 
 @dataclass(frozen=True)
 class CapMove:
-    """A move of the candidate that goes past a cap. cap is the engine's own text of it.
+    """A move of the candidate, with the text of the cap that it is compared with.
 
-    setting is named as in an approved move, old is the value of the locked release and new
-    that of the candidate, both as Config.to_dict() gives them. A mapping that gets or loses a
-    key is a move of the whole mapping, which no approved move can cover.
+    setting is named as in an approved move. old is the value that the candidate starts from:
+    that of the release, or the one at which code in this repository repeats it. new is the
+    candidate's. Both have the form of Config.to_dict(), and None also stands for a setting that
+    is not there. A mapping that gets or loses a key is a move of the whole mapping, which no
+    approved move can cover.
     """
 
     setting: str

@@ -118,7 +118,9 @@ class ApprovedMove:
 
     setting names a value of a mapping as the engine's own check does, for example
     win_calibration_by_scoring[rally]. old and new are the fields from and to of cycle.json:
-    the value in the locked release, and the furthest one that is approved.
+    the value that the candidate starts from, and the furthest one that is approved. The start
+    is the value in the locked release, or the one at which code in this repository repeats it.
+    It is None for a setting that only an engine of its own has.
     """
 
     setting: str
