@@ -61,7 +61,7 @@ def test_every_part_is_missing_without_its_builder() -> None:
 
 
 def test_every_part_can_be_built() -> None:
-    assert tuple(BUILDERS) == ALL_PARTS
+    assert BUILDERS.keys() == set(ALL_PARTS)
     assert missing("parameter-set") == missing("feature") == ()
 
 
