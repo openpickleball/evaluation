@@ -278,6 +278,10 @@ def _plan_problems(
         plan = parse_cycle_plan(files[name], cycle)
         if not locked and plan.standard_plan:
             raise CyclePlanError("only a lock writes the standard plan")
+        # The names go first, because the other messages show them.
+        for where, text in () if locked else plan.move_names.items():
+            if looks_like_code(text):
+                raise CyclePlanError(f"{where} {HAS_CODE_FORM}")
         if not locked and plan.candidate is not None:
             _check_candidate(top, plan)
         if not locked and plan.reason is not None and looks_like_code(plan.reason):

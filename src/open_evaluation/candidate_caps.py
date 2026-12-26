@@ -5,11 +5,18 @@ It says how far the candidate moved each setting. What follows from a move past 
 out in candidate_sections, from the moves that the plan of the lock approves.
 """
 
-from .candidate import start_settings
+from collections.abc import Callable
+from pathlib import Path
+
+from open_engine import Config
+
+from .candidate import CandidateError, start_settings
 from .candidate_sections import CHANGE_CAPS, DESCRIPTIONS, Section, SectionError
 from .change_caps import span
-from .cycle_data import CycleData
+from .cycle_data import CycleData, candidate_settings
+from .cycle_plan import CyclePlan, value_text
 from .engine_caps import Compared, caps_of, compare
+from .release import Release
 from .report_text import code, paragraph, table
 
 _TITLE = "Change caps"
@@ -57,3 +64,37 @@ def _moves(found: Compared) -> list[str]:
     if found.past:
         blocks.append(paragraph("The candidate moved these settings past a cap:"))
     return blocks
+
+
+def check_can_be_shown(
+    plan: CyclePlan, release: Release, wheel: Path | None, check: Callable[[str, str], None]
+) -> None:
+    """Raise unless a report can show every setting that a parameter set moves.
+
+    The names and texts come from the candidate's own engine or code. After the lock nobody can
+    change them, and a report that cannot show one is refused at every score. check gets each
+    text and what a message calls it, which holds a name only once that name has passed.
+    """
+    cfg = Config.published(release.parameter_set)
+    settings = candidate_settings(plan, cfg, wheel)
+    if settings is None:
+        return
+    # Without any cap each move is past one, so every setting that differs is here.
+    found = compare({}, start_settings(plan.candidate, cfg), settings)
+    for name in (*(move.setting for move in found.past), *found.unset):
+        if not _is_plain(name):
+            raise CandidateError(
+                "a setting of the candidate has a name or a key that a report cannot show"
+            )
+        check(name, "the name of a setting of the candidate")
+    for move in found.past:
+        for value in (move.old, move.new):
+            check(value_text(value), f"a value of {move.setting} of the candidate")
+
+
+def _is_plain(name: str) -> bool:
+    try:
+        table(("Setting",), [(code(name),)])
+    except ValueError:
+        return False
+    return name.isprintable()

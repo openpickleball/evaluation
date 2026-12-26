@@ -132,14 +132,15 @@ def build_cycle_data(
         if isinstance(candidate, ParametersCandidate)
         else None,
         locked_version=locked_version,
-        candidate_settings=_candidate_settings(plan, cfg, wheel),
+        candidate_settings=candidate_settings(plan, cfg, wheel),
         history_eligible=len(counted) - len(in_window),
         eligible_window=in_window,
         scored=tuple(match for match in in_window if match.match_id in locked),
     )
 
 
-def _candidate_settings(plan: CyclePlan, cfg: Config, wheel: Path | None) -> dict[str, Any] | None:
+def candidate_settings(plan: CyclePlan, cfg: Config, wheel: Path | None) -> dict[str, Any] | None:
+    """The candidate_settings of CycleData. cfg is the locked release's."""
     candidate = plan.candidate
     if plan.rule != "parameter-set":
         return None

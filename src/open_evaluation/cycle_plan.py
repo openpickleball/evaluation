@@ -141,6 +141,17 @@ class CyclePlan:
     approved_moves: tuple[ApprovedMove, ...] = field(default=(), metadata=LEFT_OUT)
 
     @property
+    def move_names(self) -> dict[str, str]:
+        """The setting of each approved move, by what a message calls it.
+
+        Nobody has checked the name yet, so what it is called does not hold it.
+        """
+        return {
+            f"approved_moves.{number}.setting": one.setting
+            for number, one in enumerate(self.approved_moves)
+        }
+
+    @property
     def move_texts(self) -> dict[str, str]:
         """What a person wrote on each approved move, by what a message calls it."""
         return {
