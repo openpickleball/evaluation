@@ -101,6 +101,7 @@ A plan is used only when both of its files are on main when the cycle locks. Oth
 `open-eval lock` also refuses a few things that CI does not see, so a merged plan can still stop the lock:
 
 - a `reason` in `cycle.json`, also that of an approved move, that holds a code of the lock's export. CI has no export to compare with
+- an approved move from `null` of a setting that neither the locked release nor the engine in the wheel has, such as a name with a typing error, and an engine under the rule `parameter-set` that does not give its settings. CI does not have the wheel
 - the wheel of an `engine` candidate that needs another package outside an extra, that holds files outside `open_engine` and its `.dist-info` folder, or that imports another engine. CI does not have the wheel
 - after a lock that was too late, a plan that is missing, is not the same, or can still be brought up to date ("After a lock that was too late" above). The standard plan does not take its place then
 
@@ -171,11 +172,19 @@ A parameter set may move a setting past its change cap when the maintainer appro
 | Field | What it holds |
 | --- | --- |
 | `setting` | The setting, by its name in `Config.to_dict()`. A value of a mapping is named with its key, for example `match_weights[league]`. A mapping as a whole cannot be approved, and no setting can be there twice |
-| `from` | The value in the locked release |
+| `from` | The value in the locked release. For a setting that the locked release does not have, see below |
 | `to` | The furthest value that is approved. It is of the same kind as `from`, unless one of them is `null` |
 | `reason` | Why the move is approved. The report shows it |
 
 For example: `"approved_moves": [{"setting": "default_rating", "from": 3.5, "to": 3.6, "reason": "An example."}]`
+
+**A setting that the locked release does not have** has no cap there, so any value of it is a move past the caps and needs approval too:
+
+- For an `engine` candidate, `from` is `null` and `to` is the candidate's value: `{"setting": "team_weight", "from": null, "to": 0.4, "reason": "An example."}`. A new setting that is `null` in the candidate needs no approval, and one that holds a mapping cannot be approved.
+- For an `in_repository` candidate, `from` is the value at which the code repeats the release, as the code that registers it says. That goes for every setting of the code, also one with the name of an engine setting.
+- A `parameters` candidate runs on the locked release, so it cannot have such a setting.
+
+For every move:
 
 - **The merge of the plan is the approval.** So only the maintainer merges a plan with this field.
 - **Only the list in the lock counts**: the one in the `cycle.json` that the tag `cycle-NN-lock` holds. A move that a later commit adds, widens or rewords changes nothing, also not in a deviation that runs on that commit. The plan that takes the place of a late lock has to have the same list.
@@ -184,6 +193,10 @@ For example: `"approved_moves": [{"setting": "default_rating", "from": 3.5, "to"
 - One move past a cap that the list does not cover breaks the caps, also when it covers all the others.
 - The gain and non-inferiority criteria stay as they are.
 - The report shows every move of the list, also one that the candidate did not need, and all of them when the change caps were not checked.
+
+### The caps of an engine release
+
+The caps are those of the release in the lock. The engine publishes them in `scripts/check_parameter_caps.py`, and its wheel does not have them, so `src/open_evaluation/engine_caps.py` holds a copy for each release. A new engine release needs its caps copied there before a parameter set can be planned on it. Take them from the tag of that release, also when they did not change. Until then CI, `open-eval lock` and `open-eval score` refuse a plan with the rule `parameter-set` on that release.
 
 ### Example
 
