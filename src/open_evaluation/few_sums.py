@@ -11,7 +11,7 @@ one has an even factor in it, that says who won the one.
 
 from collections import Counter, defaultdict
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass
+from typing import NamedTuple
 
 from .cycle_data import MIN_MATCHES
 
@@ -21,7 +21,7 @@ type Factors = Mapping[str, int]
 # The search counts modulo this prime, so nothing is ever rounded.
 _PRIME = 2_147_483_647
 # A longer search answers yes. The number of steps never depends on a result or on the clock.
-_MOST_STEPS = 20_000
+_MOST_STEPS = 200_000
 # The place in a row that says how much of the new sum is in it.
 _NEW = -1
 
@@ -138,14 +138,13 @@ def _take_out(rows: list[_Row], place: int) -> tuple[list[_Row], _Row | None]:
     return left, pivot
 
 
-@dataclass(frozen=True)
-class _Group:
+class _Group(NamedTuple):
     """Cells that every sum of the rows has or lacks together, and their matches.
 
     rival is the same for the groups of which a sum with the new row can lack only one.
     """
 
-    places: tuple[int, ...]
+    places: Sequence[int]
     size: int
     rival: tuple[tuple[int, int], ...]
 
@@ -168,20 +167,21 @@ def _search(rows: list[_Row], sizes: Sequence[int]) -> bool:
         if not chosen <= {place for group in groups for place in group.places}:
             continue
         still = [group for group in groups if chosen.isdisjoint(group.places)]
-        if _fewest(groups, still) >= MIN_MATCHES:
+        total = sum([group.size for group in groups])
+        if total - _most_lacked(still) >= MIN_MATCHES:
             continue
-        if sum(group.size for group in groups) < MIN_MATCHES:
+        if total < MIN_MATCHES:
             return True
         largest = max(still, key=lambda group: (group.size, -group.places[0]))
-        used = sum(group.size for group in groups) - sum(group.size for group in still)
+        used = total - sum([group.size for group in still])
         if used + largest.size < MIN_MATCHES:
             waiting.append((rows, chosen | {largest.places[0]}))
         waiting.append((_take_out(rows, largest.places[0])[0], chosen))
     return True
 
 
-def _fewest(groups: Collection[_Group], still: Collection[_Group]) -> int:
-    """So many matches at least are in every sum with the new row and with the chosen groups.
+def _most_lacked(still: Collection[_Group]) -> int:
+    """So many matches at most does a sum with the new row and the chosen groups lack.
 
     Among rivals it can lack one group at most, and at best that is the largest open one.
     """
@@ -190,7 +190,7 @@ def _fewest(groups: Collection[_Group], still: Collection[_Group]) -> int:
         # Without any factor in the given rows, a group is in every sum with the new one.
         if group.rival:
             lacked[group.rival] = max(lacked.get(group.rival, 0), group.size)
-    return sum(group.size for group in groups) - sum(lacked.values())
+    return sum(lacked.values())
 
 
 def _groups(rows: Sequence[_Row], sizes: Sequence[int]) -> list[_Group]:
@@ -200,22 +200,26 @@ def _groups(rows: Sequence[_Row], sizes: Sequence[int]) -> list[_Group]:
     the others is added to it, so it can cancel in one of them only.
     """
     columns: defaultdict[int, list[tuple[int, int]]] = defaultdict(list)
+    inverse_of: dict[int, int] = {}
     new = next(row for row in rows if _NEW in row)
     for number, row in enumerate(rows):
-        for place, factor in row.items():
-            if place != _NEW and row is not new:
+        if row is not new:
+            for place, factor in row.items():
                 columns[place].append((number, factor))
     places: defaultdict[tuple[tuple[tuple[int, int], ...], int], list[int]] = defaultdict(list)
-    for place in sorted(columns.keys() | new.keys() - {_NEW}):
-        column, own = columns.get(place, []), new.get(place, 0)
-        if not column:
-            own = 1
-        elif (first := column[0][1]) != 1:
-            inverse = pow(first, -1, _PRIME)
+    for place, column in columns.items():
+        own = new.get(place, 0)
+        if (first := column[0][1]) != 1:
+            inverse = inverse_of.get(first)
+            if inverse is None:
+                inverse = inverse_of[first] = pow(first, -1, _PRIME)
             column = [(number, factor * inverse % _PRIME) for number, factor in column]
             own = own * inverse % _PRIME
         places[tuple(column), own].append(place)
+    # Every sum with the new row has these alike.
+    if alone := [place for place in new if place != _NEW and place not in columns]:
+        places[(), 1] = alone
     return [
-        _Group(tuple(found), sum(sizes[place] for place in found), rival)
+        _Group(found, sum([sizes[place] for place in found]), rival)
         for (rival, _), found in places.items()
     ]
