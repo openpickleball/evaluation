@@ -21,6 +21,7 @@ from .play_checks import SubmittingTeam
 from .quartiles import MIN_MEMBERS, Quartiles
 from .report_numbers import (
     FEW_MATCHES,
+    MATCH_TYPES,
     METRICS,
     SIGNED_METRICS,
     by_date,
@@ -41,12 +42,6 @@ from .stability import (
     Stability,
 )
 
-MATCH_TYPES = {
-    "tournament": "Tournament",
-    "league": "League",
-    "rec_verified": "Club or other verified play",
-    "self_reported": "Self-reported",
-}
 _STATES = {
     "held_duplicate": "Held as a possible duplicate",
     "pending": "Pending",
