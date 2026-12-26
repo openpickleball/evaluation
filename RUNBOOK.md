@@ -105,7 +105,7 @@ Every Monday, before 10:00 UTC. Start early, so that there is time to try again.
    git switch main && git pull --ff-only && git fetch --tags origin && uv sync --locked
    ```
 
-   **When main has changed a rule for eligible matches, the stopping date or the metrics since the open cycle locked**, run `count` and `monitor` from a checkout of that cycle's lock instead, here cycle 1. No command notices such a change. `lock` always runs from main.
+   **When main has changed a rule for eligible matches, the stopping date or the metrics since the open cycle locked**, run `count` and `monitor` from a checkout of that cycle's lock instead, here cycle 1. Make that checkout once, and use it again on later Mondays. No command notices such a change. `lock` always runs from main.
 
    ```sh
    git worktree add ../count-01 cycle-01-lock
@@ -119,7 +119,7 @@ Every Monday, before 10:00 UTC. Start early, so that there is time to try again.
    uv run open-eval validate --data DATA
    ```
 
-   It stops at the first bad row. Correct nothing by hand: the export has to be mended in the backend and made again. **Delete an export that was refused or replaced before `count`, `lock` or `score` read it**, from `incoming` and at once. No record names it, so no command will ever tell you to. Keep the printed `data_version` in mind, because deletions go by it.
+   It stops at the first bad row. Correct nothing by hand: the export has to be mended in the backend and made again. **Delete an export that `count`, `lock` or `score` did not use**, because it was refused, replaced or too late for the session, from `incoming` and at once. No record names it, so no command will ever tell you to. Keep the printed `data_version` in mind, because deletions go by it.
 
 4. Count:
 
