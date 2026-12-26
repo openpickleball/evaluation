@@ -1,4 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# An unchanged copy of scripts/check_parameter_caps.py of openpickleball/engine at tag v1.1.0:
+# https://github.com/openpickleball/engine/blob/v1.1.0/scripts/check_parameter_caps.py
+# Its git blob id is a4df14cf60fee9166d2ba7ee77685a25820464c8.
+#
+# The engine is licensed as a whole under AGPL-3.0-or-later: see LICENSE and pyproject.toml at
+# that tag. The script has no licence line of its own. So this copy is under the same licence,
+# as the section "Licenses" of README.md says for files with the line at the top.
 """Check how far a candidate parameter set moves from the current one in one retune.
 
 Usage: python scripts/check_parameter_caps.py CURRENT CANDIDATE

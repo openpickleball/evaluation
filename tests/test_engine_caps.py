@@ -8,6 +8,7 @@ import random
 from collections import Counter
 from collections.abc import Mapping
 from fractions import Fraction
+from itertools import takewhile
 from pathlib import Path
 from typing import Any
 
@@ -29,7 +30,7 @@ from open_evaluation.release import read_release
 
 ROOT = Path(__file__).parents[1]
 SCRIPT_BLOB = "a4df14cf60fee9166d2ba7ee77685a25820464c8"
-SPDX = b"# SPDX-License-Identifier: AGPL-3.0-or-later\n"
+SPDX = "# SPDX-License-Identifier: AGPL-3.0-or-later"
 LABELS = ("version", "params_version")
 CAPS = caps_of("1.1.0")
 FIFTH = "20% of the current value"
@@ -40,10 +41,15 @@ V1 = {name: value for name, value in Config.published("v1").to_dict().items() if
 
 
 def test_the_script_is_the_engines_own() -> None:
-    held = Path(script.__file__).read_bytes()
-    # Every file here starts with the licence line, and the engine's script has none.
-    assert held.startswith(SPDX)
-    content = held.removeprefix(SPDX)
+    lines = Path(script.__file__).read_bytes().splitlines(keepends=True)
+    # The header is the comment lines at the top. The engine's script starts with its docstring.
+    header = list(takewhile(lambda line: line.startswith(b"#"), lines))
+    said = b"".join(header).decode()
+    assert said.startswith(f"{SPDX}\n")
+    for words in ("engine at tag v1.1.0", f"git blob id is {SCRIPT_BLOB}"):
+        assert words in said
+    content = b"".join(lines[len(header) :])
+    assert content.startswith(b'"""')
     assert hashlib.sha1(b"blob %d\0" % len(content) + content).hexdigest() == SCRIPT_BLOB
 
 

@@ -54,7 +54,7 @@ Domain skills: none applies. The change is plain Python in a command-line packag
 - `src/open_evaluation/check_cycles.py`: `_check_candidate` checks the caps after the stale plan and before the early return for an engine candidate.
 - `cycles/README.md`: how a new setting is approved, and that a new engine release needs its caps copied. It keeps saying that the parts cannot be made yet.
 - `tests/new_settings.py` (new): invented candidates with a setting that the release does not have.
-- `tests/engine_caps_script_1_1_0.py` (new): the engine's script at v1.1.0, unchanged, as a fixture. Its git blob id is `a4df14cf60fee9166d2ba7ee77685a25820464c8`. When a rule for files here (licence line, format) needs a header, the header comes first and the test takes it off before it checks the id.
+- `tests/engine_caps_script_1_1_0.py` (new): the engine's script at v1.1.0, unchanged, as a fixture. Its git blob id is `a4df14cf60fee9166d2ba7ee77685a25820464c8`. When a rule for files here (licence line, format) needs a header, the header comes first and the test takes it off before it checks the id. The header names the source, the tag, the blob id and the licence.
 
 ## Order of work
 
