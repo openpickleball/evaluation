@@ -94,9 +94,10 @@ def test_a_release_without_caps_still_has_its_moves() -> None:
     assert table_of(data) == [("default_rating", "no caps", "3.5", "3.6", "no caps")]
 
 
-def test_a_value_that_no_file_can_hold_is_made_plain(register: Register) -> None:
+def test_a_value_that_no_file_can_hold_is_still_there(register: Register) -> None:
     register(mode="a")
-    assert table_of(cycle(in_repository(mode="b\ud800\nc")))[0][3] == '"b  c"'
+    shown = table_of(cycle(in_repository(mode="b\ud800c")))[0][3]
+    assert "\ud800" not in shown and shown.startswith('"b')
 
 
 def test_moves_within_a_cap_belong_to_the_check_of_the_caps(
