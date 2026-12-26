@@ -164,8 +164,8 @@ def test_code_without_ratings_gets_no_locked_run(
     git(code_place.repo, "commit", "-qam", "Change the method")
     scored = code_place.score(deviation="Newer code.")
     text = code_place.report(scored.commit, folder="cycles/01/deviation-1")
-    missing = "These parts are missing, because the code cannot make them yet"
-    assert f"{missing}: the rating-shift summary." in text
+    assert "**This report is not complete.**" in text
+    assert "the rating-shift summary." in text
     assert "## Rating shifts" not in text
 
 

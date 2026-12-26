@@ -32,6 +32,12 @@ KINDS = ("parameters", "engine", "in_repository")
 START_RATING = 3.6
 
 
+@pytest.fixture(autouse=True)
+def enough_matches(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The cycles here are small, and one with too few matches needs no ratings."""
+    monkeypatch.setattr("open_evaluation.cycle_data.MIN_MATCHES", 1)
+
+
 def ledger(*, later: bool = False) -> list[Match]:
     """Doubles of four players and singles of two of them, and maybe matches after the stop."""
     singles = [
