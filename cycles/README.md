@@ -159,6 +159,8 @@ git ls-files src/open_evaluation | xargs sha256sum | LC_ALL=C sort | sha256sum
 
 A later change to the package changes this hash, so the plan has to be updated with it.
 
+The code registers itself in `IN_REPOSITORY` of `src/open_evaluation/candidate.py`, as an `InRepository`. Its function `ratings` gives the rating of each player for the summary of the rating shifts. It gets the matches through the day on which the window ended, the settings of the release, the candidate's setting and that day, and gives a rating per player for `doubles` and for `singles`. A category format is left out. At the setting that repeats the release, the ratings have to be exactly those of the release, and the lock checks that on invented matches. Code without `ratings` cannot have that summary, so a cycle with it gets no locked result. The report never shows it as no change.
+
 ### Which rule
 
 A candidate that changes a parameter value, or adds a parameter, needs the rule `parameter-set`. Any other one uses `feature` (`METHOD.md`, section 9).
@@ -192,7 +194,9 @@ For example: `"approved_moves": [{"setting": "default_rating", "from": 3.5, "to"
 
 For every move:
 
-- **No check warns before the lock** when a candidate moves a setting past its cap and the list has no move that covers it. The report then says that the candidate broke the caps, and it is too late to approve the move. So compare the candidate with the caps before the plan is merged.
+- **A move past a cap that the list does not cover is a `WARNING`**, from `check-cycles` before the plan is merged and from `lock` before it writes or pushes anything. Neither stops: the cycle can lock, and then the report says that the candidate broke the caps, and it is too late to approve the move. So approve it or change the candidate before the lock.
+- **The settings of an `engine` candidate are in its wheel**, so CI cannot compare them and shows a `NOTICE` that says so. Before the plan is merged, run the check where the wheel is: `uv run open-eval check-cycles --repo . --base origin/main --candidate-wheel PATH`. It runs the code of the wheel, but only after the sha256 of the file is found to be the one in the plan. Another wheel is an error, and so is the option when no plan that waits for its lock has an `engine` candidate.
+- `lock` refuses a candidate when the report could not show its settings: when a name or value has the form of a code, or when it holds a forbidden term. It looks at the names together too, as the report lists them, because two names side by side can make a term.
 - **The merge of the plan is the approval.** So only the maintainer merges a plan with this field.
 - **Only the list in the lock counts**: the one in the `cycle.json` that the tag `cycle-NN-lock` holds. A move that a later commit adds, widens or rewords changes nothing, also not in a deviation that runs on that commit. The plan that takes the place of a late lock has to have the same list.
 - When `from` and `to` are numbers, every number from the one to the other is approved, both included. Any other value is approved only when it is exactly `to`.
@@ -285,6 +289,12 @@ A cycle is scored once, from exactly what its lock fixed. This needs the lock of
 7. Make the PDF after the last edit of `report.md`, as the next section says. Commit it on the same branch before you push, so that it goes in the same pull request.
 
 After a ship, move the pin and `release.json` to it in a pull request of its own. No cycle is scored until that pull request is merged.
+
+### The entry for the engine's changelog
+
+The engine lists its parameter sets in its `PARAMETERS.md`. `uv run open-eval changelog --repo . --cycle N` prints a scored cycle in the form of an entry there: the reason, the values, the data, the rule and its result, the rating shifts, the fingerprints and the evidence. It prints one for every outcome, and its first sentence says whether the candidate ships. Only a ship is an entry of a released set. The engine names the set, so the heading is the cycle.
+
+The command reads public files only, writes nothing, and works in any clone: `score.json` from the tag `cycle-NN-score`, the plan and `lock.md` from the lock that it names, and `rating-shifts.csv` and `change-caps.csv` from the commit that is checked out. Those two have to have the hashes that `score.json` names. So run `git fetch --tags` first, and take main once the report is merged, or the branch `score/cycle-NN` before that.
 
 ### The PDF of the report
 
@@ -380,6 +390,9 @@ A cycle with a candidate also needs a summary of the rating shifts and results b
 
 - No part is made with fewer than 20 scored matches. The check of the change caps is not made for a candidate that is not tested either.
 - The check of the change caps gives `caps`: `"within"`, `"none"` when no caps applied, or `"broken"` for every candidate that goes past a cap. With `"broken"` it gives all moves past a cap in `moves`, each a `CapMove` of `src/open_evaluation/change_caps.py`. It names a setting as `approved_moves` does. The values have the form of `Config.to_dict()`: the old one is that of the release, or for code in this repository the one at which the code repeats it, and the new one is the candidate's. A mapping that gets or loses a key is one move of the whole mapping. The part does not look at `approved_moves`, and its text does not say what follows from a move: this package compares the moves with the list, adds the table and sets the result. A part that says `"approved"` itself is refused, and so is one that gives no moves with `"broken"` when the plan has approved moves.
+- The summary of the rating shifts gives `rating-shifts.csv`: `format`, `measure` (`change` with its direction, or `size` without it), `players`, `q1`, `median`, `q3`, `one_side_only` (how many players only one side rates) and `hidden`. With fewer than 20 players rated by both sides, `hidden` says `fewer than 20` and every number of the row is empty. The largest movers are in `rating-movers.csv`, in the private folder of the run only. It holds codes, and it goes with the export.
+- The check of the change caps gives `change-caps.csv`, with one row for each setting that the candidate moves: `setting`, `cap`, `from`, `to` and `within_cap` (`yes`, `no`, or `no caps` when the release has none). The values are written as JSON. The table does not say what was approved, because the plan does.
+- Neither table has a column `run`, because both compare the candidate with the locked release.
 - A part with results by match leaves out every number of a system that `counts_only` in `src/open_evaluation/withheld.py` names, and those of the locked release on the matches that only this system's row or comparison is made of. No sum of its tables with the others may leave 1 to 19 matches.
 
 ## What later code must keep
@@ -455,6 +468,7 @@ CI runs `open-eval check-cycles` on each pull request. It fails when:
 - the plan of a cycle that has not locked has a `reason`, or an approved move, with text in the form of a code, also in the name of its setting. Reword it: `lock` refuses it too
 - the plan of a cycle that has not locked has an approved move for something that is not a single setting, or with a `from` that is not where the candidate starts, unless the plan is stale. The start is the value in the locked release, `null` for a setting that only an `engine` candidate has, and the value at which the code repeats the release for a setting of an `in_repository` candidate. `lock` and `score` refuse it too. CI takes any new name for an `engine` candidate, and the lock finds one that its engine does not have
 - the plan of a cycle that has not locked has the rule `parameter-set` on a release without a copy of its change caps, unless the plan is stale. `lock` and `score` refuse it too
+- `--candidate-wheel` gives a wheel that is not the one in the plan, or whose settings cannot be read, or no plan that waits for its lock has an `engine` candidate. CI does not use this option
 - the plan of a cycle that has not locked names a package source, a candidate or a fingerprint that this repository does not have, unless the plan is stale. The wheel, version and fingerprint of an `engine` candidate are checked only at the lock, because CI does not have the wheel
 - `plan.md`, `cycle.json` or `lock.md` of a locked cycle is not the file that the cycle's tag holds
 - there is a `lock.md` for a cycle with no tag
@@ -464,6 +478,8 @@ CI runs `open-eval check-cycles` on each pull request. It fails when:
 - a published file of a report changes or goes away, or the folder of a published deviation gains another file than `report.pdf`
 - `release.json` changes after the first lock, unless it moves to a decided ship that is not merged yet, or comes with a new `engine-release.json`
 - a file in `cycles/`, or `release.json`, is a symbolic link or a submodule, or has a name that differs from another one only in case
+
+It passes with a `WARNING` for each move past a change cap that the plan of a cycle that has not locked does not approve, and with a `NOTICE` for an `engine` candidate whose moves it could not compare ("Approved moves past a change cap" above).
 
 The check needs the tags and the newest main. Before you run it on your own machine, run `git fetch --tags origin main` and merge `origin/main` into your branch. CI checks the merge with main, but on your machine a branch that is behind main looks as if it took away what main has gained.
 
