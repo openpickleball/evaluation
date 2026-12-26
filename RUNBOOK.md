@@ -2,7 +2,7 @@
 
 What the maintainer does to run an evaluation cycle, and when. [`METHOD.md`](METHOD.md) has the rules, and it wins where the two differ. [`cycles/README.md`](cycles/README.md) has the details of each command, the file formats and what to do when something goes wrong. The section names in quotes below are headings there.
 
-> **Not possible yet.** No cycle has locked. The backend export that everything here starts from is not live ([openpickleball/backend#789](https://github.com/openpickleball/backend/issues/789)). The report on a candidate is not built either ([#15](https://github.com/openpickleball/evaluation/issues/15)), so CI refuses a plan with a candidate, and every cycle uses rule `none` until then. To see a whole cycle on invented matches, see "Running it" in the [README](README.md).
+> **Not possible yet.** No cycle has locked. The backend export that everything here starts from is not live ([openpickleball/backend#789](https://github.com/openpickleball/backend/issues/789)). A plan can name a candidate now, because the report on one can be made. Only a candidate that is code in this repository and gives no ratings has to wait. To see a whole cycle on invented matches, see "Running it" in the [README](README.md).
 
 ## The calendar
 
@@ -229,6 +229,8 @@ Before that day, record every reason and finding that is missing, and run `monit
    uv run open-eval score --repo . --data DATA --records RECORDS --cycle 1
    ```
 
+   For a candidate with its own engine, add `--candidate-wheel PATH` to this command and to the one that scores.
+
    Does one submitter stand far above the rest? The report says only whether you found something, never who.
 
 4. **Score**, with `found` or `nothing-found`. The result becomes public in this step and cannot be taken back:
@@ -266,7 +268,7 @@ If the locked code cannot finish, see "A run that is not the locked one" and "A 
 
 ## After a ship
 
-This needs a cycle with a candidate, which is not possible yet (see the top).
+This needs a scored cycle with a candidate.
 
 When the score says that a release ships, open a pull request of its own that moves the pin to it. **No later window can be scored before it is merged**, and a cycle that locks before then locks the old release. So merge it before the next lock.
 
@@ -274,6 +276,8 @@ When the score says that a release ships, open a pull request of its own that mo
 2. Copy the four fields under `ship` in `cycles/NN/score.json` into `release.json`, and copy the change caps of the release into `src/open_evaluation/engine_caps.py`. "The caps of an engine release" in `cycles/README.md` says from where.
 3. `METHOD.md` and the tests name the release too. [#41](https://github.com/openpickleball/evaluation/pull/41) shows the places. One needs new words at the first ship: "The release that cycle 1 will lock" in section 4 must not name a release that cycle 1 did not lock, and `tests/test_method_release.py` compares that sentence with `release.json`. The maintainer approves the text of `METHOD.md`.
 4. Run all tests, open the pull request and merge it.
+
+For the engine's `PARAMETERS.md`, `uv run open-eval changelog --repo . --cycle 1` prints the scored cycle in the form of an entry there.
 
 When the outcome is `evidence`, nothing ships yet. "An engine release after evidence" says what can follow within 90 days of the report.
 

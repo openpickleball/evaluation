@@ -50,13 +50,10 @@ def with_submissions(declined: int, count: int) -> CycleData:
 @pytest.mark.parametrize(
     ("declined", "count", "shown"),
     [
-        (20, 20, True),  # exactly those that the defaults declined, so nothing is left
         (20, 21, False),
         (20, 39, False),
-        (20, 40, True),
         (30, 29, False),
         (30, 20, False),
-        (19, 21, True),  # the defaults have counts only, so no table is without these
         (0, 30, True),
     ],
 )

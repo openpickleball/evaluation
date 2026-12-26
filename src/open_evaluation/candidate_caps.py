@@ -12,18 +12,18 @@ from typing import Any
 from open_engine import Config
 
 from .candidate import CandidateError, start_settings, without_labels
-from .candidate_sections import (
+from .change_caps import NO_CAPS, CapMove, moves_text, say_uncovered, span, uncovered
+from .cycle_data import CycleData
+from .cycle_plan import Candidate, CyclePlan, value_text
+from .engine_caps import Compared, caps_of, compare
+from .release import Release
+from .report_section import (
     CHANGE_CAPS,
     DESCRIPTIONS,
     Section,
     SectionError,
     with_approved,
 )
-from .change_caps import NO_CAPS, CapMove, moves_text, say_uncovered, span, uncovered
-from .cycle_data import CycleData
-from .cycle_plan import Candidate, CyclePlan, value_text
-from .engine_caps import Compared, caps_of, compare
-from .release import Release
 from .report_text import code, paragraph, table
 
 _TITLE = "Change caps"

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""How a report shows numbers, and what it says where it has none."""
+"""How a report shows numbers and match types, and what it says where it has no number."""
 
 from .information import MIN_MATCHES, Measure
 from .intervals import Interval
@@ -17,6 +17,12 @@ METRICS = {
     "share_mse": "Point-share mean squared error",
     "share_mae": "Point-share mean absolute error",
     "favourite_bias": "Favourite-side point-share bias",
+}
+MATCH_TYPES = {
+    "tournament": "Tournament",
+    "league": "League",
+    "rec_verified": "Club or other verified play",
+    "self_reported": "Self-reported",
 }
 SIGNED_METRICS = frozenset({"favourite_bias"})
 

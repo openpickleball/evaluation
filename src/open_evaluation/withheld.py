@@ -6,9 +6,9 @@ the sums of all the tables. What is left must never be a sum over 1 to 19 matche
 """
 
 from collections import Counter
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 
-from open_engine import Match
+from open_engine import Match, MatchType
 
 from .cycle_data import MIN_MATCHES, CycleData
 
@@ -28,6 +28,19 @@ def withheld_group(counts: Mapping[str, int]) -> Collection[str]:
     if not shown or not 0 < hidden < MIN_MATCHES:
         return ()
     return (min(shown, key=lambda group: shown[group]),)
+
+
+def shown_kinds(matches: Iterable[Match]) -> list[MatchType]:
+    """The match types that the table by match type gives results for, on these matches."""
+    counts = {kind.value: 0 for kind in MatchType}
+    for match in matches:
+        counts[match.match_type.value] += 1
+    withheld = withheld_group(counts)
+    return [
+        kind
+        for kind in MatchType
+        if counts[kind.value] >= MIN_MATCHES and kind.value not in withheld
+    ]
 
 
 def counts_only(data: CycleData) -> frozenset[str]:

@@ -21,6 +21,7 @@ from .play_checks import SubmittingTeam
 from .quartiles import MIN_MEMBERS, Quartiles
 from .report_numbers import (
     FEW_MATCHES,
+    MATCH_TYPES,
     METRICS,
     SIGNED_METRICS,
     by_date,
@@ -41,12 +42,6 @@ from .stability import (
     Stability,
 )
 
-MATCH_TYPES = {
-    "tournament": "Tournament",
-    "league": "League",
-    "rec_verified": "Club or other verified play",
-    "self_reported": "Self-reported",
-}
 _STATES = {
     "held_duplicate": "Held as a possible duplicate",
     "pending": "Pending",
@@ -532,6 +527,11 @@ def _share_won(team: SubmittingTeam) -> str:
         return (
             "withheld, because these are almost the same matches as those that the engine's "
             "defaults declined. The share and the tables above could then give away who won a "
+            "few matches"
+        )
+    if team.withheld == "few_together":
+        return (
+            "withheld, because the share and the tables above could together give away who won a "
             "few matches"
         )
     return FEW_MATCHES

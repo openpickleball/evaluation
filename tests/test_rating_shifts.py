@@ -10,6 +10,7 @@ import pytest
 
 from conftest import player
 from few_matches import plan
+from no_parts import take_parts_out
 from open_evaluation.candidate import IN_REPOSITORY, InRepository
 from open_evaluation.candidate_sections import (
     BUILDERS,
@@ -264,6 +265,7 @@ def test_code_without_ratings_lacks_the_part(monkeypatch: pytest.MonkeyPatch) ->
 
 
 def test_the_other_missing_parts_stay_in_their_order(monkeypatch: pytest.MonkeyPatch) -> None:
+    take_parts_out(monkeypatch)
     given = plan_with(in_repository())
     assert missing_for(given) == missing("parameter-set")
     assert missing_for(given, tested=False) == missing("parameter-set", tested=False)

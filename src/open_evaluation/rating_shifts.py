@@ -10,18 +10,18 @@ import io
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from .candidate_sections import (
+from .cycle_data import CycleData
+from .predict import RATED_FORMATS
+from .published_sets import publishes
+from .quartiles import MIN_MEMBERS, Quartiles, quartiles
+from .report_numbers import count, number
+from .report_section import (
     DESCRIPTIONS,
     RATING_SHIFTS,
     Section,
     SectionError,
     reads_ratings,
 )
-from .cycle_data import CycleData
-from .predict import RATED_FORMATS
-from .published_sets import publishes
-from .quartiles import MIN_MEMBERS, Quartiles, quartiles
-from .report_numbers import count, number
 from .report_text import bullets, code, paragraph, table
 
 SHIFTS_FILE = "rating-shifts.csv"

@@ -6,6 +6,7 @@ import pytest
 
 from conftest import git
 from lock_repo import Place
+from no_parts import take_parts_out
 from open_evaluation.candidate import IN_REPOSITORY, InRepository
 from open_evaluation.candidate_sections import BUILDERS
 from open_evaluation.check_cycles import check_cycles
@@ -137,6 +138,7 @@ def test_the_command_waits_for_the_parts_of_a_candidates_report(
     capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    take_parts_out(monkeypatch)
     command = ["check-cycles", "--repo", str(place.repo), "--base", "origin/main"]
     candidate = {
         "kind": "parameters",

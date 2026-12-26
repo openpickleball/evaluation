@@ -6,6 +6,7 @@ from dataclasses import replace
 
 import pytest
 
+from no_parts import take_parts_out, without_parts
 from open_evaluation.candidate_sections import (
     BUILDERS,
     DESCRIPTIONS,
@@ -28,6 +29,7 @@ type Register = Callable[..., list[CycleData]]
 @pytest.fixture
 def register(monkeypatch: pytest.MonkeyPatch) -> Register:
     """Put an invented builder in place. Returns the data that it was given."""
+    take_parts_out(monkeypatch)
 
     def put(part: str, caps: CapResult | None = None) -> list[CycleData]:
         given: list[CycleData] = []
@@ -51,11 +53,16 @@ def with_rule(data: CycleData, rule: Rule) -> CycleData:
     return replace(data, plan=replace(data.plan, rule=rule))
 
 
-def test_no_part_can_be_built_yet() -> None:
-    assert BUILDERS == {}
+@without_parts
+def test_every_part_is_missing_without_its_builder() -> None:
     assert missing("none") == ()
     assert missing("feature") == CANDIDATE_PARTS
     assert missing("parameter-set") == ALL_PARTS
+
+
+def test_every_part_can_be_built() -> None:
+    assert BUILDERS.keys() == set(ALL_PARTS)
+    assert missing("parameter-set") == missing("feature") == ()
 
 
 def test_a_part_with_a_builder_is_not_missing(register: Register) -> None:

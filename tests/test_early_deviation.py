@@ -12,6 +12,7 @@ import pytest
 
 from conftest import git, match_id
 from lock_repo import FakeClock
+from no_parts import without_parts
 from open_evaluation import OpenEvalError, score
 from open_evaluation.dataset import InputError
 from open_evaluation.score_sources import ScoreError
@@ -156,6 +157,7 @@ def test_an_export_that_nobody_can_read_does_not_bind_the_cycle(scoring: ScorePl
 
 
 @pytest.mark.usefixtures("no_flush")
+@without_parts
 def test_a_report_that_the_locked_code_cannot_make_allows_one(parameters: ScorePlace) -> None:
     with pytest.raises(ScoreError, match="cannot make these parts"):
         parameters.score(submitter_check=None)
