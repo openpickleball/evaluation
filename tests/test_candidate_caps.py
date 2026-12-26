@@ -186,6 +186,12 @@ def test_code_in_this_repository_that_leaves_a_setting_out_or_adds_one(register:
     )
 
 
+def test_each_value_of_a_mapping_of_code_here_is_a_move(register: Register) -> None:
+    register(w={"a": 0.5, "b": 0.5})
+    found = build_change_caps(cycle(in_repository(w={"a": 0.4, "b": 0.5})))
+    assert moves(found) == [("w[a]", NEW_SETTING, 0.5, 0.4)]
+
+
 # Which release's caps.
 
 

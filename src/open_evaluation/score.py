@@ -1084,6 +1084,7 @@ def _compute(
         cfg=Config.published(release.parameter_set),
         plan=plan,
         wheel=run.wheel,
+        locked_version=lock.locked_release.version,
     )
     with recorded_sets() as sets:
         table = information = comparison = None

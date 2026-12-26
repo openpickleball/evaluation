@@ -31,7 +31,7 @@ Domain skills: none applies. The change is plain Python in a command-line packag
 - **A value of a mapping without a cap** is named with its key (`match_weights[league]`), as a plan approves it. The script names the mapping only.
 - **A new setting without a value** (`null`) is no move. The plan could not approve it either, and `null` is what the plan writes for a setting that is not there. The report names it.
 - **A setting that the candidate's engine no longer has** is a move to `null`.
-- **A new setting that holds a mapping** cannot be approved, because `approved_moves` has no form for one. It breaks the caps.
+- **A new setting that holds a mapping**, of an engine of its own, cannot be approved, because `approved_moves` has no form for one. It breaks the caps. In code in this repository each value of it starts at a value of its own, and is approved with its key.
 - **A setting of code in this repository** that has the name of an engine setting has that setting's cap. Its start is the value at which the candidate repeats the release. One that the code has there and that the plan leaves out is a move to `null`, because the plan does not say its value.
 - **When the locked release has no caps** (engine 1.0.0), the result is `"none"`, also for a new setting.
 
@@ -44,8 +44,8 @@ Domain skills: none applies. The change is plain Python in a command-line packag
   - `engine_settings(candidate, wheel) -> dict[str, Any]`: `Config.to_dict()` of an engine candidate without the two labels, from its own wheel in a process of its own, as `_fingerprint` does.
   - `start_settings(candidate, cfg)`: the settings that the moves of a candidate start from. The part and the check of the plan both use it, so an approved move starts where the part starts it.
   - `check_caps_known(rule, version)`: raises `CyclePlanError` when a parameter-set candidate would be judged by a release without a copy.
-  - `check_approved_moves` also takes the candidate. For code in this repository a name of `no_change` that the release does not have starts at its value there. For an engine candidate a name that the release does not have is accepted with `from: null` and no key. Everything else is refused as today.
-  - `check_new_settings(plan, wheel)`: at the lock, where the wheel is, an approved move from `null` of a setting that neither the release nor the wheel's engine has is refused, so that a typing error does not cost a cycle.
+  - `check_approved_moves` also takes the candidate. For code in this repository a name of `no_change` starts at its value there. That is also so for a name that the release has, as in the part, and the two values can only differ when the code reads the setting in its own way. For an engine candidate a name that the release does not have is accepted with `from: null` and no key. Everything else is refused as today.
+  - `check_new_settings(plan, release, wheel)`: at the lock, where the wheel is, an approved move from `null` of a setting that neither the release nor the wheel's engine has is refused, so that a typing error does not cost a cycle. It reads the settings of every engine candidate under the rule `parameter-set`, also without approved moves, so that an engine whose settings cannot be read is found before the lock and not at the score.
 - `src/open_evaluation/change_caps.py`: `_span` becomes `span`, because the new part shows its moves in the same form.
 - `src/open_evaluation/cycle_data.py`: `CycleData` gets `locked_version: str | None = None`, the engine version in the lock, and `candidate_settings: Mapping[str, Any] | None = None`, the candidate's settings under the names of `Config.to_dict()`, without the two labels. The second is filled only for the rule `parameter-set`. `build_cycle_data` gets the keyword `locked_version` with the default None, and the docstring says what each kind of candidate has.
 - `src/open_evaluation/score.py`: passes the version of `run.locks.lock.locked_release`, not that of the release that runs.
@@ -53,6 +53,7 @@ Domain skills: none applies. The change is plain Python in a command-line packag
 - `src/open_evaluation/lock.py`: `_choose_plan` calls the two new checks. `_check_no_refresh` does not check the caps: a missing copy must not turn a plan that can be refreshed into the standard plan.
 - `src/open_evaluation/check_cycles.py`: `_check_candidate` checks the caps after the stale plan and before the early return for an engine candidate.
 - `cycles/README.md`: how a new setting is approved, and that a new engine release needs its caps copied. It keeps saying that the parts cannot be made yet.
+- `tests/new_settings.py` (new): invented candidates with a setting that the release does not have.
 - `tests/engine_caps_script_1_1_0.py` (new): the engine's script at v1.1.0, unchanged, as a fixture. Its git blob id is `a4df14cf60fee9166d2ba7ee77685a25820464c8`. When a rule for files here (licence line, format) needs a header, the header comes first and the test takes it off before it checks the id.
 
 ## Order of work
@@ -80,6 +81,6 @@ Tests first in each step.
 | 2 | `tests/test_engine_caps.py`: seeded random pairs, with exact caps, a base of 0, keys added and removed, whole numbers against others, true against 1, None. The names and the verdict agree |
 | 3 | `tests/test_candidate_caps.py` and `tests/test_caps_from_plan_to_report.py` |
 | 4 | `tests/test_caps_of_unknown_release.py` |
-| 5 | `tests/test_candidate_caps.py`, with an engine wheel that has one more setting and with code in this repository |
+| 5 | `tests/test_candidate_caps.py` and `tests/test_approved_new_settings.py`, with an engine wheel that has one more setting and with code in this repository |
 | 6 | `tests/test_caps_from_plan_to_report.py`, with the real part in `BUILDERS` for the test |
 | 8 | the diff of `tests/` against main has only new files |

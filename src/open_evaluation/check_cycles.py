@@ -19,7 +19,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import OpenEvalError
-from .candidate import candidate_lock, check_approved_moves, check_candidate_rule, is_stale
+from .candidate import (
+    candidate_lock,
+    check_approved_moves,
+    check_candidate_rule,
+    check_caps_known,
+    is_stale,
+)
 from .candidate_sections import DESCRIPTIONS, missing
 from .codes import HAS_CODE_FORM, looks_like_code
 from .cycle_plan import (
@@ -507,11 +513,12 @@ def _check_candidate(top: Path, plan: CyclePlan) -> None:
     candidate, release = plan.candidate, read_release(top / RELEASE_FILE)
     if is_stale(candidate, release):
         return
+    check_caps_known(plan.rule, release.engine_version)
     if isinstance(candidate, EngineCandidate) and not plan.approved_moves:
         return
     check_candidate_rule(candidate, plan.rule)
     engine = check_engine(release, top / "uv.lock")
-    check_approved_moves(plan.approved_moves, release)
+    check_approved_moves(plan.approved_moves, candidate, release)
     if isinstance(candidate, EngineCandidate):
         return
     candidate_lock(candidate, engine, package_at(top, "HEAD"), None)

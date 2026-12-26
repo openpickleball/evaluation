@@ -21,10 +21,10 @@ def settings_of(cfg: Config) -> dict[str, Any]:
     return {name: value for name, value in cfg.to_dict().items() if name not in LABELS}
 
 
-def wheel_with(path: Path, *gone: str, **changes: object) -> Path:
+def wheel_with(path: Path, *gone: str, then: str = "", **changes: object) -> Path:
     """An engine of its own whose settings have these values, also new ones, and lack others.
 
-    It rates as the installed engine does.
+    It rates as the installed engine does. then is more code for its settings.
     """
     edit = f"""
 _payload_of_the_release = Config._payload
@@ -42,7 +42,7 @@ def _published(label):
         Config._payload = _payload
 Config.published = _published
 """
-    return make_wheel(path, edit=edit)
+    return make_wheel(path, edit=f"{edit}{then}\n")
 
 
 def candidate_with(

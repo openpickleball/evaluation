@@ -26,6 +26,8 @@ from .candidate import (
     candidate_lock,
     check_approved_moves,
     check_candidate_rule,
+    check_caps_known,
+    check_new_settings,
     is_stale,
     parity_holds,
     refreshed_fingerprint,
@@ -536,10 +538,12 @@ def _choose_plan(
         return _Choice("none", None, "stale_plan")
     try:
         check_candidate_rule(candidate, plan.rule)
-        check_approved_moves(plan.approved_moves, release)
+        check_caps_known(plan.rule, release.engine_version)
+        check_approved_moves(plan.approved_moves, candidate, release)
+        record = candidate_lock(candidate, base.engine, base.package, wheel)
+        check_new_settings(plan, release, wheel)
     except CyclePlanError as error:
         raise LockError(f"{names.cycle_json}: {error}") from None
-    record = candidate_lock(candidate, base.engine, base.package, wheel)
     if isinstance(candidate, InRepositoryCandidate) and not parity_holds(candidate, release):
         return _Choice("none", None, "parity_failed")
     return _Choice(plan.rule, record, None, plan.reason, plan.move_texts)
@@ -561,7 +565,7 @@ def _check_no_refresh(data: bytes, candidate: Candidate, release: Release, names
         plan = parse_cycle_plan(json.dumps(fields).encode(), names.cycle)
         if plan.candidate is not None:
             check_candidate_rule(plan.candidate, plan.rule)
-        check_approved_moves(plan.approved_moves, release)
+        check_approved_moves(plan.approved_moves, plan.candidate, release)
     except OpenEvalError:
         return
     raise LockError(
