@@ -25,7 +25,7 @@ open-eval = "open_evaluation.cli:main"
 Source = "https://github.com/openpickleball/evaluation"
 
 [dependency-groups]
-dev = ["pytest", "ruff"]
+dev = ["pytest", "pytest-xdist", "ruff"]
 
 [tool.hatch.version]
 path = "src/open_evaluation/__init__.py"

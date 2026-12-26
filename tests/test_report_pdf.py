@@ -200,6 +200,18 @@ def test_a_layout_that_changes_a_word_is_refused(
         make(SAMPLE, FIGURES)
 
 
+def test_a_layout_that_leaves_out_the_end_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    layout, every_block = report_pdf.LAYOUT.read_text(), "in report.blocks {"
+    assert every_block in layout
+    changed = tmp_path / "layout.typ"
+    changed.write_text(layout.replace(every_block, "in report.blocks.slice(0, -1) {"))
+    monkeypatch.setattr(report_pdf, "LAYOUT", changed)
+    with pytest.raises(ReportPdfError, match="the end of the PDF has not the words of report.md"):
+        make(SAMPLE, FIGURES)
+
+
 def test_a_figure_with_a_text_that_is_not_drawn_is_refused() -> None:
     hidden = {"sample.svg": svg("first", more='<text display="none">more</text>')}
     with pytest.raises(ReportPdfError, match="not the words of report.md"):
