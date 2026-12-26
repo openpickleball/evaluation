@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Run every scenario, over several processes if asked."""
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass, field
@@ -97,20 +97,26 @@ def _summarize(found: Iterable[object], replicates: int, sizes: Sizes) -> dict[s
     }
 
 
+def in_processes[Task, Found](
+    function: Callable[[Task], Found], tasks: Sequence[Task], jobs: int
+) -> Iterator[Found]:
+    """The result of each task, in the order of the tasks whatever the number of jobs."""
+    if jobs == 1:
+        yield from map(function, tasks)
+        return
+    # Python 3.12 and 3.13 fork by default, which can hang a child when there are threads.
+    try:
+        with ProcessPoolExecutor(min(jobs, len(tasks)), get_context("spawn")) as pool:
+            yield from pool.map(function, tasks)
+    except BrokenProcessPool as error:
+        raise OpenEvalError(
+            "a process of the simulation was stopped before it was done, perhaps for lack "
+            "of memory. Try again, or use fewer jobs."
+        ) from error
+
+
 def run(seed: int, replicates: int, jobs: int, sizes: Sizes) -> Results:
     """Every scenario under its published variants. The number of jobs changes no result."""
     tasks = [(name, seed, number, sizes) for name in _SCENARIOS for number in range(replicates)]
-    if jobs == 1:
-        results = _summarize(map(_replicate, tasks), replicates, sizes)
-    else:
-        # Python 3.12 and 3.13 fork by default, which can hang a child when there are threads.
-        try:
-            with ProcessPoolExecutor(min(jobs, len(tasks)), get_context("spawn")) as pool:
-                # map keeps the order of the tasks.
-                results = _summarize(pool.map(_replicate, tasks), replicates, sizes)
-        except BrokenProcessPool as error:
-            raise OpenEvalError(
-                "a process of the simulation was stopped before it was done, perhaps for lack "
-                "of memory. Try again, or use fewer jobs."
-            ) from error
+    results = _summarize(in_processes(_replicate, tasks, jobs), replicates, sizes)
     return Results(seed, replicates, sizes, **results)
