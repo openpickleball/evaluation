@@ -3,8 +3,10 @@
 
 import hashlib
 import io
+import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -515,3 +517,88 @@ def test_a_cycle_that_these_records_do_not_have_is_refused(
     assert main(["pdf", "--repo", str(scored.repo), "--records", str(other), "--cycle", "1"]) == 2
     assert "no finished lock record" in capsys.readouterr().err
     assert not (scored.repo / "cycles/01/report.pdf").exists()
+
+
+# Codes that nobody can know, the commit, and pictures in a figure.
+
+
+def check_refused(place: ScorePlace, *options: str) -> None:
+    """The command writes nothing and changes nothing."""
+    before = files_of(place.repo), files_of(place.records)
+    assert pdf(place, *options) == 2
+    assert (files_of(place.repo), files_of(place.records)) == before
+
+
+def test_without_the_run_that_made_the_report_there_is_no_pdf(
+    scored: ScorePlace, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # As in an old copy of the records, whose codes lack those of the scored export.
+    (scored.records / "scores").rename(tmp_path / "away")
+    check_refused(scored)
+    assert "have no run that made cycles/01/report.md" in capsys.readouterr().err
+
+
+def test_a_result_on_another_export_than_every_run_gets_no_pdf(
+    scored: ScorePlace, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = scored.repo / "cycles/01/score.json"
+    record = json.loads(path.read_text())
+    path.write_text(json.dumps(record | {"matches_sha256": "e" * 64, "data_version": "e" * 12}))
+    check_refused(scored)
+    assert "have no run that made cycles/01/report.md" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("data", [None, b"{}"])
+def test_a_result_without_a_good_score_json_gets_no_pdf(
+    scored: ScorePlace, capsys: pytest.CaptureFixture[str], data: bytes | None
+) -> None:
+    path = scored.repo / "cycles/01/score.json"
+    path.unlink()
+    if data is not None:
+        path.write_bytes(data)
+    check_refused(scored)
+    assert "score.json" in capsys.readouterr().err
+
+
+def test_a_deviation_without_its_run_gets_no_pdf(
+    scored: ScorePlace, capsys: pytest.CaptureFixture[str]
+) -> None:
+    shutil.copytree(scored.repo / "cycles/01", scored.repo / "cycles/01/deviation-2")
+    check_refused(scored, "--deviation", "2")
+    assert "have no run that made cycles/01/deviation-2/report.md" in capsys.readouterr().err
+
+
+def test_a_report_whose_export_is_gone_gets_no_pdf(
+    scored: ScorePlace, capsys: pytest.CaptureFixture[str]
+) -> None:
+    scored.delete_exports()
+    check_refused(scored)
+    assert "deleted" in capsys.readouterr().err
+
+
+def test_the_printed_commit_has_the_report_that_the_pdf_was_made_from(
+    scored: ScorePlace, capsys: pytest.CaptureFixture[str]
+) -> None:
+    folder = scored.repo / "cycles/01"
+    with (folder / REPORT_FILE).open("a") as report:
+        report.write("\nA late edit.\n")
+    assert pdf(scored) == 0
+    [command] = [
+        line.removeprefix("commit: ")
+        for line in capsys.readouterr().out.splitlines()
+        if line.startswith("commit: ")
+    ]
+    names = ("GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL")
+    identity = {name: "test@example.org" for name in names}
+    subprocess.run(
+        command, shell=True, cwd="/", env=os.environ | identity, capture_output=True, check=True
+    )
+    changed = git(scored.repo, "show", "--name-only", "--format=", "HEAD").split()
+    assert changed == ["cycles/01/report.md", "cycles/01/report.pdf"]
+    assert git(scored.repo, "status", "--porcelain") == ""
+
+
+def test_a_figure_with_a_picture_in_a_filter_is_refused() -> None:
+    picture = '<filter id="f"><feImage href="data:image/png;base64,AAAA"/></filter>'
+    with pytest.raises(ReportPdfError, match="sample.svg.*cannot be checked"):
+        make(SAMPLE, {"sample.svg": svg("a", more=picture)})
