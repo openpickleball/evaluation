@@ -32,7 +32,7 @@ Start with [`writeup.md`](writeup.md). Its "Limitations first" section comes bef
 | `release.json` | The engine release that the next lock takes up |
 | `checks/` | How the wording check works and how its hash list is made |
 
-The simulated part of `reports/behavior-2026-11/` can be run again and compared with the published numbers: `uv run open-eval simulate --out <new folder> --compare reports/behavior-2026-11`.
+The simulated part of `reports/behavior-2026-11/` can be run again and compared with the published numbers: `uv run open-eval simulate --out <new folder> --compare reports/behavior-2026-11`. Engine 1.0.0 and engine 1.1.0, the one installed here, both give the published numbers again. That holds for these simulations and says nothing about live OPEN ratings, which can differ between the two releases.
 
 ## What is not here
 
