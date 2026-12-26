@@ -229,6 +229,8 @@ Before that day, record every reason and finding that is missing, and run `monit
    uv run open-eval score --repo . --data DATA --records RECORDS --cycle 1
    ```
 
+   For a candidate with its own engine, add `--candidate-wheel PATH` to this command and to the one that scores.
+
    Does one submitter stand far above the rest? The report says only whether you found something, never who.
 
 4. **Score**, with `found` or `nothing-found`. The result becomes public in this step and cannot be taken back:
@@ -274,6 +276,8 @@ When the score says that a release ships, open a pull request of its own that mo
 2. Copy the four fields under `ship` in `cycles/NN/score.json` into `release.json`, and copy the change caps of the release into `src/open_evaluation/engine_caps.py`. "The caps of an engine release" in `cycles/README.md` says from where.
 3. `METHOD.md` and the tests name the release too. [#41](https://github.com/openpickleball/evaluation/pull/41) shows the places. One needs new words at the first ship: "The release that cycle 1 will lock" in section 4 must not name a release that cycle 1 did not lock, and `tests/test_method_release.py` compares that sentence with `release.json`. The maintainer approves the text of `METHOD.md`.
 4. Run all tests, open the pull request and merge it.
+
+For the engine's `PARAMETERS.md`, `uv run open-eval changelog --repo . --cycle NN` prints the scored cycle in the form of an entry there.
 
 When the outcome is `evidence`, nothing ships yet. "An engine release after evidence" says what can follow within 90 days of the report.
 
