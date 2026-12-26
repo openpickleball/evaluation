@@ -31,7 +31,7 @@ With 200 leagues and the correction below, the half-width of an interval is abou
 
 - The study's seed is **20261226**. It stands in the code as a constant, and no option changes it. The tests and the trial runs use other seeds.
 - Each part has 250 leagues a world, numbered from 0. Leagues 0 to 49 are the **tuning leagues** and leagues 50 to 249 the **test leagues**. The tuning leagues fit the win calibrations and pick the best setting. Every published accuracy number comes from the test leagues.
-- League `n` starts from `seeded(20261226, "self-reported-weights", n)` or `seeded(20261226, "self-reported-repeats", n)`. Its worlds share the true skills, and start each kind of draw (schedule, match types, skill steps, submitters, form, rallies, edges, exhibitions) from the same seeds of that kind, so that worlds are comparable. All settings rate the same matches.
+- League `n` starts from `seeded(20261226, "self-reported-weights", n)` or `seeded(20261226, "self-reported-repeats", n)`. Its worlds share the true skills, and start each kind of draw (schedule, match types, skill steps, submitters, form, rallies, edges, exhibitions, wrong scores, and who enters only wins or fabricates) from the same seeds of that kind, so that worlds are comparable. The exhibitions have generators of their own for their teams, their form and their rallies, so that they change no other match. All settings rate the same matches.
 
 ### Common to every world
 
@@ -68,7 +68,7 @@ Populations (5): 24 outsiders who play each other in random doubles, and
 - `eight rotating`: 8 players in random doubles among themselves.
 - `mixed pool`: no group. 32 players in random doubles.
 
-On every fourth night (nights 4, 8 and so on) a group with outside play joins the outsiders, and all of them play random doubles together. The matches of a group among itself are all self-reported. Every other match is self-reported with chance 0.75.
+On every fourth night (nights 4, 8 and so on) a group with outside play joins the outsiders, and all of them play random doubles together. The matches of a group among itself are all self-reported, also when random doubles on a joint night bring its members together. Every other match is self-reported with chance 0.75.
 
 Assumptions (4): `steady`; `changing skill`; `noisier` (form SD 1.2 for self-reported matches); `lasting edge` (each pair of opposing teams has its own lasting addition to the team difference, normal with SD 0.3, the same whenever they meet). So 20 worlds.
 
@@ -85,13 +85,13 @@ Exhibition matches: on every night, before its matches, 12 matches inside the gr
 ### Measures
 
 - **Scored matches.** Every match that is really played is predicted before it is rated, whether or not it is entered. A fabricated match is never scored. A match with a wrong score is scored by what was played.
-- A match is **settled** when each of its players has at least 5 earlier entered matches, and **early** otherwise. This is the same under every setting. A league night's exhibitions follow the same rule.
+- A match is **settled** when each of its players has at least 5 earlier entered matches, and **early** otherwise. Every entered match counts for this, also a fabricated one and one that a limit declines. This is the same under every setting. A league night's exhibitions follow the same rule.
 - **Main measure:** the Brier score on settled matches, each setting with its own win calibration. In part 1 on all matches played. In part 2 on the exhibition matches, inside the group and against outsiders apart (for the mixed pool: among its players).
 - **Second measure, "if only this setting changes":** the same with the calibration fitted at the present setting. It asks what happens when `a` stays.
-- Differences are present minus setting, paired by league, so a positive one favours the setting. A number is the mean over the test leagues of each league's mean.
+- Differences are present minus setting, paired by league, so a positive one favours the setting. A number is the mean over the test leagues of each league's mean. A league without such a match is left out of a number, and the CSV files say how many leagues had a settled match.
 - **Win calibration:** the `a` with the lowest Brier score on the settled played matches of the tuning leagues, pooled, for one world, base and setting. The grid is 0.05 to 3.00 in steps of 0.025, a tie picks the smaller, and an `a` at an end is reported as at its bound.
 - For information, with no finding of their own: the main measure for nights 1 to 8 and nights 9 to 26 (everyone starts new, so a faster weight can win early and lose later); early matches; log loss under both calibrations; the Brier score with the published `a` (0.476 for `v1`, 1 for `Config()`); the played matches in part 2; and the rating error at the end. That error is the root mean square of the rating minus true skill, each taken from the pool's mean, on the scale of true skill. In a group it is taken from the group's own mean, and the group's offset is its mean lead over the outsiders minus the true one, in absolute value.
-- **How noisy a world's self-reports are:** the mean squared difference between the entered point share and the one that true skill gives, self-reported divided by league, over the test leagues.
+- **How noisy a world's self-reports are:** the mean squared difference between the entered point share and the one that true skill gives, self-reported divided by league, over the test leagues. All entered matches of the test leagues are pooled for it, fabricated ones too.
 
 ### What counts as a finding
 
@@ -103,9 +103,11 @@ Each comparison has a 95% t interval over the 200 test leagues, and a corrected 
 - **no material difference**: it lies wholly within -0.001 to 0.001.
 - **not settled**: anything else.
 
+The bounds of -0.001 and 0.001 belong to the last interval, and the first verdict in this order that holds is the one given.
+
 0.001 is about a fifth of the published lead of `v1` over `Config()` (0.0047), and far below the 0.014 that one cycle can resolve. It is a stated assumption. "No material difference" and "not settled" stay apart in every table and sentence, also in the summary.
 
-**Best setting.** For each world, base and place, the setting with the lowest main measure on the tuning leagues. Its difference is the one of the test leagues. The number of settings compared stands beside it wherever it is named.
+**Best setting.** For each world, base and place, the setting with the lowest main measure on the tuning leagues, out of all settings of the part with the present one. A tie picks the one that the code lists first, and the present one is listed first. Its difference is the one of the test leagues. The number of settings compared stands beside it wherever it is named.
 
 ### Cost side
 
