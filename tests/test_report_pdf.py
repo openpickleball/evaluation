@@ -1,0 +1,368 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The PDF of a report: the same words, the same bytes, and nothing that is private."""
+
+import hashlib
+import io
+import os
+import subprocess
+import sys
+import tempfile
+from collections.abc import Mapping
+from dataclasses import replace
+from importlib.metadata import version
+from pathlib import Path
+
+import matplotlib
+import pypdf
+import pytest
+
+from open_evaluation import report_pdf
+from open_evaluation.cycle_report import REPORT_FILE, render
+from open_evaluation.publish import IdentifierError
+from open_evaluation.report_blocks import ReportFormError
+from open_evaluation.report_pdf import ReportPdfError, make_pdf
+from open_evaluation.report_text import bullets, document, escape_outside, heading, paragraph, table
+from open_evaluation.terms import ForbiddenTermError, read_pdf, term_hash
+from report_data import deviation, result_of, with_candidate
+from score_data import cycle_of
+from test_report_text import HOSTILE, shown
+
+HASHES = frozenset({term_hash("quuxfrob"), term_hash("florp wibble")})
+CODE = "P-TEST-0042"
+CODES = frozenset({CODE})
+DIGEST = "0123456789abcdef" * 4
+
+
+def svg(*texts: str, width: int = 400, height: int = 100, more: str = "") -> bytes:
+    """A small figure with a text on each of its lines, the last one at the bottom."""
+    step = height / len(texts)
+    lines = "".join(
+        f'<text x="5" y="{step * number - 5}" font-family="DejaVu Sans" font-size="9">{one}</text>'
+        for number, one in enumerate(texts, start=1)
+    )
+    size = f'width="{width}pt" height="{height}pt" viewBox="0 0 {width} {height}"'
+    return f'<svg xmlns="http://www.w3.org/2000/svg" {size}>{lines}{more}</svg>'.encode()
+
+
+def make(text: str | bytes, figures: Mapping[str, bytes] | None = None) -> bytes:
+    with tempfile.TemporaryDirectory() as made:
+        folder = Path(made)
+        (folder / REPORT_FILE).write_bytes(text.encode() if isinstance(text, str) else text)
+        for name, data in (figures or {}).items():
+            (folder / name).write_bytes(data)
+        return make_pdf(folder, codes=CODES, hashes=HASHES)
+
+
+def squeezed(text: str) -> str:
+    return "".join(text.split())
+
+
+def text_of(data: bytes) -> str:
+    """The text of a PDF without white space."""
+    return squeezed(read_pdf(data)[0])
+
+
+def pages_of(data: bytes) -> int:
+    return len(pypdf.PdfReader(io.BytesIO(data)).pages)
+
+
+def off_the_page(data: bytes) -> list[str]:
+    """Each text that starts outside its page."""
+    found = []
+    for page in pypdf.PdfReader(io.BytesIO(data)).pages:
+        width, height = page.mediabox.width, page.mediabox.height
+
+        def look(text: str, cm: list[float], tm: list[float], *_: object) -> None:
+            x = tm[4] * cm[0] + tm[5] * cm[2] + cm[4]
+            y = tm[4] * cm[1] + tm[5] * cm[3] + cm[5]
+            if text.strip() and not (0 <= x <= width and 0 <= y <= height):  # noqa: B023
+                found.append(text)
+
+        page.extract_text(visitor_text=look)
+    return found
+
+
+SAMPLE = f"""# A sample report
+
+**Status: a sample.** It has `code`, k\\_min and a hash, `{DIGEST}`.
+
+## A part
+
+- one
+- **two**, and more
+
+### A table
+
+| Name | Value |
+| --- | --- |
+| a \\| b | `{DIGEST}` |
+| second | 0.5 [0.25, 0.75] |
+
+![A figure with two words](sample.svg)
+"""
+FIGURES = {"sample.svg": svg("first", "second")}
+
+
+# The words.
+
+
+def test_the_pdf_has_the_words_of_the_report_and_nothing_else() -> None:
+    data = make(SAMPLE, FIGURES)
+    assert text_of(data) == squeezed(
+        f"A sample report Status: a sample. It has code, k_min and a hash, {DIGEST}. A part "
+        f"\u2022 one \u2022 two, and more A table Name Value a | b {DIGEST} "
+        "second 0.5 [0.25, 0.75] first second A figure with two words 1/1"
+    )
+    assert off_the_page(data) == []
+
+
+@pytest.mark.parametrize("kind", ["plain", "candidate", "deviation", "few"])
+def test_every_report_of_this_package_gets_a_pdf(kind: str) -> None:
+    result = result_of()
+    if kind == "few":
+        result = replace(result, data=cycle_of([]), table=None, information=None)
+    changed = {"candidate": with_candidate, "deviation": deviation}
+    files = render(changed[kind](result) if kind in changed else result)
+    figures = {name: text.encode() for name, text in files.items() if name.endswith(".svg")}
+    assert bool(figures) == (kind != "few")
+    data = make(files[REPORT_FILE], figures)
+    assert off_the_page(data) == []
+
+
+def test_hostile_text_is_only_text() -> None:
+    typst_code = ('#read("report.json")', '#panic("x")', "$ x $ <label> @ref = title", '"it\'s" --')
+    escaped = [escape_outside(one) for one in (*HOSTILE, *typst_code)]
+    text = document(
+        [
+            heading(1, escaped[0]),
+            *map(paragraph, escaped),
+            bullets(escaped),
+            table(["A", "B"], [[one, one] for one in escaped]),
+        ]
+    )
+    data = make(text)
+    for one in escaped:
+        assert text_of(data).count(squeezed(shown(one))) >= 4
+    assert not any("/Annots" in page for page in pypdf.PdfReader(io.BytesIO(data)).pages)
+
+
+def test_a_header_that_is_repeated_is_no_other_word() -> None:
+    rows = "\n".join(f"| {number} | text |" for number in range(120))
+    data = make(f"# Title\n\n| Number | Words |\n| --- | --- |\n{rows}\n")
+    assert pages_of(data) > 2
+    assert text_of(data).count("NumberWords") == pages_of(data)
+
+
+def test_a_hash_is_copied_as_it_is() -> None:
+    cells = " | ".join([DIGEST] * 5)
+    data = make(f"# Title\n\n| {' | '.join('ABCDE')} |\n|{' --- |' * 5}\n| {cells} |\n")
+    text, _ = read_pdf(data)
+    assert squeezed(text).count("0123456789abcdef") == 20
+    # Each cell has several lines, so no hash runs into the next cell.
+    assert DIGEST not in text
+    assert off_the_page(data) == []
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ('.join(" ")', '.slice(1).join(" ")'),
+        ('.join(" ")', '.join(" and ")'),
+        ("text(piece.text)", "text(lower(piece.text))"),
+        ("image(one.file", 'text("x") + image(one.file'),
+        ('numbering: "1 / 1"', "numbering: none"),
+    ],
+)
+def test_a_layout_that_changes_a_word_is_refused(
+    old: str, new: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    layout = report_pdf.LAYOUT.read_text()
+    assert old in layout
+    changed = tmp_path / "layout.typ"
+    changed.write_text(layout.replace(old, new))
+    monkeypatch.setattr(report_pdf, "LAYOUT", changed)
+    with pytest.raises(ReportPdfError, match="not the words of report.md"):
+        make(SAMPLE, FIGURES)
+
+
+def test_a_figure_with_a_text_that_is_not_drawn_is_refused() -> None:
+    hidden = {"sample.svg": svg("first", more='<text display="none">more</text>')}
+    with pytest.raises(ReportPdfError, match="not the words of report.md"):
+        make(SAMPLE, hidden)
+
+
+@pytest.mark.parametrize(
+    "more",
+    ['<image href="planted.png" width="9" height="9"/>', "<foreignObject>words</foreignObject>"],
+)
+def test_a_figure_with_a_part_that_cannot_be_checked_is_refused(more: str) -> None:
+    with pytest.raises(ReportPdfError, match="sample.svg.*cannot be checked"):
+        make(SAMPLE, {"sample.svg": svg("a", more=more)})
+
+
+@pytest.mark.parametrize("data", [b"no figure", b"\xff\xfe", b"<svg/>"])
+def test_a_file_that_is_no_figure_is_refused(data: bytes) -> None:
+    with pytest.raises(ReportPdfError, match="sample.svg"):
+        make(SAMPLE, {"sample.svg": data})
+
+
+def test_a_character_that_no_font_has_is_refused() -> None:
+    with pytest.raises(ReportPdfError, match="cannot be made"):
+        make("# Title\n\nA word \u0e01\n")
+
+
+def test_a_report_that_is_not_utf_8_is_refused() -> None:
+    with pytest.raises(ReportPdfError, match="UTF-8"):
+        make(b"# Title \xff\n")
+
+
+def test_a_form_that_no_report_has_is_refused_with_its_line() -> None:
+    with pytest.raises(ReportFormError, match="line 3"):
+        make("# Title\n\n1. one\n")
+
+
+# What does not fit.
+
+
+def test_a_table_that_cannot_fit_is_refused() -> None:
+    wide = " | ".join(["wordwordwordword"] * 30)
+    text = f"# Title\n\n| {wide} |\n|{' --- |' * 30}\n| {wide} |\n"
+    with pytest.raises(ReportPdfError, match="a table is too wide for the page"):
+        make(text)
+
+
+def test_a_header_that_fills_a_page_is_refused() -> None:
+    words = "word " * 3000
+    with pytest.raises(ReportPdfError, match="the header of a table is too tall"):
+        make(f"# Title\n\n| {words.strip()} |\n| --- |\n| a |\n")
+
+
+def test_a_tall_figure_is_made_smaller_until_it_fits_with_its_words() -> None:
+    data = make(SAMPLE, {"sample.svg": svg("top", "bottom", height=3000)})
+    assert pages_of(data) == 2
+    assert off_the_page(data) == []
+    last = pypdf.PdfReader(io.BytesIO(data)).pages[1].extract_text()
+    assert squeezed(last) == "topbottomAfigurewithtwowords2/2"
+
+
+def test_the_words_of_a_figure_that_fill_a_page_are_refused() -> None:
+    text = SAMPLE.replace("A figure with two words", ("word " * 3000).strip())
+    with pytest.raises(ReportPdfError, match="the words of a figure are too long"):
+        make(text, FIGURES)
+
+
+# The same bytes.
+
+_MAKE = """
+import sys
+from pathlib import Path
+from open_evaluation.report_pdf import make_pdf
+sys.stdout.buffer.write(make_pdf(Path(sys.argv[1]), codes=(), hashes={"0" * 64}))
+"""
+
+
+def test_two_processes_in_other_places_and_times_give_the_same_bytes(tmp_path: Path) -> None:
+    folder = tmp_path / "report"
+    folder.mkdir()
+    (folder / "report.md").write_text(SAMPLE)
+    (folder / "sample.svg").write_bytes(FIGURES["sample.svg"])
+
+    def run(name: str, zone: str, epoch: str) -> bytes:
+        home = tmp_path / name
+        home.mkdir()
+        changes = {"HOME": str(home), "TZ": zone, "SOURCE_DATE_EPOCH": epoch}
+        command = [sys.executable, "-c", _MAKE, str(folder)]
+        return subprocess.run(
+            command, cwd=home, env=os.environ | changes, capture_output=True, check=True
+        ).stdout
+
+    first = run("one", "UTC", "1")
+    assert first.startswith(b"%PDF-")
+    assert first == run("two", "Asia/Tokyo", "1900000000") == make(SAMPLE, FIGURES)
+
+
+def test_the_pdf_has_no_date_and_only_its_title() -> None:
+    data = make(SAMPLE, FIGURES)
+    info = pypdf.PdfReader(io.BytesIO(data)).metadata
+    assert info.title == "A sample report"
+    assert info.author is None
+    assert not [name for name in info if "Date" in name]
+    assert b"Date>" not in data
+
+
+# What must stay private.
+
+
+@pytest.mark.parametrize("word", ["quuxfrob", "florp wibble"])
+def test_a_term_in_the_report_is_refused(word: str) -> None:
+    with pytest.raises(ForbiddenTermError, match="report.md: .* line 3") as caught:
+        make(f"# Title\n\nSome {word} here.\n")
+    assert word not in str(caught.value)
+
+
+def test_a_term_or_code_in_a_figure_is_refused() -> None:
+    with pytest.raises(ForbiddenTermError, match="sample.svg"):
+        make(SAMPLE, {"sample.svg": svg("quuxfrob")})
+    with pytest.raises(IdentifierError, match="sample.svg"):
+        make(SAMPLE, {"sample.svg": svg(CODE)})
+
+
+def test_a_term_or_code_in_the_name_of_a_figure_is_refused_without_the_name() -> None:
+    for name, error in (("quuxfrob", ForbiddenTermError), (CODE, IdentifierError)):
+        with pytest.raises(error, match="report.md") as caught:
+            make(f"# Title\n\n![Words]({name}.svg)\n", {f"{name}.svg": svg("a")})
+        assert name not in str(caught.value)
+
+
+def test_a_code_in_the_report_is_refused() -> None:
+    with pytest.raises(IdentifierError, match="report.md") as caught:
+        make(f"# Title\n\nThe player {CODE} won.\n")
+    assert CODE not in str(caught.value)
+
+
+def test_a_term_that_only_the_pdf_has_is_refused() -> None:
+    # The figure ends with one word of it, and the words below begin with the other.
+    text = SAMPLE.replace("A figure with", "Wibble with")
+    with pytest.raises(ForbiddenTermError, match="report.pdf"):
+        make(text, {"sample.svg": svg("a", "florp")})
+
+
+def test_a_code_that_only_the_pdf_has_is_refused() -> None:
+    text = SAMPLE.replace("A figure with", "0042 with")
+    with pytest.raises(IdentifierError, match="report.pdf"):
+        make(text, {"sample.svg": svg("a", "P-TEST")})
+
+
+def test_a_term_that_the_end_of_a_line_joins_is_refused() -> None:
+    # Wherever the lines end, some of them end at a hyphen.
+    text = f"# Title\n\n{' '.join(['quux-frob'] * 200)}\n"
+    with pytest.raises(ForbiddenTermError, match="report.pdf"):
+        make(text)
+
+
+def test_a_term_in_the_title_is_refused() -> None:
+    with pytest.raises(ForbiddenTermError):
+        make("# The quuxfrob\n\nText.\n")
+
+
+# The stored hash.
+
+KNOWN_TYPST = "0.15.2"
+KNOWN_FONTS = {
+    "DejaVuSans.ttf": "3fdf69cabf06049ea70a00b5919340e2ce1e6d02b0cc3c4b44fb6801bd1e0d22",
+    "DejaVuSans-Bold.ttf": "b184b89e3c1075f22f6b71575b6fc20d4972b3cfd3b23322ca6fd596dcaef167",
+}
+KNOWN_PDF = "2250153563e638005e72ecf3efa355d0cad5c8b5a41c976c399bdecc6a120e81"
+
+
+def _fonts() -> dict[str, str]:
+    folder = Path(matplotlib.get_data_path()) / "fonts/ttf"
+    return {name: hashlib.sha256((folder / name).read_bytes()).hexdigest() for name in KNOWN_FONTS}
+
+
+@pytest.mark.skipif(
+    version("typst") != KNOWN_TYPST or _fonts() != KNOWN_FONTS,
+    reason="the stored hash is of another version of typst or of the DejaVu fonts",
+)
+def test_a_known_report_has_its_known_bytes() -> None:
+    assert hashlib.sha256(make(SAMPLE, FIGURES)).hexdigest() == KNOWN_PDF
