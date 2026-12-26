@@ -691,7 +691,8 @@ LONG = "abcdefg-abcdefg-abcdefg"  # it makes a word so long that a line can end 
 
 @pytest.mark.parametrize("term", ["quux**frob**", "**quux**frob", "quux`frob`", "`quux`**frob**"])
 def test_a_term_in_two_styles_is_refused_wherever_its_line_ends(term: str) -> None:
-    for padding in range(70, 91):
+    # Without the check of the plain words, 58 to 61 gave a PDF.
+    for padding in range(50, 91):
         with pytest.raises(ForbiddenTermError, match="report.md") as caught:
             make(f"# Title\n\nmmm {'x' * padding} {LONG}-{term} ends\n")
         assert "quux" not in str(caught.value) and "frob" not in str(caught.value)
