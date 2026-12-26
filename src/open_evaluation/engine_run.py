@@ -158,10 +158,13 @@ def rate_candidate(
 
 
 def _run_code[T](run: Callable[[], T]) -> T:
-    """What code in this repository gives. Its own error can hold the code of a player."""
+    """What code in this repository gives. Its own error can hold the code of a player.
+
+    An exit is an error of the code too. Only the maintainer stops a run, with Ctrl-C.
+    """
     try:
         return run()
-    except Exception as error:
+    except (Exception, SystemExit) as error:
         kind = type(error).__name__
         raise PredictionError(
             f"the candidate's code failed: {kind}: {_without_codes(str(error))}"

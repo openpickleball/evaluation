@@ -257,8 +257,8 @@ def parity_holds(candidate: InRepositoryCandidate, release: Release) -> bool:
         rated = _with_singles(ledger)
         found = checked_ratings(entry.ratings(rated, cfg, entry.no_change, last), rated)
         return found == rate(rated, cfg, last)
-    # Whatever a candidate raises, it did not repeat the release.
-    except Exception:
+    # Whatever a candidate raises, also to exit, it did not repeat the release.
+    except (Exception, SystemExit):
         return False
 
 
