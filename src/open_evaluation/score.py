@@ -440,7 +440,7 @@ def _prepare(
         )
     remote = _read_remote(top, names, refs)
     base = read_base(top, names, wheel)
-    base = with_locked_moves(top, names, base, locks.commit)
+    base = with_locked_moves(top, names, base, locks)
     differs = differences(base, locks.lock)
     record_is_wrong = _record_is_wrong(locks, base, differs)
     if reason is None:

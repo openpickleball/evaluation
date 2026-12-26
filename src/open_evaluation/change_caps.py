@@ -5,13 +5,12 @@ The caps themselves are not here. The part change_caps finds the moves that go p
 only this module compares them with the moves that the plan of the lock approves.
 """
 
-import json
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
 from .criteria import CapResult
-from .cycle_plan import ApprovedMove, is_number, same_value
+from .cycle_plan import ApprovedMove, is_number, same_value, value_text
 from .report_text import bullets, code, escape_outside, paragraph, table
 
 
@@ -38,14 +37,25 @@ def judge(moves: Sequence[CapMove], approved: Iterable[ApprovedMove]) -> CapResu
 
 
 def report_moves(moves: Sequence[CapMove], approved: Sequence[ApprovedMove]) -> list[str]:
-    """The moves past a cap in a table, and then the approved moves of all other settings."""
+    """The moves past a cap in a table, and then the approved moves that are not in it."""
     listed = {one.setting: one for one in approved}
     blocks = []
     if moves:
         header = ("Setting", "Cap", "Move", "Approved exception", "Reason in the plan")
         blocks.append(table(header, [_row(move, listed.get(move.setting)) for move in moves]))
     past = {move.setting for move in moves}
-    others = [one for one in approved if one.setting not in past]
+    # A mapping as a whole is there because the candidate gave it a key or took one away.
+    inside = [one for one in approved if "[" in one.setting and one.setting.split("[")[0] in past]
+    others = [one for one in approved if one.setting not in past and one not in inside]
+    if inside:
+        blocks += [
+            paragraph(
+                "The plan in the lock also approves these moves inside a mapping of the table. "
+                "The candidate changed which keys that mapping has, and no approved move covers "
+                "such a change:"
+            ),
+            list_moves(inside),
+        ]
     if others:
         blocks += [
             paragraph(
@@ -68,7 +78,12 @@ def list_moves(approved: Iterable[ApprovedMove]) -> str:
 def _row(move: CapMove, one: ApprovedMove | None) -> tuple[str, ...]:
     exception, reason = "no", "none"
     if one is not None:
-        exception = "yes," if _is_covered(move, one) else "no, the plan approves only"
+        if _is_covered(move, one):
+            exception = "yes,"
+        elif same_value(move.old, one.old):
+            exception = "no, the plan approves only"
+        else:
+            exception = "no, the approved move starts at another value:"
         exception, reason = f"{exception} {_span(one.old, one.new)}", escape_outside(one.reason)
     return (
         code(move.setting),
@@ -84,7 +99,7 @@ def _span(old: Any, new: Any) -> str:
 
 
 def _shown(value: Any) -> str:
-    text = json.dumps(value)
+    text = value_text(value)
     return text if is_number(value) else escape_outside(text)
 
 

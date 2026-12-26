@@ -144,7 +144,9 @@ class CyclePlan:
     def move_texts(self) -> dict[str, str]:
         """What a person wrote on each approved move, by what a message calls it."""
         return {
-            f"the approved move of {one.setting}": f"{json.dumps([one.old, one.new])} {one.reason}"
+            f"the approved move of {one.setting}": (
+                f"{value_text(one.old)} to {value_text(one.new)}. {one.reason}"
+            )
             for one in self.approved_moves
         }
 
@@ -240,6 +242,22 @@ def _is_value(value: object) -> bool:
 
 def _kind(value: object) -> type:
     return float if is_number(value) else type(value)
+
+
+def value_text(value: object) -> str:
+    """A value of a setting as people read it, for a report and for the checks of its words.
+
+    The characters of a text stay as they are. The escapes of JSON would hide a code from the
+    checks: \\uff21 for a letter in full width, or the n of \\n in front of the next letter.
+    """
+    if isinstance(value, str):
+        return f'"{value}"'
+    if isinstance(value, list | tuple):
+        return f"[{', '.join(map(value_text, value))}]"
+    if isinstance(value, dict):
+        pairs = (f"{value_text(key)}: {value_text(one)}" for key, one in value.items())
+        return f"{{{', '.join(pairs)}}}"
+    return json.dumps(value)
 
 
 def is_number(value: object) -> bool:

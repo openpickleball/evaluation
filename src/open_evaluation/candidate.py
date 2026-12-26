@@ -116,7 +116,9 @@ def check_candidate_rule(candidate: Candidate, rule: Rule) -> None:
         check_rule(rule, registered(candidate).changes_parameter)
 
 
-def check_approved_moves(moves: Iterable[ApprovedMove], release: Release) -> None:
+def check_approved_moves(
+    moves: Iterable[ApprovedMove], release: Release, called: str = "the locked release"
+) -> None:
     """Raise CyclePlanError unless each move starts at the value of the release.
 
     The installed engine has to be that release, which the callers check.
@@ -130,12 +132,10 @@ def check_approved_moves(moves: Iterable[ApprovedMove], release: Release) -> Non
             found = isinstance(value, dict) and key in value
             value = value[key] if found else None
         if not found or name in _LABELS:
-            raise CyclePlanError(
-                f"approved_moves: the locked release has no single value {move.setting}"
-            )
+            raise CyclePlanError(f"approved_moves: {called} has no single value {move.setting}")
         if not same_value(move.old, value):
             raise CyclePlanError(
-                f"approved_moves: {move.setting} is {json.dumps(value)} in the locked release, "
+                f"approved_moves: {move.setting} is {json.dumps(value)} in {called}, "
                 "and from is another value"
             )
 

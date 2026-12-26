@@ -492,9 +492,6 @@ def read_base(top: Path, names: CycleNames, wheel: Path | None) -> Base:
         plan = parse_cycle_plan(files[cycle_json], names.cycle)
         if plan.candidate is not None:
             check_candidate_rule(plan.candidate, plan.rule)
-            # A deviation can run on another release, which the moves were not approved for.
-            if not is_stale(plan.candidate, engine.release):
-                check_approved_moves(plan.approved_moves, engine.release)
     except CyclePlanError as error:
         raise ScoreError(f"{cycle_json}: {error}") from None
     if wheel is not None and not isinstance(plan.candidate, EngineCandidate):
@@ -510,15 +507,24 @@ def read_base(top: Path, names: CycleNames, wheel: Path | None) -> Base:
     )
 
 
-def with_locked_moves(top: Path, names: CycleNames, base: Base, locked: str) -> Base:
+def with_locked_moves(top: Path, names: CycleNames, base: Base, locks: CycleLocks) -> Base:
     """The same base, with the approved moves of the plan that the lock's commit holds.
 
     Only these were approved before the lock (METHOD.md section 10). A deviation can run on a
-    commit whose cycle.json has got another list since.
+    commit whose cycle.json has got another list since. That list is not used, and it has to fit
+    the release that runs, unless the plan was made for another one.
     """
-    cycle_json = f"{names.folder}/cycle.json"
+    cycle_json, release = f"{names.folder}/cycle.json", base.engine.release
+    if base.plan.approved_moves and not is_stale(base.plan.candidate, release):
+        called = "the locked release"
+        if release_lock(base.engine) != locks.lock.locked_release:
+            called = f"the release that runs, {release.engine_version} ({release.parameter_set})"
+        try:
+            check_approved_moves(base.plan.approved_moves, release, called)
+        except CyclePlanError as error:
+            raise ScoreError(f"{cycle_json}: {error}") from None
     try:
-        plan = parse_cycle_plan(files_at(top, locked, cycle_json)[cycle_json], names.cycle)
+        plan = parse_cycle_plan(files_at(top, locks.commit, cycle_json)[cycle_json], names.cycle)
     except CyclePlanError as error:
         raise ScoreError(f"{cycle_json} of the lock: {error}") from None
     return replace(base, plan=replace(base.plan, approved_moves=plan.approved_moves))
