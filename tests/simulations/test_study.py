@@ -31,6 +31,8 @@ from open_evaluation.simulations.study import (
     A_GRID,
     BASES,
     PLAYED,
+    EndError,
+    Means,
     Part,
     Setting,
     SimulatedLeague,
@@ -38,6 +40,10 @@ from open_evaluation.simulations.study import (
     StudySizes,
     Verdict,
     World,
+    _contrast,
+    _test,
+    _Tested,
+    _TestTask,
     calibrated,
     comparisons_in,
     evidence,
@@ -370,6 +376,53 @@ def test_a_contrast_is_the_present_score_minus_that_of_the_setting() -> None:
         assert row.interval.estimate == pytest.approx(present - value, abs=1e-12)
         assert row.corrected.low <= row.interval.low <= row.interval.high <= row.corrected.high
         assert row.verdict is verdict(row.corrected)
+
+
+def test_the_verdict_is_that_of_the_corrected_interval_and_not_of_the_plain_one() -> None:
+    part = Part("made up", (NOISE,), SETTINGS[:2], count_moments)
+    present = Means(*[0.25] * 8)
+
+    def league(gain: float) -> _Tested:
+        """The other setting gains on the main measure, and loses as much on the second one."""
+        other = replace(present, brier_own_a=0.25 - gain, brier_present_a=0.25 + gain)
+        runs = ((present,), (other,)) * len(BASES)
+        return _Tested((10,), (0,), runs, (EndError(0.0, None, None),) * len(runs), ())
+
+    leagues = [league(gain) for gain in (0.002, 0.003, 0.003, 0.003, 0.004)]
+    rows = _contrast(part, NOISE, leagues, 2544)
+    plain = {False: Verdict.BETTER, True: Verdict.WORSE}
+    assert [(row.base, row.second) for row in rows] == [
+        (base.name, second) for base in BASES for second in plain
+    ]
+    for row in rows:
+        assert verdict(row.interval) is plain[row.second]
+        assert verdict(row.corrected) is Verdict.NOT_SETTLED
+        assert row.verdict is Verdict.NOT_SETTLED
+
+
+def test_the_second_measure_has_the_calibration_of_the_present_setting_of_its_base() -> None:
+    fitted = {"v1": (0.5, 0.9, 1.3, 1.7), "Config()": (0.7, 1.1, 1.5, 1.9)}
+    calibrations = tuple(a for base in BASES for a in fitted[base.name])
+    task = _TestTask(HONEST, SETTINGS, 5, 0, 5, calibrations, count_moments)
+    league = task.play()
+    runs = iter(_test(task).means)
+    for base in BASES:
+        present = fitted[base.name][0]
+        for setting in SETTINGS:
+            found, _ = evidence(league, setting.change(base.cfg))
+            for place, means in zip((PLAYED, INSIDE, OUTSIDERS), next(runs), strict=True):
+                chances = [
+                    calibrated(log_odds, present)
+                    for m, log_odds in zip(league.moments, found, strict=True)
+                    if m.settled and m.place == place and log_odds is not None
+                ]
+                expected = (
+                    statistics.fmean((1 - chance) ** 2 for chance in chances),
+                    statistics.fmean(-math.log(chance) for chance in chances),
+                )
+                assert (means.brier_present_a, means.log_loss_present_a) == pytest.approx(
+                    expected, rel=1e-12
+                )
 
 
 def test_the_corrected_interval_is_as_wide_as_the_number_of_comparisons_asks() -> None:

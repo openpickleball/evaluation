@@ -260,6 +260,30 @@ def test_exhibitions_change_no_match_that_is_entered() -> None:
         assert entered == list(league(without, assumption).moments)
 
 
+@pytest.mark.parametrize("population", [FOURSOME, Population("mixed", 32, exhibitions=12)])
+def test_exhibitions_keep_the_form_of_a_league_match_when_self_reports_are_noisier(
+    population: Population,
+) -> None:
+    steady, noisier = (
+        league(population, Assumption("x", self_reported_sd=sd)).moments for sd in (0.6, 1.2)
+    )
+    shown, noisier_shown = (
+        [
+            (m.night, m.place, m.team_a, m.team_b, m.true_share, m.a_won)
+            for m in moments
+            if m.place != PLAYED
+        ]
+        for moments in (steady, noisier)
+    )
+    assert len(shown) >= 26 * 12
+    assert shown == noisier_shown
+    played_games, noisier_games = (
+        [m.entered.games for m in self_reported(list(moments)) if m.entered]
+        for moments in (steady, noisier)
+    )
+    assert played_games != noisier_games
+
+
 def test_a_match_is_settled_once_each_player_has_five_entered_matches() -> None:
     for assumption in (STEADY, Assumption("one-sided", winners_only=8, fabricators=4)):
         for population in (POOL, FOURSOME):
