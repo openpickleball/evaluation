@@ -217,7 +217,7 @@ def _scan_pdf(data: bytes, where: str, hashes: Collection[str], result: ScanResu
     if not text.strip():
         result.not_checked.append(f"{where}: a PDF with no text in it")
         return False
-    if find_forbidden(text, hashes) or find_forbidden(_LINE_END_HYPHEN.sub("", text), hashes):
+    if any(find_forbidden(reading, hashes) for reading in pdf_readings(text)):
         result.problems.append(f"{where}: forbidden term in the PDF text")
     return True
 
@@ -250,15 +250,26 @@ def _pypdf_log() -> Iterator[list[logging.LogRecord]]:
         logger.propagate = propagate
 
 
+def pdf_readings(text: str) -> tuple[str, str]:
+    """The text of a PDF as it is, and with the hyphens at line ends removed."""
+    return text, _LINE_END_HYPHEN.sub("", text)
+
+
 def read_pdf(data: bytes) -> tuple[str, list[str]]:
-    """The text of every page of a PDF, and the values of its properties, such as the title.
+    """The text of a PDF, and the values of its properties, such as the title."""
+    pages, properties = read_pdf_pages(data)
+    return "\n".join(pages), properties
+
+
+def read_pdf_pages(data: bytes) -> tuple[list[str], list[str]]:
+    """The text of each page of a PDF, and the values of its properties.
 
     Raises UnreadablePdfError unless pypdf reads all of it without a complaint.
     """
     with _pypdf_log() as records:
         try:
             reader = pypdf.PdfReader(io.BytesIO(data))
-            text = "\n".join(page.extract_text() for page in reader.pages)
+            pages = [page.extract_text() for page in reader.pages]
             info = reader.metadata or {}
             # Reading by key follows an indirect reference to the value itself.
             values = [info[key] for key in info]
@@ -271,7 +282,7 @@ def read_pdf(data: bytes) -> tuple[str, list[str]]:
     # A value it cannot decode stays bytes, and str() would guess at the encoding.
     if records or any(isinstance(value, bytes) for value in values):
         raise UnreadablePdfError("this PDF could not be read")
-    return text, properties
+    return pages, properties
 
 
 def _decode(data: bytes) -> str | None:
