@@ -602,3 +602,75 @@ def test_a_figure_with_a_picture_in_a_filter_is_refused() -> None:
     picture = '<filter id="f"><feImage href="data:image/png;base64,AAAA"/></filter>'
     with pytest.raises(ReportPdfError, match="sample.svg.*cannot be checked"):
         make(SAMPLE, {"sample.svg": svg("a", more=picture)})
+
+
+# Rows of a table that need several lines.
+
+MARGIN = 0.9 * 72
+
+
+def words(tag: str, count: int) -> str:
+    return " ".join(f"{tag}{number}" for number in range(count))
+
+
+def in_the_margin(data: bytes) -> list[str]:
+    """Each text below the last line of its page, but for the number of the page."""
+    found = []
+    pages = pypdf.PdfReader(io.BytesIO(data)).pages
+    for number, page in enumerate(pages, start=1):
+        low = []
+
+        def look(text: str, cm: list[float], tm: list[float], *_: object) -> None:
+            y = tm[4] * cm[1] + tm[5] * cm[3] + cm[5]
+            if text.strip() and y < MARGIN:
+                low.append(text)  # noqa: B023
+
+        page.extract_text(visitor_text=look)
+        if squeezed("".join(low)) != f"{number}/{len(pages)}":
+            found += low
+    return found
+
+
+def test_a_row_with_long_cells_is_whole_wherever_the_table_starts() -> None:
+    rows = "\n".join(f"| {words(f'L{row}x', 60)} | {words(f'R{row}y', 60)} |" for row in range(6))
+    for lines in range(34):
+        before = "".join(f"line {number}\n\n" for number in range(lines))
+        data = make(f"# Title\n\n{before}| Left | Right |\n| --- | --- |\n{rows}\n")
+        assert in_the_margin(data) == []
+
+
+def one_row(count: int) -> str:
+    return f"# Title\n\n| Left | Right |\n| --- | --- |\n| {words('w', count)} | short |\n"
+
+
+def test_the_tallest_row_that_is_taken_is_whole_on_its_page() -> None:
+    fits, too_tall = 100, 3000
+    with pytest.raises(ReportPdfError, match="a row of a table is too tall for the page"):
+        make(one_row(too_tall))
+    while too_tall - fits > 1:
+        middle = (fits + too_tall) // 2
+        try:
+            make(one_row(middle))
+        except ReportPdfError:
+            too_tall = middle
+        else:
+            fits = middle
+    data = make(one_row(fits))
+    assert in_the_margin(data) == []
+    last = pypdf.PdfReader(io.BytesIO(data)).pages[-1].extract_text().split()
+    assert "w0" in last and f"w{fits - 1}" in last
+    # It nearly fills the page, so the limit is not lower than it has to be.
+    assert fits > 700
+
+
+def test_a_row_that_is_taller_than_a_page_writes_nothing(
+    scored: ScorePlace, capsys: pytest.CaptureFixture[str]
+) -> None:
+    folder = scored.repo / "cycles/01"
+    with (folder / REPORT_FILE).open("a") as report:
+        report.write(f"\n{one_row(3000).removeprefix('# Title').strip()}\n")
+    (folder / "report.pdf").write_bytes(b"old")
+    before = files_of(scored.repo)
+    assert pdf(scored) == 1
+    assert "a row of a table is too tall for the page" in capsys.readouterr().err
+    assert files_of(scored.repo) == before

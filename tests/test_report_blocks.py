@@ -235,3 +235,28 @@ def test_every_report_that_this_package_writes_can_be_read(kind: str) -> None:
     blocks = read_blocks(text)
     assert len(blocks) == len(text.strip("\n").split("\n\n"))
     assert {type(block) for block in blocks} == {Heading, Paragraph, Bullets, Table, Figure}
+
+
+@pytest.mark.parametrize(
+    "item", ["# x", "- x", "> x", "1. x", "[x] done", "| a |", "---", "    text", "text"]
+)
+def test_an_item_that_starts_with_a_space_is_refused(item: str) -> None:
+    with pytest.raises(ReportFormError, match="^report.md, line 4: "):
+        read_blocks(f"# Title\n\n- one\n-  {item}\n")
+
+
+@pytest.mark.parametrize("before", ["# Title", "# Title\n\n## Part\n\n### Deep\n\n# Again"])
+def test_a_heading_that_skips_a_level_is_refused(before: str) -> None:
+    line = before.count("\n") + 3
+    with pytest.raises(ReportFormError, match=f"^report.md, line {line}: .*level"):
+        read_blocks(f"{before}\n\n### Deep\n")
+
+
+def test_a_heading_can_go_back_by_any_number_of_levels() -> None:
+    assert len(read_blocks("# Title\n\n## A\n\n### B\n\n# C\n\n## D\n")) == 5
+
+
+@pytest.mark.parametrize("text", ["![ ](a.svg)", "![   ](a.svg)", "` `", "- ` `", "## ` `"])
+def test_a_text_without_a_word_is_refused(text: str) -> None:
+    with pytest.raises(ReportFormError, match="^report.md, line 3: "):
+        read_blocks(f"# Title\n\n{text}\n")
