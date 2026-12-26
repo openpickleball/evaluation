@@ -32,7 +32,7 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -41,7 +41,23 @@ jobs:
         with:
           python-version: "3.12"
       - run: uv sync --locked
-      - run: uv run pytest
+      # No test can be left out: every worker collects all tests, and a difference
+      # between them or a worker that dies fails the run.
+      - run: uv run pytest -n 4
+
+  stand-in:
+    # The command of the README: a whole cycle on invented matches, in a folder of its own.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
+      - run: uv run python tests/stand_in_cycle.py --out "$RUNNER_TEMP/stand-in-cycle"
 
   cycles:
     # The check compares a pull request with main, so a push has nothing to compare.
