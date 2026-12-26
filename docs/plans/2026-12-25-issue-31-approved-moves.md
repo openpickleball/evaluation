@@ -7,7 +7,7 @@ Closes #31.
 ## Rules
 
 1. **The plan lists the moves.** `cycle.json` can have `approved_moves`, a list of `setting`, `from`, `to` and `reason`. It is only for the rule `parameter-set`, and it is left out when there are none. A plan without it keeps its bytes, its hashes and its reports.
-2. **`from` is the value in the locked release.** `check-cycles`, `lock` and `score` refuse another one, and a setting that the release does not have.
+2. **`from` is the value in the locked release.** `check-cycles`, `lock` and `score` refuse another one, and a setting that the release does not have. `from` and `to` are of one kind (number, true or false, text, list), unless one of them is `null`.
 3. **The lock fixes the list.** Only the moves in the `cycle.json` that the cycle's lock tag holds count. A deviation run on a changed plan is judged by the list of the lock, not by its own.
 4. **What a move covers.** A number is covered from `from` to `to`, both included. Any other value is covered only when it is exactly `to`. An approved move never adds or removes a key of a mapping.
 5. **One move past a cap that is not covered breaks the caps.** When all are covered, the criterion is met with the sentence for approved moves, and never with "stayed within".
@@ -35,10 +35,29 @@ New tests come first, are committed red and are then frozen.
 - The report of a used, an unused and a too small approval, of an untested candidate, and of a deviation run.
 - Every form of `approved_moves` that is refused, and a wrong `from`.
 - An engine candidate with approved moves, from its plan to its report.
-- Plans without approved moves: the same files as with main's code, apart from hashes and commit ids.
+
+Plans without approved moves give the same files as with main's code, apart from hashes, commit ids and times. A script outside the repository compared them. That is not a test in the suite.
 
 ## Changed tests on main
 
 Tests on main count as frozen. One changes: `test_criteria::test_no_sentence_says_that_anything_passed` goes from 16 to 17 sentences. The owner approved 17 on 2026-12-25.
 
+## After the review
+
+The review and the verifier found the verdicts right. They found these faults, and each is corrected or now tested in `tests/test_approved_move_texts.py`:
+
+| Finding | What was done |
+| --- | --- |
+| A code in full-width characters or with an invisible character inside, or a term with an accent, passed the checks when it stood in `from` or `to`, because JSON writes such characters as escapes. The escapes of a line end and a tab hid a code too | The checks and the report use the characters as people read them, without the escapes of JSON |
+| The plan approves one value of a mapping, and the candidate sets it and also adds a key. The report said that the candidate did not need the approved move | Such moves have a sentence of their own: the candidate changed which keys the mapping has, and no approved move covers that. The caps stay broken |
+| When the approved move starts at another value than the candidate's, the table said "the plan approves only", also for a value between the two ends | It says that the approved move starts at another value |
+| In a deviation on another release, a refusal called that release the locked one | It names the release that runs |
+| No test failed when a stale plan's own list was compared with the release that runs, when `from` and `to` were left out of the checked text, or when a score did not look for forbidden terms in the moves | Each has a test |
+
 ## Known limits
+
+- The list of caps and the comparison with them are not built yet (#15), so every result here rests on stand-ins.
+- `lock.md` does not name the approved moves. It fixes them through the hash of `cycle.json`.
+- A part that finds a broken cap and names no move stops the score when the plan has approved moves.
+- A reason made only of invisible characters passes, as the plan's own reason does.
+- After a late lock, the comparison of the two plans treats `1` and `true` as the same value.
