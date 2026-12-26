@@ -26,9 +26,11 @@ from .lock import cycle_number
 from .output import say
 from .paths import checkout_top
 from .publish import check_no_codes
-from .records import open_records
+from .records import Records, open_records
 from .report_blocks import Block, Bullets, Figure, Heading, Paragraph, Table, plain, read_blocks
+from .run_record import RunRecord, read_run_records
 from .score_export import known_codes
+from .score_record import SCORE_FILE, parse_score_record
 from .score_sources import CycleNames
 from .terms import HASH_LIST, check_text, load_hashes, pdf_readings, read_pdf_pages
 
@@ -39,12 +41,12 @@ LAYOUT = Path(__file__).with_name("report_layout.typ")
 # character has no glyph.
 _FIGURE_FONTS = ("DejaVuSans.ttf", "DejaVuSans-Bold.ttf")
 _SVG = "{http://www.w3.org/2000/svg}"
-# The text of the first is in pixels, and the second is not drawn.
-_UNCHECKED_PARTS = ("image", "foreignObject")
+# The text of the first two is in pixels, and the third is not drawn.
+_UNCHECKED_PARTS = ("image", "feImage", "foreignObject")
 
 
 class NoReportError(OpenEvalError):
-    """There is no report here to make a PDF from."""
+    """There is no report here, or the records do not know it."""
 
 
 class ReportPdfError(OpenEvalError):
@@ -62,18 +64,40 @@ def write_pdf(repo: Path, records: Path, cycle: int, deviation: int | None = Non
     folder, branch = top / names.folder, names.branch
     if deviation is not None:
         folder, branch = folder / f"deviation-{deviation}", names.deviation_branch(deviation)
-    if not (folder / REPORT_FILE).is_file():
+    report = (folder / REPORT_FILE).relative_to(top)
+    if not (top / report).is_file():
         raise NoReportError(
-            f"there is no {(folder / REPORT_FILE).relative_to(top)} in this checkout. Switch to "
-            f"the branch {branch.removeprefix('refs/heads/')} and run this again"
+            f"there is no {report} in this checkout. --repo has to be a worktree of the branch "
+            f'{branch.removeprefix("refs/heads/")} (cycles/README.md, "The PDF of the report")'
         )
     store = open_records(records)
     if cycle not in store.locked_cycles():
         raise NoReportError(f"cycle {cycle} has no finished lock record in {store.root}")
+    run = _run_behind(folder, store, cycle, deviation)
+    if run is None:
+        raise NoReportError(
+            f"the records in {store.root} have no run that made {report}, so nobody can know "
+            "which codes to look for. Use the records of the machine that made the score"
+        )
+    # known_codes leaves out an export that was deleted. This raises an error for this one.
+    run.kept_export(store)
     hashes = load_hashes(top / HASH_LIST)
     pdf = make_pdf(folder, codes=known_codes(store, cycle), hashes=hashes)
     _replace(folder / PDF_FILE, pdf)
     return folder / PDF_FILE
+
+
+def _run_behind(
+    folder: Path, store: Records, cycle: int, deviation: int | None
+) -> RunRecord | None:
+    """The logged run whose export the report in this folder was made from."""
+    runs = read_run_records(store, cycle).values()
+    if deviation is not None:
+        numbered = (run for run in runs if run.kind == "deviation")
+        return next((run for run in numbered if run.deviation_number == deviation), None)
+    matches = parse_score_record((folder / SCORE_FILE).read_bytes(), cycle).matches_sha256
+    locked = (run for run in runs if run.kind == "locked")
+    return next((run for run in locked if run.matches_sha256 == matches), None)
 
 
 def _replace(path: Path, data: bytes) -> None:
@@ -241,7 +265,7 @@ def register(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") ->
         "pdf", help="make report.pdf from the report.md of a scored cycle, once it is final"
     )
     parser.add_argument(
-        "--repo", type=Path, required=True, help="a checkout of the branch with the report"
+        "--repo", type=Path, required=True, help="a worktree of the branch with the report"
     )
     parser.add_argument("--records", type=Path, required=True, help="the private records folder")
     parser.add_argument("--cycle", type=cycle_number, required=True, help="the cycle")
@@ -258,6 +282,7 @@ def _run(args: argparse.Namespace) -> int:
     path = write_pdf(args.repo, args.records, args.cycle, args.deviation)
     say(f"The PDF is in {path}")
     say("Look at each page. After another edit of report.md, make the PDF again.")
-    here, name = shlex.quote(str(path.parent)), PDF_FILE
-    say(f"commit: git -C {here} add {name} && git -C {here} commit -s -m 'Add the PDF' -- {name}")
+    # An edit of the report goes with its PDF, because on main neither can change any more.
+    here, names = f"git -C {shlex.quote(str(path.parent))}", f"{REPORT_FILE} {PDF_FILE}"
+    say(f"commit: {here} add {names} && {here} commit -s -m 'Add the PDF of the report' -- {names}")
     return 0

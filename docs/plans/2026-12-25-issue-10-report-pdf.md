@@ -60,9 +60,12 @@ No new dependency. No change to `METHOD.md`, `check_cycles.py`, `score.json` or 
 - `test_cli.py`, which is on main, lists every command with its options and has no `pdf`. It fails until its list has `"pdf": {"--repo", "--records", "--cycle", "--deviation"}`. That change needs an approval of its own.
 - The reader also refuses a single `~` and a bare `$`, which GitHub can read as marks, and a figure with a picture or foreign object inside, whose text cannot be checked.
 
+- The command first finds the logged run that made the report, and reads its export. Without them it refuses, because `known_codes` leaves out what the records lack.
+- The printed commit command takes `report.md` and `report.pdf` together. `<feImage>` in a figure is refused like `<image>`.
+
 ## Risks
 
-- **Bytes depend on versions.** Another version of typst, or another DejaVu file in matplotlib, can change them. `uv.lock` fixes both, and a cycle is rendered with its own lock's code. A test compares a fixed sample with a stored hash, and is skipped with its reason for any other typst version or font file. CI is a second computer, but both are x86-64 Linux. Other platforms are not proven.
+- **Bytes depend on versions.** Another version of typst, or another DejaVu file in matplotlib, can change them. `uv.lock` fixes both. The branch of a report is built on main, so the README runs the command from the checkout that made the score and gives it a worktree of the branch. Then the lock's code and versions render a cycle. A test compares a fixed sample with a stored hash, and is skipped with its reason for any other typst version or font file. CI is a second computer, but both are x86-64 Linux. Other platforms are not proven.
 - **pypdf's reading order can change.** Then the comparison fails and nothing is written. The version is locked too.
 - **A character no font has, or right-to-left text, in a reason stops the PDF.** The words of `report.md` can be edited until the merge.
 

@@ -261,24 +261,29 @@ A cycle is scored once, from exactly what its lock fixed. This needs the lock of
 3. Run `uv run open-eval score --repo . --data DIR --records DIR --cycle 1`. An `engine` candidate also needs `--candidate-wheel`. This computes no result. It writes the matches per submitter to the private records folder and says where. It also names each count that `monitor` can still do, and each reason or finding that is not recorded, with the command for it.
 4. Look at that list (`METHOD.md`, section 13). Then run the same command with `--submitter-check nothing-found` or `--submitter-check found`. The command refuses this answer when no run wrote the list for the same `matches.csv`. A deviation on another export needs a look of its own, with the same `--deviation`.
 5. The command computes everything, then pushes a branch `score/cycle-NN` and a tag `cycle-NN-score` together, with `score.json` only. **From that moment the result counts**, a ship included, and it cannot be taken back.
-6. The report is on the local branch `score/cycle-NN`. Read it through. The command prints how to read it, push it and open its pull request, with `Refs #9` in the description. The other files must keep the hashes that `score.json` names, but the words of `report.md` can still change. To change them, run `git switch score/cycle-NN`, edit `report.md` and run `git commit -as` before you push. Where the report says "No reason is recorded", such an edit can still give the reason. CI checks the edited text for forbidden terms only. The next step also checks it for codes of players, matches, events, clubs and submitters, so do not push an edit before it.
-7. Make the PDF after the last edit of `report.md`, as the next section says. It goes in the same pull request.
+6. The report is on the local branch `score/cycle-NN`. Read it through. The command prints how to read it, push it and open its pull request, with `Refs #9` in the description. The other files must keep the hashes that `score.json` names, but the words of `report.md` can still change. To change them, edit `report.md` in a worktree of that branch, as "The PDF of the report" below says. Where the report says "No reason is recorded", such an edit can still give the reason. CI checks the edited text for forbidden terms only. The next step also checks it for codes of players, matches, events, clubs and submitters, so do not push an edit before it.
+7. Make the PDF after the last edit of `report.md`, as the next section says. Commit it on the same branch before you push, so that it goes in the same pull request.
 
 After a ship, move the pin and `release.json` to it in a pull request of its own. No cycle is scored until that pull request is merged.
 
 ### The PDF of the report
 
-`open-eval score` does not make `report.pdf`, because the words of `report.md` can still change. Make it on the machine with the private records, in the checkout of the lock that made the score, so that the locked code and the versions in its `uv.lock` make it:
+`open-eval score` does not make `report.pdf`, because the words of `report.md` can still change. Make it on the machine with the private records that the score used, while the export of the score is still kept. Without the run or its export nobody can know which codes to look for, and the command refuses.
 
-1. Run `git switch score/cycle-NN`, and commit the last edit of `report.md`.
-2. Run `uv run open-eval pdf --repo . --records DIR --cycle N`. For a deviation, switch to `score/cycle-NN-deviation-K` and add `--deviation K`. The command writes `report.pdf` beside `report.md` and changes no other file.
-3. Look at each page, and commit `report.pdf` on the same branch. The command prints how.
+The branch of a report is built on main, so a checkout of it can hold newer code than the lock. Stay in the checkout that made the score, and give the branch a worktree of its own. Then the code and the versions of the lock make the PDF. For cycle 1:
 
-After another edit of `report.md`, run it again and commit the new PDF. Once it is on main, it cannot change any more.
+1. In the checkout that made the score, run `git worktree add ../report-01 score/cycle-01`.
+2. Edit `../report-01/cycles/01/report.md` when its words have to change.
+3. Still in the first checkout, run `uv run open-eval pdf --repo ../report-01 --records DIR --cycle 1`. The command writes `report.pdf` beside `report.md` and changes no other file.
+4. Look at each page. Then run the commit command that was printed. It commits `report.md` and `report.pdf` together in `../report-01`.
+
+For a deviation, take the branch `score/cycle-NN-deviation-K` and add `--deviation K`.
+
+After another edit of `report.md`, run steps 3 and 4 again. Once it is on main, it cannot change any more.
 
 The command checks `report.md`, its figures and the PDF for forbidden terms and for the codes of the kept exports. It reads the PDF back, and its words have to be those of `report.md` and the figures. When a check fails, it writes nothing, and a PDF that is there already stays as it is. It takes only the forms that "What a report is written in" below names, and gives the number of the first line with another one. A mark that is only text needs a backslash, as in `k\_min`.
 
-The same report gives the same bytes, but only with the versions of typst and matplotlib in `uv.lock`.
+The same report gives the same bytes, but only with the same versions of typst and matplotlib. The `uv.lock` of the checkout that runs the command fixes them.
 
 ### When something goes wrong
 
