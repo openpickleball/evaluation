@@ -159,7 +159,9 @@ def _read_table(top: Path, folder: str, name: str, record: ScoreRecord) -> str:
     if data is None:
         raise ChangelogError(
             f"{path} is not in this checkout. Take a commit that has the report: main, once the "
-            f"pull request of the report is merged, or the branch score/{folder.replace('s/', '-')}"
+            "pull request of the report is merged. Before that, take the branch "
+            f"score/{folder.replace('s/', '-')}, on the machine that made the score or once the "
+            f"report is pushed to it. Until then that branch on origin has only {SCORE_FILE}"
         )
     if hashlib.sha256(data).hexdigest() != digest:
         raise ChangelogError(f"{path}: the sha256 is not the one that {SCORE_FILE} names")

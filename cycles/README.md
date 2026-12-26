@@ -295,7 +295,7 @@ After a ship, move the pin and `release.json` to it in a pull request of its own
 
 The engine lists its parameter sets in its `PARAMETERS.md`. `uv run open-eval changelog --repo . --cycle N` prints a scored cycle in the form of an entry there: the reason, the values, the data, the rule and its result, the rating shifts, the fingerprints and the evidence. It prints one for every outcome, and its first sentence says whether the candidate ships. Only a ship is an entry of a released set. The engine names the set, so the heading is the cycle.
 
-The command reads public files only, writes nothing, and works in any clone: `score.json` from the tag `cycle-NN-score`, the plan and `lock.md` from the lock that it names, and `rating-shifts.csv` and `change-caps.csv` from the commit that is checked out. Those two have to have the hashes that `score.json` names. So run `git fetch --tags` first, and take main once the report is merged, or the branch `score/cycle-NN` before that.
+The command reads public files only, writes nothing, and works in any clone: `score.json` from the tag `cycle-NN-score`, the plan and `lock.md` from the lock that it names, and `rating-shifts.csv` and `change-caps.csv` from the commit that is checked out. Those two have to have the hashes that `score.json` names. So run `git fetch --tags` first, and take main once the report is merged, or the branch `score/cycle-NN` before that. On `origin` that branch has only `score.json` until the report is pushed to it, so until then the entry can only be made on the machine that made the score.
 
 ### The PDF of the report
 
