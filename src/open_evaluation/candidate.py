@@ -22,6 +22,7 @@ from . import OpenEvalError
 from .cycle_plan import (
     ApprovedMove,
     Candidate,
+    CyclePlan,
     CyclePlanError,
     EngineCandidate,
     InRepositoryCandidate,
@@ -30,6 +31,7 @@ from .cycle_plan import (
     check_rule,
     same_value,
 )
+from .engine_caps import EngineCapsError, caps_of
 from .lock_record import EngineLock
 from .predict import predict
 from .release import DISTRIBUTION, EngineRecord, Release, files_digest, same_release
@@ -64,6 +66,7 @@ if changes:
 # What a message calls the source of an engine's values. A release is not from a plan.
 _PLAN = "the plan"
 _FINGERPRINT_SCRIPT = f"{ENGINE_SCRIPT}print(cfg.parameter_fingerprint())\n"
+_SETTINGS_SCRIPT = f"{ENGINE_SCRIPT}print(json.dumps(cfg.to_dict()))\n"
 
 
 class CandidateError(OpenEvalError):
@@ -116,27 +119,74 @@ def check_candidate_rule(candidate: Candidate, rule: Rule) -> None:
         check_rule(rule, registered(candidate).changes_parameter)
 
 
-def check_approved_moves(
-    moves: Iterable[ApprovedMove], release: Release, called: str = "the locked release"
-) -> None:
-    """Raise CyclePlanError unless each move starts at the value of the release.
+def check_caps_known(rule: Rule, version: str) -> None:
+    """Raise CyclePlanError when a parameter set would be judged by caps that are not known here.
 
-    The installed engine has to be that release, which the callers check.
+    version is that of the engine in the lock, or of the one that a lock would take.
     """
-    settings = Config.published(release.parameter_set).to_dict()
+    if rule != "parameter-set":
+        return
+    try:
+        caps_of(version)
+    except EngineCapsError as error:
+        raise CyclePlanError(str(error)) from None
+
+
+def check_approved_moves(
+    moves: Iterable[ApprovedMove],
+    candidate: Candidate | None,
+    release: Release,
+    called: str = "the locked release",
+) -> None:
+    """Raise CyclePlanError unless each move starts where the candidate starts from the release.
+
+    The installed engine has to be that release, which the callers check. A setting that only an
+    engine of its own has starts at null. Its wheel is not needed here, so check_new_settings
+    finds a name that this engine does not have either.
+    """
+    if not (moves := tuple(moves)):
+        return
+    own = registered(candidate).no_change if isinstance(candidate, InRepositoryCandidate) else {}
+    settings = start_settings(candidate, Config.published(release.parameter_set))
     for move in moves:
         name, _, key = move.setting.removesuffix("]").partition("[")
         value = settings.get(name)
-        found = name in settings
-        if key or isinstance(value, dict):
+        found = name in settings and name not in _LABELS
+        if not (found or key or name in _LABELS) and isinstance(candidate, EngineCandidate):
+            if move.old is not None:
+                raise CyclePlanError(
+                    f"approved_moves: {called} has no setting {name}, so from must be null"
+                )
+            continue
+        if found and (key or isinstance(value, dict)):
             found = isinstance(value, dict) and key in value
             value = value[key] if found else None
-        if not found or name in _LABELS:
+        if not found:
             raise CyclePlanError(f"approved_moves: {called} has no single value {move.setting}")
         if not same_value(move.old, value):
+            where = f"where the candidate repeats {called}" if name in own else f"in {called}"
             raise CyclePlanError(
-                f"approved_moves: {move.setting} is {json.dumps(value)} in {called}, "
+                f"approved_moves: {move.setting} is {json.dumps(value)} {where}, "
                 "and from is another value"
+            )
+
+
+def check_new_settings(plan: CyclePlan, release: Release, wheel: Path | None) -> None:
+    """Raise unless the settings of a parameter set with an engine of its own can be read.
+
+    The score needs them for the change caps, and nothing can be changed by then. A move from
+    null of a setting that neither engine has is a typing error, so it raises CyclePlanError.
+    """
+    candidate = plan.candidate
+    if plan.rule != "parameter-set" or not isinstance(candidate, EngineCandidate):
+        return
+    known = engine_settings(candidate, wheel).keys()
+    known |= start_settings(candidate, Config.published(release.parameter_set)).keys()
+    for move in plan.approved_moves:
+        if move.old is None and move.setting not in known:
+            raise CyclePlanError(
+                "approved_moves: neither the locked release nor the candidate's engine has a "
+                f"setting {move.setting}"
             )
 
 
@@ -215,6 +265,36 @@ def engine_lock(candidate: EngineCandidate, wheel: Path | None, where: str = _PL
         parameter_set=candidate.parameter_set,
         parameter_fingerprint=fingerprint,
     )
+
+
+def without_labels(settings: Mapping[str, Any]) -> dict[str, Any]:
+    """The output of Config.to_dict() without the two values that only name a Config."""
+    return {name: value for name, value in settings.items() if name not in _LABELS}
+
+
+def start_settings(candidate: Candidate | None, cfg: Config) -> dict[str, Any]:
+    """The settings that the moves of a candidate start from. cfg is the locked release's.
+
+    Code in this repository starts at the values where it repeats the release.
+    """
+    settings = without_labels(cfg.to_dict())
+    if isinstance(candidate, InRepositoryCandidate):
+        settings |= registered(candidate).no_change
+    return settings
+
+
+def engine_settings(candidate: EngineCandidate, wheel: Path | None) -> dict[str, Any]:
+    """The settings of an engine candidate, as its own engine gives them, without the labels."""
+    with tempfile.TemporaryDirectory() as name:
+        unpack_engine(candidate, wheel, Path(name))
+        printed = _run_engine(_SETTINGS_SCRIPT, candidate, Path(name), _PLAN)
+    try:
+        found = json.loads(printed)
+    except ValueError:
+        found = None
+    if not isinstance(found, dict):
+        raise CandidateError("the candidate's engine printed something other than its settings")
+    return without_labels(found)
 
 
 def unpack_engine(
@@ -320,14 +400,21 @@ def _checked_fingerprint(
 def _fingerprint(
     candidate: EngineCandidate | ParametersCandidate, folder: Path, where: str = _PLAN
 ) -> str:
-    """The fingerprint of the candidate's settings, from the engine in folder.
+    """The fingerprint of the candidate's settings, from the engine in folder."""
+    return _run_engine(_FINGERPRINT_SCRIPT, candidate, folder, where)
 
-    A process of its own reads it, so that two engines never mix in this one.
+
+def _run_engine(
+    script: str, candidate: EngineCandidate | ParametersCandidate, folder: Path, where: str
+) -> str:
+    """What the script prints on the candidate's settings, with the engine in folder.
+
+    It runs in a process of its own, so that two engines never mix in this one.
     """
     changes = candidate.parameters or {}
     check_labels(changes)
     # -I keeps the current folder and the environment out, and -B writes nothing.
-    command = [sys.executable, "-I", "-B", "-c", _FINGERPRINT_SCRIPT]
+    command = [sys.executable, "-I", "-B", "-c", script]
     arguments = [str(folder), candidate.parameter_set, json.dumps(changes)]
     result = subprocess.run([*command, *arguments], capture_output=True, text=True)
     if result.returncode != 0:

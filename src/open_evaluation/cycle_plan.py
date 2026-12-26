@@ -118,7 +118,9 @@ class ApprovedMove:
 
     setting names a value of a mapping as the engine's own check does, for example
     win_calibration_by_scoring[rally]. old and new are the fields from and to of cycle.json:
-    the value in the locked release, and the furthest one that is approved.
+    the value that the candidate starts from, and the furthest one that is approved. The start
+    is the value in the locked release, or the one at which code in this repository repeats it.
+    It is None for a setting that only an engine of its own has.
     """
 
     setting: str
@@ -139,6 +141,17 @@ class CyclePlan:
     standard_plan_reason: StandardReason | None
     reason: str | None
     approved_moves: tuple[ApprovedMove, ...] = field(default=(), metadata=LEFT_OUT)
+
+    @property
+    def move_names(self) -> dict[str, str]:
+        """The setting of each approved move, by what a message calls it.
+
+        Nobody has checked the name yet, so what it is called does not hold it.
+        """
+        return {
+            f"approved_moves.{number}.setting": one.setting
+            for number, one in enumerate(self.approved_moves)
+        }
 
     @property
     def move_texts(self) -> dict[str, str]:

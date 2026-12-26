@@ -14,6 +14,7 @@ import re
 import tempfile
 import time
 from collections.abc import Mapping
+from contextlib import suppress
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, date, timedelta
 from pathlib import Path
@@ -23,14 +24,18 @@ from open_engine import Match
 
 from . import OpenEvalError
 from .candidate import (
+    CandidateError,
     candidate_lock,
     check_approved_moves,
     check_candidate_rule,
+    check_caps_known,
+    check_new_settings,
     is_stale,
     parity_holds,
     refreshed_fingerprint,
     release_lock,
 )
+from .candidate_caps import check_can_be_shown
 from .clock import CLOSING_HOUR, Clock, seconds_left, session_date, utc_now
 from .commits import (
     CheckoutError,
@@ -199,7 +204,7 @@ def run_lock(
     if late_reason is not None:
         # The lock would fix it for good, and no score of the cycle could then show it.
         check_reason(late_reason, found.codes, base.hashes, "--late-reason")
-    choice = _choose_plan(top, base, names, candidate_wheel, replaced)
+    choice = _choose_plan(top, base, names, candidate_wheel, replaced, found.codes)
     if choice.reason is not None:
         # An export does not hold the codes of withheld matches, so the form of a code is
         # refused too. A plan can still be reworded here, and after the lock it cannot.
@@ -510,9 +515,22 @@ def _previous_stop(
 
 
 def _choose_plan(
-    top: Path, base: _Base, names: _Names, wheel: Path | None, replaced: LockChain | None
+    top: Path,
+    base: _Base,
+    names: _Names,
+    wheel: Path | None,
+    replaced: LockChain | None,
+    codes: frozenset[str],
 ) -> _Choice:
-    """The merged plan, or the standard plan in the three cases of METHOD.md section 8."""
+    """The merged plan, or the standard plan in the three cases of METHOD.md section 8.
+
+    The names that the plan and the candidate give to settings are checked here, because the
+    messages of the other checks show them.
+    """
+
+    def check(text: str, where: str) -> None:
+        check_reason(text, codes, base.hashes, f"{where} in {names.cycle_json}")
+
     files = files_at(top, base.commit, names.plan, names.cycle_json)
     plan = None
     if len(files) == 2:
@@ -532,25 +550,34 @@ def _choose_plan(
     release = base.engine.release
     if is_stale(candidate, release):
         if replaced is not None and replaced.original.standard_plan_reason != "stale_plan":
-            _check_no_refresh(files[names.cycle_json], candidate, release, names)
+            _check_no_refresh(files[names.cycle_json], candidate, release, names, wheel)
         return _Choice("none", None, "stale_plan")
+    for where, text in plan.move_names.items():
+        check(text, where)
     try:
         check_candidate_rule(candidate, plan.rule)
-        check_approved_moves(plan.approved_moves, release)
+        check_caps_known(plan.rule, release.engine_version)
+        check_approved_moves(plan.approved_moves, candidate, release)
+        record = candidate_lock(candidate, base.engine, base.package, wheel)
+        check_new_settings(plan, release, wheel)
     except CyclePlanError as error:
         raise LockError(f"{names.cycle_json}: {error}") from None
-    record = candidate_lock(candidate, base.engine, base.package, wheel)
     if isinstance(candidate, InRepositoryCandidate) and not parity_holds(candidate, release):
         return _Choice("none", None, "parity_failed")
+    check_can_be_shown(plan, release, wheel, check)
     return _Choice(plan.rule, record, None, plan.reason, plan.move_texts)
 
 
-def _check_no_refresh(data: bytes, candidate: Candidate, release: Release, names: _Names) -> None:
+def _check_no_refresh(
+    data: bytes, candidate: Candidate, release: Release, names: _Names, wheel: Path | None
+) -> None:
     """Refuse a plan that only became stale after the late lock, while it can be refreshed.
 
     This lock takes the place of the late one with the same plan, and the standard plan would
     drop it. When the same plan is not valid with the present release, there is no way to refresh
-    it, and the standard plan locks as for every stale plan.
+    it, and the standard plan locks as for every stale plan. A copy of the change caps that is
+    missing, or a wheel that cannot be read, says nothing on the plan, so neither of them leads
+    to the standard plan.
     """
     changed: dict[str, Any] = {"built_on": asdict(release)}
     try:
@@ -561,7 +588,9 @@ def _check_no_refresh(data: bytes, candidate: Candidate, release: Release, names
         plan = parse_cycle_plan(json.dumps(fields).encode(), names.cycle)
         if plan.candidate is not None:
             check_candidate_rule(plan.candidate, plan.rule)
-        check_approved_moves(plan.approved_moves, release)
+        check_approved_moves(plan.approved_moves, plan.candidate, release)
+        with suppress(CandidateError, OSError):
+            check_new_settings(plan, release, wheel)
     except OpenEvalError:
         return
     raise LockError(

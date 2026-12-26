@@ -19,6 +19,7 @@ from .candidate import (
     candidate_lock,
     check_approved_moves,
     check_candidate_rule,
+    check_caps_known,
     is_stale,
     release_lock,
 )
@@ -513,14 +514,21 @@ def with_locked_moves(top: Path, names: CycleNames, base: Base, locks: CycleLock
     Only these were approved before the lock (METHOD.md section 10). A deviation can run on a
     commit whose cycle.json has got another list since. That list is not used, and it has to fit
     the release that runs, unless the plan was made for another one.
+
+    The change caps are those of the release in the lock, whatever release runs. So this raises
+    ScoreError when this package has no copy of them and the plan needs them.
     """
     cycle_json, release = f"{names.folder}/cycle.json", base.engine.release
+    try:
+        check_caps_known(base.plan.rule, locks.lock.locked_release.version)
+    except CyclePlanError as error:
+        raise ScoreError(str(error)) from None
     if base.plan.approved_moves and not is_stale(base.plan.candidate, release):
         called = "the locked release"
         if release_lock(base.engine) != locks.lock.locked_release:
             called = f"the release that runs, {release.engine_version} ({release.parameter_set})"
         try:
-            check_approved_moves(base.plan.approved_moves, release, called)
+            check_approved_moves(base.plan.approved_moves, base.plan.candidate, release, called)
         except CyclePlanError as error:
             raise ScoreError(f"{cycle_json}: {error}") from None
     try:

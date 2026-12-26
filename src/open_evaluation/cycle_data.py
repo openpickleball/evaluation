@@ -8,14 +8,17 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
+from typing import Any
 
 from open_engine import Config, Match, ledger_order
 
-from .cycle_plan import CyclePlan, ParametersCandidate
+from .candidate import engine_settings, registered, start_settings, without_labels
+from .cycle_plan import CyclePlan, EngineCandidate, InRepositoryCandidate, ParametersCandidate
 from .dataset import MatchRecord
 from .eligibility import eligible
 from .engine_run import Prediction, by_id, parameters_config, predict_candidate
 from .predict import predict
+from .release import Release
 
 # The value of a small group, next to its matches' predictions, points at single matches.
 MIN_MATCHES = 20
@@ -37,6 +40,18 @@ class CycleData:
     So an engine or code of its own gives its predictions here and no ratings. #15
     must extend engine_run for ratings, and never take cfg instead: that is the locked
     release, so every rating would seem to stay as it was.
+
+    candidate_settings are the candidate's settings by their names in Config.to_dict(), without
+    its two labels. Only the check of the change caps reads them, so only a candidate under the
+    rule parameter-set has them:
+    - parameters: those of candidate_cfg.
+    - engine: those that the wheel's own engine gives, also ones that this engine does not know.
+    - in_repository: the locked release's, with those of the candidate's code in their place or
+      beside them. One that the code has at no change, and that the plan leaves out, is not there.
+
+    locked_version is the engine version in the cycle's lock. A deviation can run on another
+    release, and cfg is then that one's. runs_instead is that release, and None when the one in
+    the lock runs.
     """
 
     records: tuple[MatchRecord, ...]
@@ -53,6 +68,9 @@ class CycleData:
     history_eligible: int
     eligible_window: tuple[Match, ...]
     scored: tuple[Match, ...]
+    locked_version: str | None = None
+    runs_instead: Release | None = None
+    candidate_settings: Mapping[str, Any] | None = None
 
     @property
     def ledger(self) -> tuple[Match, ...]:
@@ -89,6 +107,8 @@ def build_cycle_data(
     cfg: Config,
     plan: CyclePlan,
     wheel: Path | None,
+    locked_version: str | None = None,
+    runs_instead: Release | None = None,
 ) -> CycleData:
     """Predict the cycle's matches. cfg is the locked release's, and wheel its candidate's."""
     rows = sorted(records, key=lambda record: ledger_order(record.match))
@@ -115,7 +135,28 @@ def build_cycle_data(
         candidate_cfg=parameters_config(candidate)
         if isinstance(candidate, ParametersCandidate)
         else None,
+        locked_version=locked_version,
+        runs_instead=runs_instead,
+        candidate_settings=candidate_settings(plan, cfg, wheel),
         history_eligible=len(counted) - len(in_window),
         eligible_window=in_window,
         scored=tuple(match for match in in_window if match.match_id in locked),
     )
+
+
+def candidate_settings(plan: CyclePlan, cfg: Config, wheel: Path | None) -> dict[str, Any] | None:
+    """The candidate_settings of CycleData. cfg is the locked release's."""
+    candidate = plan.candidate
+    if plan.rule != "parameter-set":
+        return None
+    match candidate:
+        case ParametersCandidate():
+            return without_labels(parameters_config(candidate).to_dict())
+        case EngineCandidate():
+            return engine_settings(candidate, wheel)
+        case InRepositoryCandidate():
+            no_change = registered(candidate).no_change
+            start = start_settings(candidate, cfg)
+            kept = {name: value for name, value in start.items() if name not in no_change}
+            return kept | candidate.setting
+    return None

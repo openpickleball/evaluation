@@ -23,6 +23,7 @@ from typing import get_args
 from open_engine import Config
 
 from . import OpenEvalError
+from .candidate import release_lock
 from .candidate_sections import DESCRIPTIONS, Section, build_sections, missing
 from .clock import Clock, utc_now
 from .commits import (
@@ -892,7 +893,7 @@ def _check_outside_texts(run: _Run) -> None:
     if run.base.plan.reason is not None:
         check_no_codes(run.base.plan.reason, run.codes, "the reason in the plan")
         check_text(run.base.plan.reason, "the reason in the plan", run.base.hashes)
-    for where, text in run.base.plan.move_texts.items():
+    for where, text in (run.base.plan.move_names | run.base.plan.move_texts).items():
         check_no_codes(text, run.codes, where)
         check_text(text, where, run.base.hashes)
 
@@ -1084,6 +1085,8 @@ def _compute(
         cfg=Config.published(release.parameter_set),
         plan=plan,
         wheel=run.wheel,
+        locked_version=lock.locked_release.version,
+        runs_instead=release if release_lock(run.base.engine) != lock.locked_release else None,
     )
     with recorded_sets() as sets:
         table = information = comparison = None
