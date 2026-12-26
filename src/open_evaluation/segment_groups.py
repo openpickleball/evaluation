@@ -84,7 +84,7 @@ class Rows:
         for name, rows in new.items():
             given = [*getattr(self, name)]
             for row in rows:
-                if gives_a_few(row, given):
+                if gives_a_few(row, given, wins=name == "results"):
                     return False
                 given.append(row)
         for name, rows in new.items():

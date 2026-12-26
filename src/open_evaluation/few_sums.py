@@ -4,6 +4,9 @@
 A mean and its count give a sum over matches, in which each match has a factor. A reader can add
 and subtract such sums with any factors of their own. What is left must never be a sum over 1
 to 19 matches.
+
+Wins are whole numbers, and there a sum says more: whether it is odd or even. If every match but
+one has an even factor in it, that says who won the one.
 """
 
 from collections import Counter, defaultdict
@@ -26,12 +29,17 @@ _NEW = -1
 type _Row = dict[int, int]
 
 
-def gives_a_few(new: Factors, given: Collection[Factors]) -> bool:
+def gives_a_few(new: Factors, given: Collection[Factors], *, wins: bool = False) -> bool:
     """Whether a sum with the new row leaves 1 to 19 matches.
+
+    The values of the matches are 0 or 1 when wins is set. Then a sum that leaves exactly one
+    match modulo 2 counts too. More than one gives only whether several are odd or even.
 
     A sum of the given rows alone does not count, because the new row is not what gives it. The
     answer is exact, but for a search that gets too long, which answers yes.
     """
+    if wins and _leaves_an_odd_one(new, given):
+        return True
     factors: defaultdict[str, list[tuple[int, int]]] = defaultdict(list)
     for number, row in enumerate((new, *given)):
         for match, factor in row.items():
@@ -50,6 +58,39 @@ def gives_a_few(new: Factors, given: Collection[Factors]) -> bool:
     if left is None:
         return False
     return _search(left, [sizes[cell] for cell in cells])
+
+
+def _leaves_an_odd_one(new: Factors, given: Collection[Factors]) -> bool:
+    """Whether a sum with the new row has an odd factor for one match alone.
+
+    A row is a number with one bit for each match, and adding modulo 2 is an exclusive or.
+    """
+    bit_of: dict[str, int] = {}
+
+    def odd(row: Factors) -> int:
+        return sum(
+            1 << bit_of.setdefault(match, len(bit_of))
+            for match, factor in row.items()
+            if factor % 2
+        )
+
+    basis: list[tuple[int, int]] = []
+
+    def rest(bits: int) -> int:
+        """What the given rows leave of it, which is the same for all that differ by them."""
+        for lowest, row in basis:
+            if bits & lowest:
+                bits ^= row
+        return bits
+
+    # Each row of the basis has its lowest bit alone, so one pass takes all of them out.
+    for one in map(odd, given):
+        if left := rest(one):
+            lowest = left & -left
+            basis = [(low, row ^ left if row & lowest else row) for low, row in basis]
+            basis.append((lowest, left))
+    left = rest(odd(new))
+    return left > 0 and any(rest(1 << place) == left for place in range(len(bit_of)))
 
 
 def _without(rows: list[_Row], large: int, places: int) -> list[_Row] | None:

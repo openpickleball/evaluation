@@ -128,7 +128,7 @@ def _submitting_team(window: Iterable[MatchRecord], data: CycleData) -> Submitti
         return SubmittingTeam(len(found), None, "few_declined")
     # This reads which team submitted and never who won, so no result decides it.
     share = {one.match.match_id: 1 if one.submitter_team == "A" else -1 for one in found}
-    if gives_a_few(share, published_results(data)):
+    if gives_a_few(share, published_results(data), wins=True):
         return SubmittingTeam(len(found), None, "few_together")
     won = sum(team_a_won(record.match) == (record.submitter_team == "A") for record in found)
     return SubmittingTeam(len(found), won / len(found))

@@ -382,8 +382,8 @@ def test_the_search_finds_what_would_be_given_away(
     publisher: Publisher, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Without the withholding, the same search finds leaks of every quantity."""
-    monkeypatch.setattr(segment_groups, "gives_a_few", lambda new, given: False)
-    monkeypatch.setattr(play_checks, "gives_a_few", lambda new, given: False)
+    monkeypatch.setattr(segment_groups, "gives_a_few", lambda new, given, wins=False: False)
+    monkeypatch.setattr(play_checks, "gives_a_few", lambda new, given, wins=False: False)
     found = Counter()
     for report in published(publisher, range(CYCLES // 2)):
         found.update(leaks(report, read(report)))

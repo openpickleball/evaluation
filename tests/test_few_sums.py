@@ -4,6 +4,7 @@
 import random
 from collections import Counter
 from collections.abc import Sequence
+from itertools import product
 
 import pytest
 
@@ -115,3 +116,65 @@ def test_a_search_that_gets_too_long_answers_yes(monkeypatch: pytest.MonkeyPatch
     assert not gives_a_few(new, given)
     monkeypatch.setattr(few_sums, "_MOST_STEPS", 3)
     assert gives_a_few(new, given)
+
+
+# Counts of wins, which are odd or even.
+
+
+def named(row: Sequence[int]) -> dict[str, int]:
+    return {f"match {n}": one for n, one in enumerate(row)}
+
+
+def of_wins(new: Sequence[int], given: Sequence[Sequence[int]]) -> bool:
+    return few_sums.gives_a_few(named(new), [named(row) for row in given], wins=True)
+
+
+def signs(count: int, *, swapped: int = 0) -> list[int]:
+    """As many factors of 1 as of -1, where the first ones can be swapped."""
+    return [(1 if n % 2 else -1) * (-1 if n < swapped else 1) for n in range(count)]
+
+
+def test_a_single_match_apart_is_given_by_odd_or_even() -> None:
+    new, given = [*signs(60, swapped=30), 1], [*signs(60), 0]
+    # No sum with other factors leaves fewer than thirty.
+    assert not few_sums.gives_a_few(named(new), [named(given)])
+    assert of_wins(new, [given])
+    # Of two matches, odd or even gives no result.
+    assert not of_wins([*new, 1], [[*given, 0]])
+    # A match of the given rows alone is not what the new row gives.
+    assert not of_wins([*signs(60, swapped=30), 0], [[*signs(60), 0], [0] * 60 + [1]])
+
+
+def brute(new: Sequence[int], given: Sequence[Sequence[int]]) -> bool:
+    """Every choice of rows, by hand."""
+
+    def alone(rows: Sequence[Sequence[int]]) -> set[int]:
+        found = set()
+        for chosen in product((0, 1), repeat=len(rows)):
+            odd = [
+                place
+                for place, column in enumerate(zip(*rows, strict=True))
+                if sum(c * f for c, f in zip(chosen, column, strict=True)) % 2
+            ]
+            if len(odd) == 1:
+                found.add(odd[0])
+        return found
+
+    return bool(alone([new, *given]) - alone(given))
+
+
+def test_it_agrees_with_every_choice_of_rows() -> None:
+    rng, seen = random.Random(17), Counter()
+    for _ in range(400):
+        count = rng.randint(2, 6)
+        wide = [rng.choice((1, 20, 21)) for _ in range(rng.randint(3, 6))]
+        cells = [[rng.choice((0, 0, 1, -1)) for _ in wide] for _ in range(count)]
+        rows = [
+            [one for one, size in zip(row, wide, strict=True) for _ in range(size)] for row in cells
+        ]
+        new, *given = rows
+        few = few_sums.gives_a_few(named(new), [named(row) for row in given])
+        found = of_wins(new, given)
+        assert found is (few or brute(new, given)), cells
+        seen[few, found] += 1
+    assert min(seen[False, True], seen[False, False], seen[True, True]) >= 10, seen
