@@ -131,7 +131,7 @@ def segments_of(data: CycleData) -> Segments:
         _with_bins(replace(one, hidden=reasons.get((one.kind, one.name), one.hidden)), data)
         for one in found
     ]
-    return Segments(both, tuple(_with_shown_bins(segments, rows, both)), rows)
+    return Segments(both, tuple(_with_shown_bins(data, segments, rows, both)), rows)
 
 
 def published_rows(data: CycleData) -> Rows:
@@ -155,7 +155,7 @@ def published_rows(data: CycleData) -> Rows:
             *(row for one in sets for row in with_dates(one, favourites(one, data.locked))),
         ],
         # The mean chance of a bin has no interval.
-        locked_chances=[ones(one) for one in bins],
+        locked_chances=[_unknown_chances(one, data) for one in bins],
     )
 
 
@@ -283,10 +283,24 @@ def _line_rows(
     return rows
 
 
-def _bin_rows(matches: Sequence[Match], both: bool) -> dict[str, Sequence[Factors]]:
+def _unknown_chances(matches: Iterable[Match], data: CycleData) -> Factors:
+    """The factors of the locked chances in the mean of a bin.
+
+    A chance of exactly 0.5 has none. It is known, so a sum of which only such matches are left
+    says nothing new about any of them.
+    """
+    return {name: 1 for name in favourites(matches, data.locked)}
+
+
+def _bin_rows(
+    data: CycleData, matches: Sequence[Match], both: bool
+) -> dict[str, Sequence[Factors]]:
     """The rows of a bin. Only the share that team A won has an interval."""
     row = ones(matches)
-    rows = {"results": with_dates(matches, row), "locked_chances": [row]}
+    rows = {
+        "results": with_dates(matches, row),
+        "locked_chances": [_unknown_chances(matches, data)],
+    }
     return rows | ({"candidate_chances": [row]} if both else {})
 
 
@@ -308,7 +322,9 @@ def _with_bins(segment: Segment, data: CycleData) -> Segment:
     return replace(segment, bins=tuple(bins))
 
 
-def _with_shown_bins(segments: Sequence[Segment], rows: Rows, both: bool) -> list[Segment]:
+def _with_shown_bins(
+    data: CycleData, segments: Sequence[Segment], rows: Rows, both: bool
+) -> list[Segment]:
     """The segments with the bins that give nothing away, the largest first."""
     open_bins = [
         (place, position, one)
@@ -320,7 +336,7 @@ def _with_shown_bins(segments: Sequence[Segment], rows: Rows, both: bool) -> lis
     withheld = {
         (place, position)
         for place, position, one in open_bins
-        if not rows.add(_bin_rows(one.matches, both))
+        if not rows.add(_bin_rows(data, one.matches, both))
     }
     return [
         replace(

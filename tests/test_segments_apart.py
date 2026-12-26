@@ -271,6 +271,10 @@ def read(report: Report) -> Read:
                 teams = [won[name] if one > 0 else 1 - won[name] for name, one in share.items()]
                 check(line, [*share], teams)
 
+    def uneven(names: Sequence[str]) -> Factors:
+        """An even chance of the locked release is known, so it gives nothing away."""
+        return {n: 1 for n in names if chance["locked"][n] != 0.5}
+
     def in_bin(names: Sequence[str], lower: str) -> list[str]:
         low = float(lower)
         return [
@@ -285,8 +289,8 @@ def read(report: Report) -> Read:
             names = in_bin(scored, line["from"])
             check(line | {"value": line["observed"]}, names, [won[n] for n in names])
             check(line | {"value": line["predicted"]}, names, [chance["locked"][n] for n in names])
-            for quantity in ("results", "chances locked"):
-                sums[quantity].given.append(dict.fromkeys(names, 1))
+            sums["results"].given.append(dict.fromkeys(names, 1))
+            sums["chances locked"].given.append(uneven(names))
     if data.candidate is None:
         assert "segments.csv" not in report.found.files
         return Read(sums, others, share, counted)
@@ -320,7 +324,7 @@ def read(report: Report) -> Read:
                 sums[f"chances {side}"].new.append(signs)
             case "predicted":
                 check(line, names, [chance[side][n] for n in names])
-                sums[f"chances {side}"].new.append(ones)
+                sums[f"chances {side}"].new.append(uneven(names) if side == "locked" else ones)
     return Read(sums, others, share, counted)
 
 
