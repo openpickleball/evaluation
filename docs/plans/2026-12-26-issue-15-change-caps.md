@@ -1,0 +1,82 @@
+# The change caps of a candidate: plan for #15, first pull request
+
+Refs #15.
+
+**Goal:** the report on a parameter-set candidate can say whether the candidate stayed within the change caps that were in force at the cycle's lock. The run is autonomous, so nobody approved this plan separately. Brad approved the three texts of `METHOD.md` in this pull request word for word on 2026-12-26, and that a setting which the locked release does not have needs his approval.
+
+Risk tier: High. The result of this check is a criterion of a ship.
+
+Domain skills: none applies. The change is plain Python in a command-line package.
+
+## The three pull requests
+
+1. This one: the caps and the check. The part is built and tested, and it is not registered in `BUILDERS` yet.
+2. The rating shifts, for every kind of candidate, and the summary for the engine's parameter changelog.
+3. The segments, the registration of all three parts, and the documents. The parts are switched on together, so CI refuses plans with a candidate until then, as on main. The three parts, the split and the readings below were settled by the session that coordinates this run and by this one, not by Brad.
+
+## Acceptance criteria
+
+1. The repository has a copy of the caps of engine 1.1.0, and says explicitly that engine 1.0.0 has none.
+2. For every pair of settings, the check finds the same moves as `scripts/check_parameter_caps.py` of the engine at v1.1.0, apart from the readings below.
+3. The caps are those of the release that the lock records, also when newer code or a newer release is on main or runs.
+4. A release without a copy is an error at the plan, at the lock and at the score of a parameter-set candidate. It never gives `"none"`.
+5. A setting that the locked release does not have is a move past the caps, for an engine of its own and for code in this repository. The plan can approve it.
+6. A real approved move goes from the plan through the lock and the score to the sentence for approved moves. A move that goes further than its approval breaks the caps.
+7. `METHOD.md` has the three approved texts. No document says that a candidate report can be made.
+8. No test on main changes.
+
+## Readings
+
+- **The same number is no move.** The engine's script compares the settings without a cap as JSON text, so `60.0` to `60` is a move there. Both give the same ratings, and a plan cannot approve such a move, because `from` and `to` are one value. So here it is no move. `true` and `1` stay different.
+- **A new setting without a value** (`null`) is no move. The plan could not approve it either, and `null` is what the plan writes for a setting that is not there. The report names it.
+- **A setting that the candidate's engine no longer has** is a move to `null`.
+- **A new setting that holds a mapping** cannot be approved, because `approved_moves` has no form for one. It breaks the caps.
+- **A setting of code in this repository** that has the name of an engine setting has that setting's cap. Its start is the value at which the candidate repeats the release.
+- **When the locked release has no caps** (engine 1.0.0), the result is `"none"`, also for a new setting.
+
+## Files that change
+
+- `METHOD.md`: section 4, "starting with engine 1.0.0", and section 10, the second and third bullet. Exactly the approved words.
+- `src/open_evaluation/engine_caps.py` (new): `Cap(kind, limit)` with `allows(old, new)` as in the engine's script (tolerance 1e-9) and its text (`20% of the current value`, `0.1`, and `no move` for a field without a cap). `CAPS_BY_RELEASE: Mapping[str, Mapping[str, Cap | None] | None]` with `"1.0.0": None` and the list of `"1.1.0"`, with the address and the git blob id of the script it was copied from in a comment. `caps_of(version)` raises `EngineCapsError` (an `OpenEvalError`) for any other version, with a message that says what to do: copy the caps of that release here. `compare(caps, old, new) -> Compared`, with `within` and `past` as `CapMove`s and `unset`, the names of new settings without a value. A value of a mapping is named `name[key]`. A mapping that gets or loses a key is one move of the whole mapping, and its values are not named again.
+- `src/open_evaluation/candidate_caps.py` (new): `build_change_caps(data: CycleData) -> Section`. The body says which release's caps were used, lists the settings that the candidate changed within their caps in a table (setting, cap, move), and names the unset new ones. It never says what follows from a move. `caps` is `"none"`, `"within"` or `"broken"`, with every move past a cap in `moves`. It raises when the data have no locked version or no settings of the candidate, and never falls back.
+- `src/open_evaluation/candidate.py`:
+  - `engine_settings(candidate, wheel) -> dict[str, Any]`: `Config.to_dict()` of an engine candidate, from its own wheel in a process of its own, as `_fingerprint` does.
+  - `check_caps_known(rule, version)`: raises `CyclePlanError` when a parameter-set candidate would be judged by a release without a copy.
+  - `check_approved_moves` also takes the candidate. For code in this repository a name of `no_change` that the release does not have starts at its value there. For an engine candidate a name that the release does not have is accepted with `from: null` and no key. Everything else is refused as today.
+  - `check_new_settings(plan, wheel)`: at the lock, where the wheel is, an approved move from `null` of a setting that neither the release nor the wheel's engine has is refused, so that a typing error does not cost a cycle.
+- `src/open_evaluation/cycle_data.py`: `CycleData` gets `locked_version: str | None = None`, the engine version in the lock, and `candidate_settings: Mapping[str, Any] | None = None`, the candidate's settings under the names of `Config.to_dict()`. The second is filled only for the rule `parameter-set`. `build_cycle_data` gets the keyword `locked_version` with the default None, and the docstring says what each kind of candidate has.
+- `src/open_evaluation/score.py`: passes the version of `run.locks.lock.locked_release`, not that of the release that runs.
+- `src/open_evaluation/score_sources.py`: `with_locked_moves` refuses a parameter-set plan when the caps of the lock's release are not known, as a `ScoreError`, before a run is logged.
+- `src/open_evaluation/lock.py`: `_choose_plan` calls the two new checks. `_check_no_refresh` does not check the caps: a missing copy must not turn a plan that can be refreshed into the standard plan.
+- `src/open_evaluation/check_cycles.py`: `_check_candidate` checks the caps after the stale plan and before the early return for an engine candidate.
+- `cycles/README.md`: how a new setting is approved, and that a new engine release needs its caps copied. It keeps saying that the parts cannot be made yet.
+- `tests/engine_caps_script_1_1_0.py` (new): the engine's script at v1.1.0, unchanged, as a fixture. Its git blob id is `a4df14cf60fee9166d2ba7ee77685a25820464c8`. When a rule for files here (licence line, format) needs a header, the header comes first and the test takes it off before it checks the id.
+
+## Order of work
+
+Tests first in each step.
+
+1. The caps list and the comparison, against the engine's script.
+2. The settings of each kind of candidate, and the part.
+3. The checks at the plan, the lock and the score.
+4. From the plan to the report.
+5. `METHOD.md` and `cycles/README.md`.
+
+## Risks
+
+- **A missing copy that reads as no caps.** `None` in the table means a release that has no caps, and a version that is not in it is an error. A test takes the list away and looks at the plan, the lock and the score.
+- **The caps of the wrong release.** The version comes from the lock record. A test gives newer code another list, and scores a deviation on another release.
+- **Another arithmetic than the engine's at the exact cap.** The comparison with the script uses many random pairs with values at the cap, one float past it and past the tolerance.
+- **Frozen tests with invented releases** such as 9.0.0. Only a parameter-set plan that is not stale is checked.
+
+## Proof
+
+| Criterion | Test |
+| --- | --- |
+| 1 | `tests/test_engine_caps.py`: the copy equals `CAPS` of the script, the script is unchanged, every `Config` field but the labels is in it, `release.json` on main names a release in the table, an unknown version is an error |
+| 2 | `tests/test_engine_caps.py`: seeded random pairs, with exact caps, a base of 0, keys added and removed, whole numbers against others, true against 1, None. The names and the verdict agree |
+| 3 | `tests/test_candidate_caps.py` and `tests/test_caps_from_plan_to_report.py` |
+| 4 | `tests/test_caps_of_unknown_release.py` |
+| 5 | `tests/test_candidate_caps.py`, with an engine wheel that has one more setting and with code in this repository |
+| 6 | `tests/test_caps_from_plan_to_report.py`, with the real part in `BUILDERS` for the test |
+| 8 | the diff of `tests/` against main has only new files |
