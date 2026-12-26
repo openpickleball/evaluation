@@ -674,3 +674,11 @@ def test_a_row_that_is_taller_than_a_page_writes_nothing(
     assert pdf(scored) == 1
     assert "a row of a table is too tall for the page" in capsys.readouterr().err
     assert files_of(scored.repo) == before
+
+
+def test_a_row_is_measured_in_the_size_in_which_it_is_drawn() -> None:
+    # At the size of a paragraph this row would be taller than the page.
+    data = make(one_row(960))
+    assert in_the_margin(data) == []
+    last = pypdf.PdfReader(io.BytesIO(data)).pages[-1].extract_text().split()
+    assert "w0" in last and "w959" in last
