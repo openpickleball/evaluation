@@ -17,9 +17,10 @@ from pathlib import Path
 from typing import Any
 
 import open_engine
-from open_engine import Config, Match, PrequentialPrediction
+from open_engine import Config, Match, PrequentialPrediction, RatingFormat
 
 from . import OpenEvalError
+from .checked import by_id, checked_ratings
 from .cycle_plan import (
     ApprovedMove,
     Candidate,
@@ -34,7 +35,7 @@ from .cycle_plan import (
 )
 from .engine_caps import EngineCapsError, caps_of
 from .lock_record import EngineLock
-from .predict import RATED_FORMATS, Ratings, predict, rate
+from .predict import Ratings, predict, rate
 from .release import DISTRIBUTION, EngineRecord, Release, files_digest, same_release
 from .source import Package
 from .standin import generate
@@ -238,7 +239,8 @@ def parity_holds(candidate: InRepositoryCandidate, release: Release) -> bool:
     """Whether the candidate repeats the release exactly at its no-change setting.
 
     It runs on the synthetic stand-in, so it reads no outcome of any window. The ratings have to
-    be the same too, when the code gives any.
+    be the same too, when the code gives any. Predictions and ratings that a score would refuse
+    do not count as the same, because nobody can change the code after the lock.
     """
     entry = registered(candidate)
     ledger = [record.match for record in generate(_PARITY_SEED)]
@@ -246,16 +248,38 @@ def parity_holds(candidate: InRepositoryCandidate, release: Release) -> bool:
     expected = predict(ledger, cfg)
     last = max(match.played_on for match in ledger)
     try:
-        if list(entry.predict(ledger, cfg, entry.no_change)) != expected:
+        predictions = list(entry.predict(ledger, cfg, entry.no_change))
+        by_id(predictions)
+        if predictions != expected:
             return False
         if entry.ratings is None:
             return True
-        found = entry.ratings(ledger, cfg, entry.no_change, last)
-        shown = {form.value: found[form.value] for form in RATED_FORMATS}
-        return shown == rate(ledger, cfg, last)
+        rated = _with_singles(ledger)
+        found = checked_ratings(entry.ratings(rated, cfg, entry.no_change, last), rated)
+        return found == rate(rated, cfg, last)
     # Whatever a candidate raises, it did not repeat the release.
     except Exception:
         return False
+
+
+def _with_singles(ledger: Iterable[Match]) -> list[Match]:
+    """These matches, each with one of singles after it between the first players of its teams.
+
+    The stand-in has doubles only, and a report shows the ratings of both.
+    """
+    both = []
+    for match in ledger:
+        a, b = match.team_a[:1], match.team_b[:1]
+        singles = replace(
+            match,
+            match_id=f"{match.match_id}-S",
+            team_a=a,
+            team_b=b,
+            rating_format=RatingFormat.SINGLES,
+            confirmed_by=match.confirmed_by & {*a, *b},
+        )
+        both += [match, singles]
+    return both
 
 
 def registered(candidate: InRepositoryCandidate) -> InRepository:

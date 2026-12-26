@@ -7,20 +7,18 @@ Every candidate follows the protocol of predict: METHOD.md sections 4 and 9.
 import csv
 import io
 import json
-import math
 import subprocess
 import sys
 import tempfile
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
-from typing import NoReturn, Protocol
+from typing import NoReturn
 
 from open_engine import Config, ConfigError, Match, ScoringType
 
-from . import OpenEvalError
 from .candidate import ENGINE_SCRIPT, check_labels, registered, unpack_engine
+from .checked import Prediction, PredictionError, by_id, checked_ratings
 from .codes import hide_codes, looks_like_code
 from .cycle_plan import (
     Candidate,
@@ -30,7 +28,7 @@ from .cycle_plan import (
 )
 from .dataset import MATCHES_FILE, CellError, MatchRecord, parse_rows, write_matches
 from .eligibility import DOUBLES_FAMILY
-from .predict import RATED_FORMATS, Ratings, predict, rate
+from .predict import Ratings, predict, rate
 
 CANDIDATE_PREDICTIONS = "predictions-candidate.csv"
 _COLUMNS = ("match_id", "expected", "win_probability")
@@ -55,51 +53,6 @@ _RATE_SCRIPT = f"""\
 {_LEDGER_SCRIPT}
 print(json.dumps(rate(ledger, cfg, day)))
 """
-
-
-class PredictionError(OpenEvalError):
-    """A candidate gave no predictions or ratings, or some that cannot be used."""
-
-
-class Predicted(Protocol):
-    """What a score needs of a prediction. The engine's own predictions have it."""
-
-    @property
-    def match_id(self) -> str: ...
-    @property
-    def expected(self) -> float: ...
-    @property
-    def win_probability(self) -> float: ...
-
-
-@dataclass(frozen=True)
-class Prediction:
-    """Team A's expected point share and calibrated win probability, before the match."""
-
-    match_id: str
-    expected: float
-    win_probability: float
-
-
-def by_id(predictions: Iterable[Predicted]) -> dict[str, Prediction]:
-    """The predictions by match id, in the order given."""
-    found: dict[str, Prediction] = {}
-    for one in predictions:
-        if not isinstance(one.match_id, str):
-            raise PredictionError("every predicted match id must be text")
-        if one.match_id in found:
-            raise PredictionError("a match was predicted twice")
-        if not (_is_share(one.expected) and _is_share(one.win_probability)):
-            raise PredictionError("every predicted share and probability must be from 0 to 1")
-        found[one.match_id] = Prediction(
-            one.match_id, float(one.expected), float(one.win_probability)
-        )
-    return found
-
-
-def _is_share(value: object) -> bool:
-    # A bool is an int to isinstance. A NaN is in no range.
-    return type(value) in (int, float) and 0 <= value <= 1
 
 
 def predictions_csv(predictions: Mapping[str, Prediction]) -> bytes:
@@ -201,33 +154,7 @@ def rate_candidate(
             if code is None:
                 return None
             found = _run_code(lambda: code(ledger, cfg, candidate.setting, stop))
-    return _checked_ratings(found, ledger)
-
-
-def _checked_ratings(found: object, ledger: Iterable[Match]) -> Ratings:
-    """The ratings in the formats that a report shows, once each can be used.
-
-    No message names a player.
-    """
-    players = {player for match in ledger for player in (*match.team_a, *match.team_b)}
-    checked: dict[str, dict[str, float]] = {}
-    for form in RATED_FORMATS:
-        ratings = found.get(form.value) if isinstance(found, Mapping) else None
-        if not isinstance(ratings, Mapping):
-            raise PredictionError(f"the candidate gave no ratings for {form.value}")
-        if not all(isinstance(name, str) and name in players for name in ratings):
-            raise PredictionError("the candidate rated a player who is not in the ledger")
-        if not all(map(_is_finite, ratings.values())):
-            raise PredictionError("every rating of the candidate must be a finite number")
-        checked[form.value] = {name: float(rating) for name, rating in ratings.items()}
-    return checked
-
-
-def _is_finite(value: object) -> bool:
-    try:
-        return type(value) in (int, float) and math.isfinite(value)
-    except OverflowError:  # a whole number that no float can hold
-        return False
+    return checked_ratings(found, ledger)
 
 
 def _run_code[T](run: Callable[[], T]) -> T:

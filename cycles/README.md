@@ -159,7 +159,7 @@ git ls-files src/open_evaluation | xargs sha256sum | LC_ALL=C sort | sha256sum
 
 A later change to the package changes this hash, so the plan has to be updated with it.
 
-The code registers itself in `IN_REPOSITORY` of `src/open_evaluation/candidate.py`, as an `InRepository`. Its function `ratings` gives the rating of each player for the summary of the rating shifts. It gets the matches through the day on which the window ended, the settings of the release, the candidate's setting and that day, and gives a rating per player for `doubles` and for `singles`. A category format is left out. At the setting that repeats the release, the ratings have to be exactly those of the release, and the lock checks that on invented matches. Code without `ratings` cannot have that summary, so a cycle with it gets no locked result. The report never shows it as no change.
+The code registers itself in `IN_REPOSITORY` of `src/open_evaluation/candidate.py`, as an `InRepository`. Its function `ratings` gives the rating of each player for the summary of the rating shifts. It gets the matches through the day on which the window ended, the settings of the release, the candidate's setting and that day, and gives a rating per player for `doubles` and for `singles`. A category format is left out. At the setting that repeats the release, the predictions and the ratings have to be exactly those of the release, and the lock checks that on invented matches, for the ratings also on singles. Every number has to be a plain `float` or `int` of Python, because the score refuses any other, for example one of numpy. Code without `ratings` cannot have that summary, so a cycle with it gets no locked result. The report never shows it as no change.
 
 ### Which rule
 
