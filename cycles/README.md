@@ -174,13 +174,7 @@ A parameter set may move a setting past its change cap when the maintainer appro
 | `to` | The furthest value that is approved. It is of the same kind as `from`, unless one of them is `null` |
 | `reason` | Why the move is approved. The report shows it |
 
-For example:
-
-```json
-"approved_moves": [
-  {"setting": "default_rating", "from": 3.5, "to": 3.6, "reason": "An example."}
-]
-```
+For example: `"approved_moves": [{"setting": "default_rating", "from": 3.5, "to": 3.6, "reason": "An example."}]`
 
 - **The merge of the plan is the approval.** So only the maintainer merges a plan with this field.
 - **Only the list in the lock counts**: the one in the `cycle.json` that the tag `cycle-NN-lock` holds. A move that a later commit adds, widens or rewords changes nothing, also not in a deviation that runs on that commit. The plan that takes the place of a late lock has to have the same list.
