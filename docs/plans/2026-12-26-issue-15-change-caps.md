@@ -82,6 +82,7 @@ Tests first in each step.
 | --- | --- |
 | 1 | `tests/test_engine_caps.py`: the copy equals `CAPS` of the script, the script is unchanged, every `Config` field but the labels is in it, `release.json` on main names a release in the table, an unknown version is an error |
 | 2 | `tests/test_engine_caps.py`: seeded random pairs, with exact caps, a base of 0, keys added and removed, whole numbers against others, true against 1, None. The names and the verdict agree |
+| 2 | `tests/test_caps_of_nested_values.py`, for mappings inside a list and keys of mixed kinds |
 | 3 | `tests/test_candidate_caps.py`, `tests/test_caps_from_plan_to_report.py` and `tests/test_caps_of_a_deviation.py` |
 | 4 | `tests/test_caps_of_unknown_release.py` |
 | 5 | `tests/test_candidate_caps.py` and `tests/test_approved_new_settings.py`, with an engine wheel that has one more setting and with code in this repository |
@@ -89,3 +90,12 @@ Tests first in each step.
 | 5 | `tests/test_names_of_settings.py`, for names and texts that no report can show |
 | 6 | `tests/test_caps_from_plan_to_report.py`, with the real part in `BUILDERS` for the test |
 | 8 | the diff of `tests/` against main has only new files, and the setup of one test in `tests/test_replaced_plans.py` |
+
+## Known limits after the review
+
+- A move past a cap without an approval that covers it is found in the report only. No check warns before the lock. `cycles/README.md` says so.
+- In a deviation on another release, the moves start at the values of that release. The report says so, and a deviation decides nothing.
+- The settings of an engine of its own are the ones that its `to_dict()` gives. An engine that leaves out a value there is not found out.
+- A setting that is `null` in the release and that the candidate's engine no longer has is no move, and the report does not name it.
+- After a late lock, a refreshed plan with a text that the screening has only refused since then can still stop the lock of its cycle. A `reason` in a plan has the same limit on main.
+- `candidate_caps.py` imports `Section` from `candidate_sections.py`, so the third pull request has to move `Section` before it can register the part there.
