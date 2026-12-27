@@ -2,6 +2,7 @@
 """The figure of the study of the team weight."""
 
 import re
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -75,6 +76,13 @@ def test_no_two_worlds_look_alike() -> None:
         assert len({line.get_marker() for line in lines}) == len(NAMES)
     (legend,) = figure.legends
     assert [text.get_text() for text in legend.texts] == NAMES
+
+
+def test_a_world_without_a_style_is_an_error_and_never_left_out() -> None:
+    results = small_team_weight()
+    more = tuple(replace(results.worlds[0], name=str(at)) for at in range(8))
+    with pytest.raises(ValueError, match="style"):
+        offered_values(replace(results, worlds=more))
 
 
 def test_the_figure_is_the_one_that_the_report_shows(tmp_path: Path) -> None:

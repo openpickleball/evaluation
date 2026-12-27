@@ -23,7 +23,7 @@ from small_team_weight import (
     with_fit,
 )
 
-from open_evaluation.simulations.weight_leagues import TRUE_WEIGHTS, WORLDS
+from open_evaluation.simulations.weight_leagues import TRUE_WEIGHTS, WORLDS, skill_factor
 from open_evaluation.simulations.weight_report import (
     BIAS,
     COVERAGE,
@@ -137,13 +137,16 @@ def test_the_limits() -> None:
     text = section(mixed_text(), SECTIONS[1])
     for words in (
         "leagues that we made up",
-        "Six worlds are not all worlds",
+        "Seven worlds are not all worlds",
         "one true weight for all teams",
         "120 players",
         "Only `v1`",
         "not separate confirmations",
         "not corrected",
-        "90 cells",
+        "105 cells",
+        "reads 35 of them",
+        "take longer than the 18 months",
+        "can lie closer to 0.5 than the true one",
         "no ship verdict",
     ):
         assert words in text, words
@@ -155,7 +158,8 @@ def test_what_was_run() -> None:
         "openpickleball-engine 1.1.0",
         "parameter fingerprint",
         "Seed: 7.",
-        "3,600 leagues" if mixed_results().sizes.leagues == 200 else "720 leagues",
+        "840 leagues",
+        "The unrounded ends of the intervals decide every reading.",
         "0.50, 0.58 and 2/3",
         "400, 800, 1,600, 3,200 and 6,400",
         "fixed before the study was run",
@@ -183,13 +187,22 @@ def test_the_bar_holds() -> None:
     # 9 of 200, for one fit and for five looks at the same leagues.
     assert top.count(shares(Rate(9, 200))) == 2
     assert "The warning on look-alikes stays" in top
+    assert "found no world and size whose rate is clearly above 5%" in top
+    assert "for five looks, each at double the matches of the one before" in top
+    for rate, missed in ((8, 57), (10, 21), (12, 5)):
+        assert f"{1 - chance(rate / 100):.0%}" == f"{missed}%"
+        assert f"{rate}% is missed" in top or f"{rate}% with" in top
+        assert f"{missed}%" in top
     assert not tables(top)
 
 
 def test_the_bar_fails_in_one_cell() -> None:
     top = section(markdown(only_offers(one_cell)), SECTIONS[0])
     assert FAILS in top and HOLDS not in top
-    assert "offers no value for a plan until the maintainer has decided" in top
+    assert "The whole interval of the measured rate is above the bar in:" in top
+    assert "with a chance between 16% and 57%" in top
+    assert "the maintainer is asked, and the bar is not changed" in top
+    assert "Until the maintainer has decided, `fit-team-weight` offers no value for a plan" in top
     ((row,),) = tables(top)
     assert row == {
         "World": "`changing skill`",
@@ -269,7 +282,7 @@ def off_by(shift: Callable[[Case], float]) -> WeightResults:
     return made_up(find, leagues=20)
 
 
-STILL = "In each of these worlds more matches did not take it away."
+STILL = "it is still there at 6,400 matches"
 
 
 def test_a_bias_that_lasts_is_named_in_the_summary() -> None:
@@ -280,20 +293,65 @@ def test_a_bias_that_lasts_is_named_in_the_summary() -> None:
         "Summary",
     )
     rows = tables(text)[1]
-    assert [(r["World"], r["True weight"], r["Of"], r["Reading"]) for r in rows] == [
-        ("`skewed skills`", "2/3", "all fits", "too high"),
-        ("`skewed skills`", "2/3", "offered values", "too high"),
-        ("`uneven noise`", "0.58", "all fits", "too low"),
-        ("`uneven noise`", "0.58", "offered values", "too low"),
+    assert [(r["World"], r["True weight"], r["Leagues"], r["Reading"]) for r in rows] == [
+        ("`skewed skills`", "2/3", "20", "too high"),
+        ("`uneven noise`", "0.58", "20", "too low"),
     ]
-    assert rows[0]["Mean"].startswith("+0.040 [+0.0") and rows[2]["Mean"].startswith("-0.030 [-0.0")
+    assert rows[0]["Mean"].startswith("+0.040 [+0.0") and rows[1]["Mean"].startswith("-0.030 [-0.0")
     assert STILL in text
 
 
 def test_a_summary_without_a_lasting_bias_says_so() -> None:
     text = section(markdown(off_by(lambda case: 0.0)), "Summary")
     assert len(tables(text)) == 1 and STILL not in text
-    assert "At 6,400 matches the rule calls no mean too high or too low." in text
+    assert "At 6,400 matches the rule calls no mean of the fits too high or too low." in text
+    assert (
+        'Of the 21 means, 0 are "not settled". Another 0 do not exist, because no league had a fit.'
+        in text
+    )
+
+
+def test_a_summary_without_a_bias_says_what_it_does_not_know() -> None:
+    def find(case: Case):
+        if case.world == "skewed skills":
+            return no_fit(case)
+        return with_fit(case, case.truth + (0.1 if case.league % 2 else -0.1), (0.4, 0.9))
+
+    text = section(markdown(made_up(find, leagues=20)), "Summary")
+    assert (
+        'Of the 21 means, 18 are "not settled". Another 3 do not exist, because no league had a '
+        "fit." in text
+    )
+
+
+# What stands beside the numbers
+
+
+@pytest.mark.parametrize(
+    "heading, words",
+    [
+        ("What was run", "stand for a weight of about 0.535 where the truth is 0.50"),
+        ("What was run", "The size of the factor is our choice"),
+        ("Summary", "in at least 5 of the 7 worlds"),
+        ("Repeated looks", "exactly five looks, each at double the matches of the one before"),
+        ("Repeated looks", "has this rate or a higher one"),
+        ("How far the fit is off", "fewer than 20 leagues have a value"),
+        ("How far the fit is off", "every offered value is above 0.5 by the rule itself"),
+        ("How far the fit is off", "can move a mean toward the middle"),
+        ("How far the fit is off", "can lie closer to 0.5 than the true one"),
+        ("Leagues without a fit", "can move a mean toward the middle and change the coverage"),
+        ("How compressed the ratings are", "a difference of 1 rating point under `v1` is 2.9"),
+        ("How compressed the ratings are", "so all ratings start out compressed"),
+    ],
+)
+def test_each_caveat_stands_in_its_section(heading: str, words: str) -> None:
+    assert words in section(mixed_text(), heading)
+
+
+def test_the_weight_that_compressed_ratings_stand_for_follows_from_the_factor() -> None:
+    """Two partners 0.68 apart around 3.8, and two opponents at the mean."""
+    lower, higher = (1 / skill_factor((skill + 3 * 3.8) / 4) for skill in (3.8 - 0.34, 3.8 + 0.34))
+    assert f"{lower / (lower + higher):.3f}" == "0.535"
 
 
 # The tables of each question
@@ -341,14 +399,14 @@ def test_the_findings_of_each_cell() -> None:
             own = [offered(looks_of(name, weight, size)).interval for name in NAMES]
             above, below = sum(i.low > 0.8 for i in own), sum(i.high < 0.5 for i in own)
             reading = "neither"
-            if above >= 4:
+            if above >= 5:
                 reading = "usually found"
-            elif below >= 4:
+            elif below >= 5:
                 reading = "usually missed"
             assert row == {
                 "Matches": header,
-                "Worlds above 80%": f"{above} of 6",
-                "Worlds below 50%": f"{below} of 6",
+                "Worlds above 80%": f"{above} of 7",
+                "Worlds below 50%": f"{below} of 7",
                 "Reading": reading,
             }
 
@@ -362,7 +420,7 @@ def test_the_bias_of_each_cell(weight: str) -> None:
         for row in rows_of(BIAS)
         if row["true_weight"] == weight
     }
-    assert len(rows) == 30
+    assert len(rows) == 35
     for at, row in enumerate(rows):
         name, size = NAMES[at // 5], MATCHES[at % 5]
         looks = looks_of(name, weight, size)
@@ -397,7 +455,7 @@ def test_the_coverage_of_each_cell(weight: str) -> None:
     (rows,) = tables(section(text, f"Coverage at a true weight of {weight}"))
     truth = {"0.50": 0.5, "0.58": 0.58, "2/3": 2 / 3}[weight]
     differ = 0
-    assert len(rows) == 30
+    assert len(rows) == 35
     for at, row in enumerate(rows):
         name, size = NAMES[at // 5], MATCHES[at % 5]
         assert (row["World"], row["Matches"]) == (f"`{name}`", HEADERS[at % 5])
@@ -476,7 +534,8 @@ def test_the_chances_of_the_bar_are_those_of_the_binomial_distribution() -> None
     one = chance(0.05)
     for words in (
         f"a chance of {one:.1%}",
-        f"between {1 - (1 - one) ** 6:.0%} and {1 - (1 - one) ** 30:.0%}",
+        f"between {1 - (1 - one) ** 7:.0%} and {1 - (1 - one) ** 35:.0%}",
+        "all 35 cells",
         f"8% fails with a chance of {chance(0.08):.0%}",
         f"10% with {chance(0.10):.0%}",
         f"12% with {chance(0.12):.0%}",
@@ -506,7 +565,7 @@ def test_the_files_have_the_names_that_the_report_lists() -> None:
 def test_every_rate_can_be_worked_out_from_the_file_of_the_leagues() -> None:
     """The simplest reader of the files: text in, counts out."""
     leagues = rows_of(LEAGUES)
-    assert len(leagues) == 90 * 40
+    assert len(leagues) == 105 * 40
     column = {"two-way": "offered", "date": "offered_by_date"}
     for row in rows_of(OFFERS):
         own = [
@@ -523,9 +582,9 @@ def test_every_rate_can_be_worked_out_from_the_file_of_the_leagues() -> None:
         )
     questions = [(row["question"], row["matches"] == "any") for row in rows_of(OFFERS)]
     assert {pair: questions.count(pair) for pair in questions} == {
-        ("a", False): 60,
-        ("b", True): 12,
-        ("c", False): 120,
+        ("a", False): 70,
+        ("b", True): 14,
+        ("c", False): 140,
     }
 
 
@@ -534,7 +593,7 @@ def test_every_coverage_can_be_worked_out_from_the_file_of_the_leagues() -> None
     ends = {"two-way": ("two_way_low", "two_way_high"), "date": ("date_low", "date_high")}
     leagues = rows_of(LEAGUES)
     found = rows_of(COVERAGE)
-    assert len(found) == 180
+    assert len(found) == 210
     for row in found:
         low, high = ends[row["interval"]]
         own = [
@@ -584,7 +643,7 @@ def test_the_files_of_the_leagues_without_a_fit_and_of_the_ratings() -> None:
         mean = sum(slopes) / 40
         assert float(row["mean"]) == pytest.approx(mean, abs=1e-6)
         assert float(row["low_95"]) < mean < float(row["high_95"])
-    assert (len(rows_of(NO_FIT)), len(rows_of(STRETCH))) == (90, 180)
+    assert (len(rows_of(NO_FIT)), len(rows_of(STRETCH))) == (105, 210)
 
 
 # Results of every kind
@@ -624,6 +683,6 @@ def test_the_report_of_every_kind_of_result(kind: str) -> None:
 def test_too_high_at_the_end_is_named_for_each_world_and_weight() -> None:
     text = section(markdown(KINDS["every fit too high at the end"]()), "Summary")
     rows = tables(text)[1]
-    assert {(row["World"], row["True weight"]) for row in rows if row["Of"] == "all fits"} == {
+    assert {(row["World"], row["True weight"]) for row in rows} == {
         (f"`{name}`", weight) for name in NAMES for weight in TRUE_WEIGHTS
     }

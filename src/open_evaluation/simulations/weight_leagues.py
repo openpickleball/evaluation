@@ -39,8 +39,13 @@ SKILL_RANGE = (2.0, 6.0)
 SKEWED_START = 3.0
 SKEWED_SHAPE = 2.0
 SKEWED_SCALE = 0.4
-# The form of a player in `uneven noise`: the SD at a skill, and on a straight line between.
-UNEVEN_FORM = ((3.0, 1.2), (4.6, 0.4))
+PAIR_STAYS = 0.9  # the chance that a pair plays together in a round
+
+type Line = tuple[tuple[float, float], tuple[float, float]]
+# The two ends of a straight line. Beyond an end the value stays as it is there.
+UNEVEN_FORM: Line = ((3.0, 1.2), (4.6, 0.4))  # the SD of a player's form, by true skill
+# What the difference of two strengths is multiplied by, by the mean true skill of the four.
+COMPRESSION: Line = ((3.4, 0.5), (4.2, 1.0))
 
 # Each kind of draw has its own generator. A new kind goes last.
 _KINDS = ("skills", "schedule", "form", "rallies", "steps")
@@ -54,10 +59,11 @@ class WeightWorld:
     players: int = 120
     courts: int = 10
     skill_sd: float = SKILL_SD
-    pairs: int = 0  # teams whose two partners never change
+    pairs: int = 0  # teams that stay together in most rounds
     skewed: bool = False  # many weaker players and a long tail of strong ones
     step_sd: float = 0.0  # of the change of a skill between two nights
     uneven: bool = False  # the form is each player's own, and varies more for a weaker one
+    compressed: bool = False  # skills count for less where the four players are weaker
 
 
 WORLDS = (
@@ -67,6 +73,7 @@ WORLDS = (
     WeightWorld("skewed skills", skewed=True),
     WeightWorld("changing skill", step_sd=0.03),
     WeightWorld("uneven noise", uneven=True),
+    WeightWorld("compressed weak end", compressed=True),
 )
 
 
@@ -91,9 +98,18 @@ def night_day(night: int) -> date:
 
 def form_sd(skill: float) -> float:
     """How much the form of a player varies in `uneven noise`."""
-    (low, most), (high, least) = UNEVEN_FORM
-    share = min(1.0, max(0.0, (skill - low) / (high - low)))
-    return most + share * (least - most)
+    return _on(UNEVEN_FORM, skill)
+
+
+def skill_factor(level: float) -> float:
+    """How much of a difference in strength counts in `compressed weak end`."""
+    return _on(COMPRESSION, level)
+
+
+def _on(line: Line, at: float) -> float:
+    (low, first), (high, last) = line
+    share = min(1.0, max(0.0, (at - low) / (high - low)))
+    return first + share * (last - first)
 
 
 def grow(
@@ -146,7 +162,7 @@ class _Season:
         self.skills.append(dict(self._skill))
         pairings = [pairing for _ in range(ROUNDS) for pairing in self._round()]
         for sequence, (team_a, team_b) in enumerate(pairings):
-            edge = self._strength(team_a) - self._strength(team_b) + self._form(team_a, team_b)
+            edge = self._difference(team_a, team_b) + self._form(team_a, team_b)
             games = (play_game(self._rng["rallies"], expected_point_share(edge, 0, TRUTH_SCALE)),)
             match = entered_match(night, sequence, team_a, team_b, games, MatchType.LEAGUE)
             # The helper has one night a week.
@@ -157,15 +173,29 @@ class _Season:
         rng, courts = self._rng["schedule"], self._world.courts
         if not self._pairs:
             return draw_round(rng, self._players, courts)
-        teams = self._pairs + _teams(rng.sample(self._loose, len(self._loose)))
+        # Partners who never part have equal ratings, and then the weight changes no prediction.
+        stay = [rng.random() < PAIR_STAYS for _ in self._pairs]
+        together = [pair for pair, stays in zip(self._pairs, stay, strict=True) if stays]
+        split = [pair for pair, stays in zip(self._pairs, stay, strict=True) if not stays]
+        loose = self._loose + [player for pair in split for player in pair]
+        teams = together + _teams(rng.sample(loose, len(loose)))
         return pair_up([player for team in rng.sample(teams, 2 * courts) for player in team])
+
+    def _difference(self, team_a: Team, team_b: Team) -> float:
+        """By how much team A is stronger, as far as it counts in this match."""
+        difference = self._strength(team_a) - self._strength(team_b)
+        if not self._world.compressed:
+            return difference
+        # The factor is above 0, so it never changes who is stronger.
+        level = sum(self._skill[player] for player in (*team_a, *team_b)) / 4
+        return difference * skill_factor(level)
 
     def _strength(self, team: Team) -> float:
         weaker, stronger = sorted(self._skill[player] for player in team)
         return self._weight * weaker + (1 - self._weight) * stronger
 
     def _form(self, team_a: Team, team_b: Team) -> float:
-        """What is added to the difference of the two strengths in one match."""
+        """What is added to the difference of the two teams in one match."""
         rng = self._rng["form"]
         if not self._world.uneven:
             return rng.gauss(0, LEAGUE_FORM_SD)

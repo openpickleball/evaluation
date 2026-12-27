@@ -32,8 +32,9 @@ FALSE_ALARM_BAR = 0.05
 # A weight is usually found, or usually missed, when this holds in ENOUGH_WORLDS worlds.
 FOUND_BAR = 0.80
 MISSED_BAR = 0.50
-ENOUGH_WORLDS = 4
+ENOUGH_WORLDS = 5
 BIAS_BAR = 0.02  # a quarter of the way from 0.50 to 0.58
+LEAST_VALUES = 20  # leagues that a reading of a mean needs
 COVERED = 0.95
 _TAIL = 0.025  # 95% intervals
 _Z = statistics.NormalDist().inv_cdf(1 - _TAIL)
@@ -357,14 +358,15 @@ def bias_rows(results: WeightResults) -> list[BiasRow]:
                     mean=statistics.fmean(off) if off else None,
                     interval=interval,
                     sd=statistics.stdev(off) if len(off) > 1 else None,
-                    lean=read_lean(interval),
+                    lean=read_lean(interval, len(off)),
                 )
             )
     return rows
 
 
-def read_lean(interval: Interval | None) -> Lean:
-    if interval is None:
+def read_lean(interval: Interval | None, leagues: int) -> Lean:
+    # A few equal offers have an interval without width, which says nothing.
+    if interval is None or leagues < LEAST_VALUES:
         return Lean.NOT_SETTLED
     if interval.low > BIAS_BAR:
         return Lean.HIGH
@@ -376,12 +378,14 @@ def read_lean(interval: Interval | None) -> Lean:
 
 
 def lasting_bias(results: WeightResults) -> list[BiasRow]:
-    """What is too high or too low at the largest size, so that more matches did not help."""
-    return [
-        row
-        for row in bias_rows(results)
-        if row.size == results.sizes.matches[-1] and row.lean in (Lean.HIGH, Lean.LOW)
-    ]
+    """The means of the fits that are still too high or too low at the largest size."""
+    return [row for row in last_bias(results) if row.lean in (Lean.HIGH, Lean.LOW)]
+
+
+def last_bias(results: WeightResults) -> list[BiasRow]:
+    """The mean of all fits of each world and true weight at the largest size."""
+    largest = results.sizes.matches[-1]
+    return [r for r in bias_rows(results) if r.size == largest and r.kind is Kind.FITS]
 
 
 # How often an interval has the true weight in it

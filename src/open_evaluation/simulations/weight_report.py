@@ -14,8 +14,9 @@ from ..eligibility import BURN_IN
 from ..intervals import Interval
 from .league import SKILL_MEAN, TRUTH_SCALE
 from .noisy_league import LEAGUE_FORM_SD
+from .rating import to_truth_units
 from .report import csv_text, table
-from .weight_leagues import BASE, ROUNDS, SKILL_RANGE, SKILL_SD, WORLDS
+from .weight_leagues import BASE, PAIR_STAYS, ROUNDS, SKILL_RANGE, SKILL_SD, WORLDS
 from .weight_study import (
     BIAS_BAR,
     COVERED,
@@ -23,6 +24,7 @@ from .weight_study import (
     FALSE_ALARM_BAR,
     FOUND_BAR,
     HALVES,
+    LEAST_VALUES,
     MISSED_BAR,
     NAME,
     NO_FIT_REASONS,
@@ -40,6 +42,7 @@ from .weight_study import (
     failing_cells,
     false_alarm_rows,
     finding_rows,
+    last_bias,
     lasting_bias,
     no_fit_rows,
     offer_rows,
@@ -63,22 +66,43 @@ _WARNING = "How often this rule offers a value by mistake has not been measured 
 _WORLD_TEXTS = {
     "random partners, wide skills": "nothing. New partners are drawn in every round",
     "random partners, narrow skills": "the SD of true skill is 0.3",
-    "mostly fixed partners": "96 of the 120 players are in 48 pairs, drawn at random, that never "
-    "change. The other 24 draw new partners in every round, and 20 of the 60 teams play in it",
+    "mostly fixed partners": "96 of the 120 players are in 48 pairs, drawn at random. In each "
+    f"round each pair stays together with a chance of {PAIR_STAYS:g}. The players of a pair that "
+    "splits join the other 24 for that round, and these all draw new partners. 20 of the 60 teams "
+    "play in it",
     "skewed skills": "true skill is 3.0 plus a gamma draw with shape 2 and scale 0.4: many weaker "
     "players and a long tail of strong ones",
     "changing skill": "before each night after the first, the skill of every player takes a "
     "normal step with SD 0.03",
     "uneven noise": "no form for the team. Each player has a form of their own in each match, and "
     "that of a team is the mean of its partners' form. Its SD is 1.2 for a true skill of 3.0 or "
-    "less, 0.4 for 4.6 or more, and on a straight line between",
+    "less, 0.4 for 4.6 or more, and on a straight line between. That is more noise on average than "
+    "in the first world, and by the formula it compresses the ratings of the weaker players only "
+    "slightly",
+    "compressed weak end": "the difference of the two strengths is multiplied by a factor before "
+    "form is added: 0.5 when the mean true skill of the four players is 3.4 or less, 1 when it is "
+    "4.2 or more, and on a straight line between. So skills count for less in play at a lower "
+    "level, which by the formula brings the ratings of the weaker players closer together than "
+    "their skills",
 }
 _REASON_TEXTS = {
     "too_few_matches": "Too few matches",
     "flat": "Losses that point to no weight",
     "grid_end": "Best weight at an end of the grid",
 }
-_NUMBERS = {2: "two", 5: "five"}
+# Between sizes that rise and fall together and cells that are all independent, for 35 cells.
+_LUCK = "16% and 57%"
+_NOISE_HIDES = (
+    "The fit looks for the weight that predicts best from estimated ratings. Where noise hides "
+    "which partner is weaker, that weight can lie closer to 0.5 than the true one. So at 0.58 and "
+    "2/3 a mean that is too low, or a low coverage, can come from that and need not be a fault of "
+    "the interval."
+)
+_EXTREMES = (
+    "Those whose best weight is an end of the grid are the most extreme. So leaving them out can "
+    "move a mean toward the middle and change the coverage."
+)
+_NUMBERS = {2: "two", 5: "five", 7: "seven"}
 
 
 # Words and numbers
@@ -190,7 +214,7 @@ def _outcome(results: WeightResults) -> list[str]:
     if failing:
         return [
             *blocks,
-            "**The bar fails.** The rate of false alarms is above the bar in:",
+            "**The bar fails.** The whole interval of the measured rate is above the bar in:",
             table(
                 ["World", "Matches", "Values offered", "Rate"],
                 [
@@ -203,22 +227,27 @@ def _outcome(results: WeightResults) -> list[str]:
                     for row in failing
                 ],
             ),
-            "What follows, as it was fixed before the study was run: `fit-team-weight` offers no "
-            "value for a plan until the maintainer has decided, and says so.",
+            "This can also be bad luck. If every cell had a true rate of exactly 5%, the bar "
+            f"would fail with a chance between {_LUCK}.",
+            "What follows, as it was fixed before the study was run: the maintainer is asked, and "
+            "the bar is not changed. Until the maintainer has decided, `fit-team-weight` offers no "
+            "value for a plan, and says so.",
         ]
     one = _highest(false_alarm_rows(results))[0]
     several = _highest(_of(repeated_rows(results), Decider.TWO_WAY))[0]
     return [
         *blocks,
-        "**The bar holds.** That says that no world and size is likely to have a rate far above "
-        f"{FALSE_ALARM_BAR:.0%}. It does not say that all rates are below it.",
+        "**The bar holds.** The study found no world and size whose rate is clearly above "
+        f"{FALSE_ALARM_BAR:.0%}. That does not say that all rates are below it. In one cell, a "
+        "true rate of 8% is missed with a chance of 57%, one of 10% with 21%, and one of 12% with "
+        "5%.",
         "What follows, as it was fixed before the study was run:",
         _bullets(
             [
                 f'The warning of `fit-team-weight` that says "{_WARNING}" is replaced by the '
                 "measured rates, with a link to this report. They are the highest among the "
                 f"worlds: {_rate(one.rate)} for a single fit, and {_rate(several.rate)} for "
-                f"{looks} looks at the same data while it grows.",
+                f"{looks} looks, each at double the matches of the one before.",
                 "The warning on look-alikes stays, whatever this study found.",
             ]
         ),
@@ -233,13 +262,16 @@ def _limits(results: WeightResults) -> list[str]:
             [
                 "**Every number describes leagues that we made up.** We chose the worlds, the "
                 "noise and the skills.",
-                "**Six worlds are not all worlds.** A real league can differ in a way that none "
-                "of them has.",
+                f"**{_number(len(WORLDS)).capitalize()} worlds are not all worlds.** A real "
+                "league can differ in a way that none of them has.",
                 "**There is one true weight for all teams.** Real teams may differ in it.",
                 "**Every league has 120 players, one place and one format.**",
                 f"**Only `{BASE.name}` was studied.**",
                 "**The sizes are nested.** A larger size holds the matches of the smaller ones, "
                 "so the sizes are not separate confirmations.",
+                "**The largest size is larger than real data can be.** In such a league, 6,400 "
+                "matches take longer than the 18 months that an export may hold.",
+                f"**The best weight need not be the true one.** {_NOISE_HIDES}",
                 f"**The intervals are not corrected** for the number of cells. There are "
                 f"{len(results.cells)} cells, each a world, a true weight and a size, and the bar "
                 f"for false alarms reads {alarms} of them. Each has several intervals.",
@@ -273,6 +305,7 @@ def _run(results: WeightResults) -> list[str]:
                 "The fit and the rule that offers a value are those of `fit-team-weight`. It "
                 "reads the two-way interval, which resamples dates and players. The date interval "
                 "resamples only dates, and is here for information.",
+                "The unrounded ends of the intervals decide every reading.",
                 "The seed, the sizes, the worlds, the true weights, the bars and the rules were "
                 "fixed before the study was run.",
             ]
@@ -299,10 +332,16 @@ def _run(results: WeightResults) -> list[str]:
             ["World", "What differs from the first"],
             [[f"`{world.name}`", _WORLD_TEXTS[world.name]] for world in results.worlds],
         ),
-        "`mostly fixed partners`, `skewed skills` and `uneven noise` are the look-alikes that the "
-        "command warns of: they could make a weight look higher than it is.",
+        "`mostly fixed partners`, `skewed skills` and `compressed weak end` are the look-alikes. "
+        "They are there because the command warns of what they have.",
+        "In `compressed weak end` the factor changes neither who is stronger nor how the strength "
+        "of a team comes about, so the true weight is still defined. By the formula alone, two "
+        "partners 0.68 apart around 3.8, who play with others at the mean, have ratings that "
+        "stand for a weight of about 0.535 where the truth is 0.50. That is a rough first-order "
+        "value, and no result of a run.",
+        "The size of the factor is our choice, and it decides how hard this world is.",
         "The engine's model knows of no form, so every world breaks what it assumes. `uneven "
-        "noise` and `changing skill` do so further.",
+        "noise`, `changing skill` and `compressed weak end` do so further.",
     ]
 
 
@@ -361,14 +400,25 @@ def _lasting(results: WeightResults) -> list[str]:
     rows = lasting_bias(results)
     heading = f"### Bias at {most} matches"
     if not rows:
-        return [heading, f"At {most} matches the rule calls no mean too high or too low."]
+        means = last_bias(results)
+        unsettled = sum(row.mean is not None and row.lean is Lean.NOT_SETTLED for row in means)
+        missing = sum(row.mean is None for row in means)
+        return [
+            heading,
+            f"At {most} matches the rule calls no mean of the fits too high or too low. Of the "
+            f'{len(means)} means, {unsettled} are "{Lean.NOT_SETTLED}". Another {missing} do not '
+            "exist, because no league had a fit.",
+        ]
     return [
         heading,
-        f"At {most} matches these means are too high or too low. In each of these worlds more "
-        "matches did not take it away.",
+        "The mean of the fits is too high or too low in the cells of this table, so it is still "
+        f"there at {most} matches.",
         table(
-            ["World", "True weight", "Of", "Mean", "Reading"],
-            [[f"`{row.world}`", row.weight, row.kind, _mean(row), row.lean] for row in rows],
+            ["World", "True weight", "Leagues", "Mean", "Reading"],
+            [
+                [f"`{row.world}`", row.weight, str(row.leagues), _mean(row), row.lean]
+                for row in rows
+            ],
         ),
     ]
 
@@ -405,15 +455,15 @@ def _false_alarms(results: WeightResults) -> list[str]:
         "fit counts as one in which nothing was offered.",
         *(_offers_table(results, weight, mark=True) for weight in results.nothing),
         f'A cell "fails" when its whole interval is above {FALSE_ALARM_BAR:.0%}. With 200 leagues '
-        "that takes 17 false alarms. The unrounded end of the interval decides.",
+        "that takes 17 false alarms.",
         "### What the bar can and cannot see",
         _bullets(
             [
                 "These chances were worked out from the binomial distribution, for 200 leagues in "
                 "each cell. They do not depend on any result.",
                 "**Failing by bad luck.** A cell with a true rate of exactly 5% fails with a "
-                "chance of 2.4%. If all 30 cells had exactly 5%, the bar would fail with a chance "
-                "between 13% and 51%. The first is for sizes that rise and fall together, and the "
+                "chance of 2.4%. If all 35 cells had exactly 5%, the bar would fail with a chance "
+                f"between {_LUCK}. The first is for sizes that rise and fall together, and the "
                 "second for cells that are all independent.",
                 "**Missing a high rate.** A cell with a true rate of 8% fails with a chance of "
                 "43%, one of 10% with 79%, and one of 12% with 95%.",
@@ -443,8 +493,10 @@ def _repeated(results: WeightResults) -> list[str]:
     return [
         "## Repeated looks",
         "Someone who fits again whenever there are more matches has more chances to be offered a "
-        f"value by mistake. {several} are the fits at all {looks} sizes, and a league counts when "
-        "at least one of them offers a value. The true weight is 0.50. There is no bar for this.",
+        f"value by mistake. These are exactly {looks} looks, each at double the matches of the "
+        "one before. A league counts when at least one of them offers a value. The true weight is "
+        "0.50, and there is no bar for this.",
+        "Someone who also looks in between has this rate or a higher one.",
         "The last two columns show the same rates if the date interval decided. They show what "
         "the choice of the two-way interval changes.",
         table(
@@ -500,14 +552,18 @@ def _bias(results: WeightResults) -> list[str]:
         "The mean of the fit minus the true weight, over all leagues with a fit, with its 95% t "
         "interval. Beside it stands the same mean for the offered values alone.",
         "**The offered values are selected.** At a small size only a high fit can be offered, so "
-        "their mean can be too high where that of all fits is not.",
+        "their mean can be too high where that of all fits is not. At a true weight of 0.50, "
+        "every offered value is above 0.5 by the rule itself. So their mean is above the truth "
+        "there at every size, also for a perfect fit.",
+        f"**Leagues without a fit are left out.** {_EXTREMES}",
+        f"**The best weight need not be the true one.** {_NOISE_HIDES}",
         _bullets(
             [
                 f'"{Lean.HIGH}" or "{Lean.LOW}": the whole interval is more than {BIAS_BAR:g} '
                 "above or below 0.",
                 f'"{Lean.SMALL}": the whole interval is within {BIAS_BAR:g} of 0.',
-                f'"{Lean.NOT_SETTLED}": anything else, also when fewer than two leagues have a '
-                "value.",
+                f'"{Lean.NOT_SETTLED}": anything else, also when fewer than {LEAST_VALUES} '
+                "leagues have a value.",
             ]
         ),
         f"The {BIAS_BAR:g} is a quarter of the way from 0.50 to 0.58, and is our assumption.",
@@ -591,6 +647,7 @@ def _no_fit(results: WeightResults) -> list[str]:
         "A league has no fit when the losses point to no weight, or when the best weight is an end "
         "of the grid. It counts as one without an offer in every rate of an offer. The means and "
         "the coverage leave it out.",
+        _EXTREMES,
     ]
     if not rows:
         return [*blocks, "Every league had a fit at every size."]
@@ -627,11 +684,13 @@ def _stretch(results: WeightResults) -> list[str]:
         f"Compressed ratings are one of the look-alikes. The table has the slope of the ratings "
         f"under `{BASE.name}` on the true skill of that night: first among the weaker half of the "
         "players by true skill, then among the stronger half. It is the mean over the leagues.",
+        "The ratings are first moved to the scale of true skill, by a known factor and without a "
+        f"fit: a difference of 1 rating point under `{BASE.name}` is "
+        f"{to_truth_units(1, BASE.cfg):g} there.",
         "1 means that the ratings are as far apart as the true skills, and less than 1 that they "
-        "are closer together. Everybody starts at the same rating, so young ratings are "
-        "compressed in every world.",
-        "In `uneven noise` the form of the weaker players varies more by construction, which "
-        "pulls their results toward an even share.",
+        "are closer together. Everybody starts at the same rating, so all ratings start out "
+        "compressed.",
+        "In `compressed weak end` skills count for less among weaker players by construction.",
         table(
             ["World", "True weight", *_headers(results)],
             [

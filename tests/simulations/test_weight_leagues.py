@@ -13,6 +13,7 @@ from open_engine import Config, Match, MatchType, expected_point_share
 from open_evaluation.eligibility import eligible
 from open_evaluation.simulations.league import play_game
 from open_evaluation.simulations.weight_leagues import (
+    PAIR_STAYS,
     TRUE_WEIGHTS,
     WORLDS,
     WeightWorld,
@@ -20,6 +21,7 @@ from open_evaluation.simulations.weight_leagues import (
     grow,
     night_day,
     seed_of,
+    skill_factor,
 )
 
 V1 = Config.published("v1")
@@ -38,16 +40,19 @@ def test_the_worlds_and_weights_are_those_of_the_plan() -> None:
         WeightWorld("skewed skills", skewed=True),
         WeightWorld("changing skill", step_sd=0.03),
         WeightWorld("uneven noise", uneven=True),
+        WeightWorld("compressed weak end", compressed=True),
     )
     plain = WeightWorld("x")
     assert (plain.players, plain.courts, plain.skill_sd) == (120, 10, 0.6)
-    assert (plain.pairs, plain.skewed, plain.step_sd, plain.uneven) == (0, False, 0.0, False)
+    assert (plain.pairs, plain.skewed, plain.step_sd) == (0, False, 0.0)
+    assert (plain.uneven, plain.compressed) == (False, False)
+    assert PAIR_STAYS == 0.9
     assert TRUE_WEIGHTS == {"0.50": 0.5, "0.58": 0.58, "2/3": 2 / 3}
 
 
 def test_every_league_starts_from_a_text_of_its_own() -> None:
     names = [(name, weight, number) for name, weight in CELLS for number in (0, 1)]
-    assert len({seed_of(SEED, *one).random() for one in names}) == len(names) == 36
+    assert len({seed_of(SEED, *one).random() for one in names}) == len(names) == 42
 
 
 def test_the_nights_are_mondays_and_thursdays() -> None:
@@ -62,6 +67,13 @@ def test_the_nights_are_mondays_and_thursdays() -> None:
 )
 def test_the_form_of_a_stronger_player_varies_less(skill: float, sd: float) -> None:
     assert form_sd(skill) == pytest.approx(sd)
+
+
+@pytest.mark.parametrize(
+    "level, factor", [(2.0, 0.5), (3.4, 0.5), (3.6, 0.625), (3.8, 0.75), (4.2, 1.0), (6.0, 1.0)]
+)
+def test_skills_count_for_less_at_a_lower_level(level: float, factor: float) -> None:
+    assert skill_factor(level) == pytest.approx(factor)
 
 
 def by_hand(
@@ -94,8 +106,12 @@ def by_hand(
         at = 0
         for _ in range(4):
             if pairs:
-                loose = schedule.sample(mixed[96:], 24)
-                teams = pairs + [(loose[k], loose[k + 1]) for k in range(0, 24, 2)]
+                stay = [schedule.random() < 0.9 for _ in range(48)]
+                together = [pair for pair, one in zip(pairs, stay, strict=True) if one]
+                apart = [p for pair, one in zip(pairs, stay, strict=True) if not one for p in pair]
+                loose = schedule.sample(mixed[96:] + apart, 24 + len(apart))
+                teams = together + [(loose[k], loose[k + 1]) for k in range(0, len(loose), 2)]
+                assert len(teams) == 60
                 teams = schedule.sample(teams, 20)
             else:
                 present = schedule.sample(players, 40)
@@ -111,7 +127,11 @@ def by_hand(
                     extra = (one[0] + one[1]) / 2 - (one[2] + one[3]) / 2
                 else:
                     extra = form.gauss(0, 0.6)
-                share = expected_point_share(strength(a) - strength(b) + extra, 0.0, 2.9)
+                gap = strength(a) - strength(b)
+                if name == "compressed weak end":
+                    level = sum(skill[p] for p in a + b) / 4
+                    gap *= min(1.0, max(0.5, 0.5 + (level - 3.4) * 0.5 / 0.8))
+                share = expected_point_share(gap + extra, 0.0, 2.9)
                 day = date(2025, 1, 6) + timedelta(days=night // 2 * 7 + night % 2 * 3)
                 played.append((a, b, play_game(rallies, share), day, at))
                 at += 1
@@ -161,13 +181,18 @@ def test_the_sizes_asked_for_change_no_match() -> None:
     assert alone[0] == both[1]
 
 
-def test_most_partners_are_fixed_and_the_others_change() -> None:
+def test_most_partners_are_mostly_fixed_and_no_pair_is_always_together() -> None:
     world = WORLD["mostly fixed partners"]
-    (found,) = grow(seed_of(SEED, world.name, "0.50", 0), world, 0.5, (200,))
-    partners: dict[str, set[str]] = {}
+    (found,) = grow(seed_of(SEED, world.name, "0.50", 0), world, 0.5, (1500,))
+    partners: dict[str, Counter[str]] = {}
     for one in found.matches:
         for first, second in (one.team_a, one.team_b):
-            partners.setdefault(first, set()).add(second)
-            partners.setdefault(second, set()).add(first)
-    counts = Counter(len(met) == 1 for met in partners.values())
-    assert counts == {True: 96, False: 24}
+            partners.setdefault(first, Counter())[second] += 1
+            partners.setdefault(second, Counter())[first] += 1
+    most = {player: met.most_common(1)[0] for player, met in partners.items()}
+    shares = {player: count / partners[player].total() for player, (_, count) in most.items()}
+    fixed = {player for player, share in shares.items() if share > 0.6}
+    assert len(fixed) == 96
+    assert all(most[most[player][0]][0] == player for player in fixed)
+    assert sum(shares[player] for player in fixed) / 96 == pytest.approx(0.9, abs=0.02)
+    assert max(shares[player] for player in partners.keys() - fixed) < 0.3

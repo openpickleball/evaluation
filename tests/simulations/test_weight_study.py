@@ -43,6 +43,7 @@ from open_evaluation.simulations.weight_study import (
     failing_cells,
     finding_rows,
     halves,
+    lasting_bias,
     no_fit_rows,
     offer_rows,
     read_coverage,
@@ -65,7 +66,8 @@ def test_the_design_is_that_of_the_plan() -> None:
     assert study.SIZES == Sizes(leagues=200, matches=MATCHES)
     assert BASE is V1
     assert (study.FALSE_ALARM_BAR, study.BIAS_BAR, study.COVERED) == (0.05, 0.02, 0.95)
-    assert (study.FOUND_BAR, study.MISSED_BAR, study.ENOUGH_WORLDS) == (0.8, 0.5, 4)
+    assert (study.FOUND_BAR, study.MISSED_BAR, study.ENOUGH_WORLDS) == (0.8, 0.5, 5)
+    assert study.LEAST_VALUES == 20
     with pytest.raises(ValueError):
         Sizes(leagues=1)
     with pytest.raises(ValueError):
@@ -194,7 +196,7 @@ def test_the_offers_of_each_cell_are_counted_over_all_its_leagues() -> None:
     found = {
         (row.world, row.weight, row.size, row.decider): row.rate for row in offer_rows(results)
     }
-    assert len(found) == 90 * 2
+    assert len(found) == 105 * 2
     counts = set()
     without = 0
     for cell in cells():
@@ -213,7 +215,7 @@ def test_the_offers_of_each_cell_are_counted_over_all_its_leagues() -> None:
 def test_repeated_looks_count_a_league_with_an_offer_at_any_size() -> None:
     results = made_up()
     found = {(row.world, row.decider): row for row in repeated_rows(results)}
-    assert len(found) == 6 * 2
+    assert len(found) == 7 * 2
     differ = 0
     for world in WORLDS:
         for decider in Decider:
@@ -260,7 +262,7 @@ def test_the_bar_reads_only_the_leagues_with_nothing_to_find() -> None:
 
 
 def test_the_bar_reads_every_cell_with_the_two_way_interval() -> None:
-    assert len(failing_cells(only_offers(lambda case: True))) == 30
+    assert len(failing_cells(only_offers(lambda case: True))) == 35
     narrow = made_up(lambda case: with_fit(case, 0.55, (0.4, 0.7), (0.52, 0.6)), leagues=30)
     assert failing_cells(narrow) == []
 
@@ -284,17 +286,17 @@ def finding(share: float, worlds: int) -> Finding:
 @pytest.mark.parametrize(
     "share, worlds, expected",
     [
-        (0.9, 4, Finding.FOUND),
-        (0.9, 3, Finding.NEITHER),
-        (0.82, 6, Finding.NEITHER),  # above 80%, but not its interval
-        (0.4, 4, Finding.MISSED),
-        (0.4, 3, Finding.NEITHER),
-        (0.47, 6, Finding.NEITHER),
-        (0.65, 6, Finding.NEITHER),
-        (0.7, 6, Finding.NEITHER),
+        (0.9, 5, Finding.FOUND),
+        (0.9, 4, Finding.NEITHER),
+        (0.82, 7, Finding.NEITHER),  # above 80%, but not its interval
+        (0.4, 5, Finding.MISSED),
+        (0.4, 4, Finding.NEITHER),
+        (0.47, 7, Finding.NEITHER),
+        (0.65, 7, Finding.NEITHER),
+        (0.7, 7, Finding.NEITHER),
     ],
 )
-def test_a_weight_is_found_or_missed_in_four_worlds(
+def test_a_weight_is_found_or_missed_in_five_worlds(
     share: float, worlds: int, expected: Finding
 ) -> None:
     assert finding(share, worlds) is expected
@@ -306,7 +308,7 @@ def test_the_findings_are_of_each_weight_that_is_there_and_size() -> None:
 
     rows = finding_rows(only_offers(offers, leagues=60))
     assert [(row.weight, row.size, row.above, row.below) for row in rows] == [
-        (weight, size, 6 if size >= least else 0, 0 if size >= least else 6)
+        (weight, size, 7 if size >= least else 0, 0 if size >= least else 7)
         for weight, least in (("0.58", 3200), ("2/3", 800))
         for size in MATCHES
     ]
@@ -318,7 +320,7 @@ def test_the_findings_are_of_each_weight_that_is_there_and_size() -> None:
 def test_the_bias_is_the_mean_of_the_fits_and_of_the_offered_values_apart() -> None:
     results = made_up()
     rows = {(row.world, row.weight, row.size, row.kind): row for row in bias_rows(results)}
-    assert len(rows) == 90 * 2
+    assert len(rows) == 105 * 2
     means = set()
     for cell in cells():
         truth = {"0.50": 0.5, "0.58": 0.58, "2/3": 2 / 3}[cell[1]]
@@ -360,11 +362,41 @@ def test_the_bias_is_the_mean_of_the_fits_and_of_the_offered_values_apart() -> N
     ],
 )
 def test_the_reading_of_a_bias(low: float, high: float, expected: Lean) -> None:
-    assert read_lean(Interval((low + high) / 2, low, high)) is expected
+    assert read_lean(Interval((low + high) / 2, low, high), 20) is expected
 
 
-def test_a_bias_without_an_interval_is_not_settled() -> None:
-    assert read_lean(None) is Lean.NOT_SETTLED
+def test_a_bias_without_enough_values_is_not_settled() -> None:
+    assert read_lean(None, 1) is Lean.NOT_SETTLED
+    # Two equal offers have an interval without width.
+    equal = Interval(0.08, 0.08, 0.08)
+    assert [read_lean(equal, count) for count in (2, 19, 20)] == [
+        Lean.NOT_SETTLED,
+        Lean.NOT_SETTLED,
+        Lean.HIGH,
+    ]
+
+
+def test_the_readings_of_the_rows_count_their_own_values() -> None:
+    results = only_offers(lambda case: case.league < (19 if case.size == 400 else 20))
+    leans = {
+        (row.size, row.lean)
+        for row in bias_rows(results)
+        if row.kind is Kind.OFFERED and row.weight == "0.50"
+    }
+    assert {lean for size, lean in leans if size == 400} == {Lean.NOT_SETTLED}
+    assert {lean for size, lean in leans if size > 400} == {Lean.SMALL}
+
+
+def test_only_the_fits_can_have_a_lasting_bias() -> None:
+    results = made_up()
+    expected = [
+        (row.world, row.weight)
+        for row in bias_rows(results)
+        if row.size == 6400 and row.kind is Kind.FITS and row.lean in (Lean.HIGH, Lean.LOW)
+    ]
+    assert [(row.world, row.weight) for row in lasting_bias(results)] == expected
+    assert 3 < len(expected) < 21
+    assert {row.kind for row in lasting_bias(results)} == {Kind.FITS}
 
 
 # Coverage
@@ -373,7 +405,7 @@ def test_a_bias_without_an_interval_is_not_settled() -> None:
 def test_the_coverage_is_among_the_leagues_that_have_an_interval() -> None:
     results = made_up()
     rows = {(row.world, row.weight, row.size, row.decider): row for row in coverage_rows(results)}
-    assert len(rows) == 90 * 2
+    assert len(rows) == 105 * 2
     seen = set()
     for cell in cells():
         truth = {"0.50": 0.5, "0.58": 0.58, "2/3": 2 / 3}[cell[1]]
@@ -428,7 +460,7 @@ def test_the_leagues_without_a_fit_are_counted_by_reason() -> None:
 def test_the_stretch_is_the_mean_slope_of_each_half() -> None:
     results = made_up()
     rows = {(row.world, row.weight, row.size, row.half): row for row in stretch_rows(results)}
-    assert len(rows) == 90 * 2
+    assert len(rows) == 105 * 2
     for cell in cells():
         looks = rows_where(results, *cell)
         for half, slopes in (

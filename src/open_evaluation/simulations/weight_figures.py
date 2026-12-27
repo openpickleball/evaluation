@@ -21,12 +21,15 @@ _STYLES = (
     {"color": "#eda100", "marker": "D", "linestyle": "--"},
     {"color": "#e87ba4", "marker": "v", "linestyle": "-"},
     {"color": "#008300", "marker": "P", "linestyle": "--"},
+    {"color": "#6a4ce2", "marker": "X", "linestyle": ":"},
 )
 _LEAST_TOP = 0.10  # of the panel with the bar, so that the bar never lies at its edge
 
 
 def offered_values(results: WeightResults) -> Figure:
     """How often a value was offered, by the number of matches, with a line for each world."""
+    if len(results.worlds) > len(_STYLES):
+        raise ValueError("every world needs a line style of its own")
     rates = {
         (row.world, row.weight, row.size): row.rate.share
         for row in offer_rows(results)
@@ -74,7 +77,7 @@ def offered_values(results: WeightResults) -> Figure:
     fig.legend(
         handles=lines,
         loc="lower center",
-        ncol=3,
+        ncol=4,
         frameon=False,
         fontsize=8.5,
         labelcolor=_INK,
