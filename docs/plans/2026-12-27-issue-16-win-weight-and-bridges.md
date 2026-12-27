@@ -203,6 +203,8 @@ The bars are our assumptions. 0.001 in Brier is that of #19.
 
 It is applied to each `win_weight` value and each `bridges` setting **alone**, never to a mix, and to nothing else. The controls, the tournament weight and the ceilings get their verdicts and no outcome. "Not settled" never counts as better and never blocks, but the report lists how many there were. These are statements about simulated leagues, never a ship verdict.
 
+**When both hold.** The conditions of "points toward" and of "points away" can hold together. A `win_weight` can be more accurate while a way to throw pays more, and a gap error can be better in 4 linked worlds and worse in the other 4. The outcome is then **undecided**, and the report says that both held and what decided each. So "points toward" is only given when "points away" does not hold. (The coordinating session settled this before any result was seen.)
+
 **`win_weight`.** "One of the worlds that count" below means that the setting is better on the named measure there and that **neither K control is better on the same measure in that world**.
 
 - **Points toward a trial** when no honest measure is worse in any world, and one of these holds:
@@ -219,7 +221,7 @@ If a route would hold without the clause on the K controls and fails with it, th
 - **Points away** when the gap error is better than at present in none of the 8, or one measure is worse than at present in at least 4 of them.
 - **Undecided** otherwise.
 
-The result of `fed wins` stands in the same table as every gain. The report gives the outcome of all 9 settings together, and names the number tried beside any that stands out.
+The result of `fed wins` stands in the same table as every gain. The verdicts that the rule reads, among which the report counts those that are not settled, are 149 for a `win_weight` and 84 for a bridge weight (76 against the present setting in the linked worlds and the loose pool, and 8 for the gap error against the control). The report gives the outcome of all 9 settings together, and names the number tried beside any that stands out.
 
 ### The report
 
