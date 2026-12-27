@@ -31,7 +31,7 @@ WARNINGS = (
     "A weight above 0.5 can also come from something that looks like it: compressed ratings, "
     "skewed skills or fixed partners.",
     "In a simulated world with compressed ratings, whose strength we chose, and equal weights, "
-    "this rule offered a value by mistake in 16.5% of the leagues for one fit and 17.0% for five "
+    "this rule gave a value by mistake in 16.5% of the leagues for one fit and 17.0% for five "
     "looks, the last at 6,400 matches. One fit at a smaller size did so in at most 1.0%. In six "
     "other worlds the rule never did, in 200 leagues each. It also misses much: in most of the "
     "worlds, more than half of the leagues with a true weight of 0.58 were missed at every size, "

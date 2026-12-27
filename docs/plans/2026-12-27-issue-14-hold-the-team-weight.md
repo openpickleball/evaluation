@@ -17,7 +17,7 @@ Of the maintainer, 2026-12-27:
 
 Of the coordinating session:
 
-1. `InRepository` gets the field `on_hold` with the reason. `check-cycles` and `lock` refuse such a candidate after their other checks. `score` does not check it, so that a locked cycle can always be finished.
+1. `InRepository` gets the field `on_hold` with the reason. `check-cycles` and `lock` refuse such a candidate after their other checks. In the lock two checks still come later, because a refusal needs neither: the comparison of the code with the release, and the search for codes in the texts of the approved moves. `check-cycles` makes that search before the hold. `score` does not check it, so that a locked cycle can always be finished.
 2. Existing tests of the steps after a fit lift the hold in their setup. No other assertion, case or parameter changes.
 3. The command says on the screen and in its file that the hold is the reason, whatever the data show. The private file keeps the fit and its intervals, and the count of earlier fits goes by what each found.
 

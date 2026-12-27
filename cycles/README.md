@@ -164,7 +164,7 @@ The code registers itself in `IN_REPOSITORY` of `src/open_evaluation/candidate.p
 
 An entry can also have `check_setting`, which refuses a setting that the code cannot run or that changes nothing, and `check_engine`, which refuses an engine that the code does not know. CI and `open-eval lock` run both and show what to do, and so does `open-eval score`. With `fitted`, the name of a setting, they also refuse a plan whose `fitted_value` does not have that name and the value of the setting.
 
-With `on_hold`, the reason why no plan may use the candidate for now, CI and `open-eval lock` refuse every plan with it, after their other checks. `open-eval score` does not, so that a cycle that has locked can always be finished.
+With `on_hold`, the reason why no plan may use the candidate for now, CI and `open-eval lock` refuse every plan with it. CI does so after its other checks of the plan, so that the hold hides no other fault. The lock does so before it compares the code with the release and reads the texts of the approved moves. `open-eval score` does not, so that a cycle that has locked can always be finished.
 
 One candidate is registered, and it is on hold:
 
