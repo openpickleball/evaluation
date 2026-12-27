@@ -17,9 +17,16 @@ are no such sum:
   worse, so only who knows the result knows the factor
 - the mean squared error: it has the square of each share too. The difference of two sides on the
   same matches loses that, and then each match has another factor, twice the difference of its
-  two expected shares. Rows of 1 and -1 do not cancel that in some matches and leave a few
+  two expected shares. While that differs from match to match, rows of 1 and -1 do not cancel it
+  in some matches and leave a few. This is no guard: when the two predictions differ by one same
+  amount toward the lopsided team, or away from it, in every match of a shown bin, and in no other
+  match but a few, the bin cancels and the sum gives those few
 - the fit: it is a quotient of sums in which each match has another factor as well
 Who won, and every number that is made from it, is another quantity (segment_groups).
+
+As in every part of a report, single dates have rows on up to 3 dates (intervals.SINGLE_DATES). On
+4 dates or more an end of a date interval is a mix of dates. It can rest on fewer than 20 matches,
+and the search does not cover that.
 """
 
 import csv
@@ -39,7 +46,6 @@ from .few_sums import Factors, gives_a_few
 from .intervals import RESAMPLES, SINGLE_DATES, Interval
 from .metrics import bin_index
 from .published_sets import publishes
-from .release import same_release
 from .report_numbers import NO_MATCHES, by_date, count, two_way
 from .report_section import Section, SectionError
 from .report_text import bullets, code, heading, paragraph, table
@@ -60,6 +66,7 @@ EDGES = (0.5, 1.0)
 BINS = ("Below 0.5", "0.5 to below 1.0", "1.0 and above")
 COUNTS_ONLY = "counts only"
 FIT_ERROR = "could not be repeated"
+IN_WINDOW = "cutoff in the window"
 
 _TITLE = "Lopsided teams"
 # The same change to both partners can move the difference of their ratings in its last digit.
@@ -136,10 +143,7 @@ def build_lopsided_teams(data: CycleData) -> Section:
         for one in found.bins
     ]
     fit = _repeat(data, planned)
-    another = data.runs_instead is not None and not same_release(
-        data.runs_instead, candidate.built_on
-    )
-    blocks = [*_bins_text(data, found, numbers), *_fit_text(fit, another=another)]
+    blocks = [*_bins_text(data, found, numbers), *_fit_text(fit)]
     return Section(_TITLE, "\n\n".join(blocks), {LOPSIDED_FILE: _file(found, numbers, fit)}, {})
 
 
@@ -276,8 +280,9 @@ def _bins_text(data: CycleData, found: Lopsided, numbers: _Numbers) -> Iterator[
         yield bullets(reasons)
     yield paragraph(
         "Each number is the share of the points that the lopsided team won, minus the share that "
-        "was predicted for it. Above zero it did better than predicted, and below zero worse. For "
-        "both sides the ratings are those of the locked release just before the match. The bins "
+        "was predicted for it. Above zero it did better than predicted, and below zero worse. The "
+        "gaps and the bins of both sides are made from the ratings of the locked release just "
+        "before the match. The candidate predicts from ratings of its own. The bins "
         f"are on a side-out rating scale of {SCALE}. The date intervals are too narrow, because "
         "players recur across dates."
     )
@@ -314,8 +319,8 @@ def _reasons(data: CycleData, found: Lopsided) -> Iterator[str]:
         )
     if WITHHELD in used:
         yield (
-            "Withheld: together with other numbers of this report, the result would give those of "
-            f"fewer than {MIN_MATCHES} matches."
+            "Withheld: alone with its date interval, or together with other numbers of this "
+            f"report, the result would give those of fewer than {MIN_MATCHES} matches."
         )
 
 
@@ -324,6 +329,14 @@ def _reasons(data: CycleData, found: Lopsided) -> Iterator[str]:
 
 def _repeat(data: CycleData, planned: FittedValue) -> _Fit:
     """The rule of the plan on the matches of this export, up to the plan's cutoff."""
+    if planned.cutoff >= data.window_start:
+        return _Fit(
+            planned,
+            None,
+            IN_WINDOW,
+            "There is no repeated fit, because the plan's cutoff is not before the window of this "
+            "cycle.",
+        )
     ledger = [match for match in data.ledger if match.played_on <= planned.cutoff]
     try:
         found = fit_weight(ledger, data.cfg)
@@ -338,7 +351,7 @@ def _repeat(data: CycleData, planned: FittedValue) -> _Fit:
     return _Fit(planned, found, None, None)
 
 
-def _fit_text(fit: _Fit, *, another: bool) -> Iterator[str]:
+def _fit_text(fit: _Fit) -> Iterator[str]:
     planned = fit.planned
     yield heading(3, "The fitted weight")
     yield paragraph(
@@ -362,7 +375,11 @@ def _fit_text(fit: _Fit, *, another: bool) -> Iterator[str]:
     if fit.hidden is not None:
         yield paragraph(fit.says)
     else:
-        yield paragraph(*_why_different(another=another))
+        yield paragraph(
+            "The two can differ, because matches can be added, corrected or voided after the "
+            "plan's fit. They can also differ when the value was fitted with another release than "
+            f"the one of this report. {code('plan.md')} names the release of the fit."
+        )
         yield paragraph(
             "Neither interval is a criterion, and this fit decides nothing about whether the "
             "candidate ships. "
@@ -376,19 +393,10 @@ def _fit_text(fit: _Fit, *, another: bool) -> Iterator[str]:
     yield paragraph(*WARNINGS)
 
 
-def _why_different(*, another: bool) -> Iterator[str]:
-    yield "The two can differ, because matches can be corrected or voided after the plan's fit."
-    if another:
-        yield (
-            "They can also differ because this run uses another release than the one that the "
-            "plan's candidate was built on."
-        )
-
-
 def _value(fit: _Fit) -> str:
-    if fit.found is None:
+    if fit.hidden == FIT_ERROR:
         return FIT_ERROR
-    return "none" if fit.hidden else shown(fit.found.fit)
+    return "none" if fit.hidden or fit.found is None else shown(fit.found.fit)
 
 
 def _fit_cells(fit: _Fit) -> tuple[str, str, str]:

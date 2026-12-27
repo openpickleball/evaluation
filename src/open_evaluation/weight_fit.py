@@ -239,9 +239,12 @@ def explain(found: WeightFit) -> str:
 
 
 def shown(value: float) -> str:
-    """The number with two decimals, or with more when it would else look like 0.5."""
+    """The number with two decimals, or with more when it would else look like 0.5.
+
+    A number that rounds to zero has no sign.
+    """
     for digits in range(2, 17):
         text = f"{value:.{digits}f}"
         if float(text) != NO_CHANGE or value == NO_CHANGE:
-            return text
+            return text if float(text) else text.removeprefix("-")
     return repr(value)

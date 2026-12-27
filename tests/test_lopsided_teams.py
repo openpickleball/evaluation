@@ -383,7 +383,6 @@ def test_the_plan_and_the_repeated_fit_stand_side_by_side(rated: Rated, canned: 
     assert max(match.played_on for match in ledger) == CUTOFF < data.stop
     assert frozenset(match.match_id for match in ledger) in sets
     assert "Neither interval is a criterion" in section.body
-    assert "another release" not in section.body
     assert all(warning in section.body for warning in weight_fit.WARNINGS)
     # It does not say whether the rule would offer a value.
     assert "offered" not in section.body and "candidate:" not in section.body

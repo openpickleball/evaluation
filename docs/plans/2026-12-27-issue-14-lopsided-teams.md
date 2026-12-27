@@ -28,7 +28,7 @@ The rules are those of the segments (`segment_groups.py`, `few_sums.gives_a_few`
 - the same bias by match type, for the types that are shown
 - the bias against the exact share of a game
 - every bin of the point-share table, whatever its size
-- each of these for single dates, where the ends of a date interval give them
+- each of these for single dates, where the ends of a date interval on 2 or 3 dates give them
 
 The implementer lists every use of a point share in what is published and says in the code why any is left out. Added during the work, every published number of a report and whether it has an actual share of the points. `lopsided_teams._share_rows` makes the rows.
 
@@ -41,7 +41,7 @@ The implementer lists every use of a point share in what is published and says i
 | `point-share.csv` | Mean actual share of each bin, at any size | `information._reliability`, `bin_rows` | Yes |
 | All of these | The ends of the date intervals on 2 or 3 dates | `intervals.date_interval` | Yes, one for each date |
 | `rows.csv` | Mean absolute error of the share | `rows.engine_values` | No. The factor of a match is 1 or -1 by whether team A did better than expected, and only who knows the result knows it |
-| `rows.csv` | Mean squared error of the share | `rows.engine_values` | No. It has the square of each share. The difference of two sides loses that, and then each match has another factor. Where two sides predict the same for all but a few matches, that difference gives them away without the bins too |
+| `rows.csv` | Mean squared error of the share | `rows.engine_values` | No. It has the square of each share. The difference of two sides loses that, and then the factor of a match is twice the difference of its two expected shares. See the limits below |
 | `lopsided-teams.csv` | The repeated fit and its intervals | `weight_fit.fit_weight` | No. It is a quotient of sums in which each match has another factor, and on 3 dates or fewer it has no date interval |
 | `point-share.csv` | Mean expected share of each bin | `information._reliability` | No actual share. A reader is taken to know it |
 | `rows.csv`, `differences.csv`, `information.csv`, `segments.csv`, `reliability.csv`, both figures, `score.json` with its criteria | Brier score, log loss, accuracy, chances and shares of wins | `rows`, `information`, `segments`, `play_checks`, `cycle_figures`, `score_record` | No. They are made from who won. No month, experience group, club, band or comparison with no burn-in has a share of the points |
@@ -50,17 +50,23 @@ The implementer lists every use of a point share in what is published and says i
 
 The counts need nothing of their own. The matches that only one side predicted, those with equal gaps and those of a hidden bin are in the rows of the older numbers and not in the rows of the bins. So when they are 1 to 19 together, the search finds them as what is left. The expected shares need no rows either: each published one has the factor of the actual share of its match, so a sum that leaves those of a few leaves their actual ones too.
 
-Match type, club, band, month and win numbers are in other quantities: errors, wins and chances. Differences of squared share errors are sums with another factor for each match, as the Brier scores are for the segments, and are treated the same way.
+Match type, club, band, month and win numbers are in other quantities: errors, wins and chances. Differences of squared share errors have no row, as the Brier scores of two sides have none for the segments.
 
-A bin is shown only when its row gives nothing away of 1 to 19 matches together with these and with the bins already shown. The largest bin comes first, and the first of equal ones. The bins are the last to be shown, so no other number of the report changes or gives way. Who won never decides it. The equal gaps are a count and nothing else. When a bin is left out, no total or mean over all bins is given.
+Limits, stated after the review and without a guard in the code:
+
+- **Differences of squared share errors.** The reason to leave them out holds only while the two predictions differ by different amounts from match to match. When they differ by one same amount toward the lopsided team, or away from it, in every match of a shown bin, and in no other match but a few, the bin cancels and the sum gives those few. When they differ in no match but a few, the difference gives those few without the bins too.
+- **Four dates or more.** As everywhere in the reports, single dates are searched on up to 3 dates (`SINGLE_DATES`). On 4 or more an end of a date interval is a mix of dates that can rest on fewer than 20 matches. The search does not cover this.
+
+Within these limits, a bin is shown only when its rows give nothing away of 1 to 19 matches, alone or together with the rows above and those of the bins already shown. The largest bin comes first, and the first of equal ones. The bins are the last to be shown, so no other number of the report changes or gives way. Who won never decides it. The equal gaps are a count and nothing else. When a bin is left out, no total or mean over all bins is given.
 
 ## The repeated fit
 
 - `weight_fit.py` gets a way to fit without the other K values. The fit is on the matches of the scoring export dated on or before the plan's `cutoff`, with the settings of the release that runs, by the same rule.
 - The table shows the plan's value and the repeated fit side by side: for the plan its value, its cutoff and data version; for the repeat its fit, both intervals and the number of matches. The plan does not publish its interval or its number of matches, and the score cannot read the private result, so the report says that they are not published.
-- The text says that the two can differ because corrections and voids arrive after the fit, and, only when it is so, because another release runs than the plan's candidate was built on. The report's candidate always has the plan's value.
+- The text says that the two can differ because matches are added, corrected or voided after the fit, and when the value was fitted with another release than the one of the report. Changed after the review: this has no condition, because `built_on` can be brought up to date without a new fit, so the code cannot know the release of the fit. `plan.md` names it. The report's candidate always has the plan's value.
 - It does not say whether the repeat would offer a value. It says that neither interval is a criterion and that this decides nothing about the ship. It has the look-alike warning and the one on the rate of mistakes, from one place that the private result uses too.
 - Without a fit (fewer than 400 matches, losses that point to no weight, the best weight at an end of the grid, one date) it says which, with no interval. An error of the fit is shown as "could not be repeated", and the report goes on.
+- Added after the review: a cutoff on or after the first day of the window gives no fit, and the part says so. The validation of a plan does not check this.
 - On at most 3 dates a date interval can show the value of one date, so it is left out there.
 
 ## Where it stands
@@ -74,8 +80,8 @@ The text explains the residual first: above zero, the lopsided team did better t
 1. `METHOD.md` changes by the approved bullet only, word for word.
 2. The numbers agree with a calculation by hand: gaps, the lopsided team in place A and in place B, the edges 0.5 and 1.0 (each lower edge inclusive), equal gaps, new players, both sides, another side-out scale than 1.
 3. Swapping the sides, the sign, the teams, the release that gives the ratings, or ratings after the match fails a test.
-4. An attack on the published files alone, with planted small groups by match type, date, share bin, favourite and declined matches, finds no sum over 1 to 19 matches. With the withholding switched off the same attack finds them. The attack reads the files by the definitions in `METHOD.md` and does not use the code of the part.
-5. The equal gaps, the hidden bins and the total give no result by subtraction.
+4. An attack on the published files alone, with planted small groups by match type, date, share bin, favourite and declined matches, finds no sum of the rows above over 1 to 19 matches. It takes single dates on up to 3 dates, and no differences of squared errors, as the limits say. With the withholding switched off the same attack finds them. The attack reads the files by the definitions in `METHOD.md` and does not use the code of the part.
+5. The equal gaps, the hidden bins and the total give no result by subtraction of the rows above.
 6. The repeated fit equals the fit of the command on the same matches. With a corrected match before the cutoff it differs, the plan's value stays, and both are shown. Matches after the cutoff change nothing.
 7. Every way in which a part cannot be made has a test: counts only, too few in a bin, withheld, each reason for no fit, an error of the fit.
 8. A cycle with `team-weight` goes through check, lock and score in a temporary repository with this part. Every report without this candidate is byte for byte the same as before.
@@ -90,3 +96,13 @@ New: `src/open_evaluation/lopsided_teams.py`, tests for it. Added during the wor
 ## Proof
 
 Tests as above. Planted faults on copies beside an unchanged control: each swap of criterion 3, a missing row for each kind of published share, the smallest bin first, a strict edge in place of an inclusive one, the cutoff not applied, the plan's value replaced, the part shown for another candidate. A comparison of the reports of the existing test cycles made by main and by this branch, byte for byte.
+
+After the review one line of a frozen test was deleted: `assert "another release" not in section.body` in `test_the_plan_and_the_repeated_fit_stand_side_by_side`. The maintainer approved this on 2026-12-27. The line tested the old rule, that another release is named as a cause only when one runs. The part now always names it, because the code cannot know the release of the fit, so the line and the new sentence cannot both hold. `test_every_cause_of_a_difference_is_named_whatever_release_runs` tests the new sentence. The edited test file with the production code of `d8a5097`, from before the fix, fails there (cut):
+
+```text
+E       assert "The two can differ, because matches can be added, corrected or voided after the plan's fit. They can also differ when the value was fitted with another release than the one of this report. `plan.md` names the release of the fit." in 'This part shows how lopsided teams did against both predictions. ...'
+FAILED tests/test_lopsided_teams.py::test_every_cause_of_a_difference_is_named_whatever_release_runs
+4 failed, 60 passed
+```
+
+The other three are the tests of the cutoff in the window (two cases) and of the wording, which that code fails too.
