@@ -62,6 +62,8 @@ def find_codes(text: str, codes: Collection[str]) -> frozenset[str]:
     in any case and however it is broken up. Every code starts with its type
     letter, so a bare number never matches.
     """
+    if not codes:
+        return frozenset()  # the search below is slow on a long text, and could find nothing
     squashed = {_squash(code): code for code in codes}
     longest = max(map(len, squashed), default=0)
     matches: set[str] = set()
