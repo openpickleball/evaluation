@@ -30,7 +30,16 @@ from .simulations.command import whole_count
 from .source import Package
 from .team_weight import NO_CHANGE, check_known_engine
 from .typed_json import JsonError, encode, load, read
-from .weight_fit import GRID, K_FACTORS, MIN_MATCHES, WeightFit, explain, fit_team_weight, shown
+from .weight_fit import (
+    GRID,
+    K_FACTORS,
+    MIN_MATCHES,
+    WARNINGS,
+    WeightFit,
+    explain,
+    fit_team_weight,
+    shown,
+)
 
 # METHOD.md section 9: an export can be this old when the plan merges.
 OLDEST_EXPORT = timedelta(days=28)
@@ -38,11 +47,6 @@ OLDEST_EXPORT = timedelta(days=28)
 _USUAL_GAP = timedelta(days=7)
 _MONDAY = 0
 _FILES = "team-weight-"
-_WARNINGS = (
-    "A weight above 0.5 can also come from something that looks like it: compressed ratings, "
-    "skewed skills or fixed partners.",
-    "How often this rule offers a value by mistake has not been measured yet.",
-)
 
 
 class FitError(OpenEvalError):
@@ -311,7 +315,7 @@ def _plan_text(
         "folder of fits.",
         f"The first merge of a plan with this value has to be on or before {last_day}. If that "
         "plan is locked too late, the same plan locks under the next number without a new fit.",
-        *_WARNINGS,
+        *WARNINGS,
     )
     return f"```json\n{json.dumps(fields, indent=2)}\n```\n\n" + "\n\n".join(sentences) + "\n"
 
@@ -324,7 +328,7 @@ def _markdown(record: FitRecord) -> str:
         "## Result",
         record.verdict,
         f"The last day for the first merge of a plan with this export is {record.last_day}.",
-        *_WARNINGS,
+        *WARNINGS,
         "## What was fitted",
         "\n".join(
             (

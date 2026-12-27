@@ -184,9 +184,17 @@ def favourites(matches: Iterable[Match], predictions: Mapping[str, Prediction]) 
 
 
 def ratings_before(data: CycleData) -> dict[str, float]:
-    """The mean rating of the four players just before each match, as the locked release has it.
+    """The mean rating of the four players just before each match, as the locked release has it."""
+    return {
+        name: sum(ratings) / len(ratings) for name, ratings in player_ratings_before(data).items()
+    }
 
-    A new player counts with the default rating of its settings.
+
+@kept
+def player_ratings_before(data: CycleData) -> dict[str, tuple[float, ...]]:
+    """The rating of each player just before each match, those of team A first.
+
+    They are the locked release's. A new player has the default rating of its settings.
     """
     engine = RatingEngine(data.cfg)
     found = {}
@@ -195,8 +203,9 @@ def ratings_before(data: CycleData) -> dict[str, float]:
         for player in players:
             if player not in engine.players:
                 engine.add_player(Player(id=player))
-        ratings = [engine.state(player, match.rating_format).rating for player in players]
-        found[match.match_id] = sum(ratings) / len(ratings)
+        found[match.match_id] = tuple(
+            engine.state(player, match.rating_format).rating for player in players
+        )
         engine.record(match)
     return found
 
