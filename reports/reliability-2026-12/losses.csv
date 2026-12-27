@@ -1,0 +1,595 @@
+world,players,label,loss
+steady,regulars,present,0.044082
+steady,regulars,"connectivity cap, 55",0.044174
+steady,regulars,"connectivity cap, 40",0.044205
+steady,regulars,"connectivity cap, 20",0.044306
+steady,regulars,"partner concentration, 0.25",0.044050
+steady,regulars,"partner concentration, 0.50",0.044031
+steady,regulars,"partner concentration, 0.75",0.044002
+steady,regulars,"self-reported share, 0.25",0.044185
+steady,regulars,"self-reported share, 0.50",0.044390
+steady,regulars,"self-reported share, 0.75",0.044738
+steady,regulars,"faster inactivity, 0.02",0.044085
+steady,regulars,"faster inactivity, 0.04",0.044100
+steady,regulars,"faster inactivity, 0.08",0.044278
+steady,regulars,"leaning misses, 0.25",0.044111
+steady,regulars,"leaning misses, 0.50",0.044197
+steady,regulars,"leaning misses, 0.75",0.044355
+steady,regulars,"change-point flag, 55",0.044198
+steady,regulars,"change-point flag, 40",0.044282
+steady,regulars,"change-point flag, 20",0.044445
+steady,regulars,all together,0.044512
+steady,regulars,RD alone,0.044081
+steady,regulars,matches,0.044015
+drift,regulars,present,0.048799
+drift,regulars,"connectivity cap, 55",0.049011
+drift,regulars,"connectivity cap, 40",0.049099
+drift,regulars,"connectivity cap, 20",0.049212
+drift,regulars,"partner concentration, 0.25",0.048809
+drift,regulars,"partner concentration, 0.50",0.048808
+drift,regulars,"partner concentration, 0.75",0.048787
+drift,regulars,"self-reported share, 0.25",0.048865
+drift,regulars,"self-reported share, 0.50",0.049008
+drift,regulars,"self-reported share, 0.75",0.049236
+drift,regulars,"faster inactivity, 0.02",0.048797
+drift,regulars,"faster inactivity, 0.04",0.048795
+drift,regulars,"faster inactivity, 0.08",0.048893
+drift,regulars,"leaning misses, 0.25",0.048851
+drift,regulars,"leaning misses, 0.50",0.048941
+drift,regulars,"leaning misses, 0.75",0.049079
+drift,regulars,"change-point flag, 55",0.048915
+drift,regulars,"change-point flag, 40",0.048986
+drift,regulars,"change-point flag, 20",0.049125
+drift,regulars,all together,0.049290
+drift,regulars,RD alone,0.048797
+drift,regulars,matches,0.048702
+shock,regulars,present,0.043745
+shock,regulars,"connectivity cap, 55",0.043846
+shock,regulars,"connectivity cap, 40",0.043876
+shock,regulars,"connectivity cap, 20",0.043969
+shock,regulars,"partner concentration, 0.25",0.043716
+shock,regulars,"partner concentration, 0.50",0.043697
+shock,regulars,"partner concentration, 0.75",0.043667
+shock,regulars,"self-reported share, 0.25",0.043861
+shock,regulars,"self-reported share, 0.50",0.044076
+shock,regulars,"self-reported share, 0.75",0.044437
+shock,regulars,"faster inactivity, 0.02",0.043749
+shock,regulars,"faster inactivity, 0.04",0.043764
+shock,regulars,"faster inactivity, 0.08",0.043933
+shock,regulars,"leaning misses, 0.25",0.043789
+shock,regulars,"leaning misses, 0.50",0.043887
+shock,regulars,"leaning misses, 0.75",0.044051
+shock,regulars,"change-point flag, 55",0.043883
+shock,regulars,"change-point flag, 40",0.043971
+shock,regulars,"change-point flag, 20",0.044144
+shock,regulars,all together,0.044236
+shock,regulars,RD alone,0.043745
+shock,regulars,matches,0.043661
+shock,special players,present,0.101222
+shock,special players,"connectivity cap, 55",0.103243
+shock,special players,"connectivity cap, 40",0.103767
+shock,special players,"connectivity cap, 20",0.103836
+shock,special players,"partner concentration, 0.25",0.101723
+shock,special players,"partner concentration, 0.50",0.101901
+shock,special players,"partner concentration, 0.75",0.101966
+shock,special players,"self-reported share, 0.25",0.101103
+shock,special players,"self-reported share, 0.50",0.100664
+shock,special players,"self-reported share, 0.75",0.099572
+shock,special players,"faster inactivity, 0.02",0.101188
+shock,special players,"faster inactivity, 0.04",0.101003
+shock,special players,"faster inactivity, 0.08",0.099829
+shock,special players,"leaning misses, 0.25",0.100982
+shock,special players,"leaning misses, 0.50",0.100714
+shock,special players,"leaning misses, 0.75",0.100151
+shock,special players,"change-point flag, 55",0.100807
+shock,special players,"change-point flag, 40",0.100478
+shock,special players,"change-point flag, 20",0.099896
+shock,special players,all together,0.101379
+shock,special players,RD alone,0.101208
+shock,special players,matches,0.100864
+improvers,regulars,present,0.043743
+improvers,regulars,"connectivity cap, 55",0.043840
+improvers,regulars,"connectivity cap, 40",0.043875
+improvers,regulars,"connectivity cap, 20",0.043971
+improvers,regulars,"partner concentration, 0.25",0.043712
+improvers,regulars,"partner concentration, 0.50",0.043694
+improvers,regulars,"partner concentration, 0.75",0.043664
+improvers,regulars,"self-reported share, 0.25",0.043849
+improvers,regulars,"self-reported share, 0.50",0.044055
+improvers,regulars,"self-reported share, 0.75",0.044415
+improvers,regulars,"faster inactivity, 0.02",0.043748
+improvers,regulars,"faster inactivity, 0.04",0.043763
+improvers,regulars,"faster inactivity, 0.08",0.043935
+improvers,regulars,"leaning misses, 0.25",0.043781
+improvers,regulars,"leaning misses, 0.50",0.043877
+improvers,regulars,"leaning misses, 0.75",0.044036
+improvers,regulars,"change-point flag, 55",0.043866
+improvers,regulars,"change-point flag, 40",0.043953
+improvers,regulars,"change-point flag, 20",0.044118
+improvers,regulars,all together,0.044209
+improvers,regulars,RD alone,0.043742
+improvers,regulars,matches,0.043674
+improvers,special players,present,0.079870
+improvers,special players,"connectivity cap, 55",0.081098
+improvers,special players,"connectivity cap, 40",0.081154
+improvers,special players,"connectivity cap, 20",0.081178
+improvers,special players,"partner concentration, 0.25",0.080192
+improvers,special players,"partner concentration, 0.50",0.080275
+improvers,special players,"partner concentration, 0.75",0.080306
+improvers,special players,"self-reported share, 0.25",0.079556
+improvers,special players,"self-reported share, 0.50",0.079034
+improvers,special players,"self-reported share, 0.75",0.078095
+improvers,special players,"faster inactivity, 0.02",0.079809
+improvers,special players,"faster inactivity, 0.04",0.079511
+improvers,special players,"faster inactivity, 0.08",0.078645
+improvers,special players,"leaning misses, 0.25",0.079714
+improvers,special players,"leaning misses, 0.50",0.079401
+improvers,special players,"leaning misses, 0.75",0.079020
+improvers,special players,"change-point flag, 55",0.079673
+improvers,special players,"change-point flag, 40",0.079543
+improvers,special players,"change-point flag, 20",0.079318
+improvers,special players,all together,0.079530
+improvers,special players,RD alone,0.079874
+improvers,special players,matches,0.079691
+newcomers,regulars,present,0.044609
+newcomers,regulars,"connectivity cap, 55",0.044692
+newcomers,regulars,"connectivity cap, 40",0.044756
+newcomers,regulars,"connectivity cap, 20",0.044866
+newcomers,regulars,"partner concentration, 0.25",0.044586
+newcomers,regulars,"partner concentration, 0.50",0.044568
+newcomers,regulars,"partner concentration, 0.75",0.044539
+newcomers,regulars,"self-reported share, 0.25",0.044711
+newcomers,regulars,"self-reported share, 0.50",0.044899
+newcomers,regulars,"self-reported share, 0.75",0.045219
+newcomers,regulars,"faster inactivity, 0.02",0.044611
+newcomers,regulars,"faster inactivity, 0.04",0.044631
+newcomers,regulars,"faster inactivity, 0.08",0.044815
+newcomers,regulars,"leaning misses, 0.25",0.044657
+newcomers,regulars,"leaning misses, 0.50",0.044746
+newcomers,regulars,"leaning misses, 0.75",0.044900
+newcomers,regulars,"change-point flag, 55",0.044734
+newcomers,regulars,"change-point flag, 40",0.044824
+newcomers,regulars,"change-point flag, 20",0.044976
+newcomers,regulars,all together,0.045063
+newcomers,regulars,RD alone,0.044609
+newcomers,regulars,matches,0.044531
+newcomers,special players,present,0.120254
+newcomers,special players,"connectivity cap, 55",0.119080
+newcomers,special players,"connectivity cap, 40",0.117586
+newcomers,special players,"connectivity cap, 20",0.116159
+newcomers,special players,"partner concentration, 0.25",0.120197
+newcomers,special players,"partner concentration, 0.50",0.120319
+newcomers,special players,"partner concentration, 0.75",0.120787
+newcomers,special players,"self-reported share, 0.25",0.120656
+newcomers,special players,"self-reported share, 0.50",0.121350
+newcomers,special players,"self-reported share, 0.75",0.123161
+newcomers,special players,"faster inactivity, 0.02",0.120293
+newcomers,special players,"faster inactivity, 0.04",0.120513
+newcomers,special players,"faster inactivity, 0.08",0.122052
+newcomers,special players,"leaning misses, 0.25",0.120505
+newcomers,special players,"leaning misses, 0.50",0.121056
+newcomers,special players,"leaning misses, 0.75",0.122027
+newcomers,special players,"change-point flag, 55",0.120714
+newcomers,special players,"change-point flag, 40",0.121384
+newcomers,special players,"change-point flag, 20",0.123633
+newcomers,special players,all together,0.122518
+newcomers,special players,RD alone,0.120350
+newcomers,special players,matches,0.120318
+closed group,regulars,present,0.043772
+closed group,regulars,"connectivity cap, 55",0.043845
+closed group,regulars,"connectivity cap, 40",0.043907
+closed group,regulars,"connectivity cap, 20",0.043946
+closed group,regulars,"partner concentration, 0.25",0.043742
+closed group,regulars,"partner concentration, 0.50",0.043721
+closed group,regulars,"partner concentration, 0.75",0.043694
+closed group,regulars,"self-reported share, 0.25",0.043895
+closed group,regulars,"self-reported share, 0.50",0.044106
+closed group,regulars,"self-reported share, 0.75",0.044475
+closed group,regulars,"faster inactivity, 0.02",0.043775
+closed group,regulars,"faster inactivity, 0.04",0.043799
+closed group,regulars,"faster inactivity, 0.08",0.043982
+closed group,regulars,"leaning misses, 0.25",0.043814
+closed group,regulars,"leaning misses, 0.50",0.043907
+closed group,regulars,"leaning misses, 0.75",0.044059
+closed group,regulars,"change-point flag, 55",0.043885
+closed group,regulars,"change-point flag, 40",0.043982
+closed group,regulars,"change-point flag, 20",0.044166
+closed group,regulars,all together,0.044266
+closed group,regulars,RD alone,0.043774
+closed group,regulars,matches,0.043670
+closed group,special players,present,0.332454
+closed group,special players,"connectivity cap, 55",0.288992
+closed group,special players,"connectivity cap, 40",0.265480
+closed group,special players,"connectivity cap, 20",0.242559
+closed group,special players,"partner concentration, 0.25",0.331468
+closed group,special players,"partner concentration, 0.50",0.330809
+closed group,special players,"partner concentration, 0.75",0.330395
+closed group,special players,"self-reported share, 0.25",0.333281
+closed group,special players,"self-reported share, 0.50",0.334765
+closed group,special players,"self-reported share, 0.75",0.337760
+closed group,special players,"faster inactivity, 0.02",0.332607
+closed group,special players,"faster inactivity, 0.04",0.333302
+closed group,special players,"faster inactivity, 0.08",0.334858
+closed group,special players,"leaning misses, 0.25",0.333000
+closed group,special players,"leaning misses, 0.50",0.334310
+closed group,special players,"leaning misses, 0.75",0.335533
+closed group,special players,"change-point flag, 55",0.333969
+closed group,special players,"change-point flag, 40",0.334500
+closed group,special players,"change-point flag, 20",0.335284
+closed group,special players,all together,0.317890
+closed group,special players,RD alone,0.333095
+closed group,special players,matches,0.335671
+fixed pairs,regulars,present,0.043947
+fixed pairs,regulars,"connectivity cap, 55",0.044038
+fixed pairs,regulars,"connectivity cap, 40",0.044089
+fixed pairs,regulars,"connectivity cap, 20",0.044159
+fixed pairs,regulars,"partner concentration, 0.25",0.043920
+fixed pairs,regulars,"partner concentration, 0.50",0.043902
+fixed pairs,regulars,"partner concentration, 0.75",0.043881
+fixed pairs,regulars,"self-reported share, 0.25",0.044059
+fixed pairs,regulars,"self-reported share, 0.50",0.044261
+fixed pairs,regulars,"self-reported share, 0.75",0.044612
+fixed pairs,regulars,"faster inactivity, 0.02",0.043949
+fixed pairs,regulars,"faster inactivity, 0.04",0.043978
+fixed pairs,regulars,"faster inactivity, 0.08",0.044170
+fixed pairs,regulars,"leaning misses, 0.25",0.043992
+fixed pairs,regulars,"leaning misses, 0.50",0.044088
+fixed pairs,regulars,"leaning misses, 0.75",0.044246
+fixed pairs,regulars,"change-point flag, 55",0.044045
+fixed pairs,regulars,"change-point flag, 40",0.044125
+fixed pairs,regulars,"change-point flag, 20",0.044290
+fixed pairs,regulars,all together,0.044404
+fixed pairs,regulars,RD alone,0.043948
+fixed pairs,regulars,matches,0.043867
+fixed pairs,special players,present,0.069905
+fixed pairs,special players,"connectivity cap, 55",0.070453
+fixed pairs,special players,"connectivity cap, 40",0.070679
+fixed pairs,special players,"connectivity cap, 20",0.070871
+fixed pairs,special players,"partner concentration, 0.25",0.067288
+fixed pairs,special players,"partner concentration, 0.50",0.067144
+fixed pairs,special players,"partner concentration, 0.75",0.068577
+fixed pairs,special players,"self-reported share, 0.25",0.069928
+fixed pairs,special players,"self-reported share, 0.50",0.069970
+fixed pairs,special players,"self-reported share, 0.75",0.069993
+fixed pairs,special players,"faster inactivity, 0.02",0.069905
+fixed pairs,special players,"faster inactivity, 0.04",0.069891
+fixed pairs,special players,"faster inactivity, 0.08",0.069883
+fixed pairs,special players,"leaning misses, 0.25",0.070059
+fixed pairs,special players,"leaning misses, 0.50",0.070110
+fixed pairs,special players,"leaning misses, 0.75",0.070147
+fixed pairs,special players,"change-point flag, 55",0.070186
+fixed pairs,special players,"change-point flag, 40",0.070217
+fixed pairs,special players,"change-point flag, 20",0.070246
+fixed pairs,special players,all together,0.067143
+fixed pairs,special players,RD alone,0.069890
+fixed pairs,special players,matches,0.070010
+tanking,regulars,present,0.048049
+tanking,regulars,"connectivity cap, 55",0.048317
+tanking,regulars,"connectivity cap, 40",0.048379
+tanking,regulars,"connectivity cap, 20",0.048477
+tanking,regulars,"partner concentration, 0.25",0.048061
+tanking,regulars,"partner concentration, 0.50",0.048056
+tanking,regulars,"partner concentration, 0.75",0.048033
+tanking,regulars,"self-reported share, 0.25",0.048132
+tanking,regulars,"self-reported share, 0.50",0.048279
+tanking,regulars,"self-reported share, 0.75",0.048499
+tanking,regulars,"faster inactivity, 0.02",0.048048
+tanking,regulars,"faster inactivity, 0.04",0.048043
+tanking,regulars,"faster inactivity, 0.08",0.048107
+tanking,regulars,"leaning misses, 0.25",0.048065
+tanking,regulars,"leaning misses, 0.50",0.048098
+tanking,regulars,"leaning misses, 0.75",0.048166
+tanking,regulars,"change-point flag, 55",0.048111
+tanking,regulars,"change-point flag, 40",0.048171
+tanking,regulars,"change-point flag, 20",0.048320
+tanking,regulars,all together,0.048407
+tanking,regulars,RD alone,0.048048
+tanking,regulars,matches,0.047944
+tanking,special players,present,0.726069
+tanking,special players,"connectivity cap, 55",0.734260
+tanking,special players,"connectivity cap, 40",0.735003
+tanking,special players,"connectivity cap, 20",0.734997
+tanking,special players,"partner concentration, 0.25",0.728285
+tanking,special players,"partner concentration, 0.50",0.728873
+tanking,special players,"partner concentration, 0.75",0.729128
+tanking,special players,"self-reported share, 0.25",0.724200
+tanking,special players,"self-reported share, 0.50",0.720388
+tanking,special players,"self-reported share, 0.75",0.712837
+tanking,special players,"faster inactivity, 0.02",0.725911
+tanking,special players,"faster inactivity, 0.04",0.724926
+tanking,special players,"faster inactivity, 0.08",0.719825
+tanking,special players,"leaning misses, 0.25",0.692631
+tanking,special players,"leaning misses, 0.50",0.668513
+tanking,special players,"leaning misses, 0.75",0.644822
+tanking,special players,"change-point flag, 55",0.673881
+tanking,special players,"change-point flag, 40",0.661278
+tanking,special players,"change-point flag, 20",0.640689
+tanking,special players,all together,0.652350
+tanking,special players,RD alone,0.726061
+tanking,special players,matches,0.724567
+fabricated,regulars,present,0.044173
+fabricated,regulars,"connectivity cap, 55",0.044265
+fabricated,regulars,"connectivity cap, 40",0.044304
+fabricated,regulars,"connectivity cap, 20",0.044424
+fabricated,regulars,"partner concentration, 0.25",0.044146
+fabricated,regulars,"partner concentration, 0.50",0.044131
+fabricated,regulars,"partner concentration, 0.75",0.044102
+fabricated,regulars,"self-reported share, 0.25",0.044291
+fabricated,regulars,"self-reported share, 0.50",0.044503
+fabricated,regulars,"self-reported share, 0.75",0.044864
+fabricated,regulars,"faster inactivity, 0.02",0.044177
+fabricated,regulars,"faster inactivity, 0.04",0.044193
+fabricated,regulars,"faster inactivity, 0.08",0.044370
+fabricated,regulars,"leaning misses, 0.25",0.044204
+fabricated,regulars,"leaning misses, 0.50",0.044294
+fabricated,regulars,"leaning misses, 0.75",0.044451
+fabricated,regulars,"change-point flag, 55",0.044306
+fabricated,regulars,"change-point flag, 40",0.044396
+fabricated,regulars,"change-point flag, 20",0.044562
+fabricated,regulars,all together,0.044651
+fabricated,regulars,RD alone,0.044172
+fabricated,regulars,matches,0.044091
+fabricated,special players,present,0.118843
+fabricated,special players,"connectivity cap, 55",0.118403
+fabricated,special players,"connectivity cap, 40",0.118662
+fabricated,special players,"connectivity cap, 20",0.117640
+fabricated,special players,"partner concentration, 0.25",0.118916
+fabricated,special players,"partner concentration, 0.50",0.119069
+fabricated,special players,"partner concentration, 0.75",0.119204
+fabricated,special players,"self-reported share, 0.25",0.117962
+fabricated,special players,"self-reported share, 0.50",0.116933
+fabricated,special players,"self-reported share, 0.75",0.116274
+fabricated,special players,"faster inactivity, 0.02",0.118876
+fabricated,special players,"faster inactivity, 0.04",0.119069
+fabricated,special players,"faster inactivity, 0.08",0.119773
+fabricated,special players,"leaning misses, 0.25",0.116832
+fabricated,special players,"leaning misses, 0.50",0.115269
+fabricated,special players,"leaning misses, 0.75",0.113985
+fabricated,special players,"change-point flag, 55",0.117805
+fabricated,special players,"change-point flag, 40",0.117756
+fabricated,special players,"change-point flag, 20",0.117257
+fabricated,special players,all together,0.114120
+fabricated,special players,RD alone,0.118883
+fabricated,special players,matches,0.126084
+breaks,regulars,present,0.044175
+breaks,regulars,"connectivity cap, 55",0.044266
+breaks,regulars,"connectivity cap, 40",0.044295
+breaks,regulars,"connectivity cap, 20",0.044393
+breaks,regulars,"partner concentration, 0.25",0.044144
+breaks,regulars,"partner concentration, 0.50",0.044124
+breaks,regulars,"partner concentration, 0.75",0.044094
+breaks,regulars,"self-reported share, 0.25",0.044287
+breaks,regulars,"self-reported share, 0.50",0.044490
+breaks,regulars,"self-reported share, 0.75",0.044825
+breaks,regulars,"faster inactivity, 0.02",0.044179
+breaks,regulars,"faster inactivity, 0.04",0.044192
+breaks,regulars,"faster inactivity, 0.08",0.044367
+breaks,regulars,"leaning misses, 0.25",0.044216
+breaks,regulars,"leaning misses, 0.50",0.044312
+breaks,regulars,"leaning misses, 0.75",0.044467
+breaks,regulars,"change-point flag, 55",0.044285
+breaks,regulars,"change-point flag, 40",0.044371
+breaks,regulars,"change-point flag, 20",0.044534
+breaks,regulars,all together,0.044626
+breaks,regulars,RD alone,0.044175
+breaks,regulars,matches,0.044098
+breaks,special players,present,0.054464
+breaks,special players,"connectivity cap, 55",0.054972
+breaks,special players,"connectivity cap, 40",0.054909
+breaks,special players,"connectivity cap, 20",0.054818
+breaks,special players,"partner concentration, 0.25",0.054457
+breaks,special players,"partner concentration, 0.50",0.054462
+breaks,special players,"partner concentration, 0.75",0.054450
+breaks,special players,"self-reported share, 0.25",0.054524
+breaks,special players,"self-reported share, 0.50",0.054693
+breaks,special players,"self-reported share, 0.75",0.055029
+breaks,special players,"faster inactivity, 0.02",0.054400
+breaks,special players,"faster inactivity, 0.04",0.054436
+breaks,special players,"faster inactivity, 0.08",0.055636
+breaks,special players,"leaning misses, 0.25",0.054472
+breaks,special players,"leaning misses, 0.50",0.054620
+breaks,special players,"leaning misses, 0.75",0.054692
+breaks,special players,"change-point flag, 55",0.054516
+breaks,special players,"change-point flag, 40",0.054495
+breaks,special players,"change-point flag, 20",0.054481
+breaks,special players,all together,0.054825
+breaks,special players,RD alone,0.054461
+breaks,special players,matches,0.054403
+self-reporters,regulars,present,0.052630
+self-reporters,regulars,"connectivity cap, 55",0.052792
+self-reporters,regulars,"connectivity cap, 40",0.052912
+self-reporters,regulars,"connectivity cap, 20",0.053126
+self-reporters,regulars,"partner concentration, 0.25",0.052644
+self-reporters,regulars,"partner concentration, 0.50",0.052658
+self-reporters,regulars,"partner concentration, 0.75",0.052664
+self-reporters,regulars,"self-reported share, 0.25",0.052786
+self-reporters,regulars,"self-reported share, 0.50",0.053060
+self-reporters,regulars,"self-reported share, 0.75",0.053477
+self-reporters,regulars,"faster inactivity, 0.02",0.052634
+self-reporters,regulars,"faster inactivity, 0.04",0.052655
+self-reporters,regulars,"faster inactivity, 0.08",0.052837
+self-reporters,regulars,"leaning misses, 0.25",0.052626
+self-reporters,regulars,"leaning misses, 0.50",0.052661
+self-reporters,regulars,"leaning misses, 0.75",0.052747
+self-reporters,regulars,"change-point flag, 55",0.053083
+self-reporters,regulars,"change-point flag, 40",0.053271
+self-reporters,regulars,"change-point flag, 20",0.053627
+self-reporters,regulars,all together,0.053577
+self-reporters,regulars,RD alone,0.052623
+self-reporters,regulars,matches,0.052565
+self-reporters,special players,present,0.063984
+self-reporters,special players,"connectivity cap, 55",0.064120
+self-reporters,special players,"connectivity cap, 40",0.064198
+self-reporters,special players,"connectivity cap, 20",0.064506
+self-reporters,special players,"partner concentration, 0.25",0.063989
+self-reporters,special players,"partner concentration, 0.50",0.064009
+self-reporters,special players,"partner concentration, 0.75",0.064034
+self-reporters,special players,"self-reported share, 0.25",0.063862
+self-reporters,special players,"self-reported share, 0.50",0.063984
+self-reporters,special players,"self-reported share, 0.75",0.064669
+self-reporters,special players,"faster inactivity, 0.02",0.063993
+self-reporters,special players,"faster inactivity, 0.04",0.064023
+self-reporters,special players,"faster inactivity, 0.08",0.064240
+self-reporters,special players,"leaning misses, 0.25",0.063910
+self-reporters,special players,"leaning misses, 0.50",0.063932
+self-reporters,special players,"leaning misses, 0.75",0.064006
+self-reporters,special players,"change-point flag, 55",0.064169
+self-reporters,special players,"change-point flag, 40",0.064306
+self-reporters,special players,"change-point flag, 20",0.064707
+self-reporters,special players,all together,0.063893
+self-reporters,special players,RD alone,0.063969
+self-reporters,special players,matches,0.064922
+less noise,regulars,present,0.036313
+less noise,regulars,"connectivity cap, 55",0.036325
+less noise,regulars,"connectivity cap, 40",0.036244
+less noise,regulars,"connectivity cap, 20",0.036173
+less noise,regulars,"partner concentration, 0.25",0.036229
+less noise,regulars,"partner concentration, 0.50",0.036159
+less noise,regulars,"partner concentration, 0.75",0.036099
+less noise,regulars,"self-reported share, 0.25",0.036397
+less noise,regulars,"self-reported share, 0.50",0.036563
+less noise,regulars,"self-reported share, 0.75",0.036834
+less noise,regulars,"faster inactivity, 0.02",0.036316
+less noise,regulars,"faster inactivity, 0.04",0.036331
+less noise,regulars,"faster inactivity, 0.08",0.036509
+less noise,regulars,"leaning misses, 0.25",0.036404
+less noise,regulars,"leaning misses, 0.50",0.036542
+less noise,regulars,"leaning misses, 0.75",0.036729
+less noise,regulars,"change-point flag, 55",0.036014
+less noise,regulars,"change-point flag, 40",0.035984
+less noise,regulars,"change-point flag, 20",0.035968
+less noise,regulars,all together,0.036335
+less noise,regulars,RD alone,0.036322
+less noise,regulars,matches,0.036285
+more noise,regulars,present,0.078660
+more noise,regulars,"connectivity cap, 55",0.078912
+more noise,regulars,"connectivity cap, 40",0.079209
+more noise,regulars,"connectivity cap, 20",0.079593
+more noise,regulars,"partner concentration, 0.25",0.078752
+more noise,regulars,"partner concentration, 0.50",0.078839
+more noise,regulars,"partner concentration, 0.75",0.078883
+more noise,regulars,"self-reported share, 0.25",0.078790
+more noise,regulars,"self-reported share, 0.50",0.079060
+more noise,regulars,"self-reported share, 0.75",0.079509
+more noise,regulars,"faster inactivity, 0.02",0.078662
+more noise,regulars,"faster inactivity, 0.04",0.078682
+more noise,regulars,"faster inactivity, 0.08",0.078853
+more noise,regulars,"leaning misses, 0.25",0.078700
+more noise,regulars,"leaning misses, 0.50",0.078807
+more noise,regulars,"leaning misses, 0.75",0.078974
+more noise,regulars,"change-point flag, 55",0.078535
+more noise,regulars,"change-point flag, 40",0.078596
+more noise,regulars,"change-point flag, 20",0.078671
+more noise,regulars,all together,0.079076
+more noise,regulars,RD alone,0.078640
+more noise,regulars,matches,0.078457
+fast drift,regulars,present,0.062758
+fast drift,regulars,"connectivity cap, 55",0.063199
+fast drift,regulars,"connectivity cap, 40",0.063409
+fast drift,regulars,"connectivity cap, 20",0.063632
+fast drift,regulars,"partner concentration, 0.25",0.062854
+fast drift,regulars,"partner concentration, 0.50",0.062894
+fast drift,regulars,"partner concentration, 0.75",0.062894
+fast drift,regulars,"self-reported share, 0.25",0.062759
+fast drift,regulars,"self-reported share, 0.50",0.062781
+fast drift,regulars,"self-reported share, 0.75",0.062804
+fast drift,regulars,"faster inactivity, 0.02",0.062748
+fast drift,regulars,"faster inactivity, 0.04",0.062696
+fast drift,regulars,"faster inactivity, 0.08",0.062600
+fast drift,regulars,"leaning misses, 0.25",0.062699
+fast drift,regulars,"leaning misses, 0.50",0.062700
+fast drift,regulars,"leaning misses, 0.75",0.062735
+fast drift,regulars,"change-point flag, 55",0.062733
+fast drift,regulars,"change-point flag, 40",0.062747
+fast drift,regulars,"change-point flag, 20",0.062765
+fast drift,regulars,all together,0.063051
+fast drift,regulars,RD alone,0.062753
+fast drift,regulars,matches,0.062640
+wider skill,regulars,present,0.062619
+wider skill,regulars,"connectivity cap, 55",0.062478
+wider skill,regulars,"connectivity cap, 40",0.062145
+wider skill,regulars,"connectivity cap, 20",0.062003
+wider skill,regulars,"partner concentration, 0.25",0.062592
+wider skill,regulars,"partner concentration, 0.50",0.062611
+wider skill,regulars,"partner concentration, 0.75",0.062701
+wider skill,regulars,"self-reported share, 0.25",0.062775
+wider skill,regulars,"self-reported share, 0.50",0.063088
+wider skill,regulars,"self-reported share, 0.75",0.063765
+wider skill,regulars,"faster inactivity, 0.02",0.062628
+wider skill,regulars,"faster inactivity, 0.04",0.062693
+wider skill,regulars,"faster inactivity, 0.08",0.063183
+wider skill,regulars,"leaning misses, 0.25",0.062698
+wider skill,regulars,"leaning misses, 0.50",0.062898
+wider skill,regulars,"leaning misses, 0.75",0.063227
+wider skill,regulars,"change-point flag, 55",0.062840
+wider skill,regulars,"change-point flag, 40",0.063028
+wider skill,regulars,"change-point flag, 20",0.063641
+wider skill,regulars,all together,0.063489
+wider skill,regulars,RD alone,0.062640
+wider skill,regulars,matches,0.062589
+"closed group, same level",regulars,present,0.043581
+"closed group, same level",regulars,"connectivity cap, 55",0.043671
+"closed group, same level",regulars,"connectivity cap, 40",0.043738
+"closed group, same level",regulars,"connectivity cap, 20",0.043770
+"closed group, same level",regulars,"partner concentration, 0.25",0.043555
+"closed group, same level",regulars,"partner concentration, 0.50",0.043533
+"closed group, same level",regulars,"partner concentration, 0.75",0.043509
+"closed group, same level",regulars,"self-reported share, 0.25",0.043702
+"closed group, same level",regulars,"self-reported share, 0.50",0.043916
+"closed group, same level",regulars,"self-reported share, 0.75",0.044274
+"closed group, same level",regulars,"faster inactivity, 0.02",0.043583
+"closed group, same level",regulars,"faster inactivity, 0.04",0.043606
+"closed group, same level",regulars,"faster inactivity, 0.08",0.043786
+"closed group, same level",regulars,"leaning misses, 0.25",0.043629
+"closed group, same level",regulars,"leaning misses, 0.50",0.043721
+"closed group, same level",regulars,"leaning misses, 0.75",0.043869
+"closed group, same level",regulars,"change-point flag, 55",0.043702
+"closed group, same level",regulars,"change-point flag, 40",0.043802
+"closed group, same level",regulars,"change-point flag, 20",0.043985
+"closed group, same level",regulars,all together,0.044092
+"closed group, same level",regulars,RD alone,0.043583
+"closed group, same level",regulars,matches,0.043475
+"closed group, same level",special players,present,0.058396
+"closed group, same level",special players,"connectivity cap, 55",0.061559
+"closed group, same level",special players,"connectivity cap, 40",0.065808
+"closed group, same level",special players,"connectivity cap, 20",0.072110
+"closed group, same level",special players,"partner concentration, 0.25",0.058413
+"closed group, same level",special players,"partner concentration, 0.50",0.058418
+"closed group, same level",special players,"partner concentration, 0.75",0.058426
+"closed group, same level",special players,"self-reported share, 0.25",0.058476
+"closed group, same level",special players,"self-reported share, 0.50",0.058631
+"closed group, same level",special players,"self-reported share, 0.75",0.058924
+"closed group, same level",special players,"faster inactivity, 0.02",0.058393
+"closed group, same level",special players,"faster inactivity, 0.04",0.058380
+"closed group, same level",special players,"faster inactivity, 0.08",0.058489
+"closed group, same level",special players,"leaning misses, 0.25",0.058438
+"closed group, same level",special players,"leaning misses, 0.50",0.058524
+"closed group, same level",special players,"leaning misses, 0.75",0.058664
+"closed group, same level",special players,"change-point flag, 55",0.058453
+"closed group, same level",special players,"change-point flag, 40",0.058537
+"closed group, same level",special players,"change-point flag, 20",0.058625
+"closed group, same level",special players,all together,0.058823
+"closed group, same level",special players,RD alone,0.058386
+"closed group, same level",special players,matches,0.058311
+all scenarios,all players,present,0.056973
+all scenarios,all players,"connectivity cap, 55",0.056268
+all scenarios,all players,"connectivity cap, 40",0.055848
+all scenarios,all players,"connectivity cap, 20",0.055466
+all scenarios,all players,"partner concentration, 0.25",0.056900
+all scenarios,all players,"partner concentration, 0.50",0.056880
+all scenarios,all players,"partner concentration, 0.75",0.056886
+all scenarios,all players,"self-reported share, 0.25",0.057063
+all scenarios,all players,"self-reported share, 0.50",0.057244
+all scenarios,all players,"self-reported share, 0.75",0.057579
+all scenarios,all players,"faster inactivity, 0.02",0.056977
+all scenarios,all players,"faster inactivity, 0.04",0.057001
+all scenarios,all players,"faster inactivity, 0.08",0.057176
+all scenarios,all players,"leaning misses, 0.25",0.056874
+all scenarios,all players,"leaning misses, 0.50",0.056872
+all scenarios,all players,"leaning misses, 0.75",0.056926
+all scenarios,all players,"change-point flag, 55",0.056943
+all scenarios,all players,"change-point flag, 40",0.056995
+all scenarios,all players,"change-point flag, 20",0.057110
+all scenarios,all players,all together,0.056759
+all scenarios,all players,RD alone,0.056986
+all scenarios,all players,matches,0.057077
