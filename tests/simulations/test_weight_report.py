@@ -37,6 +37,7 @@ from open_evaluation.simulations.weight_report import (
     markdown,
 )
 from open_evaluation.simulations.weight_study import Look, Rate, WeightResults
+from open_evaluation.weight_fit import WeightFit
 
 SECTIONS = [
     "The outcome",
@@ -305,22 +306,35 @@ def test_a_summary_without_a_lasting_bias_says_so() -> None:
     text = section(markdown(off_by(lambda case: 0.0)), "Summary")
     assert len(tables(text)) == 1 and STILL not in text
     assert "At 6,400 matches the rule calls no mean of the fits too high or too low." in text
-    assert (
-        'Of the 21 means, 0 are "not settled". Another 0 do not exist, because no league had a fit.'
-        in text
-    )
 
 
-def test_a_summary_without_a_bias_says_what_it_does_not_know() -> None:
-    def find(case: Case):
-        if case.world == "skewed skills":
+@pytest.mark.parametrize("missing", [0, 1, 3])
+@pytest.mark.parametrize("unsettled", [0, 1, 18])
+def test_a_summary_without_a_bias_says_what_it_does_not_know(unsettled: int, missing: int) -> None:
+    order = [(name, weight) for name in NAMES for weight in TRUE_WEIGHTS]
+
+    def find(case: Case) -> WeightFit:
+        at = order.index((case.world, case.weight))
+        if at < missing:
             return no_fit(case)
-        return with_fit(case, case.truth + (0.1 if case.league % 2 else -0.1), (0.4, 0.9))
+        far = 0.1 if at < missing + unsettled else 0.001
+        return with_fit(case, case.truth + (far if case.league % 2 else -far), (0.4, 0.9))
 
     text = section(markdown(made_up(find, leagues=20)), "Summary")
+    first = {0: "none is", 1: "1 is", 18: "18 are"}[unsettled]
+    second = {
+        0: "",
+        1: " Another 1 does not exist, because no league had a fit there.",
+        3: " Another 3 do not exist, because no league had a fit there.",
+    }[missing]
+    assert f'Of the 21 means, {first} "not settled".{second}\n' in text
+    assert ("no league had a fit" in text) == (missing > 0)
+
+
+def test_the_offered_values_have_a_mean_only_where_there_are_some() -> None:
+    text = section(markdown(only_offers(lambda case: False, leagues=20)), "How far the fit is off")
     assert (
-        'Of the 21 means, 18 are "not settled". Another 3 do not exist, because no league had a '
-        "fit." in text
+        "So wherever they have a mean there, it is above the truth, also for a perfect fit." in text
     )
 
 

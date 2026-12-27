@@ -403,15 +403,18 @@ def _lasting(results: WeightResults) -> list[str]:
         means = last_bias(results)
         unsettled = sum(row.mean is not None and row.lean is Lean.NOT_SETTLED for row in means)
         missing = sum(row.mean is None for row in means)
-        return [
-            heading,
+        counted = {0: "none is", 1: "1 is"}.get(unsettled, f"{unsettled} are")
+        text = (
             f"At {most} matches the rule calls no mean of the fits too high or too low. Of the "
-            f'{len(means)} means, {unsettled} are "{Lean.NOT_SETTLED}". Another {missing} do not '
-            "exist, because no league had a fit.",
-        ]
+            f'{len(means)} means, {counted} "{Lean.NOT_SETTLED}".'
+        )
+        if missing:
+            verb = "does" if missing == 1 else "do"
+            text += f" Another {missing} {verb} not exist, because no league had a fit there."
+        return [heading, text]
     return [
         heading,
-        "The mean of the fits is too high or too low in the cells of this table, so it is still "
+        "In each cell of this table the mean of the fits is too high or too low, so it is still "
         f"there at {most} matches.",
         table(
             ["World", "True weight", "Leagues", "Mean", "Reading"],
@@ -553,8 +556,8 @@ def _bias(results: WeightResults) -> list[str]:
         "interval. Beside it stands the same mean for the offered values alone.",
         "**The offered values are selected.** At a small size only a high fit can be offered, so "
         "their mean can be too high where that of all fits is not. At a true weight of 0.50, "
-        "every offered value is above 0.5 by the rule itself. So their mean is above the truth "
-        "there at every size, also for a perfect fit.",
+        "every offered value is above 0.5 by the rule itself. So wherever they have a mean "
+        "there, it is above the truth, also for a perfect fit.",
         f"**Leagues without a fit are left out.** {_EXTREMES}",
         f"**The best weight need not be the true one.** {_NOISE_HIDES}",
         _bullets(
