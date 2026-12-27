@@ -139,12 +139,13 @@ class Verdict(StrEnum):
     NOT_SETTLED = "not settled"
 
 
-def verdict(corrected: Interval) -> Verdict:
-    if corrected.low > 0 and corrected.estimate >= MATERIAL:
+def verdict(corrected: Interval, bar: float = MATERIAL) -> Verdict:
+    """The first that fits, for a difference that matters from the bar on."""
+    if corrected.low > 0 and corrected.estimate >= bar:
         return Verdict.BETTER
-    if corrected.high < 0 and corrected.estimate <= -MATERIAL:
+    if corrected.high < 0 and corrected.estimate <= -bar:
         return Verdict.WORSE
-    if -MATERIAL <= corrected.low and corrected.high <= MATERIAL:
+    if -bar <= corrected.low and corrected.high <= bar:
         return Verdict.NO_MATERIAL_DIFFERENCE
     return Verdict.NOT_SETTLED
 
