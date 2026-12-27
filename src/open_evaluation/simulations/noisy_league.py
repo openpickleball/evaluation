@@ -232,7 +232,7 @@ class _Season:
             if self_reported and wrong:
                 games = ((score_b, score_a),)
             match_type = MatchType.SELF_REPORTED if self_reported else MatchType.LEAGUE
-            entered = _match(night, sequence, team_a, team_b, games, match_type)
+            entered = entered_match(night, sequence, team_a, team_b, games, match_type)
         self._add(night, PLAYED, team_a, team_b, a_won, entered)
 
     def _games(
@@ -287,7 +287,9 @@ class _Season:
             self._fabricators, len(self._fabricators) - 1, MatchType.SELF_REPORTED
         )
         for sequence, slot in enumerate(made_up, first_sequence):
-            entered = _match(night, sequence, slot.team_a, slot.team_b, slot.games, slot.match_type)
+            entered = entered_match(
+                night, sequence, slot.team_a, slot.team_b, slot.games, slot.match_type
+            )
             self._add(night, None, slot.team_a, slot.team_b, None, entered)
 
     def _exhibitions(self, night: int) -> None:
@@ -327,7 +329,7 @@ def _doubles(rng: random.Random, players: Sequence[str]) -> Pairing:
     return pairing
 
 
-def _match(
+def entered_match(
     night: int, sequence: int, team_a: Team, team_b: Team, games: Games, match_type: MatchType
 ) -> Match:
     """A match as it is entered. All four players confirm a self-reported one."""
