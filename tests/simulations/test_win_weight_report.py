@@ -1,0 +1,615 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The report of the study of win_weight and bridges, under results of every kind.
+
+A sentence that is false, or that says more than the intervals show, is a defect here.
+"""
+
+import csv
+import io
+import re
+from collections.abc import Callable
+from dataclasses import replace
+
+import pytest
+from small_win_weight import (
+    ABOVE,
+    BELOW,
+    OPEN,
+    WITHIN,
+    distinct,
+    interval,
+    made_up,
+    small_win_weight,
+)
+
+from open_evaluation.intervals import Interval
+from open_evaluation.simulations import win_weight_study as study
+from open_evaluation.simulations.pool_leagues import Way
+from open_evaluation.simulations.win_weight_report import (
+    BRIDGE_COUNTS,
+    COMPARISONS,
+    CONNECTED,
+    CSV_NAMES,
+    CURVES,
+    FITS,
+    ONE_MATCH,
+    OUTCOMES,
+    SCORES,
+    THROWING,
+    csv_files,
+    markdown,
+)
+from open_evaluation.simulations.win_weight_study import (
+    BRIDGES,
+    PRESENT,
+    WIN_WEIGHT,
+    ContrastRow,
+    WinWeightResults,
+    measures_of,
+)
+
+SECTIONS = [
+    "What this study cannot say",
+    "What was run",
+    "The outcomes",
+    "`win_weight`",
+    "Bridge weights",
+    "The fits",
+    "How to run it",
+    "Files",
+]
+LEGEND = "(E): needs an approved exception (`METHOD.md`, section 10)."
+MARKED = [own.name for own in (*study.WIN_SETTINGS, *study.BRIDGE_SETTINGS) if own.exception]
+KINDS: dict[str, Callable[[ContrastRow], Interval]] = {
+    "better": lambda row: ABOVE,
+    "worse": lambda row: BELOW,
+    "no material difference": lambda row: WITHIN,
+    "not settled": lambda row: OPEN,
+}
+GAP = "gap error between the pools"
+BRIER = "Brier score, own a"
+
+
+def section(text: str, heading: str) -> str:
+    """The text under a heading, up to the next one of its level or above."""
+    level, start = next(
+        (len(found[1]), found.end())
+        for found in re.finditer(r"^(#+) (.*)$", text, re.MULTILINE)
+        if found[2] == heading
+    )
+    rest = text[start:]
+    end = re.search(rf"^#{{1,{level}}} ", rest, re.MULTILINE)
+    return rest[: end.start()] if end else rest
+
+
+def tables(text: str) -> list[list[dict[str, str]]]:
+    """Every table, as rows by the name of the column."""
+    found = []
+    for block in re.findall(r"(?:^\|.*\n)+", text + "\n", re.MULTILINE):
+        header, _, *rows = (line.strip("| ").split(" | ") for line in block.splitlines())
+        found.append([dict(zip(header, row, strict=True)) for row in rows])
+    return found
+
+
+def plain(cell: str) -> str:
+    """The name of a setting or a world without the marks around it."""
+    return cell.replace(" (E)", "").strip("`*")
+
+
+def shown(value: float, digits: int) -> str:
+    return f"{value:+.{digits}f}"
+
+
+DIGITS = {0.001: 5, 0.002: 5, 0.005: 5, 0.01: 4, 0.03: 4, 0.05: 4}
+
+
+# The frame
+
+
+def test_the_sections_stand_in_the_order_of_the_plan() -> None:
+    text = markdown(made_up())
+    assert re.findall(r"^## (.*)$", text, re.MULTILINE) == SECTIONS
+
+
+def test_the_limits_come_first() -> None:
+    text = section(markdown(made_up()), SECTIONS[0]).lower()
+    for words in (
+        "leagues that we made up",
+        "by construction",
+        "not one in the real world",
+        "share their random draws",
+        "no ship verdict",
+        "without an approved exception",
+        *MARKED,
+    ):
+        assert words in text, words
+
+
+def test_what_was_run_comes_from_the_results() -> None:
+    text = section(markdown(made_up()), SECTIONS[1])
+    for words in (
+        "Seed: 7.",
+        "Leagues in each world: 500.",
+        "Leagues 0 to 99 are the tuning",
+        "Leagues 100 to 499 are the test",
+        "2,128",
+        "openpickleball-engine 1.1.0",
+        "f9149f3c38a01efc",
+        "fixed before the study was run",
+    ):
+        assert words in text, words
+    parts, bars = tables(text)
+    assert [list(row.values()) for row in parts] == [
+        ["`win_weight`", "8", "9", "1,192"],
+        ["`bridges`", "10", "10", "936"],
+    ]
+    every = {m for part in study.PARTS for w in part.worlds for m in measures_of(w)}
+    assert {(row["Measure"], float(row["Bar"]), row["Better when"]) for row in bars} == {
+        (m.name, m.bar, "higher" if m.higher else "lower") for m in every
+    }
+
+
+@pytest.mark.parametrize("choose", [*KINDS.values(), distinct()], ids=[*KINDS, "mixed"])
+@pytest.mark.parametrize("median", [None, 0.0])
+def test_no_result_leaves_a_hole_or_an_odd_character(choose, median: float | None) -> None:
+    results = made_up(
+        choose,
+        median=median,
+        never=1.0 if median is None else 0.0,
+        score=(lambda row: 0.0) if median is None else None,
+        fit=lambda row: replace(row, a_at_bound=True, slope=None, usable=False),
+    )
+    results = replace(results, links=[replace(row, median=median) for row in results.links])
+    text = markdown(results)
+    assert not re.search(r"\b(None|nan|inf)\b", text)
+    assert text.isascii()
+    for line in text.splitlines():
+        assert line.count("**") % 2 == 0 and line.count("`") % 2 == 0
+    for block in re.findall(r"(?:^\|.*\n)+", text, re.MULTILINE):
+        assert len({line.count("|") for line in block.splitlines()}) == 1
+    assert ("none (100.0% never)" in text) == (median is None)
+    assert ("none got there" in text) == (median is None)
+    assert not re.search(r"[+-]0\.0+(?![0-9])", text)
+    for content in csv_files(results).values():
+        assert not re.search(r"\b(None|nan|inf)\b", content)
+
+
+def test_every_setting_that_needs_an_exception_is_marked_wherever_it_stands() -> None:
+    both = made_up(lambda row: ABOVE if "Brier" in row.measure or row.measure == GAP else WITHIN)
+    for results in (both, small_win_weight()):
+        text = markdown(results)
+        for name in MARKED:
+            assert text.count(f"`{name}`") == text.count(f"`{name}` (E)") > 0
+        for own in (*study.WIN_SETTINGS, *study.BRIDGE_SETTINGS):
+            if not own.exception:
+                assert f"`{own.name}` (E)" not in text
+        blocks = text.split("\n\n")
+        for block, after in zip(blocks, blocks[1:], strict=False):
+            if "(E)" in block and block != LEGEND and "it has the mark" not in block:
+                assert LEGEND in (block if not block.startswith("|") else after), block[:200]
+
+
+# The outcomes
+
+
+def decided(results: WinWeightResults) -> tuple[dict[str, dict[str, str]], str]:
+    text = section(markdown(results), "The outcomes")
+    first = tables(text)[0]
+    return {plain(row["Setting"]): row for row in first}, text
+
+
+def test_every_setting_of_the_rule_has_its_outcome_in_one_table() -> None:
+    def choose(row: ContrastRow) -> Interval:
+        if row.setting == "win_weight 0.05" and row.measure == BRIER:
+            return ABOVE
+        if row.setting == "win_weight 0.50" and row.measure == "log loss, own a":
+            return BELOW
+        if row.setting == "bridges x2" and row.measure == GAP:
+            return ABOVE
+        if row.setting == "bridges x3" and row.measure == GAP:
+            return OPEN if row.world == "one a night" else ABOVE
+        return OPEN if row.setting == "win_weight 1.00" else WITHIN
+
+    rows, text = decided(made_up(choose))
+    assert {name: plain(row["Outcome"]) for name, row in rows.items()} == {
+        "win_weight 0.05": "points toward a trial",
+        "win_weight 0.10": "undecided",
+        "win_weight 0.20": "undecided",
+        "win_weight 0.30": "undecided",
+        "win_weight 0.50": "points away",
+        "win_weight 1.00": "undecided",
+        "bridges x1.5": "points away",
+        "bridges x2": "points toward a trial",
+        "bridges x3": "points toward a trial",
+    }
+    assert rows["win_weight 1.00"]["Verdicts that are not settled"] == "149 of 149"
+    assert rows["bridges x3"]["Verdicts that are not settled"] == "2 of 84"
+    assert "3 of the 9 settings tried" in text
+    assert "`win_weight 0.05`, `bridges x2` (E), `bridges x3` (E)" in text
+    _, win, bridge = tables(text)
+    by_name = {plain(row["Setting"]): row for row in (*win, *bridge)}
+    assert by_name["win_weight 0.05"]["Worlds that count, accuracy route"] == f"{BRIER} in 8 of 8"
+    assert by_name["win_weight 0.50"]["Points away"] == "log loss, own a in 8 of 8"
+    assert by_name["bridges x3"]["Better than at present"] == f"{GAP} in 7 of 8"
+    assert by_name["bridges x1.5"]["Points away"] == f"{GAP}, better in 0 of 8"
+    assert "both hold" not in text
+
+
+def test_the_report_says_so_when_a_setting_is_more_accurate_and_throwing_pays_more() -> None:
+    def choose(row: ContrastRow) -> Interval:
+        if row.setting == "win_weight 0.20" and row.measure == BRIER:
+            return ABOVE
+        if row.setting == "win_weight 0.20" and row.measure.startswith("lose 9-11: drop"):
+            return BELOW
+        linked = [world.name for world in BRIDGES.worlds]
+        if row.setting == "bridges x2" and row.measure == GAP:
+            return ABOVE if linked.index(row.world) < 4 else BELOW
+        return WITHIN
+
+    rows, text = decided(made_up(choose))
+    assert plain(rows["win_weight 0.20"]["Outcome"]) == "undecided"
+    assert plain(rows["bridges x2"]["Outcome"]) == "undecided"
+    win, bridge = re.findall(r"^For `.*both hold.*$", text, re.MULTILINE)
+    assert win.startswith("For `win_weight 0.20` (E)")
+    assert "It is more accurate, but a way to throw matches pays more." in win
+    assert f"For a trial: {BRIER} in 8 of 8. Against it: lose 9-11: drop per" in win
+    assert bridge.startswith("For `bridges x2` (E)")
+    assert f"Against it: {GAP} in 4 of 8." in bridge
+    assert "0 of the 9 settings tried" in text
+
+
+def test_a_route_that_only_k_closes_is_named() -> None:
+    def choose(row: ContrastRow) -> Interval:
+        own = row.setting in ("win_weight 0.10", "K x1.2") and row.measure == BRIER
+        return ABOVE if own else WITHIN
+
+    _, win, _ = tables(decided(made_up(choose))[1])
+    column = "A route that only the K controls close"
+    assert {plain(row["Setting"]): row[column] for row in win} == {
+        name: f"{BRIER} in 8 of 8" if name == "win_weight 0.10" else "nothing"
+        for name in study.WIN_WEIGHTS
+    }
+
+
+def test_the_fed_player_stands_beside_the_gain_in_the_gap() -> None:
+    results = made_up(distinct())
+    text = markdown(results)
+    fed = {
+        (
+            row.setting,
+            row.measure,
+        ): f"{shown(row.corrected.estimate, 4 if 'mean' in row.measure else 5)} {row.verdict}"
+        for row in results.contrasts
+        if row.world == "fed wins" and row.against == PRESENT
+    }
+    outcome = tables(section(text, "The outcomes"))[2]
+    gains = tables(section(section(text, "Bridge weights"), "Gains and prices together"))[0]
+    assert len(outcome) == 3 and len(gains) == 9
+    for row in (*outcome, *gains):
+        for measure in ("gain per fed match", "mean gain afterwards"):
+            assert row[f"`fed wins`: {measure}"] == fed[plain(row["Setting"]), measure]
+
+
+# The tables of each world
+
+
+@pytest.mark.parametrize("part", study.PARTS, ids=lambda part: part.name)
+def test_every_comparison_stands_in_its_own_cell(part: study.Part) -> None:
+    results = made_up(distinct())
+    text = markdown(results)
+    whole = section(text, "`win_weight`" if part is WIN_WEIGHT else "Bridge weights")
+    scores = {(r.part, r.world, r.setting, r.measure): r.score for r in results.scores}
+    cells = {}
+    for world in part.worlds:
+        for rows in tables(section(whole, f"In `{world.name}`")):
+            for row in rows:
+                way = f"{row['Way to throw']}: " if "Way to throw" in row else ""
+                against = plain(row.get("Compared with", PRESENT))
+                for name, cell in row.items():
+                    if name not in ("Way to throw", "Setting", "Compared with"):
+                        key = (world.name, plain(row["Setting"]), against, way + name)
+                        assert key not in cells
+                        cells[key] = cell
+    bars = {m.name: (m.bar, m.higher) for w in part.worlds for m in measures_of(w)}
+    seen = 0
+    for row in results.contrasts:
+        if row.part == part.name:
+            digits = DIGITS[bars[row.measure][0]]
+            expected = f"{shown(row.corrected.estimate, digits)} {row.verdict}"
+            key = (row.world, row.setting, row.against, row.measure)
+            assert cells.pop(key) == expected, key
+            seen += 1
+    assert seen == study.comparisons_in([part])
+    # What is left are the scores of the present setting, and what has no verdict.
+    for (world, setting, against, name), cell in cells.items():
+        score = scores[part.name, world, setting, name]
+        if name.endswith("loss of the partners"):
+            assert cell == shown(score, 4)
+        elif setting == PRESENT:
+            assert cell == f"{score:.{DIGITS[bars[name][0]]}f}", (world, name)
+            assert against in (PRESENT, "its own scores")
+        else:
+            assert world == "closing skill"
+            difference = scores[part.name, world, PRESENT, name] - score
+            if name == "rank correlation":
+                difference = -difference
+            assert cell == f"{shown(difference, 4)} (no verdict)"
+
+
+def tally(results: WinWeightResults, setting: str, measure: str, against: str = PRESENT) -> str:
+    verdicts = [
+        str(row.verdict)
+        for row in results.contrasts
+        if (row.setting, row.measure, row.against) == (setting, measure, against)
+        and row.world != "loose pool"
+    ]
+    better, worse = verdicts.count("better"), verdicts.count("worse")
+    return f"{better} better, {worse} worse of {len(verdicts)}"
+
+
+def test_the_gains_and_the_prices_are_counted_over_the_worlds() -> None:
+    results = made_up(distinct())
+    text = markdown(results)
+    win, one = tables(section(section(text, "`win_weight`"), "Gains and prices together"))
+    assert [plain(row["Setting"]) for row in win] == [name for name, _ in WIN_WEIGHT.contrasts]
+    for row in win:
+        for name, cell in row.items():
+            if name != "Setting":
+                assert cell == tally(results, plain(row["Setting"]), name)
+    assert len(win[0]) == 11
+    contrasts = {(r.world, r.setting, r.measure): r for r in results.contrasts}
+    scores = {(r.world, r.setting, r.measure): r.score for r in results.scores}
+    for row in one:
+        setting = plain(row.pop("Setting"))
+        for name, cell in row.items():
+            if name.endswith("partners"):
+                assert cell == shown(scores["as league", setting, name], 4)
+            elif setting == PRESENT:
+                assert cell == "0"
+            else:
+                own = contrasts["as league", setting, name]
+                digits = 4 if "error" in name else 5
+                assert cell == f"{shown(own.corrected.estimate, digits)} {own.verdict}"
+    present, control = tables(section(section(text, "Bridge weights"), "Gains and prices together"))
+    linked = [measure.name for measure in study.LINKED_MEASURES if "present" not in measure.name]
+    for row in present:
+        setting = plain(row["Setting"])
+        for name in linked:
+            assert row[name] == tally(results, setting, name)
+        worse = [
+            m.name
+            for m in study.LOOSE_MEASURES
+            if contrasts_of(results, "loose pool", setting, m.name).verdict == "worse"
+        ]
+        assert row["Worse in the loose pool"] == ("; ".join(worse) or "nothing")
+    for row in control:
+        setting, against = plain(row["Setting"]), plain(row["Control"])
+        assert against == setting.replace("bridges", "elsewhere")
+        for name in linked:
+            assert row[name] == tally(results, setting, name, against)
+
+
+def contrasts_of(results: WinWeightResults, world: str, setting: str, measure: str) -> ContrastRow:
+    return next(
+        row
+        for row in results.contrasts
+        if (row.world, row.setting, row.measure, row.against) == (world, setting, measure, PRESENT)
+    )
+
+
+# The information
+
+
+def test_one_match_costs_what_the_plan_says() -> None:
+    text = section(markdown(made_up()), "What follows from the formula")
+    (rows,) = tables(text)
+    found = {plain(row["Setting"]): list(row.values())[1:] for row in rows}
+    assert found == {
+        "present": ["-0.5000", "-0.0500", "+0.0500", "+0.5000"],
+        "win_weight 0.05": ["-0.5000", "-0.0725", "+0.0725", "+0.5000"],
+        "win_weight 0.10": ["-0.5000", "-0.0950", "+0.0950", "+0.5000"],
+        "win_weight 0.20": ["-0.5000", "-0.1400", "+0.1400", "+0.5000"],
+        "win_weight 0.30": ["-0.5000", "-0.1850", "+0.1850", "+0.5000"],
+        "win_weight 0.50": ["-0.5000", "-0.2750", "+0.2750", "+0.5000"],
+        "win_weight 1.00": ["-0.5000", "-0.5000", "+0.5000", "+0.5000"],
+    }
+    assert "follows from the formula" in text and "no finding of the simulation" in text
+
+
+def test_the_adapting_thrower_picks_the_largest_drop() -> None:
+    drops = {"lose 0-11": 0.02, "lose 9-11": 0.03, "win only 11-9": 0.01}
+
+    def score(row: study.ScoreRow) -> float:
+        way, _, rest = row.measure.partition(": ")
+        if rest != "drop per thrown match, own stretch":
+            return 9.0
+        if (row.world, row.setting) == ("coasting", "K x1.2"):
+            return -drops[way]
+        if row.setting == "win_weight 1.00":
+            return 0.04
+        return drops[way]
+
+    results = made_up(score=score)
+    text = section(markdown(results), "The way that an adapting thrower would pick")
+    (rows,) = tables(text)
+    assert [plain(row["World"]) for row in rows] == [world.name for world in WIN_WEIGHT.worlds]
+    for row in rows:
+        assert row["`present`"] == "lose 9-11 (+0.0300)"
+        # The first way of a tie.
+        assert row["`win_weight 1.00` (E)"] == "lose 0-11 (+0.0400)"
+        least = row["World"] == "`coasting`"
+        assert row["`K x1.2`"] == ("win only 11-9 (-0.0100)" if least else "lose 9-11 (+0.0300)")
+    picked = [row for row in rows_of(results, THROWING) if row["largest_drop"] == "yes"]
+    assert len(picked) == 8 * 9
+    assert {row["way"] for row in picked if row["setting"] == "win_weight 0.10"} == {"lose 9-11"}
+
+
+def test_the_recoveries_the_bias_and_the_points_stand_under_their_setting() -> None:
+    results = made_up()
+    text = section(markdown(results), "`win_weight`")
+    (rows,) = tables(section(text, "Matches to recover"))
+    found = {(r.world, str(r.way), r.setting): r for r in results.recovered}
+    assert len(rows) == 24
+    for row in rows:
+        world, way = plain(row.pop("World")), row.pop("Way to throw")
+        for name, cell in row.items():
+            assert cell == f"{found[world, way, plain(name)].median:g} (12.5% never)"
+    bias, points = tables(section(text, "Favourites, and the drop in rating points"))
+    scores = {(r.world, r.setting, r.measure): r.score for r in results.scores}
+    for row in bias:
+        world = plain(row.pop("World"))
+        for name, cell in row.items():
+            assert cell == shown(scores[world, plain(name), study.BIAS], 4)
+    for row in points:
+        world, way = plain(row.pop("World")), Way(row.pop("Way to throw"))
+        for name, cell in row.items():
+            assert cell == shown(scores[world, plain(name), study.points_drop(way)], 4)
+
+
+def test_the_counts_of_bridges_and_the_extra_weight_stand_in_their_world() -> None:
+    results = made_up()
+    text = section(section(markdown(results), "Bridge weights"), "How often the rule applies")
+    flags, extra = tables(text)
+    flagged = {(r.world, str(r.place), r.first): r.flagged for r in results.flagged}
+    assert len(flags) == 20
+    for row in flags:
+        for first in range(1, 41, 5):
+            share = flagged[plain(row["World"]), row["Matches"], first] / 1000
+            assert row[f"Nights {first} to {first + 4}"] == f"{share:.1%}"
+    weights = {(r.world, r.setting): r for r in results.extra}
+    for row in extra:
+        world = plain(row.pop("World"))
+        assert len(row) == 9
+        for name, cell in row.items():
+            own = weights[world, plain(name)]
+            left = f" ({own.owed:.1f} left)" if "elsewhere" in name else ""
+            assert cell == f"{own.weight:.1f}{left}"
+    empty = [replace(row, matches=0, flagged=0) for row in results.flagged]
+    text = markdown(replace(results, flagged=empty))
+    assert tables(section(text, "How often the rule applies"))[0][0]["Nights 1 to 5"] == "none"
+
+
+def test_no_match_needed_means_that_the_isolated_group_was_already_connected() -> None:
+    results = made_up()
+    text = section(markdown(results), "When the engine calls the group connected")
+    assert (
+        "0 cross-pool matches means that the engine already called the isolated group connected"
+        in text
+    )
+    (rows,) = tables(text)
+    assert [list(row.values()) for row in rows[:3]] == [
+        ["`three a night`", "0.0%", "0", "0.0%"],
+        ["`one a night`", "10.0%", "10", "5.0%"],
+        ["`six a night`", "20.0%", "20", "10.0%"],
+    ]
+    assert len(rows) == 8
+
+
+def test_the_fits_are_marked_when_they_are_at_a_bound_or_unusable() -> None:
+    def fit(row: study.Fit) -> study.Fit:
+        if (row.world, row.setting) == ("coasting", "K x0.8"):
+            return replace(row, a=3.0, a_at_bound=True)
+        if (row.world, row.setting) == ("loose pool", "elsewhere x2"):
+            return replace(row, slope=0.05, usable=False)
+        return row
+
+    results = made_up(fit=fit)
+    win, bridge = tables(section(markdown(results), "The fits"))
+    assert len(win) == 8 and len(bridge) == 9
+    found = {(r.world, r.setting): r for r in results.fits if r.part == "win_weight"}
+    for row in win:
+        world = plain(row.pop("World"))
+        for name, cell in row.items():
+            own = found[world, plain(name)]
+            bound = " at its bound" if (world, plain(name)) == ("coasting", "K x0.8") else ""
+            assert cell == f"a {own.a:.3f}{bound}, b {own.b:.3f}"
+    assert bridge[-1]["`elsewhere x2` (E)"].endswith("b 1.000 unusable")
+
+
+# The files
+
+
+def rows_of(results: WinWeightResults, name: str) -> list[dict[str, str]]:
+    return list(csv.DictReader(io.StringIO(csv_files(results)[name])))
+
+
+def test_every_comparison_is_in_its_file() -> None:
+    results = made_up(distinct())
+    rows = rows_of(results, COMPARISONS)
+    assert len(rows) == 2128 == len({row["difference"] for row in rows})
+    for row, own in zip(rows, results.contrasts, strict=True):
+        assert (row["world"], row["setting"], row["compared_with"], row["measure"]) == (
+            own.world,
+            own.setting,
+            own.against,
+            own.measure,
+        )
+        numbers = [float(row[key]) for key in ("difference", "low_95", "high_95")]
+        assert numbers == pytest.approx(
+            [own.interval.estimate, own.interval.low, own.interval.high], abs=1e-6
+        )
+        assert float(row["low_corrected"]) == pytest.approx(own.corrected.low, abs=1e-6)
+        assert float(row["high_corrected"]) == pytest.approx(own.corrected.high, abs=1e-6)
+        assert row["verdict"] == own.verdict
+        assert row["needs_exception"] == ("yes" if own.setting in MARKED else "no")
+
+
+def test_every_score_and_every_other_number_is_in_its_file() -> None:
+    results = made_up()
+    assert tuple(csv_files(results)) == CSV_NAMES
+    rows = rows_of(results, SCORES)
+    assert [(r["world"], r["setting"], r["measure"], float(r["score"])) for r in rows] == [
+        (r.world, r.setting, r.measure, pytest.approx(r.score)) for r in results.scores
+    ]
+    assert [r["has_verdict"] == "yes" for r in rows] == [r.judged for r in results.scores]
+    scores = {(r.world, r.setting, r.measure): r.score for r in results.scores}
+    throwing = rows_of(results, THROWING)
+    assert len(throwing) == 8 * 9 * 3
+    columns = {
+        "drop_own_stretch": "drop per thrown match, own stretch",
+        "drop_present_stretch": "drop per thrown match, present stretch",
+        "gap_afterwards_own_stretch": "mean gap afterwards, own stretch",
+        "gap_afterwards_present_stretch": "mean gap afterwards, present stretch",
+        "drop_in_rating_points": "drop per thrown match in rating points",
+        "loss_of_the_partners": "loss of the partners",
+    }
+    for row in throwing:
+        for column, measure in columns.items():
+            score = scores[row["world"], row["setting"], f"{row['way']}: {measure}"]
+            assert float(row[column]) == pytest.approx(score)
+    fits = rows_of(results, FITS)
+    assert [(float(r["a"]), float(r["stretch"])) for r in fits] == [
+        (pytest.approx(r.a), pytest.approx(r.b)) for r in results.fits
+    ]
+    assert len(rows_of(results, ONE_MATCH)) == 28
+    assert len(rows_of(results, BRIDGE_COUNTS)) == 10 * 8 * 2 + 10 * 10
+    assert len(rows_of(results, CONNECTED)) == 8
+    assert [row["setting"] for row in rows_of(results, OUTCOMES)] == [
+        *study.WIN_WEIGHTS,
+        *study.BRIDGE_CONTROLS,
+    ]
+
+
+def test_the_curves_count_matches_from_the_first_thrown_one_and_nights_from_the_event() -> None:
+    rows = rows_of(made_up(), CURVES)
+    matches = [row for row in rows if row["step"] == "match"]
+    nights = [row for row in rows if row["step"] == "night"]
+    assert len(matches) == 8 * 9 * 3 * 60 and len(nights) == 8 * 10 * 20
+    assert [int(row["number"]) for row in matches[:60]] == list(range(1, 61))
+    assert [int(row["number"]) for row in nights[:20]] == list(range(21, 41))
+    assert (matches[60]["way"], float(matches[60]["mean"])) == ("lose 9-11", 1.5)
+    assert float(nights[1]["mean"]) == 0.49
+
+
+def test_a_value_that_rounds_to_zero_has_no_sign() -> None:
+    results = made_up(lambda row: interval(-1e-9, 1e-9), score=lambda row: -1e-9)
+    text = markdown(results)
+    assert "-0.0000 " not in text and "-0.00000 " not in text
+    for content in csv_files(results).values():
+        assert "-0.000000" not in content
+
+
+def test_the_report_of_a_tiny_run_is_whole() -> None:
+    text = markdown(small_win_weight())
+    assert re.findall(r"^## (.*)$", text, re.MULTILINE) == SECTIONS
+    assert text.isascii() and "None" not in text

@@ -14,7 +14,7 @@ from pathlib import Path
 from ..output import say
 from ..publish import write_public_texts
 from ..terms import load_hashes
-from . import reliability_report, reliability_study
+from . import reliability_report, reliability_study, win_weight_report, win_weight_study
 from .command import claim, hash_list, say_comparison, whole_count, writing_to
 from .compare import compare_lines, read_published
 from .self_reported import NAME, SEED, SIZES, run_self_reported
@@ -42,12 +42,25 @@ def _reliability(jobs: int) -> tuple[_Texts, _Draw]:
     return texts, partial(draw_reliability_figures, results)
 
 
+def _win_weight(jobs: int) -> tuple[_Texts, _Draw]:
+    from .win_weight_figures import draw_win_weight_figures
+
+    study, report = win_weight_study, win_weight_report
+    results = study.run_win_weight(study.SEED, study.SIZES, jobs)
+    texts = {report.REPORT_NAME: report.markdown(results), **report.csv_files(results)}
+    return texts, partial(draw_win_weight_figures, results)
+
+
 # Each study with the names of its text files.
 _STUDIES = {
     NAME: (_self_reported, (REPORT_NAME, *CSV_NAMES)),
     reliability_study.NAME: (
         _reliability,
         (reliability_report.REPORT_NAME, *reliability_report.CSV_NAMES),
+    ),
+    win_weight_study.NAME: (
+        _win_weight,
+        (win_weight_report.REPORT_NAME, *win_weight_report.CSV_NAMES),
     ),
 }
 
