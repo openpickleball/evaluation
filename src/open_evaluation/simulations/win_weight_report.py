@@ -571,7 +571,8 @@ def _differs(world: World) -> str:
                 "player, with a random partner, plays two of the group, who lose 0-11 on purpose."
             )
         elif world.cross != LinkWorld("").cross:
-            what.append(f"{world.cross} cross-pool matches a night.")
+            matches = "match" if world.cross == 1 else "matches"
+            what.append(f"{world.cross} cross-pool {matches} a night.")
         if world.group_mean != GROUP_MEAN:
             what.append(f"The group's mean skill is {world.group_mean:g}.")
         if world.across_sd != LEAGUE_FORM_SD:

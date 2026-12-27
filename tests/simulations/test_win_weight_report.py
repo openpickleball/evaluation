@@ -505,6 +505,13 @@ def test_no_match_needed_means_that_the_isolated_group_was_already_connected() -
     assert len(rows) == 8
 
 
+def test_the_number_of_cross_pool_matches_reads_right_for_one_and_for_six() -> None:
+    worlds = tables(section(section(markdown(made_up()), "Bridge weights"), "The leagues"))[0]
+    differs = {plain(row["World"]): row["What differs"] for row in worlds}
+    assert differs["one a night"] == "1 cross-pool match a night."
+    assert differs["six a night"] == "6 cross-pool matches a night."
+
+
 def test_the_fits_are_marked_when_they_are_at_a_bound_or_unusable() -> None:
     def fit(row: study.Fit) -> study.Fit:
         if (row.world, row.setting) == ("coasting", "K x0.8"):
