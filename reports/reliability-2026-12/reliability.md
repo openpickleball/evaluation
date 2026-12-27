@@ -19,6 +19,7 @@ Reliability is the number from 0 to 100 that the engine reports beside a rating.
 - Worlds: 16. Leagues in each world: 500.
 - Leagues 0 to 99 are the tuning leagues. They fit every mapping and pick the strengths. Leagues 100 to 499 are the test leagues, and every other number comes from them.
 - Comparisons: 2,113. Each verdict is corrected for that number.
+- After the first run, the text about the price of a candidate was corrected, and a table of the cap's price in the closed groups was added. No number of the study changed. The first output is in commit c5a876f.
 
 ### The leagues
 
@@ -468,7 +469,7 @@ Each candidate stands here at one strength: the one with the lowest loss on the 
 - **Adds something in**: the worlds and players for which the candidate was better than the present label, than `RD alone` and than `matches`.
 - The next five columns count its verdicts against the present label in all 26 pairs of a world and a kind of player.
 - The four after them are single verdicts against the present label. The first of them is over all players of all scenarios.
-- **The price** is in the last two columns: how many counted matches a regular of `steady` needed until the label was `established`, which means at least 60 with at least 3 verified matches. It is the median over all these players.
+- **The price for a regular** is in the last two columns: how many counted matches a regular of `steady` needed until the label was `established`, which means at least 60 with at least 3 verified matches. It is the median over all these players.
 
 | Candidate | Adds something in | better | worse | no material difference | not settled | too few leagues | All scenarios together | Regulars of `steady` | Regulars of `improvers` | The improvers | Matches to `established` | Matches to `established`, present label |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -480,7 +481,7 @@ Each candidate stands here at one strength: the one with the lowest loss on the 
 | change-point flag, 55 (picked from 3) | 1 of 26: tanking (special players) | 1 | 0 | 25 | 0 | 0 | no material difference | no material difference | no material difference | no material difference | 19 | 19 |
 | all together | 4 of 26: closed group (special players); fixed pairs (special players); tanking (special players); fabricated (special players) | 4 | 1 | 21 | 0 | 0 | no material difference | no material difference | no material difference | no material difference | not reached | 19 |
 
-For a cap, the price falls on the players whom it holds. `established.csv` has the share of readings that are `established` for each world and kind of player.
+For a cap, the price falls on the players whom it holds. Any candidate can cost other players more than it costs a regular of `steady`. `established.csv` has the share of readings that are `established` for each world and kind of player.
 
 `label-comparisons.csv` has every strength with its intervals, and `picked-strengths.csv` the losses that the strengths were picked by.
 
@@ -495,7 +496,14 @@ A closed group never plays anybody else, so nothing in its matches shows how its
 | closed group, same level | special players | -0.01371 | [-0.01743, -0.01000] | worse |
 | closed group, same level | regulars | -0.00019 | [-0.00033, -0.00005] | no material difference |
 
-The price stands in the table above, with the candidates.
+Only part of the price stands in the table above, with the candidates: the matches that a regular of `steady` needs. What the cap costs the players of these two worlds is in the share of their readings that are `established`:
+
+| World | Players | Present label | `connectivity cap, 20` |
+| --- | --- | --- | --- |
+| closed group | special players | 50.4% | 0.0% |
+| closed group | regulars | 63.6% | 63.6% |
+| closed group, same level | special players | 50.4% | 0.0% |
+| closed group, same level | regulars | 63.6% | 63.6% |
 
 ## For information
 
