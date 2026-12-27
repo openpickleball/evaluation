@@ -15,10 +15,12 @@ from lock_repo import Place
 from open_evaluation import segments, team_weight
 from open_evaluation.cli import main
 from open_evaluation.criteria import APPROVED_MOVES, BROKE_CAPS
+from open_evaluation.cycle_plan import parse_cycle_plan
 from open_evaluation.dataset import read_matches
 from open_evaluation.engine_run import parse_predictions
 from open_evaluation.lock_record import LockRecord
 from open_evaluation.predict import predict
+from open_evaluation.releases import shipping_release
 from open_evaluation.team_weight import TeamWeightError, predict_weighted
 from open_evaluation.typed_json import decode
 from score_repo import FEW, ScorePlace, build_scoring, copy_scoring
@@ -133,6 +135,10 @@ def test_the_plan_is_locked_once_its_parity_is_shown(approved: ScorePlace) -> No
     record = decode(LockRecord, approved.store.lock(1))
     assert (record.rule, record.standard_plan_reason) == ("parameter-set", None)
     assert record.candidate is not None and record.candidate.kind == "in_repository"
+    # Code in this repository is evidence at most, so nothing is asked of the package index.
+    planned = parse_cycle_plan((approved.repo / "cycles/01/cycle.json").read_bytes(), 1)
+    assert planned.candidate is not None
+    assert shipping_release(planned.candidate, record, lambda version: pytest.fail(version)) is None
     text = git(approved.repo, "show", "cycle-01-lock:cycles/01/lock.md")
     assert "- Plan: as merged" in text and "| Kind | code in this repository |" in text
 
@@ -156,9 +162,6 @@ def test_the_cycle_is_scored_with_every_part_of_its_report(
     assert part(report, "Rating shifts") and rows(files, "rating-shifts.csv")
     sides = {row["side"] for row in rows(files, "segments.csv")}
     assert sides == {"", "locked", "candidate"}
-    # Code in this repository is evidence at most.
-    record = approved.public_record()
-    assert record.ship is None
 
     # The candidate's numbers are those of the code at 0.6, and not those of the release.
     [path] = (approved.records / "scores").rglob("predictions-candidate.csv")
