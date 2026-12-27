@@ -533,16 +533,16 @@ def test_a_small_run_gives_a_whole_report() -> None:
 
 def test_the_price_of_the_cap_in_a_closed_group_is_shown() -> None:
     results = made_up()
-    # Every row has its own share, so a swapped world, kind or label shows.
+    # Every row has its own share, also as a rounded percentage, so a swapped one shows.
     shares = {
-        (row.world, row.kind, row.label): at / 10_000
+        (row.world, row.kind, row.label): at / 1000
         for at, row in enumerate(results.established, start=1)
     }
     established = [
         replace(row, established=shares[row.world, row.kind, row.label])
         for row in results.established
     ]
-    assert len(set(shares.values())) == len(established)
+    assert len({f"{share:.1%}" for share in shares.values()}) == len(established)
     for picked in ("connectivity cap, 55", "connectivity cap, 20"):
         picks = results.picks | {"connectivity cap": picked}
         text = in_section(replace(results, established=established, picks=picks), "The candidates")
