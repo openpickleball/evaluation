@@ -13,6 +13,7 @@ import pytest
 from open_engine import Match
 
 from conftest import engine_match, git, match_row
+from holds import lift_the_hold
 from lock_repo import FakeClock, Place, at
 from made_up_leagues import league
 from open_evaluation import OpenEvalError, fit_command, weight_fit
@@ -65,6 +66,7 @@ def quick(monkeypatch: pytest.MonkeyPatch, no_flush: None, lock_template: Place)
     """One K, and a checkout whose last commit holds this code even while it is being changed."""
     monkeypatch.setattr(weight_fit, "K_FACTORS", (1.0,))
     monkeypatch.setattr(fit_command, "code_checkout", lambda: lock_template.repo)
+    lift_the_hold(monkeypatch)
 
 
 @pytest.fixture
@@ -262,7 +264,7 @@ def test_the_files_have_all_that_was_found(
 
 WARNINGS = (
     "compressed ratings, skewed skills or fixed partners",
-    "has not been measured yet",
+    "by mistake in 16.5% of the leagues for one fit and 17.0% for five looks",
 )
 
 

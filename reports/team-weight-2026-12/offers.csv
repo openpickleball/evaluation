@@ -1,0 +1,225 @@
+question,world,true_weight,matches,interval,offered,leagues,rate,low_95,high_95
+a,"random partners, wide skills",0.50,400,two-way,0,200,0.000000,0.000000,0.018845
+a,"random partners, wide skills",0.50,400,date,6,200,0.030000,0.013820,0.063894
+a,"random partners, wide skills",0.50,800,two-way,0,200,0.000000,0.000000,0.018845
+a,"random partners, wide skills",0.50,800,date,9,200,0.045000,0.023853,0.083297
+a,"random partners, wide skills",0.50,1600,two-way,0,200,0.000000,0.000000,0.018845
+a,"random partners, wide skills",0.50,1600,date,7,200,0.035000,0.017056,0.070471
+a,"random partners, wide skills",0.50,3200,two-way,0,200,0.000000,0.000000,0.018845
+a,"random partners, wide skills",0.50,3200,date,8,200,0.040000,0.020406,0.076932
+a,"random partners, wide skills",0.50,6400,two-way,0,200,0.000000,0.000000,0.018845
+a,"random partners, wide skills",0.50,6400,date,2,200,0.010000,0.002747,0.035722
+a,"random partners, narrow skills",0.50,400,two-way,0,200,0.000000,0.000000,0.018845
+a,"random partners, narrow skills",0.50,400,date,2,200,0.010000,0.002747,0.035722
+a,"random partners, narrow skills",0.50,800,two-way,0,200,0.000000,0.000000,0.018845
+a,"random partners, narrow skills",0.50,800,date,3,200,0.015000,0.005114,0.043166
+a,"random partners, narrow skills",0.50,1600,two-way,0,200,0.000000,0.000000,0.018845
+a,"random partners, narrow skills",0.50,1600,date,5,200,0.025000,0.010725,0.057178
+a,"random partners, narrow skills",0.50,3200,two-way,0,200,0.000000,0.000000,0.018845
+a,"random partners, narrow skills",0.50,3200,date,1,200,0.005000,0.000883,0.027774
+a,"random partners, narrow skills",0.50,6400,two-way,0,200,0.000000,0.000000,0.018845
+a,"random partners, narrow skills",0.50,6400,date,2,200,0.010000,0.002747,0.035722
+a,mostly fixed partners,0.50,400,two-way,0,200,0.000000,0.000000,0.018845
+a,mostly fixed partners,0.50,400,date,10,200,0.050000,0.027383,0.089578
+a,mostly fixed partners,0.50,800,two-way,0,200,0.000000,0.000000,0.018845
+a,mostly fixed partners,0.50,800,date,9,200,0.045000,0.023853,0.083297
+a,mostly fixed partners,0.50,1600,two-way,0,200,0.000000,0.000000,0.018845
+a,mostly fixed partners,0.50,1600,date,7,200,0.035000,0.017056,0.070471
+a,mostly fixed partners,0.50,3200,two-way,0,200,0.000000,0.000000,0.018845
+a,mostly fixed partners,0.50,3200,date,3,200,0.015000,0.005114,0.043166
+a,mostly fixed partners,0.50,6400,two-way,0,200,0.000000,0.000000,0.018845
+a,mostly fixed partners,0.50,6400,date,3,200,0.015000,0.005114,0.043166
+a,skewed skills,0.50,400,two-way,0,200,0.000000,0.000000,0.018845
+a,skewed skills,0.50,400,date,0,200,0.000000,0.000000,0.018845
+a,skewed skills,0.50,800,two-way,0,200,0.000000,0.000000,0.018845
+a,skewed skills,0.50,800,date,0,200,0.000000,0.000000,0.018845
+a,skewed skills,0.50,1600,two-way,0,200,0.000000,0.000000,0.018845
+a,skewed skills,0.50,1600,date,0,200,0.000000,0.000000,0.018845
+a,skewed skills,0.50,3200,two-way,0,200,0.000000,0.000000,0.018845
+a,skewed skills,0.50,3200,date,2,200,0.010000,0.002747,0.035722
+a,skewed skills,0.50,6400,two-way,0,200,0.000000,0.000000,0.018845
+a,skewed skills,0.50,6400,date,0,200,0.000000,0.000000,0.018845
+a,changing skill,0.50,400,two-way,0,200,0.000000,0.000000,0.018845
+a,changing skill,0.50,400,date,10,200,0.050000,0.027383,0.089578
+a,changing skill,0.50,800,two-way,0,200,0.000000,0.000000,0.018845
+a,changing skill,0.50,800,date,5,200,0.025000,0.010725,0.057178
+a,changing skill,0.50,1600,two-way,0,200,0.000000,0.000000,0.018845
+a,changing skill,0.50,1600,date,3,200,0.015000,0.005114,0.043166
+a,changing skill,0.50,3200,two-way,0,200,0.000000,0.000000,0.018845
+a,changing skill,0.50,3200,date,2,200,0.010000,0.002747,0.035722
+a,changing skill,0.50,6400,two-way,0,200,0.000000,0.000000,0.018845
+a,changing skill,0.50,6400,date,1,200,0.005000,0.000883,0.027774
+a,uneven noise,0.50,400,two-way,0,200,0.000000,0.000000,0.018845
+a,uneven noise,0.50,400,date,10,200,0.050000,0.027383,0.089578
+a,uneven noise,0.50,800,two-way,0,200,0.000000,0.000000,0.018845
+a,uneven noise,0.50,800,date,5,200,0.025000,0.010725,0.057178
+a,uneven noise,0.50,1600,two-way,0,200,0.000000,0.000000,0.018845
+a,uneven noise,0.50,1600,date,6,200,0.030000,0.013820,0.063894
+a,uneven noise,0.50,3200,two-way,0,200,0.000000,0.000000,0.018845
+a,uneven noise,0.50,3200,date,2,200,0.010000,0.002747,0.035722
+a,uneven noise,0.50,6400,two-way,0,200,0.000000,0.000000,0.018845
+a,uneven noise,0.50,6400,date,6,200,0.030000,0.013820,0.063894
+a,compressed weak end,0.50,400,two-way,0,200,0.000000,0.000000,0.018845
+a,compressed weak end,0.50,400,date,20,200,0.100000,0.065670,0.149406
+a,compressed weak end,0.50,800,two-way,1,200,0.005000,0.000883,0.027774
+a,compressed weak end,0.50,800,date,19,200,0.095000,0.061663,0.143602
+a,compressed weak end,0.50,1600,two-way,0,200,0.000000,0.000000,0.018845
+a,compressed weak end,0.50,1600,date,33,200,0.165000,0.119969,0.222658
+a,compressed weak end,0.50,3200,two-way,2,200,0.010000,0.002747,0.035722
+a,compressed weak end,0.50,3200,date,97,200,0.485000,0.416674,0.553892
+a,compressed weak end,0.50,6400,two-way,33,200,0.165000,0.119969,0.222658
+a,compressed weak end,0.50,6400,date,185,200,0.925000,0.879956,0.954025
+b,"random partners, wide skills",0.50,any,two-way,0,200,0.000000,0.000000,0.018845
+b,"random partners, wide skills",0.50,any,date,21,200,0.105000,0.069707,0.155180
+b,"random partners, narrow skills",0.50,any,two-way,0,200,0.000000,0.000000,0.018845
+b,"random partners, narrow skills",0.50,any,date,11,200,0.055000,0.030985,0.095787
+b,mostly fixed partners,0.50,any,two-way,0,200,0.000000,0.000000,0.018845
+b,mostly fixed partners,0.50,any,date,20,200,0.100000,0.065670,0.149406
+b,skewed skills,0.50,any,two-way,0,200,0.000000,0.000000,0.018845
+b,skewed skills,0.50,any,date,2,200,0.010000,0.002747,0.035722
+b,changing skill,0.50,any,two-way,0,200,0.000000,0.000000,0.018845
+b,changing skill,0.50,any,date,17,200,0.085000,0.053746,0.131896
+b,uneven noise,0.50,any,two-way,0,200,0.000000,0.000000,0.018845
+b,uneven noise,0.50,any,date,20,200,0.100000,0.065670,0.149406
+b,compressed weak end,0.50,any,two-way,34,200,0.170000,0.124279,0.228159
+b,compressed weak end,0.50,any,date,187,200,0.935000,0.891981,0.961624
+c,"random partners, wide skills",0.58,400,two-way,0,200,0.000000,0.000000,0.018845
+c,"random partners, wide skills",0.58,400,date,31,200,0.155000,0.111396,0.211607
+c,"random partners, wide skills",0.58,800,two-way,0,200,0.000000,0.000000,0.018845
+c,"random partners, wide skills",0.58,800,date,20,200,0.100000,0.065670,0.149406
+c,"random partners, wide skills",0.58,1600,two-way,0,200,0.000000,0.000000,0.018845
+c,"random partners, wide skills",0.58,1600,date,59,200,0.295000,0.236139,0.361587
+c,"random partners, wide skills",0.58,3200,two-way,1,200,0.005000,0.000883,0.027774
+c,"random partners, wide skills",0.58,3200,date,93,200,0.465000,0.397186,0.534134
+c,"random partners, wide skills",0.58,6400,two-way,18,200,0.090000,0.057687,0.137766
+c,"random partners, wide skills",0.58,6400,date,164,200,0.820000,0.760885,0.867054
+c,"random partners, wide skills",2/3,400,two-way,2,200,0.010000,0.002747,0.035722
+c,"random partners, wide skills",2/3,400,date,53,200,0.265000,0.208682,0.330176
+c,"random partners, wide skills",2/3,800,two-way,1,200,0.005000,0.000883,0.027774
+c,"random partners, wide skills",2/3,800,date,96,200,0.480000,0.411792,0.548962
+c,"random partners, wide skills",2/3,1600,two-way,22,200,0.110000,0.073772,0.160927
+c,"random partners, wide skills",2/3,1600,date,159,200,0.795000,0.733743,0.845138
+c,"random partners, wide skills",2/3,3200,two-way,91,200,0.455000,0.387482,0.524214
+c,"random partners, wide skills",2/3,3200,date,195,200,0.975000,0.942822,0.989275
+c,"random partners, wide skills",2/3,6400,two-way,184,200,0.920000,0.874011,0.950159
+c,"random partners, wide skills",2/3,6400,date,200,200,1.000000,0.981155,1.000000
+c,"random partners, narrow skills",0.58,400,two-way,0,200,0.000000,0.000000,0.018845
+c,"random partners, narrow skills",0.58,400,date,15,200,0.075000,0.045975,0.120044
+c,"random partners, narrow skills",0.58,800,two-way,0,200,0.000000,0.000000,0.018845
+c,"random partners, narrow skills",0.58,800,date,7,200,0.035000,0.017056,0.070471
+c,"random partners, narrow skills",0.58,1600,two-way,0,200,0.000000,0.000000,0.018845
+c,"random partners, narrow skills",0.58,1600,date,8,200,0.040000,0.020406,0.076932
+c,"random partners, narrow skills",0.58,3200,two-way,0,200,0.000000,0.000000,0.018845
+c,"random partners, narrow skills",0.58,3200,date,13,200,0.065000,0.038376,0.108019
+c,"random partners, narrow skills",0.58,6400,two-way,0,200,0.000000,0.000000,0.018845
+c,"random partners, narrow skills",0.58,6400,date,24,200,0.120000,0.081980,0.172343
+c,"random partners, narrow skills",2/3,400,two-way,0,200,0.000000,0.000000,0.018845
+c,"random partners, narrow skills",2/3,400,date,18,200,0.090000,0.057687,0.137766
+c,"random partners, narrow skills",2/3,800,two-way,1,200,0.005000,0.000883,0.027774
+c,"random partners, narrow skills",2/3,800,date,16,200,0.080000,0.049841,0.125989
+c,"random partners, narrow skills",2/3,1600,two-way,0,200,0.000000,0.000000,0.018845
+c,"random partners, narrow skills",2/3,1600,date,23,200,0.115000,0.077864,0.166647
+c,"random partners, narrow skills",2/3,3200,two-way,0,200,0.000000,0.000000,0.018845
+c,"random partners, narrow skills",2/3,3200,date,49,200,0.245000,0.190569,0.309042
+c,"random partners, narrow skills",2/3,6400,two-way,2,200,0.010000,0.002747,0.035722
+c,"random partners, narrow skills",2/3,6400,date,100,200,0.500000,0.431361,0.568639
+c,mostly fixed partners,0.58,400,two-way,1,200,0.005000,0.000883,0.027774
+c,mostly fixed partners,0.58,400,date,16,200,0.080000,0.049841,0.125989
+c,mostly fixed partners,0.58,800,two-way,0,200,0.000000,0.000000,0.018845
+c,mostly fixed partners,0.58,800,date,12,200,0.060000,0.034652,0.101932
+c,mostly fixed partners,0.58,1600,two-way,2,200,0.010000,0.002747,0.035722
+c,mostly fixed partners,0.58,1600,date,21,200,0.105000,0.069707,0.155180
+c,mostly fixed partners,0.58,3200,two-way,0,200,0.000000,0.000000,0.018845
+c,mostly fixed partners,0.58,3200,date,35,200,0.175000,0.128605,0.233644
+c,mostly fixed partners,0.58,6400,two-way,2,200,0.010000,0.002747,0.035722
+c,mostly fixed partners,0.58,6400,date,65,200,0.325000,0.263916,0.392680
+c,mostly fixed partners,2/3,400,two-way,0,200,0.000000,0.000000,0.018845
+c,mostly fixed partners,2/3,400,date,25,200,0.125000,0.086120,0.178014
+c,mostly fixed partners,2/3,800,two-way,0,200,0.000000,0.000000,0.018845
+c,mostly fixed partners,2/3,800,date,35,200,0.175000,0.128605,0.233644
+c,mostly fixed partners,2/3,1600,two-way,2,200,0.010000,0.002747,0.035722
+c,mostly fixed partners,2/3,1600,date,54,200,0.270000,0.213234,0.335434
+c,mostly fixed partners,2/3,3200,two-way,7,200,0.035000,0.017056,0.070471
+c,mostly fixed partners,2/3,3200,date,103,200,0.515000,0.446108,0.583326
+c,mostly fixed partners,2/3,6400,two-way,30,200,0.150000,0.107136,0.206056
+c,mostly fixed partners,2/3,6400,date,174,200,0.870000,0.816336,0.909718
+c,skewed skills,0.58,400,two-way,0,200,0.000000,0.000000,0.018845
+c,skewed skills,0.58,400,date,3,200,0.015000,0.005114,0.043166
+c,skewed skills,0.58,800,two-way,0,200,0.000000,0.000000,0.018845
+c,skewed skills,0.58,800,date,3,200,0.015000,0.005114,0.043166
+c,skewed skills,0.58,1600,two-way,0,200,0.000000,0.000000,0.018845
+c,skewed skills,0.58,1600,date,11,200,0.055000,0.030985,0.095787
+c,skewed skills,0.58,3200,two-way,0,200,0.000000,0.000000,0.018845
+c,skewed skills,0.58,3200,date,28,200,0.140000,0.098670,0.194899
+c,skewed skills,0.58,6400,two-way,1,200,0.005000,0.000883,0.027774
+c,skewed skills,0.58,6400,date,75,200,0.375000,0.310854,0.443857
+c,skewed skills,2/3,400,two-way,0,200,0.000000,0.000000,0.018845
+c,skewed skills,2/3,400,date,16,200,0.080000,0.049841,0.125989
+c,skewed skills,2/3,800,two-way,0,200,0.000000,0.000000,0.018845
+c,skewed skills,2/3,800,date,18,200,0.090000,0.057687,0.137766
+c,skewed skills,2/3,1600,two-way,1,200,0.005000,0.000883,0.027774
+c,skewed skills,2/3,1600,date,44,200,0.220000,0.168165,0.282388
+c,skewed skills,2/3,3200,two-way,11,200,0.055000,0.030985,0.095787
+c,skewed skills,2/3,3200,date,147,200,0.735000,0.669824,0.791318
+c,skewed skills,2/3,6400,two-way,101,200,0.505000,0.436270,0.573542
+c,skewed skills,2/3,6400,date,198,200,0.990000,0.964278,0.997253
+c,changing skill,0.58,400,two-way,2,200,0.010000,0.002747,0.035722
+c,changing skill,0.58,400,date,22,200,0.110000,0.073772,0.160927
+c,changing skill,0.58,800,two-way,1,200,0.005000,0.000883,0.027774
+c,changing skill,0.58,800,date,31,200,0.155000,0.111396,0.211607
+c,changing skill,0.58,1600,two-way,0,200,0.000000,0.000000,0.018845
+c,changing skill,0.58,1600,date,66,200,0.330000,0.268574,0.397833
+c,changing skill,0.58,3200,two-way,1,200,0.005000,0.000883,0.027774
+c,changing skill,0.58,3200,date,113,200,0.565000,0.495707,0.631843
+c,changing skill,0.58,6400,two-way,28,200,0.140000,0.098670,0.194899
+c,changing skill,0.58,6400,date,166,200,0.830000,0.771841,0.875721
+c,changing skill,2/3,400,two-way,1,200,0.005000,0.000883,0.027774
+c,changing skill,2/3,400,date,57,200,0.285000,0.226950,0.351153
+c,changing skill,2/3,800,two-way,3,200,0.015000,0.005114,0.043166
+c,changing skill,2/3,800,date,97,200,0.485000,0.416674,0.553892
+c,changing skill,2/3,1600,two-way,15,200,0.075000,0.045975,0.120044
+c,changing skill,2/3,1600,date,144,200,0.720000,0.654077,0.777631
+c,changing skill,2/3,3200,two-way,82,200,0.410000,0.344157,0.479235
+c,changing skill,2/3,3200,date,197,200,0.985000,0.956834,0.994886
+c,changing skill,2/3,6400,two-way,196,200,0.980000,0.949713,0.992196
+c,changing skill,2/3,6400,date,200,200,1.000000,0.981155,1.000000
+c,uneven noise,0.58,400,two-way,0,200,0.000000,0.000000,0.018845
+c,uneven noise,0.58,400,date,16,200,0.080000,0.049841,0.125989
+c,uneven noise,0.58,800,two-way,0,200,0.000000,0.000000,0.018845
+c,uneven noise,0.58,800,date,21,200,0.105000,0.069707,0.155180
+c,uneven noise,0.58,1600,two-way,1,200,0.005000,0.000883,0.027774
+c,uneven noise,0.58,1600,date,31,200,0.155000,0.111396,0.211607
+c,uneven noise,0.58,3200,two-way,1,200,0.005000,0.000883,0.027774
+c,uneven noise,0.58,3200,date,65,200,0.325000,0.263916,0.392680
+c,uneven noise,0.58,6400,two-way,3,200,0.015000,0.005114,0.043166
+c,uneven noise,0.58,6400,date,135,200,0.675000,0.607320,0.736084
+c,uneven noise,2/3,400,two-way,0,200,0.000000,0.000000,0.018845
+c,uneven noise,2/3,400,date,34,200,0.170000,0.124279,0.228159
+c,uneven noise,2/3,800,two-way,0,200,0.000000,0.000000,0.018845
+c,uneven noise,2/3,800,date,43,200,0.215000,0.163719,0.277023
+c,uneven noise,2/3,1600,two-way,1,200,0.005000,0.000883,0.027774
+c,uneven noise,2/3,1600,date,88,200,0.440000,0.372978,0.509283
+c,uneven noise,2/3,3200,two-way,23,200,0.115000,0.077864,0.166647
+c,uneven noise,2/3,3200,date,168,200,0.840000,0.782859,0.884326
+c,uneven noise,2/3,6400,two-way,117,200,0.585000,0.515739,0.651057
+c,uneven noise,2/3,6400,date,197,200,0.985000,0.956834,0.994886
+c,compressed weak end,0.58,400,two-way,1,200,0.005000,0.000883,0.027774
+c,compressed weak end,0.58,400,date,22,200,0.110000,0.073772,0.160927
+c,compressed weak end,0.58,800,two-way,0,200,0.000000,0.000000,0.018845
+c,compressed weak end,0.58,800,date,34,200,0.170000,0.124279,0.228159
+c,compressed weak end,0.58,1600,two-way,2,200,0.010000,0.002747,0.035722
+c,compressed weak end,0.58,1600,date,80,200,0.400000,0.334606,0.469163
+c,compressed weak end,0.58,3200,two-way,36,200,0.180000,0.132946,0.239115
+c,compressed weak end,0.58,3200,date,176,200,0.880000,0.827657,0.918020
+c,compressed weak end,0.58,6400,two-way,144,200,0.720000,0.654077,0.777631
+c,compressed weak end,0.58,6400,date,200,200,1.000000,0.981155,1.000000
+c,compressed weak end,2/3,400,two-way,0,200,0.000000,0.000000,0.018845
+c,compressed weak end,2/3,400,date,34,200,0.170000,0.124279,0.228159
+c,compressed weak end,2/3,800,two-way,4,200,0.020000,0.007804,0.050287
+c,compressed weak end,2/3,800,date,73,200,0.365000,0.301405,0.433683
+c,compressed weak end,2/3,1600,two-way,14,200,0.070000,0.042152,0.114055
+c,compressed weak end,2/3,1600,date,140,200,0.700000,0.633209,0.759253
+c,compressed weak end,2/3,3200,two-way,126,200,0.630000,0.561226,0.693874
+c,compressed weak end,2/3,3200,date,199,200,0.995000,0.972226,0.999117
+c,compressed weak end,2/3,6400,two-way,197,200,0.985000,0.956834,0.994886
+c,compressed weak end,2/3,6400,date,200,200,1.000000,0.981155,1.000000

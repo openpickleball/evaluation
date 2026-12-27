@@ -11,6 +11,7 @@ import pytest
 
 from conftest import git
 from few_matches import part
+from holds import lift_the_hold
 from lock_repo import Place
 from open_evaluation import segments, team_weight
 from open_evaluation.cli import main
@@ -42,6 +43,7 @@ MOVED = "| `w` | none for a new setting | 0.5 to 0.6 |"
 @pytest.fixture(autouse=True)
 def quick(monkeypatch: pytest.MonkeyPatch, no_flush: None) -> None:
     monkeypatch.setattr(segments, "RESAMPLES", FEW)
+    lift_the_hold(monkeypatch)
 
 
 def weight_plan(place: Place, *moves: object, **setting: object) -> dict[str, object]:
@@ -123,7 +125,9 @@ def test_an_unknown_engine_stops_the_check_and_the_lock(
 @pytest.fixture(scope="module")
 def approved_template(lock_template: Place, tmp_path_factory: pytest.TempPathFactory) -> ScorePlace:
     folder = tmp_path_factory.mktemp("approved")
-    place = build_scoring(lock_template, folder, weight_plan(lock_template, MOVE, w=W))
+    with pytest.MonkeyPatch.context() as patch:
+        lift_the_hold(patch)
+        place = build_scoring(lock_template, folder, weight_plan(lock_template, MOVE, w=W))
     place.write_export(club_rows(3))
     return place
 

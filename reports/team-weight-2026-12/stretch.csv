@@ -1,0 +1,211 @@
+world,true_weight,matches,half,leagues,mean,low_95,high_95
+"random partners, wide skills",0.50,400,weaker,200,0.828060,0.810942,0.845178
+"random partners, wide skills",0.50,400,stronger,200,0.814512,0.796100,0.832924
+"random partners, wide skills",0.50,800,weaker,200,0.889519,0.874683,0.904356
+"random partners, wide skills",0.50,800,stronger,200,0.896994,0.881504,0.912484
+"random partners, wide skills",0.50,1600,weaker,200,0.958521,0.946761,0.970281
+"random partners, wide skills",0.50,1600,stronger,200,0.967061,0.953908,0.980214
+"random partners, wide skills",0.50,3200,weaker,200,1.014194,1.002049,1.026338
+"random partners, wide skills",0.50,3200,stronger,200,1.015976,1.005065,1.026887
+"random partners, wide skills",0.50,6400,weaker,200,1.044740,1.033435,1.056045
+"random partners, wide skills",0.50,6400,stronger,200,1.038546,1.027927,1.049165
+"random partners, wide skills",0.58,400,weaker,200,0.916637,0.896915,0.936359
+"random partners, wide skills",0.58,400,stronger,200,0.724238,0.706138,0.742337
+"random partners, wide skills",0.58,800,weaker,200,0.987648,0.971767,1.003530
+"random partners, wide skills",0.58,800,stronger,200,0.797134,0.783095,0.811174
+"random partners, wide skills",0.58,1600,weaker,200,1.064114,1.051026,1.077203
+"random partners, wide skills",0.58,1600,stronger,200,0.858501,0.846378,0.870623
+"random partners, wide skills",0.58,3200,weaker,200,1.129433,1.117904,1.140962
+"random partners, wide skills",0.58,3200,stronger,200,0.905610,0.894422,0.916797
+"random partners, wide skills",0.58,6400,weaker,200,1.156122,1.145466,1.166777
+"random partners, wide skills",0.58,6400,stronger,200,0.917790,0.907151,0.928429
+"random partners, wide skills",2/3,400,weaker,200,1.013312,0.996366,1.030259
+"random partners, wide skills",2/3,400,stronger,200,0.626730,0.606536,0.646923
+"random partners, wide skills",2/3,800,weaker,200,1.098058,1.083139,1.112977
+"random partners, wide skills",2/3,800,stronger,200,0.688610,0.672874,0.704345
+"random partners, wide skills",2/3,1600,weaker,200,1.188283,1.175584,1.200982
+"random partners, wide skills",2/3,1600,stronger,200,0.754005,0.741481,0.766529
+"random partners, wide skills",2/3,3200,weaker,200,1.255285,1.243259,1.267311
+"random partners, wide skills",2/3,3200,stronger,200,0.780049,0.769115,0.790983
+"random partners, wide skills",2/3,6400,weaker,200,1.273511,1.262770,1.284252
+"random partners, wide skills",2/3,6400,stronger,200,0.795831,0.784476,0.807186
+"random partners, narrow skills",0.50,400,weaker,200,0.876634,0.842090,0.911179
+"random partners, narrow skills",0.50,400,stronger,200,0.859550,0.819314,0.899786
+"random partners, narrow skills",0.50,800,weaker,200,0.956137,0.927836,0.984439
+"random partners, narrow skills",0.50,800,stronger,200,0.937880,0.906742,0.969019
+"random partners, narrow skills",0.50,1600,weaker,200,1.025789,1.001665,1.049913
+"random partners, narrow skills",0.50,1600,stronger,200,0.982907,0.959488,1.006327
+"random partners, narrow skills",0.50,3200,weaker,200,1.024829,0.998526,1.051132
+"random partners, narrow skills",0.50,3200,stronger,200,1.044313,1.021551,1.067076
+"random partners, narrow skills",0.50,6400,weaker,200,1.060759,1.038508,1.083009
+"random partners, narrow skills",0.50,6400,stronger,200,1.023345,1.001895,1.044795
+"random partners, narrow skills",0.58,400,weaker,200,0.936477,0.901651,0.971303
+"random partners, narrow skills",0.58,400,stronger,200,0.782594,0.746342,0.818846
+"random partners, narrow skills",0.58,800,weaker,200,1.010139,0.978746,1.041533
+"random partners, narrow skills",0.58,800,stronger,200,0.841749,0.812687,0.870811
+"random partners, narrow skills",0.58,1600,weaker,200,1.088686,1.063184,1.114188
+"random partners, narrow skills",0.58,1600,stronger,200,0.904454,0.878326,0.930583
+"random partners, narrow skills",0.58,3200,weaker,200,1.141736,1.120141,1.163331
+"random partners, narrow skills",0.58,3200,stronger,200,0.949214,0.926230,0.972199
+"random partners, narrow skills",0.58,6400,weaker,200,1.152870,1.130264,1.175476
+"random partners, narrow skills",0.58,6400,stronger,200,0.953131,0.931174,0.975087
+"random partners, narrow skills",2/3,400,weaker,200,1.067022,1.028679,1.105366
+"random partners, narrow skills",2/3,400,stronger,200,0.670564,0.632467,0.708661
+"random partners, narrow skills",2/3,800,weaker,200,1.145415,1.115525,1.175306
+"random partners, narrow skills",2/3,800,stronger,200,0.748141,0.718450,0.777832
+"random partners, narrow skills",2/3,1600,weaker,200,1.205371,1.180205,1.230536
+"random partners, narrow skills",2/3,1600,stronger,200,0.781710,0.755658,0.807762
+"random partners, narrow skills",2/3,3200,weaker,200,1.236148,1.214530,1.257765
+"random partners, narrow skills",2/3,3200,stronger,200,0.796837,0.771953,0.821720
+"random partners, narrow skills",2/3,6400,weaker,200,1.270913,1.248319,1.293508
+"random partners, narrow skills",2/3,6400,stronger,200,0.831612,0.808838,0.854385
+mostly fixed partners,0.50,400,weaker,200,0.611092,0.591225,0.630960
+mostly fixed partners,0.50,400,stronger,200,0.613601,0.592543,0.634658
+mostly fixed partners,0.50,800,weaker,200,0.654448,0.636967,0.671929
+mostly fixed partners,0.50,800,stronger,200,0.658723,0.638660,0.678786
+mostly fixed partners,0.50,1600,weaker,200,0.696690,0.680334,0.713046
+mostly fixed partners,0.50,1600,stronger,200,0.703311,0.683957,0.722665
+mostly fixed partners,0.50,3200,weaker,200,0.749247,0.733229,0.765265
+mostly fixed partners,0.50,3200,stronger,200,0.748080,0.729197,0.766964
+mostly fixed partners,0.50,6400,weaker,200,0.820239,0.805801,0.834678
+mostly fixed partners,0.50,6400,stronger,200,0.832336,0.817333,0.847339
+mostly fixed partners,0.58,400,weaker,200,0.672989,0.655374,0.690605
+mostly fixed partners,0.58,400,stronger,200,0.553436,0.532954,0.573918
+mostly fixed partners,0.58,800,weaker,200,0.720472,0.703391,0.737553
+mostly fixed partners,0.58,800,stronger,200,0.591428,0.572012,0.610844
+mostly fixed partners,0.58,1600,weaker,200,0.768179,0.752641,0.783716
+mostly fixed partners,0.58,1600,stronger,200,0.631785,0.613063,0.650507
+mostly fixed partners,0.58,3200,weaker,200,0.827655,0.813648,0.841663
+mostly fixed partners,0.58,3200,stronger,200,0.684396,0.667140,0.701652
+mostly fixed partners,0.58,6400,weaker,200,0.906811,0.894064,0.919558
+mostly fixed partners,0.58,6400,stronger,200,0.742429,0.726674,0.758184
+mostly fixed partners,2/3,400,weaker,200,0.737748,0.719091,0.756406
+mostly fixed partners,2/3,400,stronger,200,0.492824,0.471377,0.514272
+mostly fixed partners,2/3,800,weaker,200,0.798827,0.781353,0.816301
+mostly fixed partners,2/3,800,stronger,200,0.523520,0.504385,0.542655
+mostly fixed partners,2/3,1600,weaker,200,0.856355,0.839468,0.873241
+mostly fixed partners,2/3,1600,stronger,200,0.558655,0.540133,0.577178
+mostly fixed partners,2/3,3200,weaker,200,0.916435,0.901017,0.931853
+mostly fixed partners,2/3,3200,stronger,200,0.597459,0.579634,0.615283
+mostly fixed partners,2/3,6400,weaker,200,1.002406,0.988643,1.016168
+mostly fixed partners,2/3,6400,stronger,200,0.654871,0.639655,0.670087
+skewed skills,0.50,400,weaker,200,0.828052,0.788641,0.867464
+skewed skills,0.50,400,stronger,200,0.824501,0.809762,0.839240
+skewed skills,0.50,800,weaker,200,0.888792,0.855777,0.921806
+skewed skills,0.50,800,stronger,200,0.894351,0.882927,0.905775
+skewed skills,0.50,1600,weaker,200,0.962544,0.936678,0.988409
+skewed skills,0.50,1600,stronger,200,0.962660,0.953338,0.971983
+skewed skills,0.50,3200,weaker,200,1.035618,1.012850,1.058386
+skewed skills,0.50,3200,stronger,200,1.023100,1.014372,1.031829
+skewed skills,0.50,6400,weaker,200,1.050776,1.027813,1.073738
+skewed skills,0.50,6400,stronger,200,1.036995,1.028312,1.045678
+skewed skills,0.58,400,weaker,200,0.902416,0.860552,0.944279
+skewed skills,0.58,400,stronger,200,0.716156,0.702836,0.729476
+skewed skills,0.58,800,weaker,200,0.981160,0.950042,1.012277
+skewed skills,0.58,800,stronger,200,0.775395,0.763823,0.786967
+skewed skills,0.58,1600,weaker,200,1.051676,1.024516,1.078837
+skewed skills,0.58,1600,stronger,200,0.837185,0.828205,0.846164
+skewed skills,0.58,3200,weaker,200,1.126724,1.101026,1.152423
+skewed skills,0.58,3200,stronger,200,0.891868,0.884063,0.899673
+skewed skills,0.58,6400,weaker,200,1.127206,1.103028,1.151384
+skewed skills,0.58,6400,stronger,200,0.919842,0.912124,0.927561
+skewed skills,2/3,400,weaker,200,0.991401,0.954868,1.027935
+skewed skills,2/3,400,stronger,200,0.629546,0.614352,0.644740
+skewed skills,2/3,800,weaker,200,1.061355,1.030322,1.092388
+skewed skills,2/3,800,stronger,200,0.682190,0.670557,0.693823
+skewed skills,2/3,1600,weaker,200,1.152036,1.127366,1.176707
+skewed skills,2/3,1600,stronger,200,0.728769,0.720153,0.737385
+skewed skills,2/3,3200,weaker,200,1.206123,1.183434,1.228812
+skewed skills,2/3,3200,stronger,200,0.762662,0.754664,0.770660
+skewed skills,2/3,6400,weaker,200,1.225539,1.204554,1.246524
+skewed skills,2/3,6400,stronger,200,0.778740,0.770477,0.787003
+changing skill,0.50,400,weaker,200,0.795753,0.777011,0.814495
+changing skill,0.50,400,stronger,200,0.796035,0.778087,0.813984
+changing skill,0.50,800,weaker,200,0.863881,0.846842,0.880920
+changing skill,0.50,800,stronger,200,0.864362,0.849399,0.879326
+changing skill,0.50,1600,weaker,200,0.916267,0.903609,0.928925
+changing skill,0.50,1600,stronger,200,0.925184,0.912665,0.937702
+changing skill,0.50,3200,weaker,200,0.953310,0.942743,0.963877
+changing skill,0.50,3200,stronger,200,0.966662,0.955297,0.978026
+changing skill,0.50,6400,weaker,200,0.979606,0.968228,0.990985
+changing skill,0.50,6400,stronger,200,0.973287,0.963269,0.983305
+changing skill,0.58,400,weaker,200,0.898761,0.881079,0.916443
+changing skill,0.58,400,stronger,200,0.705526,0.686742,0.724310
+changing skill,0.58,800,weaker,200,0.969907,0.954102,0.985712
+changing skill,0.58,800,stronger,200,0.772784,0.757974,0.787594
+changing skill,0.58,1600,weaker,200,1.022647,1.010846,1.034447
+changing skill,0.58,1600,stronger,200,0.813567,0.800974,0.826161
+changing skill,0.58,3200,weaker,200,1.056775,1.044900,1.068651
+changing skill,0.58,3200,stronger,200,0.854525,0.844321,0.864729
+changing skill,0.58,6400,weaker,200,1.071326,1.060094,1.082558
+changing skill,0.58,6400,stronger,200,0.864901,0.853582,0.876220
+changing skill,2/3,400,weaker,200,0.988387,0.969148,1.007626
+changing skill,2/3,400,stronger,200,0.626776,0.606886,0.646666
+changing skill,2/3,800,weaker,200,1.066623,1.049879,1.083367
+changing skill,2/3,800,stronger,200,0.668797,0.651730,0.685864
+changing skill,2/3,1600,weaker,200,1.133653,1.120726,1.146580
+changing skill,2/3,1600,stronger,200,0.713899,0.700029,0.727768
+changing skill,2/3,3200,weaker,200,1.165015,1.152806,1.177224
+changing skill,2/3,3200,stronger,200,0.734424,0.723515,0.745334
+changing skill,2/3,6400,weaker,200,1.201570,1.188925,1.214215
+changing skill,2/3,6400,stronger,200,0.762100,0.751895,0.772305
+uneven noise,0.50,400,weaker,200,0.759724,0.738225,0.781222
+uneven noise,0.50,400,stronger,200,0.811302,0.790574,0.832029
+uneven noise,0.50,800,weaker,200,0.825798,0.808065,0.843531
+uneven noise,0.50,800,stronger,200,0.876549,0.861279,0.891819
+uneven noise,0.50,1600,weaker,200,0.893433,0.878429,0.908436
+uneven noise,0.50,1600,stronger,200,0.933385,0.919848,0.946923
+uneven noise,0.50,3200,weaker,200,0.952560,0.938583,0.966537
+uneven noise,0.50,3200,stronger,200,1.003257,0.990761,1.015752
+uneven noise,0.50,6400,weaker,200,0.967389,0.952835,0.981943
+uneven noise,0.50,6400,stronger,200,1.010384,0.997518,1.023249
+uneven noise,0.58,400,weaker,200,0.831259,0.809301,0.853218
+uneven noise,0.58,400,stronger,200,0.725276,0.705531,0.745022
+uneven noise,0.58,800,weaker,200,0.917012,0.899527,0.934497
+uneven noise,0.58,800,stronger,200,0.785325,0.768864,0.801786
+uneven noise,0.58,1600,weaker,200,1.005552,0.990770,1.020334
+uneven noise,0.58,1600,stronger,200,0.844394,0.831146,0.857642
+uneven noise,0.58,3200,weaker,200,1.046746,1.033477,1.060015
+uneven noise,0.58,3200,stronger,200,0.880122,0.867826,0.892419
+uneven noise,0.58,6400,weaker,200,1.068898,1.056045,1.081750
+uneven noise,0.58,6400,stronger,200,0.890825,0.879152,0.902498
+uneven noise,2/3,400,weaker,200,0.948176,0.926089,0.970262
+uneven noise,2/3,400,stronger,200,0.615418,0.595341,0.635495
+uneven noise,2/3,800,weaker,200,1.021452,1.002516,1.040388
+uneven noise,2/3,800,stronger,200,0.672853,0.655851,0.689854
+uneven noise,2/3,1600,weaker,200,1.095520,1.079813,1.111227
+uneven noise,2/3,1600,stronger,200,0.726233,0.711839,0.740626
+uneven noise,2/3,3200,weaker,200,1.155132,1.143316,1.166947
+uneven noise,2/3,3200,stronger,200,0.758095,0.745955,0.770234
+uneven noise,2/3,6400,weaker,200,1.165920,1.152153,1.179687
+uneven noise,2/3,6400,stronger,200,0.787435,0.775617,0.799252
+compressed weak end,0.50,400,weaker,200,0.502300,0.483622,0.520979
+compressed weak end,0.50,400,stronger,200,0.751728,0.735012,0.768445
+compressed weak end,0.50,800,weaker,200,0.540343,0.524358,0.556327
+compressed weak end,0.50,800,stronger,200,0.823965,0.809331,0.838599
+compressed weak end,0.50,1600,weaker,200,0.571071,0.557554,0.584589
+compressed weak end,0.50,1600,stronger,200,0.890151,0.877795,0.902506
+compressed weak end,0.50,3200,weaker,200,0.602431,0.590602,0.614259
+compressed weak end,0.50,3200,stronger,200,0.925559,0.914709,0.936410
+compressed weak end,0.50,6400,weaker,200,0.624394,0.612486,0.636302
+compressed weak end,0.50,6400,stronger,200,0.946599,0.935332,0.957865
+compressed weak end,0.58,400,weaker,200,0.554502,0.535721,0.573284
+compressed weak end,0.58,400,stronger,200,0.690123,0.671895,0.708352
+compressed weak end,0.58,800,weaker,200,0.608504,0.591671,0.625336
+compressed weak end,0.58,800,stronger,200,0.753484,0.738143,0.768825
+compressed weak end,0.58,1600,weaker,200,0.654994,0.641194,0.668795
+compressed weak end,0.58,1600,stronger,200,0.808039,0.795036,0.821042
+compressed weak end,0.58,3200,weaker,200,0.681396,0.669452,0.693341
+compressed weak end,0.58,3200,stronger,200,0.848236,0.836122,0.860349
+compressed weak end,0.58,6400,weaker,200,0.685873,0.673062,0.698684
+compressed weak end,0.58,6400,stronger,200,0.847159,0.834504,0.859814
+compressed weak end,2/3,400,weaker,200,0.613860,0.593162,0.634557
+compressed weak end,2/3,400,stronger,200,0.609953,0.590669,0.629236
+compressed weak end,2/3,800,weaker,200,0.674102,0.656879,0.691324
+compressed weak end,2/3,800,stronger,200,0.660100,0.644483,0.675717
+compressed weak end,2/3,1600,weaker,200,0.721178,0.708254,0.734103
+compressed weak end,2/3,1600,stronger,200,0.705055,0.692708,0.717401
+compressed weak end,2/3,3200,weaker,200,0.768274,0.754845,0.781702
+compressed weak end,2/3,3200,stronger,200,0.728632,0.716539,0.740724
+compressed weak end,2/3,6400,weaker,200,0.761343,0.748809,0.773877
+compressed weak end,2/3,6400,stronger,200,0.742995,0.731372,0.754619

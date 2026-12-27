@@ -1,0 +1,211 @@
+world,true_weight,matches,of,leagues,mean,low_95,high_95,sd,reading
+"random partners, wide skills",0.50,400,all fits,200,0.002760,-0.009780,0.015300,0.089931,small
+"random partners, wide skills",0.50,400,offered values,0,,,,,not settled
+"random partners, wide skills",0.50,800,all fits,200,0.001294,-0.007164,0.009752,0.060659,small
+"random partners, wide skills",0.50,800,offered values,0,,,,,not settled
+"random partners, wide skills",0.50,1600,all fits,200,-0.000956,-0.006509,0.004597,0.039826,small
+"random partners, wide skills",0.50,1600,offered values,0,,,,,not settled
+"random partners, wide skills",0.50,3200,all fits,200,-0.000819,-0.004828,0.003189,0.028751,small
+"random partners, wide skills",0.50,3200,offered values,0,,,,,not settled
+"random partners, wide skills",0.50,6400,all fits,200,0.000507,-0.002352,0.003365,0.020502,small
+"random partners, wide skills",0.50,6400,offered values,0,,,,,not settled
+"random partners, wide skills",0.58,400,all fits,200,-0.031991,-0.044252,-0.019730,0.087932,not settled
+"random partners, wide skills",0.58,400,offered values,0,,,,,not settled
+"random partners, wide skills",0.58,800,all fits,200,-0.029437,-0.037139,-0.021734,0.055240,too low
+"random partners, wide skills",0.58,800,offered values,0,,,,,not settled
+"random partners, wide skills",0.58,1600,all fits,200,-0.024946,-0.030493,-0.019398,0.039785,not settled
+"random partners, wide skills",0.58,1600,offered values,0,,,,,not settled
+"random partners, wide skills",0.58,3200,all fits,200,-0.022138,-0.026318,-0.017958,0.029979,not settled
+"random partners, wide skills",0.58,3200,offered values,1,0.060000,,,,not settled
+"random partners, wide skills",0.58,6400,all fits,200,-0.019463,-0.022421,-0.016505,0.021216,not settled
+"random partners, wide skills",0.58,6400,offered values,18,0.015000,0.009812,0.020188,0.010432,not settled
+"random partners, wide skills",2/3,400,all fits,200,-0.059993,-0.072669,-0.047316,0.090911,too low
+"random partners, wide skills",2/3,400,offered values,2,0.143333,-0.237853,0.524519,0.042426,not settled
+"random partners, wide skills",2/3,800,all fits,200,-0.051901,-0.060584,-0.043219,0.062270,too low
+"random partners, wide skills",2/3,800,offered values,1,0.053333,,,,not settled
+"random partners, wide skills",2/3,1600,all fits,200,-0.047741,-0.053611,-0.041871,0.042097,too low
+"random partners, wide skills",2/3,1600,offered values,22,0.010606,0.000350,0.020862,0.023131,not settled
+"random partners, wide skills",2/3,3200,all fits,200,-0.043269,-0.047380,-0.039159,0.029479,too low
+"random partners, wide skills",2/3,3200,offered values,91,-0.019414,-0.023101,-0.015727,0.017705,not settled
+"random partners, wide skills",2/3,6400,all fits,200,-0.037623,-0.040608,-0.034638,0.021408,too low
+"random partners, wide skills",2/3,6400,offered values,184,-0.034058,-0.036768,-0.031347,0.018635,too low
+"random partners, narrow skills",0.50,400,all fits,200,-0.019818,-0.040815,0.001179,0.150584,not settled
+"random partners, narrow skills",0.50,400,offered values,0,,,,,not settled
+"random partners, narrow skills",0.50,800,all fits,200,-0.010464,-0.025631,0.004702,0.108769,not settled
+"random partners, narrow skills",0.50,800,offered values,0,,,,,not settled
+"random partners, narrow skills",0.50,1600,all fits,200,-0.002185,-0.012188,0.007818,0.071738,small
+"random partners, narrow skills",0.50,1600,offered values,0,,,,,not settled
+"random partners, narrow skills",0.50,3200,all fits,200,-0.004631,-0.010836,0.001573,0.044494,small
+"random partners, narrow skills",0.50,3200,offered values,0,,,,,not settled
+"random partners, narrow skills",0.50,6400,all fits,200,-0.000759,-0.005074,0.003557,0.030948,small
+"random partners, narrow skills",0.50,6400,offered values,0,,,,,not settled
+"random partners, narrow skills",0.58,400,all fits,200,-0.060033,-0.081531,-0.038535,0.154176,too low
+"random partners, narrow skills",0.58,400,offered values,0,,,,,not settled
+"random partners, narrow skills",0.58,800,all fits,200,-0.051300,-0.065109,-0.037492,0.099028,too low
+"random partners, narrow skills",0.58,800,offered values,0,,,,,not settled
+"random partners, narrow skills",0.58,1600,all fits,200,-0.046624,-0.056560,-0.036689,0.071253,too low
+"random partners, narrow skills",0.58,1600,offered values,0,,,,,not settled
+"random partners, narrow skills",0.58,3200,all fits,200,-0.050082,-0.056998,-0.043166,0.049602,too low
+"random partners, narrow skills",0.58,3200,offered values,0,,,,,not settled
+"random partners, narrow skills",0.58,6400,all fits,200,-0.046747,-0.051728,-0.041766,0.035723,too low
+"random partners, narrow skills",0.58,6400,offered values,0,,,,,not settled
+"random partners, narrow skills",2/3,400,all fits,200,-0.128299,-0.149850,-0.106747,0.154558,too low
+"random partners, narrow skills",2/3,400,offered values,0,,,,,not settled
+"random partners, narrow skills",2/3,800,all fits,200,-0.123257,-0.139354,-0.107160,0.115441,too low
+"random partners, narrow skills",2/3,800,offered values,1,0.233333,,,,not settled
+"random partners, narrow skills",2/3,1600,all fits,200,-0.113543,-0.124512,-0.102575,0.078663,too low
+"random partners, narrow skills",2/3,1600,offered values,0,,,,,not settled
+"random partners, narrow skills",2/3,3200,all fits,200,-0.103155,-0.110946,-0.095363,0.055876,too low
+"random partners, narrow skills",2/3,3200,offered values,0,,,,,not settled
+"random partners, narrow skills",2/3,6400,all fits,200,-0.089869,-0.095303,-0.084434,0.038974,too low
+"random partners, narrow skills",2/3,6400,offered values,2,-0.001667,-0.192260,0.188926,0.021213,not settled
+mostly fixed partners,0.50,400,all fits,197,0.003988,-0.017642,0.025618,0.153940,not settled
+mostly fixed partners,0.50,400,offered values,0,,,,,not settled
+mostly fixed partners,0.50,800,all fits,199,-0.002124,-0.017709,0.013462,0.111490,small
+mostly fixed partners,0.50,800,offered values,0,,,,,not settled
+mostly fixed partners,0.50,1600,all fits,200,-0.002337,-0.014352,0.009679,0.086172,small
+mostly fixed partners,0.50,1600,offered values,0,,,,,not settled
+mostly fixed partners,0.50,3200,all fits,200,-0.000682,-0.008066,0.006702,0.052955,small
+mostly fixed partners,0.50,3200,offered values,0,,,,,not settled
+mostly fixed partners,0.50,6400,all fits,200,-0.000790,-0.006103,0.004522,0.038100,small
+mostly fixed partners,0.50,6400,offered values,0,,,,,not settled
+mostly fixed partners,0.58,400,all fits,200,-0.055925,-0.075518,-0.036332,0.140512,too low
+mostly fixed partners,0.58,400,offered values,1,0.320000,,,,not settled
+mostly fixed partners,0.58,800,all fits,200,-0.045958,-0.060068,-0.031849,0.101189,too low
+mostly fixed partners,0.58,800,offered values,0,,,,,not settled
+mostly fixed partners,0.58,1600,all fits,200,-0.038994,-0.049949,-0.028039,0.078565,too low
+mostly fixed partners,0.58,1600,offered values,2,0.210000,-0.044124,0.464124,0.028284,not settled
+mostly fixed partners,0.58,3200,all fits,200,-0.034937,-0.042699,-0.027175,0.055666,too low
+mostly fixed partners,0.58,3200,offered values,0,,,,,not settled
+mostly fixed partners,0.58,6400,all fits,200,-0.025454,-0.031186,-0.019723,0.041103,not settled
+mostly fixed partners,0.58,6400,offered values,2,0.090000,0.090000,0.090000,0.000000,not settled
+mostly fixed partners,2/3,400,all fits,198,-0.081104,-0.100931,-0.061277,0.141468,too low
+mostly fixed partners,2/3,400,offered values,0,,,,,not settled
+mostly fixed partners,2/3,800,all fits,199,-0.071705,-0.085383,-0.058027,0.097845,too low
+mostly fixed partners,2/3,800,offered values,0,,,,,not settled
+mostly fixed partners,2/3,1600,all fits,200,-0.070827,-0.081026,-0.060628,0.073141,too low
+mostly fixed partners,2/3,1600,offered values,2,0.083333,-0.170791,0.337457,0.028284,not settled
+mostly fixed partners,2/3,3200,all fits,200,-0.061436,-0.069101,-0.053770,0.054975,too low
+mostly fixed partners,2/3,3200,offered values,7,0.024762,0.006711,0.042813,0.019518,not settled
+mostly fixed partners,2/3,6400,all fits,200,-0.053894,-0.059165,-0.048624,0.037797,too low
+mostly fixed partners,2/3,6400,offered values,30,0.000000,-0.006071,0.006071,0.016259,small
+skewed skills,0.50,400,all fits,199,-0.076860,-0.090339,-0.063380,0.096426,too low
+skewed skills,0.50,400,offered values,0,,,,,not settled
+skewed skills,0.50,800,all fits,200,-0.070961,-0.080941,-0.060980,0.071574,too low
+skewed skills,0.50,800,offered values,0,,,,,not settled
+skewed skills,0.50,1600,all fits,200,-0.052405,-0.059040,-0.045769,0.047587,too low
+skewed skills,0.50,1600,offered values,0,,,,,not settled
+skewed skills,0.50,3200,all fits,200,-0.033723,-0.038270,-0.029176,0.032610,too low
+skewed skills,0.50,3200,offered values,0,,,,,not settled
+skewed skills,0.50,6400,all fits,200,-0.021366,-0.024430,-0.018302,0.021974,not settled
+skewed skills,0.50,6400,offered values,0,,,,,not settled
+skewed skills,0.58,400,all fits,200,-0.116688,-0.130900,-0.102475,0.101928,too low
+skewed skills,0.58,400,offered values,0,,,,,not settled
+skewed skills,0.58,800,all fits,200,-0.097108,-0.107598,-0.086619,0.075225,too low
+skewed skills,0.58,800,offered values,0,,,,,not settled
+skewed skills,0.58,1600,all fits,200,-0.079448,-0.086421,-0.072476,0.050004,too low
+skewed skills,0.58,1600,offered values,0,,,,,not settled
+skewed skills,0.58,3200,all fits,200,-0.054868,-0.059534,-0.050202,0.033462,too low
+skewed skills,0.58,3200,offered values,0,,,,,not settled
+skewed skills,0.58,6400,all fits,200,-0.040964,-0.044291,-0.037637,0.023860,too low
+skewed skills,0.58,6400,offered values,1,0.020000,,,,not settled
+skewed skills,2/3,400,all fits,200,-0.159727,-0.173273,-0.146180,0.097152,too low
+skewed skills,2/3,400,offered values,0,,,,,not settled
+skewed skills,2/3,800,all fits,200,-0.130360,-0.139701,-0.121019,0.066990,too low
+skewed skills,2/3,800,offered values,0,,,,,not settled
+skewed skills,2/3,1600,all fits,200,-0.104979,-0.111769,-0.098190,0.048689,too low
+skewed skills,2/3,1600,offered values,1,0.013333,,,,not settled
+skewed skills,2/3,3200,all fits,200,-0.080311,-0.084949,-0.075673,0.033262,too low
+skewed skills,2/3,3200,offered values,11,-0.015758,-0.024493,-0.007022,0.013003,not settled
+skewed skills,2/3,6400,all fits,200,-0.062338,-0.065559,-0.059117,0.023100,too low
+skewed skills,2/3,6400,offered values,101,-0.046568,-0.049841,-0.043294,0.016583,too low
+changing skill,0.50,400,all fits,200,0.004051,-0.008307,0.016408,0.088622,small
+changing skill,0.50,400,offered values,0,,,,,not settled
+changing skill,0.50,800,all fits,200,-0.000569,-0.008555,0.007417,0.057271,small
+changing skill,0.50,800,offered values,0,,,,,not settled
+changing skill,0.50,1600,all fits,200,-0.000642,-0.006127,0.004843,0.039337,small
+changing skill,0.50,1600,offered values,0,,,,,not settled
+changing skill,0.50,3200,all fits,200,-0.003419,-0.007521,0.000683,0.029418,small
+changing skill,0.50,3200,offered values,0,,,,,not settled
+changing skill,0.50,6400,all fits,200,-0.002103,-0.004699,0.000494,0.018618,small
+changing skill,0.50,6400,offered values,0,,,,,not settled
+changing skill,0.58,400,all fits,200,-0.029941,-0.043131,-0.016750,0.094596,not settled
+changing skill,0.58,400,offered values,2,0.215000,0.024407,0.405593,0.021213,not settled
+changing skill,0.58,800,all fits,200,-0.024367,-0.033057,-0.015677,0.062322,not settled
+changing skill,0.58,800,offered values,1,0.160000,,,,not settled
+changing skill,0.58,1600,all fits,200,-0.017657,-0.023634,-0.011680,0.042866,not settled
+changing skill,0.58,1600,offered values,0,,,,,not settled
+changing skill,0.58,3200,all fits,200,-0.020726,-0.024849,-0.016604,0.029565,not settled
+changing skill,0.58,3200,offered values,1,0.040000,,,,not settled
+changing skill,0.58,6400,all fits,200,-0.017074,-0.020114,-0.014034,0.021803,not settled
+changing skill,0.58,6400,offered values,28,0.013571,0.009455,0.017688,0.010616,small
+changing skill,2/3,400,all fits,200,-0.064591,-0.077457,-0.051726,0.092266,too low
+changing skill,2/3,400,offered values,1,0.203333,,,,not settled
+changing skill,2/3,800,all fits,200,-0.054435,-0.063512,-0.045358,0.065097,too low
+changing skill,2/3,800,offered values,3,0.083333,0.083333,0.083333,0.000000,not settled
+changing skill,2/3,1600,all fits,200,-0.051420,-0.057625,-0.045215,0.044498,too low
+changing skill,2/3,1600,offered values,15,0.016667,0.002065,0.031268,0.026367,not settled
+changing skill,2/3,3200,all fits,200,-0.044231,-0.048392,-0.040071,0.029838,too low
+changing skill,2/3,3200,offered values,82,-0.019472,-0.023531,-0.015412,0.018478,not settled
+changing skill,2/3,6400,all fits,200,-0.037762,-0.040549,-0.034975,0.019987,too low
+changing skill,2/3,6400,offered values,196,-0.037075,-0.039789,-0.034361,0.019264,too low
+uneven noise,0.50,400,all fits,200,-0.002110,-0.016489,0.012270,0.103125,small
+uneven noise,0.50,400,offered values,0,,,,,not settled
+uneven noise,0.50,800,all fits,200,-0.002533,-0.012648,0.007581,0.072541,small
+uneven noise,0.50,800,offered values,0,,,,,not settled
+uneven noise,0.50,1600,all fits,200,0.004697,-0.001985,0.011380,0.047925,small
+uneven noise,0.50,1600,offered values,0,,,,,not settled
+uneven noise,0.50,3200,all fits,200,0.003732,-0.000719,0.008182,0.031919,small
+uneven noise,0.50,3200,offered values,0,,,,,not settled
+uneven noise,0.50,6400,all fits,200,0.005797,0.002573,0.009022,0.023124,small
+uneven noise,0.50,6400,offered values,0,,,,,not settled
+uneven noise,0.58,400,all fits,200,-0.052320,-0.067042,-0.037599,0.105576,too low
+uneven noise,0.58,400,offered values,0,,,,,not settled
+uneven noise,0.58,800,all fits,200,-0.036338,-0.046845,-0.025832,0.075349,too low
+uneven noise,0.58,800,offered values,0,,,,,not settled
+uneven noise,0.58,1600,all fits,200,-0.030054,-0.037108,-0.023000,0.050589,too low
+uneven noise,0.58,1600,offered values,1,0.110000,,,,not settled
+uneven noise,0.58,3200,all fits,200,-0.025642,-0.030539,-0.020746,0.035116,too low
+uneven noise,0.58,3200,offered values,1,0.080000,,,,not settled
+uneven noise,0.58,6400,all fits,200,-0.021460,-0.024814,-0.018106,0.024054,not settled
+uneven noise,0.58,6400,offered values,3,0.030000,0.005159,0.054841,0.010000,not settled
+uneven noise,2/3,400,all fits,200,-0.092524,-0.108513,-0.076536,0.114663,too low
+uneven noise,2/3,400,offered values,0,,,,,not settled
+uneven noise,2/3,800,all fits,200,-0.080180,-0.091026,-0.069333,0.077788,too low
+uneven noise,2/3,800,offered values,0,,,,,not settled
+uneven noise,2/3,1600,all fits,200,-0.068589,-0.075898,-0.061281,0.052416,too low
+uneven noise,2/3,1600,offered values,1,0.063333,,,,not settled
+uneven noise,2/3,3200,all fits,200,-0.058086,-0.063212,-0.052961,0.036757,too low
+uneven noise,2/3,3200,offered values,23,-0.001449,-0.008924,0.006026,0.017286,small
+uneven noise,2/3,6400,all fits,200,-0.047808,-0.051599,-0.044016,0.027190,too low
+uneven noise,2/3,6400,offered values,117,-0.030000,-0.033116,-0.026884,0.017019,too low
+compressed weak end,0.50,400,all fits,200,0.022928,0.006445,0.039412,0.118216,not settled
+compressed weak end,0.50,400,offered values,0,,,,,not settled
+compressed weak end,0.50,800,all fits,200,0.037486,0.026171,0.048801,0.081150,too high
+compressed weak end,0.50,800,offered values,1,0.250000,,,,not settled
+compressed weak end,0.50,1600,all fits,200,0.054458,0.047295,0.061620,0.051365,too high
+compressed weak end,0.50,1600,offered values,0,,,,,not settled
+compressed weak end,0.50,3200,all fits,200,0.070922,0.066035,0.075809,0.035048,too high
+compressed weak end,0.50,3200,offered values,2,0.160000,0.160000,0.160000,0.000000,not settled
+compressed weak end,0.50,6400,all fits,200,0.084460,0.080965,0.087956,0.025067,too high
+compressed weak end,0.50,6400,offered values,33,0.118788,0.114034,0.123542,0.013407,too high
+compressed weak end,0.58,400,all fits,200,-0.037150,-0.053390,-0.020909,0.116471,too low
+compressed weak end,0.58,400,offered values,1,0.170000,,,,not settled
+compressed weak end,0.58,800,all fits,200,-0.009538,-0.020374,0.001299,0.077714,not settled
+compressed weak end,0.58,800,offered values,0,,,,,not settled
+compressed weak end,0.58,1600,all fits,200,0.016774,0.009361,0.024187,0.053163,not settled
+compressed weak end,0.58,1600,offered values,2,0.100000,0.100000,0.100000,0.000000,not settled
+compressed weak end,0.58,3200,all fits,200,0.038933,0.033992,0.043873,0.035434,too high
+compressed weak end,0.58,3200,offered values,36,0.083889,0.078692,0.089085,0.015358,too high
+compressed weak end,0.58,6400,all fits,200,0.056016,0.052464,0.059569,0.025477,too high
+compressed weak end,0.58,6400,offered values,144,0.066944,0.064073,0.069816,0.017432,too high
+compressed weak end,2/3,400,all fits,200,-0.083989,-0.100038,-0.067941,0.115092,too low
+compressed weak end,2/3,400,offered values,0,,,,,not settled
+compressed weak end,2/3,800,all fits,200,-0.048059,-0.058765,-0.037353,0.076781,too low
+compressed weak end,2/3,800,offered values,4,0.105833,0.081965,0.129702,0.015000,not settled
+compressed weak end,2/3,1600,all fits,200,-0.021936,-0.029179,-0.014692,0.051947,not settled
+compressed weak end,2/3,1600,offered values,14,0.059762,0.041700,0.077824,0.031282,not settled
+compressed weak end,2/3,3200,all fits,200,0.002536,-0.002525,0.007596,0.036294,small
+compressed weak end,2/3,3200,offered values,126,0.021667,0.016671,0.026662,0.028334,not settled
+compressed weak end,2/3,6400,all fits,200,0.021722,0.018345,0.025099,0.024217,not settled
+compressed weak end,2/3,6400,offered values,197,0.022369,0.019134,0.025604,0.023026,not settled

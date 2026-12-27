@@ -101,6 +101,10 @@ class InRepository:
 
     fitted is the name of the setting whose value has to be fitted before the lock, if there is
     one. Its plan needs a fitted_value with the same value.
+
+    on_hold is why no plan may use the candidate for now, if that was decided. The check of a plan
+    and the lock refuse it with this text. The score does not, so that a cycle that has locked can
+    always be finished.
     """
 
     predict: Callable[[Sequence[Match], Config, Mapping[str, Any]], Sequence[PrequentialPrediction]]
@@ -110,6 +114,7 @@ class InRepository:
     check_setting: Callable[[Mapping[str, Any]], None] | None = None
     check_engine: Callable[[], None] | None = None
     fitted: str | None = None
+    on_hold: str | None = None
 
 
 # The candidates by the name that a cycle.json gives them.
@@ -122,6 +127,12 @@ IN_REPOSITORY: dict[str, InRepository] = {
         check_setting=check_team_weight,
         check_engine=check_known_engine,
         fitted="w",
+        on_hold=(
+            "The maintainer decided this on 2026-12-27, because its fit offered a value by mistake "
+            "too often in one kind of simulated league (reports/team-weight-2026-12/"
+            "team-weight.md). Only a later decision of the maintainer, in a reviewed pull request, "
+            "ends the hold."
+        ),
     ),
 }
 
@@ -157,12 +168,21 @@ def check_candidate_rule(candidate: Candidate, rule: Rule) -> None:
             entry.check_setting(candidate.setting)
 
 
+def check_not_on_hold(candidate: Candidate) -> None:
+    """Raise CyclePlanError for a candidate that no plan may use for now."""
+    if isinstance(candidate, InRepositoryCandidate) and (why := registered(candidate).on_hold):
+        raise CyclePlanError(
+            f"the candidate {candidate.name} is on hold, so plan the cycle without it. {why}"
+        )
+
+
 def check_fitted_value(plan: CyclePlan) -> None:
     """Raise CyclePlanError unless a setting that has to be fitted has its fitted value."""
     candidate, value = plan.candidate, plan.fitted_value
     if not isinstance(candidate, InRepositoryCandidate):
         return
-    name = registered(candidate).fitted
+    entry = registered(candidate)
+    name = entry.fitted
     if name is None:
         return
     if (
@@ -174,6 +194,7 @@ def check_fitted_value(plan: CyclePlan) -> None:
             f"fitted_value must have the name {name} and the value of {name} in "
             f"candidate.setting, because {candidate.name} is fitted before the lock. Fit it with "
             "open-eval fit-team-weight"
+            + (". But it is on hold, so no plan may use it now" if entry.on_hold else "")
         )
 
 

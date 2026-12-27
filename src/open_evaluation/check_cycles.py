@@ -27,6 +27,7 @@ from .candidate import (
     check_candidate_rule,
     check_caps_known,
     check_fitted_value,
+    check_not_on_hold,
     is_stale,
 )
 from .candidate_caps import names_can_be_shown, uncovered_moves
@@ -298,6 +299,11 @@ def _plan_problems(
         for where, text in () if locked else plan.move_texts.items():
             if looks_like_code(text):
                 raise CyclePlanError(f"{where} {HAS_CODE_FORM}")
+        # The hold goes last, so that it hides no other fault, least of all a code in a text.
+        if not locked and plan.candidate is not None:
+            release = read_release(top / RELEASE_FILE)
+            if not is_stale(plan.candidate, release):
+                check_not_on_hold(plan.candidate)
     except OpenEvalError as error:
         yield f"{name}: {error}"
 

@@ -31,6 +31,7 @@ from .candidate import (
     check_caps_known,
     check_fitted_value,
     check_new_settings,
+    check_not_on_hold,
     is_stale,
     parity_holds,
     refreshed_fingerprint,
@@ -577,6 +578,7 @@ def _choose_plan(
         check_approved_moves(plan.approved_moves, candidate, release)
         record = candidate_lock(candidate, base.engine, base.package, wheel)
         check_new_settings(plan, release, wheel)
+        check_not_on_hold(candidate)
     except CyclePlanError as error:
         raise LockError(f"{names.cycle_json}: {error}") from None
     if isinstance(candidate, InRepositoryCandidate) and not parity_holds(candidate, release):

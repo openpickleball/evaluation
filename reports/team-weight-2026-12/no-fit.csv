@@ -1,0 +1,106 @@
+world,true_weight,matches,leagues,without_fit,too_few_matches,flat,grid_end
+"random partners, wide skills",0.50,400,200,0,0,0,0
+"random partners, wide skills",0.50,800,200,0,0,0,0
+"random partners, wide skills",0.50,1600,200,0,0,0,0
+"random partners, wide skills",0.50,3200,200,0,0,0,0
+"random partners, wide skills",0.50,6400,200,0,0,0,0
+"random partners, wide skills",0.58,400,200,0,0,0,0
+"random partners, wide skills",0.58,800,200,0,0,0,0
+"random partners, wide skills",0.58,1600,200,0,0,0,0
+"random partners, wide skills",0.58,3200,200,0,0,0,0
+"random partners, wide skills",0.58,6400,200,0,0,0,0
+"random partners, wide skills",2/3,400,200,0,0,0,0
+"random partners, wide skills",2/3,800,200,0,0,0,0
+"random partners, wide skills",2/3,1600,200,0,0,0,0
+"random partners, wide skills",2/3,3200,200,0,0,0,0
+"random partners, wide skills",2/3,6400,200,0,0,0,0
+"random partners, narrow skills",0.50,400,200,0,0,0,0
+"random partners, narrow skills",0.50,800,200,0,0,0,0
+"random partners, narrow skills",0.50,1600,200,0,0,0,0
+"random partners, narrow skills",0.50,3200,200,0,0,0,0
+"random partners, narrow skills",0.50,6400,200,0,0,0,0
+"random partners, narrow skills",0.58,400,200,0,0,0,0
+"random partners, narrow skills",0.58,800,200,0,0,0,0
+"random partners, narrow skills",0.58,1600,200,0,0,0,0
+"random partners, narrow skills",0.58,3200,200,0,0,0,0
+"random partners, narrow skills",0.58,6400,200,0,0,0,0
+"random partners, narrow skills",2/3,400,200,0,0,0,0
+"random partners, narrow skills",2/3,800,200,0,0,0,0
+"random partners, narrow skills",2/3,1600,200,0,0,0,0
+"random partners, narrow skills",2/3,3200,200,0,0,0,0
+"random partners, narrow skills",2/3,6400,200,0,0,0,0
+mostly fixed partners,0.50,400,200,3,0,0,3
+mostly fixed partners,0.50,800,200,1,0,0,1
+mostly fixed partners,0.50,1600,200,0,0,0,0
+mostly fixed partners,0.50,3200,200,0,0,0,0
+mostly fixed partners,0.50,6400,200,0,0,0,0
+mostly fixed partners,0.58,400,200,0,0,0,0
+mostly fixed partners,0.58,800,200,0,0,0,0
+mostly fixed partners,0.58,1600,200,0,0,0,0
+mostly fixed partners,0.58,3200,200,0,0,0,0
+mostly fixed partners,0.58,6400,200,0,0,0,0
+mostly fixed partners,2/3,400,200,2,0,0,2
+mostly fixed partners,2/3,800,200,1,0,0,1
+mostly fixed partners,2/3,1600,200,0,0,0,0
+mostly fixed partners,2/3,3200,200,0,0,0,0
+mostly fixed partners,2/3,6400,200,0,0,0,0
+skewed skills,0.50,400,200,1,0,0,1
+skewed skills,0.50,800,200,0,0,0,0
+skewed skills,0.50,1600,200,0,0,0,0
+skewed skills,0.50,3200,200,0,0,0,0
+skewed skills,0.50,6400,200,0,0,0,0
+skewed skills,0.58,400,200,0,0,0,0
+skewed skills,0.58,800,200,0,0,0,0
+skewed skills,0.58,1600,200,0,0,0,0
+skewed skills,0.58,3200,200,0,0,0,0
+skewed skills,0.58,6400,200,0,0,0,0
+skewed skills,2/3,400,200,0,0,0,0
+skewed skills,2/3,800,200,0,0,0,0
+skewed skills,2/3,1600,200,0,0,0,0
+skewed skills,2/3,3200,200,0,0,0,0
+skewed skills,2/3,6400,200,0,0,0,0
+changing skill,0.50,400,200,0,0,0,0
+changing skill,0.50,800,200,0,0,0,0
+changing skill,0.50,1600,200,0,0,0,0
+changing skill,0.50,3200,200,0,0,0,0
+changing skill,0.50,6400,200,0,0,0,0
+changing skill,0.58,400,200,0,0,0,0
+changing skill,0.58,800,200,0,0,0,0
+changing skill,0.58,1600,200,0,0,0,0
+changing skill,0.58,3200,200,0,0,0,0
+changing skill,0.58,6400,200,0,0,0,0
+changing skill,2/3,400,200,0,0,0,0
+changing skill,2/3,800,200,0,0,0,0
+changing skill,2/3,1600,200,0,0,0,0
+changing skill,2/3,3200,200,0,0,0,0
+changing skill,2/3,6400,200,0,0,0,0
+uneven noise,0.50,400,200,0,0,0,0
+uneven noise,0.50,800,200,0,0,0,0
+uneven noise,0.50,1600,200,0,0,0,0
+uneven noise,0.50,3200,200,0,0,0,0
+uneven noise,0.50,6400,200,0,0,0,0
+uneven noise,0.58,400,200,0,0,0,0
+uneven noise,0.58,800,200,0,0,0,0
+uneven noise,0.58,1600,200,0,0,0,0
+uneven noise,0.58,3200,200,0,0,0,0
+uneven noise,0.58,6400,200,0,0,0,0
+uneven noise,2/3,400,200,0,0,0,0
+uneven noise,2/3,800,200,0,0,0,0
+uneven noise,2/3,1600,200,0,0,0,0
+uneven noise,2/3,3200,200,0,0,0,0
+uneven noise,2/3,6400,200,0,0,0,0
+compressed weak end,0.50,400,200,0,0,0,0
+compressed weak end,0.50,800,200,0,0,0,0
+compressed weak end,0.50,1600,200,0,0,0,0
+compressed weak end,0.50,3200,200,0,0,0,0
+compressed weak end,0.50,6400,200,0,0,0,0
+compressed weak end,0.58,400,200,0,0,0,0
+compressed weak end,0.58,800,200,0,0,0,0
+compressed weak end,0.58,1600,200,0,0,0,0
+compressed weak end,0.58,3200,200,0,0,0,0
+compressed weak end,0.58,6400,200,0,0,0,0
+compressed weak end,2/3,400,200,0,0,0,0
+compressed weak end,2/3,800,200,0,0,0,0
+compressed weak end,2/3,1600,200,0,0,0,0
+compressed weak end,2/3,3200,200,0,0,0,0
+compressed weak end,2/3,6400,200,0,0,0,0
