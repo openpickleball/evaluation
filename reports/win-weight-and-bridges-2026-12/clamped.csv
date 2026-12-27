@@ -1,0 +1,173 @@
+part,world,setting,needs_exception,share_of_leagues
+win_weight,as league,present,no,0.000000
+win_weight,as league,win_weight 0.05,no,0.000000
+win_weight,as league,win_weight 0.10,no,0.000000
+win_weight,as league,win_weight 0.20,yes,0.000000
+win_weight,as league,win_weight 0.30,yes,0.000000
+win_weight,as league,win_weight 0.50,yes,0.000000
+win_weight,as league,win_weight 1.00,yes,0.107500
+win_weight,as league,K x0.8,no,0.000000
+win_weight,as league,K x1.2,no,0.000000
+win_weight,average thrower,present,no,0.000000
+win_weight,average thrower,win_weight 0.05,no,0.000000
+win_weight,average thrower,win_weight 0.10,no,0.000000
+win_weight,average thrower,win_weight 0.20,yes,0.000000
+win_weight,average thrower,win_weight 0.30,yes,0.000000
+win_weight,average thrower,win_weight 0.50,yes,0.000000
+win_weight,average thrower,win_weight 1.00,yes,0.097500
+win_weight,average thrower,K x0.8,no,0.000000
+win_weight,average thrower,K x1.2,no,0.000000
+win_weight,changing skill,present,no,0.000000
+win_weight,changing skill,win_weight 0.05,no,0.000000
+win_weight,changing skill,win_weight 0.10,no,0.000000
+win_weight,changing skill,win_weight 0.20,yes,0.000000
+win_weight,changing skill,win_weight 0.30,yes,0.000000
+win_weight,changing skill,win_weight 0.50,yes,0.000000
+win_weight,changing skill,win_weight 1.00,yes,0.085000
+win_weight,changing skill,K x0.8,no,0.000000
+win_weight,changing skill,K x1.2,no,0.000000
+win_weight,less noise,present,no,0.000000
+win_weight,less noise,win_weight 0.05,no,0.000000
+win_weight,less noise,win_weight 0.10,no,0.000000
+win_weight,less noise,win_weight 0.20,yes,0.000000
+win_weight,less noise,win_weight 0.30,yes,0.000000
+win_weight,less noise,win_weight 0.50,yes,0.000000
+win_weight,less noise,win_weight 1.00,yes,0.345000
+win_weight,less noise,K x0.8,no,0.000000
+win_weight,less noise,K x1.2,no,0.000000
+win_weight,more noise,present,no,0.000000
+win_weight,more noise,win_weight 0.05,no,0.000000
+win_weight,more noise,win_weight 0.10,no,0.000000
+win_weight,more noise,win_weight 0.20,yes,0.000000
+win_weight,more noise,win_weight 0.30,yes,0.000000
+win_weight,more noise,win_weight 0.50,yes,0.000000
+win_weight,more noise,win_weight 1.00,yes,0.020000
+win_weight,more noise,K x0.8,no,0.000000
+win_weight,more noise,K x1.2,no,0.000000
+win_weight,wider skills,present,no,0.000000
+win_weight,wider skills,win_weight 0.05,no,0.000000
+win_weight,wider skills,win_weight 0.10,no,0.000000
+win_weight,wider skills,win_weight 0.20,yes,0.000000
+win_weight,wider skills,win_weight 0.30,yes,0.000000
+win_weight,wider skills,win_weight 0.50,yes,0.000000
+win_weight,wider skills,win_weight 1.00,yes,0.277500
+win_weight,wider skills,K x0.8,no,0.000000
+win_weight,wider skills,K x1.2,no,0.000000
+win_weight,coasting,present,no,0.000000
+win_weight,coasting,win_weight 0.05,no,0.000000
+win_weight,coasting,win_weight 0.10,no,0.000000
+win_weight,coasting,win_weight 0.20,yes,0.000000
+win_weight,coasting,win_weight 0.30,yes,0.000000
+win_weight,coasting,win_weight 0.50,yes,0.000000
+win_weight,coasting,win_weight 1.00,yes,0.105000
+win_weight,coasting,K x0.8,no,0.000000
+win_weight,coasting,K x1.2,no,0.000000
+win_weight,closing skill,present,no,0.000000
+win_weight,closing skill,win_weight 0.05,no,0.000000
+win_weight,closing skill,win_weight 0.10,no,0.000000
+win_weight,closing skill,win_weight 0.20,yes,0.000000
+win_weight,closing skill,win_weight 0.30,yes,0.000000
+win_weight,closing skill,win_weight 0.50,yes,0.000000
+win_weight,closing skill,win_weight 1.00,yes,0.132500
+win_weight,closing skill,K x0.8,no,0.000000
+win_weight,closing skill,K x1.2,no,0.000000
+bridges,three a night,present,no,0.000000
+bridges,three a night,cross-pool matches as tournament,yes,0.000000
+bridges,three a night,bridges x1.5,yes,0.000000
+bridges,three a night,bridges x2,yes,0.000000
+bridges,three a night,bridges x3,yes,0.000000
+bridges,three a night,elsewhere x1.5,yes,0.000000
+bridges,three a night,elsewhere x2,yes,0.000000
+bridges,three a night,elsewhere x3,yes,0.000000
+bridges,three a night,true cross-pool x2,yes,0.000000
+bridges,three a night,true cross-pool x3,yes,0.000000
+bridges,one a night,present,no,0.000000
+bridges,one a night,cross-pool matches as tournament,yes,0.000000
+bridges,one a night,bridges x1.5,yes,0.000000
+bridges,one a night,bridges x2,yes,0.000000
+bridges,one a night,bridges x3,yes,0.000000
+bridges,one a night,elsewhere x1.5,yes,0.000000
+bridges,one a night,elsewhere x2,yes,0.000000
+bridges,one a night,elsewhere x3,yes,0.000000
+bridges,one a night,true cross-pool x2,yes,0.000000
+bridges,one a night,true cross-pool x3,yes,0.000000
+bridges,six a night,present,no,0.000000
+bridges,six a night,cross-pool matches as tournament,yes,0.000000
+bridges,six a night,bridges x1.5,yes,0.000000
+bridges,six a night,bridges x2,yes,0.000000
+bridges,six a night,bridges x3,yes,0.000000
+bridges,six a night,elsewhere x1.5,yes,0.000000
+bridges,six a night,elsewhere x2,yes,0.000000
+bridges,six a night,elsewhere x3,yes,0.000000
+bridges,six a night,true cross-pool x2,yes,0.000000
+bridges,six a night,true cross-pool x3,yes,0.000000
+bridges,no real gap,present,no,0.000000
+bridges,no real gap,cross-pool matches as tournament,yes,0.000000
+bridges,no real gap,bridges x1.5,yes,0.000000
+bridges,no real gap,bridges x2,yes,0.000000
+bridges,no real gap,bridges x3,yes,0.000000
+bridges,no real gap,elsewhere x1.5,yes,0.000000
+bridges,no real gap,elsewhere x2,yes,0.000000
+bridges,no real gap,elsewhere x3,yes,0.000000
+bridges,no real gap,true cross-pool x2,yes,0.000000
+bridges,no real gap,true cross-pool x3,yes,0.000000
+bridges,noisier links,present,no,0.000000
+bridges,noisier links,cross-pool matches as tournament,yes,0.000000
+bridges,noisier links,bridges x1.5,yes,0.000000
+bridges,noisier links,bridges x2,yes,0.000000
+bridges,noisier links,bridges x3,yes,0.000000
+bridges,noisier links,elsewhere x1.5,yes,0.000000
+bridges,noisier links,elsewhere x2,yes,0.000000
+bridges,noisier links,elsewhere x3,yes,0.000000
+bridges,noisier links,true cross-pool x2,yes,0.000000
+bridges,noisier links,true cross-pool x3,yes,0.000000
+bridges,same travellers,present,no,0.000000
+bridges,same travellers,cross-pool matches as tournament,yes,0.000000
+bridges,same travellers,bridges x1.5,yes,0.000000
+bridges,same travellers,bridges x2,yes,0.000000
+bridges,same travellers,bridges x3,yes,0.000000
+bridges,same travellers,elsewhere x1.5,yes,0.000000
+bridges,same travellers,elsewhere x2,yes,0.000000
+bridges,same travellers,elsewhere x3,yes,0.000000
+bridges,same travellers,true cross-pool x2,yes,0.000000
+bridges,same travellers,true cross-pool x3,yes,0.000000
+bridges,larger group,present,no,0.000000
+bridges,larger group,cross-pool matches as tournament,yes,0.000000
+bridges,larger group,bridges x1.5,yes,0.000000
+bridges,larger group,bridges x2,yes,0.000000
+bridges,larger group,bridges x3,yes,0.000000
+bridges,larger group,elsewhere x1.5,yes,0.000000
+bridges,larger group,elsewhere x2,yes,0.000000
+bridges,larger group,elsewhere x3,yes,0.000000
+bridges,larger group,true cross-pool x2,yes,0.000000
+bridges,larger group,true cross-pool x3,yes,0.000000
+bridges,changing skill,present,no,0.000000
+bridges,changing skill,cross-pool matches as tournament,yes,0.000000
+bridges,changing skill,bridges x1.5,yes,0.000000
+bridges,changing skill,bridges x2,yes,0.000000
+bridges,changing skill,bridges x3,yes,0.000000
+bridges,changing skill,elsewhere x1.5,yes,0.000000
+bridges,changing skill,elsewhere x2,yes,0.000000
+bridges,changing skill,elsewhere x3,yes,0.000000
+bridges,changing skill,true cross-pool x2,yes,0.000000
+bridges,changing skill,true cross-pool x3,yes,0.000000
+bridges,loose pool,present,no,0.000000
+bridges,loose pool,cross-pool matches as tournament,yes,0.000000
+bridges,loose pool,bridges x1.5,yes,0.000000
+bridges,loose pool,bridges x2,yes,0.000000
+bridges,loose pool,bridges x3,yes,0.000000
+bridges,loose pool,elsewhere x1.5,yes,0.000000
+bridges,loose pool,elsewhere x2,yes,0.000000
+bridges,loose pool,elsewhere x3,yes,0.000000
+bridges,loose pool,true cross-pool x2,yes,0.000000
+bridges,loose pool,true cross-pool x3,yes,0.000000
+bridges,fed wins,present,no,0.000000
+bridges,fed wins,cross-pool matches as tournament,yes,0.000000
+bridges,fed wins,bridges x1.5,yes,0.000000
+bridges,fed wins,bridges x2,yes,0.000000
+bridges,fed wins,bridges x3,yes,0.000000
+bridges,fed wins,elsewhere x1.5,yes,0.000000
+bridges,fed wins,elsewhere x2,yes,0.000000
+bridges,fed wins,elsewhere x3,yes,0.000000
+bridges,fed wins,true cross-pool x2,yes,0.000000
+bridges,fed wins,true cross-pool x3,yes,0.000000

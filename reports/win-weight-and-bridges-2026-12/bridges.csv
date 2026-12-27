@@ -1,0 +1,261 @@
+world,what,nights,place,matches,flagged,setting,needs_exception,extra_weight,extra_weight_across_the_pools,extra_weight_inside_a_pool,bridges_not_paid_back
+three a night,flagged,1-5,across the pools,0,0,,,,,,
+three a night,flagged,1-5,inside a pool,66000,6212,,,,,,
+three a night,flagged,6-10,across the pools,0,0,,,,,,
+three a night,flagged,6-10,inside a pool,66000,0,,,,,,
+three a night,flagged,11-15,across the pools,0,0,,,,,,
+three a night,flagged,11-15,inside a pool,66000,0,,,,,,
+three a night,flagged,16-20,across the pools,0,0,,,,,,
+three a night,flagged,16-20,inside a pool,66000,0,,,,,,
+three a night,flagged,21-25,across the pools,6000,5923,,,,,,
+three a night,flagged,21-25,inside a pool,54000,0,,,,,,
+three a night,flagged,26-30,across the pools,6000,3093,,,,,,
+three a night,flagged,26-30,inside a pool,54000,0,,,,,,
+three a night,flagged,31-35,across the pools,6000,303,,,,,,
+three a night,flagged,31-35,inside a pool,54000,0,,,,,,
+three a night,flagged,36-40,across the pools,6000,6,,,,,,
+three a night,flagged,36-40,inside a pool,54000,0,,,,,,
+one a night,flagged,1-5,across the pools,0,0,,,,,,
+one a night,flagged,1-5,inside a pool,66000,6212,,,,,,
+one a night,flagged,6-10,across the pools,0,0,,,,,,
+one a night,flagged,6-10,inside a pool,66000,0,,,,,,
+one a night,flagged,11-15,across the pools,0,0,,,,,,
+one a night,flagged,11-15,inside a pool,66000,0,,,,,,
+one a night,flagged,16-20,across the pools,0,0,,,,,,
+one a night,flagged,16-20,inside a pool,66000,0,,,,,,
+one a night,flagged,21-25,across the pools,2000,2000,,,,,,
+one a night,flagged,21-25,inside a pool,62000,0,,,,,,
+one a night,flagged,26-30,across the pools,2000,1997,,,,,,
+one a night,flagged,26-30,inside a pool,62000,0,,,,,,
+one a night,flagged,31-35,across the pools,2000,1933,,,,,,
+one a night,flagged,31-35,inside a pool,62000,0,,,,,,
+one a night,flagged,36-40,across the pools,2000,1570,,,,,,
+one a night,flagged,36-40,inside a pool,62000,0,,,,,,
+six a night,flagged,1-5,across the pools,0,0,,,,,,
+six a night,flagged,1-5,inside a pool,66000,6212,,,,,,
+six a night,flagged,6-10,across the pools,0,0,,,,,,
+six a night,flagged,6-10,inside a pool,66000,0,,,,,,
+six a night,flagged,11-15,across the pools,0,0,,,,,,
+six a night,flagged,11-15,inside a pool,66000,0,,,,,,
+six a night,flagged,16-20,across the pools,0,0,,,,,,
+six a night,flagged,16-20,inside a pool,66000,0,,,,,,
+six a night,flagged,21-25,across the pools,12000,9175,,,,,,
+six a night,flagged,21-25,inside a pool,54000,0,,,,,,
+six a night,flagged,26-30,across the pools,12000,296,,,,,,
+six a night,flagged,26-30,inside a pool,54000,0,,,,,,
+six a night,flagged,31-35,across the pools,12000,0,,,,,,
+six a night,flagged,31-35,inside a pool,54000,0,,,,,,
+six a night,flagged,36-40,across the pools,12000,0,,,,,,
+six a night,flagged,36-40,inside a pool,54000,0,,,,,,
+no real gap,flagged,1-5,across the pools,0,0,,,,,,
+no real gap,flagged,1-5,inside a pool,66000,6212,,,,,,
+no real gap,flagged,6-10,across the pools,0,0,,,,,,
+no real gap,flagged,6-10,inside a pool,66000,0,,,,,,
+no real gap,flagged,11-15,across the pools,0,0,,,,,,
+no real gap,flagged,11-15,inside a pool,66000,0,,,,,,
+no real gap,flagged,16-20,across the pools,0,0,,,,,,
+no real gap,flagged,16-20,inside a pool,66000,0,,,,,,
+no real gap,flagged,21-25,across the pools,6000,5923,,,,,,
+no real gap,flagged,21-25,inside a pool,54000,0,,,,,,
+no real gap,flagged,26-30,across the pools,6000,3093,,,,,,
+no real gap,flagged,26-30,inside a pool,54000,0,,,,,,
+no real gap,flagged,31-35,across the pools,6000,303,,,,,,
+no real gap,flagged,31-35,inside a pool,54000,0,,,,,,
+no real gap,flagged,36-40,across the pools,6000,6,,,,,,
+no real gap,flagged,36-40,inside a pool,54000,0,,,,,,
+noisier links,flagged,1-5,across the pools,0,0,,,,,,
+noisier links,flagged,1-5,inside a pool,66000,6212,,,,,,
+noisier links,flagged,6-10,across the pools,0,0,,,,,,
+noisier links,flagged,6-10,inside a pool,66000,0,,,,,,
+noisier links,flagged,11-15,across the pools,0,0,,,,,,
+noisier links,flagged,11-15,inside a pool,66000,0,,,,,,
+noisier links,flagged,16-20,across the pools,0,0,,,,,,
+noisier links,flagged,16-20,inside a pool,66000,0,,,,,,
+noisier links,flagged,21-25,across the pools,6000,5923,,,,,,
+noisier links,flagged,21-25,inside a pool,54000,0,,,,,,
+noisier links,flagged,26-30,across the pools,6000,3093,,,,,,
+noisier links,flagged,26-30,inside a pool,54000,0,,,,,,
+noisier links,flagged,31-35,across the pools,6000,303,,,,,,
+noisier links,flagged,31-35,inside a pool,54000,0,,,,,,
+noisier links,flagged,36-40,across the pools,6000,6,,,,,,
+noisier links,flagged,36-40,inside a pool,54000,0,,,,,,
+same travellers,flagged,1-5,across the pools,0,0,,,,,,
+same travellers,flagged,1-5,inside a pool,66000,6212,,,,,,
+same travellers,flagged,6-10,across the pools,0,0,,,,,,
+same travellers,flagged,6-10,inside a pool,66000,0,,,,,,
+same travellers,flagged,11-15,across the pools,0,0,,,,,,
+same travellers,flagged,11-15,inside a pool,66000,0,,,,,,
+same travellers,flagged,16-20,across the pools,0,0,,,,,,
+same travellers,flagged,16-20,inside a pool,66000,0,,,,,,
+same travellers,flagged,21-25,across the pools,6000,6000,,,,,,
+same travellers,flagged,21-25,inside a pool,54000,0,,,,,,
+same travellers,flagged,26-30,across the pools,6000,6000,,,,,,
+same travellers,flagged,26-30,inside a pool,54000,0,,,,,,
+same travellers,flagged,31-35,across the pools,6000,6000,,,,,,
+same travellers,flagged,31-35,inside a pool,54000,0,,,,,,
+same travellers,flagged,36-40,across the pools,6000,6000,,,,,,
+same travellers,flagged,36-40,inside a pool,54000,0,,,,,,
+larger group,flagged,1-5,across the pools,0,0,,,,,,
+larger group,flagged,1-5,inside a pool,78000,6417,,,,,,
+larger group,flagged,6-10,across the pools,0,0,,,,,,
+larger group,flagged,6-10,inside a pool,78000,0,,,,,,
+larger group,flagged,11-15,across the pools,0,0,,,,,,
+larger group,flagged,11-15,inside a pool,78000,0,,,,,,
+larger group,flagged,16-20,across the pools,0,0,,,,,,
+larger group,flagged,16-20,inside a pool,78000,0,,,,,,
+larger group,flagged,21-25,across the pools,6000,6000,,,,,,
+larger group,flagged,21-25,inside a pool,66000,0,,,,,,
+larger group,flagged,26-30,across the pools,6000,5981,,,,,,
+larger group,flagged,26-30,inside a pool,66000,0,,,,,,
+larger group,flagged,31-35,across the pools,6000,5283,,,,,,
+larger group,flagged,31-35,inside a pool,66000,0,,,,,,
+larger group,flagged,36-40,across the pools,6000,2881,,,,,,
+larger group,flagged,36-40,inside a pool,66000,0,,,,,,
+changing skill,flagged,1-5,across the pools,0,0,,,,,,
+changing skill,flagged,1-5,inside a pool,66000,6212,,,,,,
+changing skill,flagged,6-10,across the pools,0,0,,,,,,
+changing skill,flagged,6-10,inside a pool,66000,0,,,,,,
+changing skill,flagged,11-15,across the pools,0,0,,,,,,
+changing skill,flagged,11-15,inside a pool,66000,0,,,,,,
+changing skill,flagged,16-20,across the pools,0,0,,,,,,
+changing skill,flagged,16-20,inside a pool,66000,0,,,,,,
+changing skill,flagged,21-25,across the pools,6000,5923,,,,,,
+changing skill,flagged,21-25,inside a pool,54000,0,,,,,,
+changing skill,flagged,26-30,across the pools,6000,3093,,,,,,
+changing skill,flagged,26-30,inside a pool,54000,0,,,,,,
+changing skill,flagged,31-35,across the pools,6000,303,,,,,,
+changing skill,flagged,31-35,inside a pool,54000,0,,,,,,
+changing skill,flagged,36-40,across the pools,6000,6,,,,,,
+changing skill,flagged,36-40,inside a pool,54000,0,,,,,,
+loose pool,flagged,1-5,across the pools,0,0,,,,,,
+loose pool,flagged,1-5,inside a pool,18000,215,,,,,,
+loose pool,flagged,6-10,across the pools,0,0,,,,,,
+loose pool,flagged,6-10,inside a pool,18000,1586,,,,,,
+loose pool,flagged,11-15,across the pools,0,0,,,,,,
+loose pool,flagged,11-15,inside a pool,18000,1416,,,,,,
+loose pool,flagged,16-20,across the pools,0,0,,,,,,
+loose pool,flagged,16-20,inside a pool,18000,313,,,,,,
+loose pool,flagged,21-25,across the pools,0,0,,,,,,
+loose pool,flagged,21-25,inside a pool,18000,33,,,,,,
+loose pool,flagged,26-30,across the pools,0,0,,,,,,
+loose pool,flagged,26-30,inside a pool,18000,4,,,,,,
+loose pool,flagged,31-35,across the pools,0,0,,,,,,
+loose pool,flagged,31-35,inside a pool,18000,0,,,,,,
+loose pool,flagged,36-40,across the pools,0,0,,,,,,
+loose pool,flagged,36-40,inside a pool,18000,0,,,,,,
+fed wins,flagged,1-5,across the pools,0,0,,,,,,
+fed wins,flagged,1-5,inside a pool,66000,6212,,,,,,
+fed wins,flagged,6-10,across the pools,0,0,,,,,,
+fed wins,flagged,6-10,inside a pool,66000,0,,,,,,
+fed wins,flagged,11-15,across the pools,0,0,,,,,,
+fed wins,flagged,11-15,inside a pool,66000,0,,,,,,
+fed wins,flagged,16-20,across the pools,0,0,,,,,,
+fed wins,flagged,16-20,inside a pool,66000,0,,,,,,
+fed wins,flagged,21-25,across the pools,6000,4015,,,,,,
+fed wins,flagged,21-25,inside a pool,54000,0,,,,,,
+fed wins,flagged,26-30,across the pools,0,0,,,,,,
+fed wins,flagged,26-30,inside a pool,66000,0,,,,,,
+fed wins,flagged,31-35,across the pools,0,0,,,,,,
+fed wins,flagged,31-35,inside a pool,66000,0,,,,,,
+fed wins,flagged,36-40,across the pools,0,0,,,,,,
+fed wins,flagged,36-40,inside a pool,66000,0,,,,,,
+three a night,extra weight,,,,,present,no,0.000000,0.000000,0.000000,0.000000
+three a night,extra weight,,,,,cross-pool matches as tournament,yes,6.000000,6.000000,0.000000,0.000000
+three a night,extra weight,,,,,bridges x1.5,yes,17.479125,10.490625,6.988500,0.000000
+three a night,extra weight,,,,,bridges x2,yes,34.958250,20.981250,13.977000,0.000000
+three a night,extra weight,,,,,bridges x3,yes,69.916500,41.962500,27.954000,0.000000
+three a night,extra weight,,,,,elsewhere x1.5,yes,17.479125,0.000000,17.479125,0.000000
+three a night,extra weight,,,,,elsewhere x2,yes,34.958250,0.000000,34.958250,0.000000
+three a night,extra weight,,,,,elsewhere x3,yes,69.916500,0.000000,69.916500,0.000000
+three a night,extra weight,,,,,true cross-pool x2,yes,54.000000,54.000000,0.000000,0.000000
+three a night,extra weight,,,,,true cross-pool x3,yes,108.000000,108.000000,0.000000,0.000000
+one a night,extra weight,,,,,present,no,0.000000,0.000000,0.000000,0.000000
+one a night,extra weight,,,,,cross-pool matches as tournament,yes,2.000000,2.000000,0.000000,0.000000
+one a night,extra weight,,,,,bridges x1.5,yes,15.426000,8.437500,6.988500,0.000000
+one a night,extra weight,,,,,bridges x2,yes,30.852000,16.875000,13.977000,0.000000
+one a night,extra weight,,,,,bridges x3,yes,61.704000,33.750000,27.954000,0.000000
+one a night,extra weight,,,,,elsewhere x1.5,yes,15.426000,0.000000,15.426000,0.000000
+one a night,extra weight,,,,,elsewhere x2,yes,30.852000,0.000000,30.852000,0.000000
+one a night,extra weight,,,,,elsewhere x3,yes,61.704000,0.000000,61.704000,0.000000
+one a night,extra weight,,,,,true cross-pool x2,yes,18.000000,18.000000,0.000000,0.000000
+one a night,extra weight,,,,,true cross-pool x3,yes,36.000000,36.000000,0.000000,0.000000
+six a night,extra weight,,,,,present,no,0.000000,0.000000,0.000000,0.000000
+six a night,extra weight,,,,,cross-pool matches as tournament,yes,12.000000,12.000000,0.000000,0.000000
+six a night,extra weight,,,,,bridges x1.5,yes,17.643375,10.654875,6.988500,0.000000
+six a night,extra weight,,,,,bridges x2,yes,35.286750,21.309750,13.977000,0.000000
+six a night,extra weight,,,,,bridges x3,yes,70.573500,42.619500,27.954000,0.000000
+six a night,extra weight,,,,,elsewhere x1.5,yes,17.643375,0.000000,17.643375,0.000000
+six a night,extra weight,,,,,elsewhere x2,yes,35.286750,0.000000,35.286750,0.000000
+six a night,extra weight,,,,,elsewhere x3,yes,70.573500,0.000000,70.573500,0.000000
+six a night,extra weight,,,,,true cross-pool x2,yes,108.000000,108.000000,0.000000,0.000000
+six a night,extra weight,,,,,true cross-pool x3,yes,216.000000,216.000000,0.000000,0.000000
+no real gap,extra weight,,,,,present,no,0.000000,0.000000,0.000000,0.000000
+no real gap,extra weight,,,,,cross-pool matches as tournament,yes,6.000000,6.000000,0.000000,0.000000
+no real gap,extra weight,,,,,bridges x1.5,yes,17.479125,10.490625,6.988500,0.000000
+no real gap,extra weight,,,,,bridges x2,yes,34.958250,20.981250,13.977000,0.000000
+no real gap,extra weight,,,,,bridges x3,yes,69.916500,41.962500,27.954000,0.000000
+no real gap,extra weight,,,,,elsewhere x1.5,yes,17.479125,0.000000,17.479125,0.000000
+no real gap,extra weight,,,,,elsewhere x2,yes,34.958250,0.000000,34.958250,0.000000
+no real gap,extra weight,,,,,elsewhere x3,yes,69.916500,0.000000,69.916500,0.000000
+no real gap,extra weight,,,,,true cross-pool x2,yes,54.000000,54.000000,0.000000,0.000000
+no real gap,extra weight,,,,,true cross-pool x3,yes,108.000000,108.000000,0.000000,0.000000
+noisier links,extra weight,,,,,present,no,0.000000,0.000000,0.000000,0.000000
+noisier links,extra weight,,,,,cross-pool matches as tournament,yes,6.000000,6.000000,0.000000,0.000000
+noisier links,extra weight,,,,,bridges x1.5,yes,17.479125,10.490625,6.988500,0.000000
+noisier links,extra weight,,,,,bridges x2,yes,34.958250,20.981250,13.977000,0.000000
+noisier links,extra weight,,,,,bridges x3,yes,69.916500,41.962500,27.954000,0.000000
+noisier links,extra weight,,,,,elsewhere x1.5,yes,17.479125,0.000000,17.479125,0.000000
+noisier links,extra weight,,,,,elsewhere x2,yes,34.958250,0.000000,34.958250,0.000000
+noisier links,extra weight,,,,,elsewhere x3,yes,69.916500,0.000000,69.916500,0.000000
+noisier links,extra weight,,,,,true cross-pool x2,yes,54.000000,54.000000,0.000000,0.000000
+noisier links,extra weight,,,,,true cross-pool x3,yes,108.000000,108.000000,0.000000,0.000000
+same travellers,extra weight,,,,,present,no,0.000000,0.000000,0.000000,0.000000
+same travellers,extra weight,,,,,cross-pool matches as tournament,yes,6.000000,6.000000,0.000000,0.000000
+same travellers,extra weight,,,,,bridges x1.5,yes,33.988500,27.000000,6.988500,0.000000
+same travellers,extra weight,,,,,bridges x2,yes,67.977000,54.000000,13.977000,0.000000
+same travellers,extra weight,,,,,bridges x3,yes,135.954000,108.000000,27.954000,0.000000
+same travellers,extra weight,,,,,elsewhere x1.5,yes,33.988500,0.000000,33.988500,0.000000
+same travellers,extra weight,,,,,elsewhere x2,yes,67.977000,0.000000,67.977000,0.000000
+same travellers,extra weight,,,,,elsewhere x3,yes,135.954000,0.000000,135.954000,0.000000
+same travellers,extra weight,,,,,true cross-pool x2,yes,54.000000,54.000000,0.000000,0.000000
+same travellers,extra weight,,,,,true cross-pool x3,yes,108.000000,108.000000,0.000000,0.000000
+larger group,extra weight,,,,,present,no,0.000000,0.000000,0.000000,0.000000
+larger group,extra weight,,,,,cross-pool matches as tournament,yes,6.000000,6.000000,0.000000,0.000000
+larger group,extra weight,,,,,bridges x1.5,yes,29.882250,22.663125,7.219125,0.000000
+larger group,extra weight,,,,,bridges x2,yes,59.764500,45.326250,14.438250,0.000000
+larger group,extra weight,,,,,bridges x3,yes,119.529000,90.652500,28.876500,0.000000
+larger group,extra weight,,,,,elsewhere x1.5,yes,29.882250,0.000000,29.882250,0.000000
+larger group,extra weight,,,,,elsewhere x2,yes,59.764500,0.000000,59.764500,0.000000
+larger group,extra weight,,,,,elsewhere x3,yes,119.529000,0.000000,119.529000,0.000000
+larger group,extra weight,,,,,true cross-pool x2,yes,54.000000,54.000000,0.000000,0.000000
+larger group,extra weight,,,,,true cross-pool x3,yes,108.000000,108.000000,0.000000,0.000000
+changing skill,extra weight,,,,,present,no,0.000000,0.000000,0.000000,0.000000
+changing skill,extra weight,,,,,cross-pool matches as tournament,yes,6.000000,6.000000,0.000000,0.000000
+changing skill,extra weight,,,,,bridges x1.5,yes,17.479125,10.490625,6.988500,0.000000
+changing skill,extra weight,,,,,bridges x2,yes,34.958250,20.981250,13.977000,0.000000
+changing skill,extra weight,,,,,bridges x3,yes,69.916500,41.962500,27.954000,0.000000
+changing skill,extra weight,,,,,elsewhere x1.5,yes,17.479125,0.000000,17.479125,0.000000
+changing skill,extra weight,,,,,elsewhere x2,yes,34.958250,0.000000,34.958250,0.000000
+changing skill,extra weight,,,,,elsewhere x3,yes,69.916500,0.000000,69.916500,0.000000
+changing skill,extra weight,,,,,true cross-pool x2,yes,54.000000,54.000000,0.000000,0.000000
+changing skill,extra weight,,,,,true cross-pool x3,yes,108.000000,108.000000,0.000000,0.000000
+loose pool,extra weight,,,,,present,no,0.000000,0.000000,0.000000,0.000000
+loose pool,extra weight,,,,,cross-pool matches as tournament,yes,0.000000,0.000000,0.000000,0.000000
+loose pool,extra weight,,,,,bridges x1.5,yes,4.012875,0.000000,4.012875,0.000000
+loose pool,extra weight,,,,,bridges x2,yes,8.025750,0.000000,8.025750,0.000000
+loose pool,extra weight,,,,,bridges x3,yes,16.051500,0.000000,16.051500,0.000000
+loose pool,extra weight,,,,,elsewhere x1.5,yes,4.012875,0.000000,4.012875,0.000000
+loose pool,extra weight,,,,,elsewhere x2,yes,8.025750,0.000000,8.025750,0.000000
+loose pool,extra weight,,,,,elsewhere x3,yes,16.051500,0.000000,16.051500,0.000000
+loose pool,extra weight,,,,,true cross-pool x2,yes,0.000000,0.000000,0.000000,0.000000
+loose pool,extra weight,,,,,true cross-pool x3,yes,0.000000,0.000000,0.000000,0.000000
+fed wins,extra weight,,,,,present,no,0.000000,0.000000,0.000000,0.000000
+fed wins,extra weight,,,,,cross-pool matches as tournament,yes,1.500000,1.500000,0.000000,0.000000
+fed wins,extra weight,,,,,bridges x1.5,yes,11.505375,4.516875,6.988500,0.000000
+fed wins,extra weight,,,,,bridges x2,yes,23.010750,9.033750,13.977000,0.000000
+fed wins,extra weight,,,,,bridges x3,yes,46.021500,18.067500,27.954000,0.000000
+fed wins,extra weight,,,,,elsewhere x1.5,yes,11.505375,0.000000,11.505375,0.000000
+fed wins,extra weight,,,,,elsewhere x2,yes,23.010750,0.000000,23.010750,0.000000
+fed wins,extra weight,,,,,elsewhere x3,yes,46.021500,0.000000,46.021500,0.000000
+fed wins,extra weight,,,,,true cross-pool x2,yes,13.500000,13.500000,0.000000,0.000000
+fed wins,extra weight,,,,,true cross-pool x3,yes,27.000000,27.000000,0.000000,0.000000
