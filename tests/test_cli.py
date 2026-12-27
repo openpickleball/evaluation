@@ -19,6 +19,7 @@ OPTIONS = {
     "count": {"--data", "--records"},
     "delete-exports": {"--records", "--repo", "--keep", "--delete"},
     "exports": {"--repo", "--records"},
+    "fit-team-weight": {"--data", "--export-date", "--out", "--jobs"},
     "lock": {"--repo", "--data", "--records", "--cycle", "--candidate-wheel", "--late-reason"},
     "monitor": {"--records"},
     "note": {"--records", "--repo", "--cycle", "--about", "--date", "--checkpoint", "--text"},

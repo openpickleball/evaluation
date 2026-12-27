@@ -26,6 +26,7 @@ from .candidate import (
     check_approved_moves,
     check_candidate_rule,
     check_caps_known,
+    check_fitted_value,
     is_stale,
 )
 from .candidate_caps import names_can_be_shown, uncovered_moves
@@ -529,6 +530,7 @@ def _check_candidate(top: Path, plan: CyclePlan) -> None:
     if isinstance(candidate, EngineCandidate) and not plan.approved_moves:
         return
     check_candidate_rule(candidate, plan.rule)
+    check_fitted_value(plan)
     engine = check_engine(release, top / "uv.lock")
     check_approved_moves(plan.approved_moves, candidate, release)
     if isinstance(candidate, EngineCandidate):

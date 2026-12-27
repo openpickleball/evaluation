@@ -879,6 +879,11 @@ def _read_if_there(path: Path) -> bytes | None:
         return None
 
 
+def write_private(path: Path, data: bytes) -> None:
+    """Write a private file that is no record. Raises ExistingRecordError if it exists."""
+    _write_new(path, data)
+
+
 def _write_new(path: Path, data: bytes) -> None:
     """Write a file that is then complete or absent. Raises ExistingRecordError if it exists."""
     _make_folder(path.parent)

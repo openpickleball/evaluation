@@ -29,6 +29,7 @@ from .candidate import (
     check_approved_moves,
     check_candidate_rule,
     check_caps_known,
+    check_fitted_value,
     check_new_settings,
     is_stale,
     parity_holds,
@@ -571,6 +572,7 @@ def _choose_plan(
         check(text, where)
     try:
         check_candidate_rule(candidate, plan.rule)
+        check_fitted_value(plan)
         check_caps_known(plan.rule, release.engine_version)
         check_approved_moves(plan.approved_moves, candidate, release)
         record = candidate_lock(candidate, base.engine, base.package, wheel)
@@ -611,6 +613,7 @@ def _check_no_refresh(
         plan = parse_cycle_plan(json.dumps(fields).encode(), names.cycle)
         if plan.candidate is not None:
             check_candidate_rule(plan.candidate, plan.rule)
+            check_fitted_value(plan)
         check_approved_moves(plan.approved_moves, plan.candidate, release)
         with suppress(CandidateError, OSError):
             check_new_settings(plan, release, wheel)

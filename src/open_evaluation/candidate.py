@@ -98,6 +98,9 @@ class InRepository:
     nothing. check_engine raises when the code cannot run on the installed engine. Both run
     before a plan is merged and before its lock, because no error of the code is shown there:
     parity_holds takes each one as a difference from the release.
+
+    fitted is the name of the setting whose value has to be fitted before the lock, if there is
+    one. Its plan needs a fitted_value with the same value.
     """
 
     predict: Callable[[Sequence[Match], Config, Mapping[str, Any]], Sequence[PrequentialPrediction]]
@@ -106,6 +109,7 @@ class InRepository:
     ratings: Callable[[Sequence[Match], Config, Mapping[str, Any], date], Ratings] | None = None
     check_setting: Callable[[Mapping[str, Any]], None] | None = None
     check_engine: Callable[[], None] | None = None
+    fitted: str | None = None
 
 
 # The candidates by the name that a cycle.json gives them.
@@ -117,6 +121,7 @@ IN_REPOSITORY: dict[str, InRepository] = {
         ratings=rate_weighted,
         check_setting=check_team_weight,
         check_engine=check_known_engine,
+        fitted="w",
     ),
 }
 
@@ -150,6 +155,26 @@ def check_candidate_rule(candidate: Candidate, rule: Rule) -> None:
         check_rule(rule, entry.changes_parameter)
         if entry.check_setting is not None:
             entry.check_setting(candidate.setting)
+
+
+def check_fitted_value(plan: CyclePlan) -> None:
+    """Raise CyclePlanError unless a setting that has to be fitted has its fitted value."""
+    candidate, value = plan.candidate, plan.fitted_value
+    if not isinstance(candidate, InRepositoryCandidate):
+        return
+    name = registered(candidate).fitted
+    if name is None:
+        return
+    if (
+        value is None
+        or value.name != name
+        or not same_value(value.value, candidate.setting.get(name))
+    ):
+        raise CyclePlanError(
+            f"fitted_value must have the name {name} and the value of {name} in "
+            f"candidate.setting, because {candidate.name} is fitted before the lock. Fit it with "
+            "open-eval fit-team-weight"
+        )
 
 
 def check_caps_known(rule: Rule, version: str) -> None:

@@ -15,6 +15,7 @@ from . import (
     check_cycles,
     count,
     engine_release,
+    fit_command,
     held_exports,
     lock,
     monitor,
@@ -46,6 +47,7 @@ def build_parser() -> argparse.ArgumentParser:
     count.register(commands)
     engine_release.register(commands)
     held_exports.register(commands)
+    fit_command.register(commands)
     lock.register(commands)
     monitor.register(commands)
     note.register(commands)

@@ -24,6 +24,8 @@ Approval: this run is autonomous. The maintainer has not separately approved thi
 
 No value is offered when, in this order: there are fewer than 400 matches; `w` changes no loss (for example only fixed partners); the best grid value is 0 or 1; the two-way interval is not wholly above 0.5; the rounded value is not above 0.5 and below 1; the export can no longer be used in a plan.
 
+Added during the work: matches of a single date give no interval, so they have a reason of their own, after the end of the grid. Losses count as unchanged when no loss of a match differs by more than 1e-12 between the weights, because with fixed partners the sums differ in their last digits.
+
 ## The command
 
 `src/open_evaluation/fit_command.py`: `open-eval fit-team-weight --data DIR --export-date DATE --out DIR [--jobs N]`.
@@ -37,6 +39,11 @@ No value is offered when, in this order: there are fewer than 400 matches; `w` c
 - **With a value**, the text for the plan has the `fitted_value`, the `setting` and the approved move as JSON, and the sentences.
 - **Warnings that are always there:** a `w` above 0.5 can also come from something that looks like it (compressed ratings, skewed skills, fixed partners), and how often this rule offers a value by mistake has not been measured yet. The second goes when the study of pull request 5 is published.
 - **The screen** shows the data version, the offered value or why there is none, the last day for a plan, and where the files are. A reason that depends on who won what is always the same sentence, "the fit gives no value that a plan can use", so the screen never tells where the fit or its interval lies. It is private, but a terminal gets copied (section 12).
+- Added during the work: **an export that is too old is named on the screen before the fit is looked at**. In the file the exact reasons keep their order. On the screen that order would tell that the fit itself had cleared its bar.
+- Added during the work: `--out` has to be there already, because a typing error would start a new folder, in which no earlier fit is counted. An earlier result also stops the command when it has another name than its content gives, or when only its text is left.
+- Added during the work: the text for the plan has the value and no other result, because `METHOD.md` (section 12) lets only the value out while a window is open.
+- **The folder of the fits stands beside `RECORDS` and not in it**, because `delete-exports` lists every name in the records folder that it does not know. The backup gets a second copy command for it. The files are written as the records are, through a new function `write_private` in `records.py`.
+- The code that runs has to be the one at HEAD of its checkout, as for a score, because the result names the package.
 - There is no option for a seed, a grid, a limit or a clock.
 
 ## The plan of a cycle
@@ -60,7 +67,7 @@ The check does not test the 28 days or whether a fit ever ran: a plan on main ge
 
 ## Files that change
 
-New: `src/open_evaluation/weight_fit.py`, `src/open_evaluation/fit_command.py`, `tests/test_weight_fit.py`, `tests/test_fit_command.py`. Changed: `candidate.py`, `cli.py`, `check_cycles.py`, `lock.py`, `score_sources.py`, `tests/test_cli.py` (the approved line), `tests/test_team_weight_cycle.py` (setup), `RUNBOOK.md`, `cycles/README.md`, `README.md`.
+New: `src/open_evaluation/weight_fit.py`, `src/open_evaluation/fit_command.py`, `tests/test_weight_fit.py`, `tests/test_fit_command.py`, `tests/made_up_leagues.py` (the matches with an effect). Changed: `candidate.py`, `records.py`, `cli.py`, `check_cycles.py`, `lock.py`, `score_sources.py`, `tests/test_cli.py` (the approved line), `tests/test_team_weight_cycle.py` (setup), `RUNBOOK.md`, `cycles/README.md`, `README.md`.
 
 ## Risks
 
