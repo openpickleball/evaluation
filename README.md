@@ -51,6 +51,39 @@ This table has each input at the strength that did best on other leagues. Only t
 
 For all other kinds of players, each input made no material difference, except in two cases that are not settled: the same partner for fixed pairs, and self-reported matches for players who throw matches. The gain of the cap depends on how much weaker we made the closed group. The result on time away depends on how much we let skill change during a break.
 
+## `win_weight` and bridge weights on simulated leagues
+
+[This study](reports/win-weight-and-bridges-2026-12/win-weight-and-bridges.md) tries two ideas for the engine. The first is `win_weight`, which makes the plain result of a match count for more and the score for less. It is meant to make losing on purpose pay less. The second gives extra weight to a "bridge", a match between players from groups that rarely meet. It is meant to put separate groups on the same scale sooner. **Every number comes from leagues that we made up**, with noise and behavior that we assumed. So it says nothing certain about real play, it is no ship verdict, and it picks no candidate.
+
+The rule for reading the results was fixed before the run. A setting could come out as "points toward a trial", "points away" or "undecided". **None of the 9 settings tried points toward a trial.** The two parts have 8 and 10 made-up worlds, with 400 test leagues each. The worlds of a part share random draws, so they don't confirm each other independently. Settings marked (E) could only be tested in a cycle with an approved exception.
+
+| Setting | Outcome |
+| --- | --- |
+| `win_weight` 0.05 and 0.10 | points away |
+| `win_weight` 0.20, 0.30, 0.50 and 1.00 (E) | points away |
+| Bridges count 1.5 times or 2 times (E) | undecided |
+| Bridges count 3 times (E) | points away |
+
+**`win_weight`: these leagues give no reason to try it.**
+
+- **It did not predict better.** With a win calibration fitted for each setting, no value had a better Brier score in any of 8 worlds. At 0.50 it was worse in 6 of 8, and at 1.00 in 7 of 8. This was to be expected in most of these worlds, because there the points hold nearly all the information.
+- **It does not make a 0-11 loss cost less.** From the same ratings, the engine's formula makes that loss cost the same at every `win_weight`. In the simulation a thrown 0-11 lowered the rating by 0.040 to 0.045 points per match at present and by 0.040 to 0.046 at 0.10, over the 8 worlds. After dividing by how far each setting spreads the ratings, the drop was smaller, in 8 of 8 worlds at 0.10. That comes from the wider spread.
+- **It makes a close thrown loss pay more.** Losing 9-11 on purpose lowered the rating more in 8 of 8 worlds at every value from 0.10 on, also after that division. At 0.05 it did in 8 of 8 before the division and in 2 of 8 after it. Winning by only 11-9 on purpose did pay less: after the division, in 7 of 8 worlds at 0.20.
+- **At 0.05 the outcome rests on the present scale.** There, everything that was worse in at least half of the worlds is measured with the present spread of the ratings. With its own spread, only the drop from a thrown 9-11 was worse, in 2 of 8.
+
+**Bridge weights: they brought the groups together sooner, at a price.** The first four columns count the 8 worlds in which two groups start to meet. "Gap" is how far the ratings are off about the difference between the groups. The last column is a world where players of the other group lose 0-11 to one player on purpose, and it has what that player gains for each such match.
+
+| Setting | Gap smaller | Rating errors worse, small group | Ranking worse, small group | Predictions inside the groups worse | Rating gained per match won on purpose |
+| --- | --- | --- | --- | --- | --- |
+| At present | | | | | 0.085 |
+| Bridges 1.5 times (E) | 6 of 8 | 0 of 8 | 1 of 8 | 0 of 8 | 0.106 |
+| Bridges 2 times (E) | 7 of 8 | 2 of 8 | 3 of 8 | 0 of 8 | 0.125 |
+| Bridges 3 times (E) | 7 of 8 | 7 of 8 | 6 of 8 | 8 of 8 | 0.156 |
+
+- **How much sooner:** in the world with three matches a night between the groups, the mean gap over the 20 nights after they first met was 0.40 at present, 0.36 at 1.5 times and 0.32 at 2 times.
+- **What decided it:** a weight had to make nothing worse. At 1.5 times one thing was, the ranking inside the small group in 1 of 8 worlds, by just over our bar (0.0104 against 0.01). At 3 times, all four measures were also worse in a world with one large group, where the rule picks matches by mistake.
+- **What the study can't say:** the control gave the same extra weight to matches inside a group. Those can hardly move the gap, so doing better than the control adds little. The study did not test whether larger rating changes for everybody would close the gap as well.
+
 ## Layout
 
 | Path | What it holds |
@@ -65,6 +98,7 @@ For all other kinds of players, each input made no material difference, except i
 | `reports/behavior-2026-11/` | System behavior, doubles and gaming on simulated leagues, with CSV and figure files |
 | `reports/self-reported-2026-12/` | A study of the self-reported weight and the repeat limit on simulated leagues, with CSV and figure files. Its results depend on noise that we assumed |
 | `reports/reliability-2026-12/` | A study of reliability against the error of a rating on simulated leagues, with CSV and figure files. Its results depend on leagues that we made up |
+| `reports/win-weight-and-bridges-2026-12/` | A study of `win_weight` and of extra weight for matches between groups on simulated leagues, with CSV and figure files. Its results depend on leagues that we made up |
 | `preregistration/` | The plan for a pre-registered test on play after 2026-11-24, and its lock record. Withdrawn on 2026-12-05 and never scored; see its README |
 | `src/open_evaluation/`, `tests/` | The code for the next evaluation: the input validation, the privacy and wording checks, the weekly count and the lock of a cycle, the correction of a wrong lock record, the monitoring of the open window, the deletion of exports that are due, a cycle's score, report, PDF and ship decision, the scoring core (predictions, metrics, baselines, intervals), the simulations and a synthetic stand-in for the match data. A report on a candidate also has how far its ratings move, its results by match type, club and rating band, and the check of its change caps |
 | `cycles/` | The format of a cycle's plan and result, how a cycle is locked, monitored and scored, how its lock record is corrected, and how exports are deleted. Each cycle that locks gets a folder here |
@@ -111,6 +145,12 @@ uv run open-eval study --name self-reported --out ../self-reported --compare rep
 
 ```sh
 uv run open-eval study --name reliability --out ../reliability --compare reports/reliability-2026-12
+```
+
+**The study in `reports/win-weight-and-bridges-2026-12/`**, in the same way. It took about 28 minutes with 12 processes:
+
+```sh
+uv run open-eval study --name win-weight-and-bridges --out ../win-weight-and-bridges --compare reports/win-weight-and-bridges-2026-12
 ```
 
 **The tests**, on as many processors as the computer has:
