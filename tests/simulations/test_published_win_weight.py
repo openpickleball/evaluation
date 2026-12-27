@@ -6,12 +6,13 @@ Nothing here simulates a league. Only `open-eval study --compare` checks the num
 
 import csv
 from collections import Counter
+from collections.abc import Iterable
 from pathlib import Path
 
 import pytest
 
 from open_evaluation.intervals import Interval
-from open_evaluation.simulations.reading_rule import Answer, read_outcomes
+from open_evaluation.simulations.reading_rule import Answer, Count, read_outcomes
 from open_evaluation.simulations.study import Verdict, verdict
 from open_evaluation.simulations.win_weight_report import MARK, setting_name
 from open_evaluation.simulations.win_weight_study import (
@@ -50,6 +51,10 @@ def intervals(row: Row) -> tuple[Interval, Interval]:
         Interval(difference, float(row["low_95"]), float(row["high_95"])),
         Interval(difference, float(row["low_corrected"]), float(row["high_corrected"])),
     )
+
+
+def listed(counts: Iterable[Count]) -> str:
+    return "; ".join(f"{count.name} in {count.worlds} of {count.of}" for count in counts)
 
 
 @pytest.fixture(scope="module")
@@ -106,15 +111,33 @@ def test_every_published_outcome_follows_from_the_verdicts(
     outcomes = read_outcomes(rows, PARTS)
     published = table_of("outcomes")
     assert [own.setting for own in outcomes] == [*WIN_WEIGHTS, *BRIDGE_CONTROLS]
-    assert [
-        (own.setting, own.answer, str(own.not_settled), str(own.verdicts)) for own in outcomes
-    ] == [
-        (row["setting"], row["outcome"], row["not_settled"], row["verdicts"]) for row in published
+    assert published == [
+        {
+            "setting": own.setting,
+            "needs_exception": "yes" if SETTINGS[own.setting].exception else "no",
+            "outcome": own.answer,
+            "both_held": "yes" if own.both else "no",
+            "routes": listed(own.routes),
+            "toward": listed(own.held),
+            "away": listed(own.against),
+            "worse_somewhere": listed(own.worse),
+            "closed_by_k_controls_only": listed(own.same_by_k),
+            "not_settled": str(own.not_settled),
+            "verdicts": str(own.verdicts),
+        }
+        for own in outcomes
     ]
     lines = report.splitlines()
     for own in outcomes:
         cells = (setting_name(own.setting), f"**{own.answer}**")
         assert f"| {' | '.join(cells)} | {own.not_settled} of {own.verdicts} |" in lines
+        (decided,) = [
+            line.strip("| ").split(" | ")
+            for line in lines
+            if line.startswith(f"| {setting_name(own.setting)} | {own.answer} | ")
+        ]
+        assert (listed(own.worse) or "nothing") in decided
+        assert (listed(own.against) or "nothing") in decided
     toward = sum(own.answer is Answer.TOWARD for own in outcomes)
     assert f"{toward} of the {len(outcomes)} settings tried came out as" in report
 
@@ -125,15 +148,18 @@ def test_the_published_report_names_the_fixed_seed_and_leagues(report: str) -> N
     assert f"Leagues {SIZES.tuning} to {last} are the test leagues" in report
 
 
-def test_every_setting_that_needs_an_exception_is_marked(
-    comparisons: list[Row], report: str
-) -> None:
-    for row in comparisons:
-        for name, needs in (
-            (row["setting"], row["needs_exception"]),
-            (row["compared_with"], row["compared_with_needs_exception"]),
-        ):
-            assert needs == ("yes" if SETTINGS[name].exception else "no"), row
+def test_every_setting_that_needs_an_exception_is_marked(report: str) -> None:
+    seen = 0
+    for path in PUBLISHED.glob("*.csv"):
+        for row in table_of(path.stem):
+            for column, mark in (
+                ("setting", "needs_exception"),
+                ("compared_with", "compared_with_needs_exception"),
+            ):
+                if name := row.get(column):
+                    seen += 1
+                    assert row[mark] == ("yes" if SETTINGS[name].exception else "no"), row
+    assert seen > 2 * 2128
     for setting in SETTINGS.values():
         if setting.exception:
             assert report.count(f"`{setting.name}`") == report.count(f"`{setting.name}` {MARK}")
