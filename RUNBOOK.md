@@ -163,7 +163,10 @@ Every Monday, before 10:00 UTC. Start early, so that there is time to try again.
 
    ```sh
    rsync -a --ignore-existing FITS/ BACKUP/fits/
+   rsync -rcn --itemize-changes FITS/ BACKUP/fits/
    ```
+
+   The second line compares both and has to print nothing.
 
    Disconnect the disk.
 
