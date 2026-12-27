@@ -26,6 +26,31 @@ Every simulated world was rated under two sets of base settings, `v1` and the en
 - **The limit, elsewhere.** In a random pool of real matches it applied to less than 0.2% of self-reported matches, so the study says little about it there. In a group of eight with changing partners it reduced the weight of 18% of the group's matches and declined almost none, and removing it made no material difference.
 - **What the limit protects against.** Where four players entered made-up matches, removing the limit made predictions worse in all 4 cases, by 0.010 to 0.011.
 
+## Reliability on simulated leagues
+
+[This study](reports/reliability-2026-12/reliability.md) asks whether a higher reliability, the number from 0 to 100 beside a rating, means a more accurate rating. **Every number in it comes from leagues that we made up**, with noise, skill changes and behavior that we chose. So it is no promise to a player, and it can't say what a reliability of 90 means in a real league. It has no real match, and it recommends no change.
+
+In a simulated league we know each player's true skill. The error here is how far a rating is from it, after taking away what the ordinary players of the same league are off by on average. So it leaves out an error that a whole league shares. Reliability is taken here without the engine's limit for players with too few verified matches. There are 16 made-up worlds, with 400 test leagues each. In 10 of them something happens to a few players, or they do something. The worlds share players and draws, so they don't confirm each other independently.
+
+- **Ordinary players: the error fell as reliability rose.** In the world where nothing happens, the mean error was 0.37 at a reliability below 20 and 0.19 at 100. We cut reliability into seven bands. Over all 16 worlds, the error fell by at least 0.02 in 87 of 96 steps from one band to the next. In 8 the study did not settle it, in 1 there was no material difference, and in none did it rise by 0.02 or more.
+- **Some players: a high reliability did not mean a small error.** The mean error of a group that only plays itself, and was made 0.8 weaker than the rest, was 0.77 at a reliability below 20 and still 0.73 at 100, and the study settled none of the six steps between them. For players who threw matches it rose, from 0.65 in the band from 40 to 60 to 1.03 in the band from 90 to 100, and was 1.00 at 100. For players who really improved it was 0.34 in the band from 40 to 60 and 0.43 at 100, but most of the steps between are not settled. For newcomers far from the starting rating it did fall, from 0.84 below 20 to 0.27 in the band from 90 to 100.
+- **An expected error for each reliability depends on the league.** We fitted one on 11 of the worlds together. For ordinary players in those worlds, the real error was within 0.05 of it in all 77 checks. For the other players there, it was larger than stated by at least 0.05 in 34 of 63 checks. It was within 0.05 in 11, not settled in 9, and 9 had too few leagues. In the four worlds with other noise or other skills, it held in only 10 of 28 checks for ordinary players. It was too small in 10, too large in 6 and not settled in 2.
+- **Other inputs.** We tried six more inputs to reliability, each at three strengths, and all of them together. Over all players of the 11 worlds, none made a material difference. The same holds for ordinary players in each of the 16 worlds, and for using only the number of matches in place of reliability. But the number of matches alone was worse for the weaker closed group and for players with made-up matches, and is not settled for players who threw matches. Some inputs helped for a few kinds of players, at a price.
+
+This table has each input at the strength that did best on other leagues. Only the last row differs: it combines all six at their middle strength, not at the strengths above it. "Better" and "worse" say how well the changed reliability tells the error of these players, compared with the present one. The price is how often a player counts as established, which means a reliability of at least 60 with at least 3 verified matches. It is the share of player-nights with the present reliability and with the changed one. "Ordinary players" are those of the world where nothing happens.
+
+| Input | Better for | Worse for | Price for ordinary players | Price for the players it costs most |
+| --- | --- | --- | --- | --- |
+| A cap of 20 without enough ties to other players (the engine has it, off by default) | the weaker closed group, newcomers | a closed group as strong as the rest, players whose skill drops suddenly, players who throw matches | 63.6% to 63.6% | both closed groups: 50.4% to 0% |
+| Mostly the same partner | the weaker closed group | players who throw matches | 63.6% to 63.6% | fixed pairs: 64.4% to 0%; both closed groups: 50.4% to 46.5% |
+| Results that keep missing the predictions in one direction | players who throw matches, players with made-up matches | none | 63.6% to 62.5% | newcomers: 46.7% to 41.4%; players who throw matches: 94.3% to 89.8% |
+| A sudden change in results | players who throw matches | none | 63.6% to 58.1%, and to 44.4% in the world with more noise | players who throw matches: 94.3% to 23.7%; players with made-up matches: 70.2% to 43.6% |
+| Share of self-reported matches | none | none | 63.6% to 48.9% | players who take a break: 64.7% to 31.4% |
+| Time away from play | none | none | 63.6% to 63.4% | players who take a break: 64.7% to 61.4% |
+| All of them together, each at its middle strength | the weaker closed group, fixed pairs, players who throw matches, players with made-up matches | newcomers | 63.6% to 10.3%. More than half were never established in 26 weeks | players who throw matches: 94.3% to 3.5%; players whose skill drops suddenly: 94.4% to 15.4%; players who really improve: 86.5% to 12.8%; players with made-up matches: 70.2% to 2.6%; fixed pairs: 64.4% to 0%; players who take a break: 64.7% to 1.4%; both closed groups: 50.4% to 0%; newcomers: 46.7% to 2.4% |
+
+For all other kinds of players, each input made no material difference, except in two cases that are not settled: the same partner for fixed pairs, and self-reported matches for players who throw matches. The gain of the cap depends on how much weaker we made the closed group. The result on time away depends on how much we let skill change during a break.
+
 ## Layout
 
 | Path | What it holds |
@@ -39,6 +64,7 @@ Every simulated world was rated under two sets of base settings, `v1` and the en
 | `reports/declared-scale-2026-11/`, `reports/ridge-check-2026-11/`, `reports/side-out-unit-2026-11/` | Checks on the rating scale and K |
 | `reports/behavior-2026-11/` | System behavior, doubles and gaming on simulated leagues, with CSV and figure files |
 | `reports/self-reported-2026-12/` | A study of the self-reported weight and the repeat limit on simulated leagues, with CSV and figure files. Its results depend on noise that we assumed |
+| `reports/reliability-2026-12/` | A study of reliability against the error of a rating on simulated leagues, with CSV and figure files. Its results depend on leagues that we made up |
 | `preregistration/` | The plan for a pre-registered test on play after 2026-11-24, and its lock record. Withdrawn on 2026-12-05 and never scored; see its README |
 | `src/open_evaluation/`, `tests/` | The code for the next evaluation: the input validation, the privacy and wording checks, the weekly count and the lock of a cycle, the correction of a wrong lock record, the monitoring of the open window, the deletion of exports that are due, a cycle's score, report, PDF and ship decision, the scoring core (predictions, metrics, baselines, intervals), the simulations and a synthetic stand-in for the match data. A report on a candidate also has how far its ratings move, its results by match type, club and rating band, and the check of its change caps |
 | `cycles/` | The format of a cycle's plan and result, how a cycle is locked, monitored and scored, how its lock record is corrected, and how exports are deleted. Each cycle that locks gets a folder here |
@@ -79,6 +105,12 @@ Engine 1.0.0 and engine 1.1.0, the one installed here, both give the published n
 
 ```sh
 uv run open-eval study --name self-reported --out ../self-reported --compare reports/self-reported-2026-12
+```
+
+**The study in `reports/reliability-2026-12/`**, in the same way. It took about 8 minutes with 10 processes:
+
+```sh
+uv run open-eval study --name reliability --out ../reliability --compare reports/reliability-2026-12
 ```
 
 **The tests**, on as many processors as the computer has:

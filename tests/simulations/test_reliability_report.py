@@ -526,3 +526,51 @@ def test_a_small_run_gives_a_whole_report() -> None:
     assert not re.search(r"\b(None|nan|inf)\b", text)
     assert "4 scenarios" in text and "11 scenarios" not in text
     assert set(csv_files(results)) == set(CSV_NAMES)
+
+
+# The price of a candidate
+
+
+def test_the_price_of_the_cap_in_a_closed_group_is_shown() -> None:
+    results = made_up()
+    # Every row has its own share, also as a rounded percentage, so a swapped one shows.
+    shares = {
+        (row.world, row.kind, row.label): at / 1000
+        for at, row in enumerate(results.established, start=1)
+    }
+    established = [
+        replace(row, established=shares[row.world, row.kind, row.label])
+        for row in results.established
+    ]
+    assert len({f"{share:.1%}" for share in shares.values()}) == len(established)
+    for picked in ("connectivity cap, 55", "connectivity cap, 20"):
+        picks = results.picks | {"connectivity cap": picked}
+        text = in_section(replace(results, established=established, picks=picks), "The candidates")
+        price = text.split("Only part of the price stands in the table above")[1]
+        header = f"| World | Players | Present label | `{picked}` |"
+        assert header in price
+        assert rows_of(price, "World") == [
+            [
+                world,
+                kind,
+                f"{shares[world, kind, PRESENT]:.1%}",
+                f"{shares[world, kind, picked]:.1%}",
+            ]
+            for world in ("closed group", "closed group, same level")
+            for kind in (SPECIAL, REGULARS)
+        ]
+
+
+def test_the_text_does_not_call_the_matches_of_a_regular_the_whole_price() -> None:
+    text = in_section(made_up(), "The candidates")
+    assert "The price stands in the table above, with the candidates." not in text
+    assert "**The price** is in the last two columns" not in text
+    assert "**The price for a regular** is in the last two columns" in text
+    assert "Any candidate can cost other players more" in text
+
+
+def test_the_report_says_what_changed_after_the_first_run() -> None:
+    text = in_section(made_up(), SECTIONS[1])
+    assert "After the first run" in text
+    assert "No number of the study changed" in text
+    assert "commit c5a876f" in text

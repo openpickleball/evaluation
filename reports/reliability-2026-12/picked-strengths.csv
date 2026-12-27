@@ -1,0 +1,23 @@
+label,candidate,tuning_loss,picked
+present,,0.055208,no
+"connectivity cap, 55",connectivity cap,0.054512,no
+"connectivity cap, 40",connectivity cap,0.054089,no
+"connectivity cap, 20",connectivity cap,0.053685,yes
+"partner concentration, 0.25",partner concentration,0.055115,no
+"partner concentration, 0.50",partner concentration,0.055079,no
+"partner concentration, 0.75",partner concentration,0.055074,yes
+"self-reported share, 0.25",self-reported share,0.055279,yes
+"self-reported share, 0.50",self-reported share,0.055431,no
+"self-reported share, 0.75",self-reported share,0.055761,no
+"faster inactivity, 0.02",faster inactivity,0.055214,yes
+"faster inactivity, 0.04",faster inactivity,0.055247,no
+"faster inactivity, 0.08",faster inactivity,0.055424,no
+"leaning misses, 0.25",leaning misses,0.055123,yes
+"leaning misses, 0.50",leaning misses,0.055136,no
+"leaning misses, 0.75",leaning misses,0.055194,no
+"change-point flag, 55",change-point flag,0.055176,yes
+"change-point flag, 40",change-point flag,0.055224,no
+"change-point flag, 20",change-point flag,0.055369,no
+all together,all together,0.054988,yes
+RD alone,,0.055221,no
+matches,,0.055315,no

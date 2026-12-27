@@ -3,8 +3,9 @@
 
 Every sentence has to hold for every possible result, because nobody edits the report after
 a run. A verdict is only ever named by its own words. The table of the candidates says what
-each of them gains, with its price beside it. The small table of the connectivity cap under it
-points back to that price, and no other text names a gain of a candidate.
+each of them gains, with its price for a regular beside it. The text of the connectivity cap
+under it shows what the cap gains in the two closed groups, and what it costs there. No other
+text names a gain of a candidate.
 """
 
 from collections import Counter
@@ -244,6 +245,9 @@ def _run(results: ReliabilityResults) -> list[str]:
                 f"pick the strengths. {_numbers(sizes.tuning, sizes.test)} are the test leagues, "
                 "and every other number comes from them.",
                 f"Comparisons: {results.compared:,}. Each verdict is corrected for that number.",
+                "After the first run, the text about the price of a candidate was corrected, and "
+                "a table of the cap's price in the closed groups was added. No number of the "
+                "study changed. The first output is in commit c5a876f.",
             ]
         ),
         "### The leagues",
@@ -662,6 +666,7 @@ def _candidates(results: ReliabilityResults) -> list[str]:
         for row in results.reached
         if (row.world, row.target) == (STEADY, ESTABLISHED)
     }
+    shares = {(row.world, row.kind, row.label): row.established for row in results.established}
     total = len(results.cells)
     rows = []
     for candidate, label in results.picks.items():
@@ -697,11 +702,11 @@ def _candidates(results: ReliabilityResults) -> list[str]:
                 f"{total} pairs of a world and a kind of player.",
                 "The four after them are single verdicts against the present label. The first of "
                 "them is over all players of all scenarios.",
-                "**The price** is in the last two columns: how many counted matches a regular of "
-                f"`{STEADY}` needed until the label was `{ESTABLISHED}`, which means at least "
-                f"{BASE.cfg.established_reliability_threshold:g} with at least "
-                f"{BASE.cfg.established_min_verified_matches} verified matches. It is the median "
-                "over all these players.",
+                "**The price for a regular** is in the last two columns: how many counted "
+                f"matches a regular of `{STEADY}` needed until the label was `{ESTABLISHED}`, "
+                f"which means at least {BASE.cfg.established_reliability_threshold:g} with at "
+                f"least {BASE.cfg.established_min_verified_matches} verified matches. It is the "
+                "median over all these players.",
             ]
         ),
         table(
@@ -718,7 +723,8 @@ def _candidates(results: ReliabilityResults) -> list[str]:
             ],
             rows,
         ),
-        f"For a cap, the price falls on the players whom it holds. `{SHARES}` has the share of "
+        "For a cap, the price falls on the players whom it holds. Any candidate can cost other "
+        f"players more than it costs a regular of `{STEADY}`. `{SHARES}` has the share of "
         f"readings that are `{ESTABLISHED}` for each world and kind of player.",
         f"`{GAINS}` has every strength with its intervals, and `{PICKS}` the losses that the "
         "strengths were picked by.",
@@ -742,7 +748,24 @@ def _candidates(results: ReliabilityResults) -> list[str]:
                 for kind in (SPECIAL, REGULARS)
             ],
         ),
-        "The price stands in the table above, with the candidates.",
+        "Only part of the price stands in the table above, with the candidates: the matches that "
+        f"a regular of `{STEADY}` needs. What the cap costs the players of these two worlds is in "
+        f"the share of their readings that are `{ESTABLISHED}`:",
+        table(
+            ["World", "Players", "Present label", f"`{results.picks[CONNECTIVITY]}`"],
+            [
+                [
+                    world,
+                    kind,
+                    *(
+                        _percent(shares[world, kind, label])
+                        for label in (PRESENT, results.picks[CONNECTIVITY])
+                    ),
+                ]
+                for world in _CLOSED_WORLDS
+                for kind in (SPECIAL, REGULARS)
+            ],
+        ),
     ]
 
 

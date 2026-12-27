@@ -1,0 +1,183 @@
+world,players,bin,readings,leagues,mean_error,share_within_0.25,mean_error_without_reference
+steady,regulars,0 to below 20,19953,400,0.367306,0.418142,0.449826
+steady,regulars,20 to below 40,35568,400,0.340632,0.446171,0.428623
+steady,regulars,40 to below 60,46402,400,0.305360,0.486815,0.405639
+steady,regulars,60 to below 80,67317,400,0.270782,0.538643,0.379677
+steady,regulars,80 to below 90,44749,400,0.237783,0.598084,0.358536
+steady,regulars,90 to below 100,52686,400,0.210682,0.658338,0.341364
+steady,regulars,exactly 100,18751,400,0.186617,0.714269,0.328035
+drift,regulars,0 to below 20,19953,400,0.371629,0.413654,0.452713
+drift,regulars,20 to below 40,35568,400,0.345091,0.443016,0.432650
+drift,regulars,40 to below 60,46402,400,0.315573,0.475509,0.411265
+drift,regulars,60 to below 80,67317,400,0.286226,0.511548,0.389557
+drift,regulars,80 to below 90,44749,400,0.260937,0.556437,0.373757
+drift,regulars,90 to below 100,52686,400,0.238921,0.595058,0.361265
+drift,regulars,exactly 100,18751,400,0.220639,0.632529,0.352416
+shock,regulars,0 to below 20,17167,400,0.367074,0.415413,0.449671
+shock,regulars,20 to below 40,30476,400,0.339839,0.447720,0.428431
+shock,regulars,40 to below 60,39814,400,0.303982,0.490051,0.404314
+shock,regulars,60 to below 80,57397,400,0.270356,0.538633,0.374673
+shock,regulars,80 to below 90,38435,400,0.238795,0.594929,0.345831
+shock,regulars,90 to below 100,45173,400,0.211020,0.655577,0.323750
+shock,regulars,exactly 100,16194,400,0.188521,0.707031,0.304222
+shock,special players,0 to below 20,2,2,0.688945,0.500000,0.549250
+shock,special players,20 to below 40,79,31,0.497264,0.306452,0.326898
+shock,special players,40 to below 60,925,204,0.554673,0.233543,0.355298
+shock,special players,60 to below 80,4778,387,0.475770,0.256497,0.296767
+shock,special players,80 to below 90,5063,400,0.458498,0.274306,0.285478
+shock,special players,90 to below 100,7396,400,0.404448,0.304723,0.242390
+shock,special players,exactly 100,2557,349,0.346123,0.374409,0.203877
+improvers,regulars,0 to below 20,17167,400,0.367047,0.415047,0.449689
+improvers,regulars,20 to below 40,30476,400,0.339864,0.448586,0.428770
+improvers,regulars,40 to below 60,39814,400,0.304687,0.488576,0.406651
+improvers,regulars,60 to below 80,57397,400,0.270325,0.540609,0.384296
+improvers,regulars,80 to below 90,38435,400,0.239703,0.595689,0.370320
+improvers,regulars,90 to below 100,45173,400,0.209790,0.655213,0.356804
+improvers,regulars,exactly 100,16194,400,0.185774,0.715740,0.352756
+improvers,special players,0 to below 20,45,18,0.462492,0.287037,0.534043
+improvers,special players,20 to below 40,643,179,0.366370,0.394980,0.483905
+improvers,special players,40 to below 60,2947,373,0.335335,0.447780,0.478063
+improvers,special players,60 to below 80,8780,400,0.347298,0.429762,0.553751
+improvers,special players,80 to below 90,6311,400,0.363305,0.395383,0.614200
+improvers,special players,90 to below 100,7513,400,0.387636,0.340668,0.685135
+improvers,special players,exactly 100,2557,349,0.431661,0.265841,0.754618
+newcomers,regulars,0 to below 20,19940,400,0.367492,0.417877,0.449718
+newcomers,regulars,20 to below 40,35582,400,0.341035,0.445778,0.429217
+newcomers,regulars,40 to below 60,46045,400,0.308878,0.483280,0.410179
+newcomers,regulars,60 to below 80,66985,400,0.270693,0.540464,0.379501
+newcomers,regulars,80 to below 90,44276,400,0.241218,0.598349,0.359543
+newcomers,regulars,90 to below 100,53104,400,0.215283,0.647868,0.341603
+newcomers,regulars,exactly 100,19494,400,0.194021,0.695689,0.333195
+newcomers,special players,0 to below 20,2721,400,0.835852,0.035483,0.840398
+newcomers,special players,20 to below 40,5009,400,0.630050,0.147649,0.653236
+newcomers,special players,40 to below 60,6082,400,0.469050,0.281830,0.514684
+newcomers,special players,60 to below 80,7392,400,0.358680,0.385979,0.423490
+newcomers,special players,80 to below 90,3379,398,0.294038,0.477721,0.385376
+newcomers,special players,90 to below 100,1760,336,0.267662,0.514368,0.367987
+newcomers,special players,exactly 100,25,17,0.281559,0.441176,0.426902
+closed group,regulars,0 to below 20,19899,400,0.365011,0.410313,0.445539
+closed group,regulars,20 to below 40,35700,400,0.340931,0.443919,0.431197
+closed group,regulars,40 to below 60,46231,400,0.306955,0.481714,0.405534
+closed group,regulars,60 to below 80,67489,400,0.267610,0.542897,0.376468
+closed group,regulars,80 to below 90,44668,400,0.236324,0.602183,0.355323
+closed group,regulars,90 to below 100,52754,400,0.212721,0.654280,0.345716
+closed group,regulars,exactly 100,18683,400,0.188975,0.711704,0.335354
+closed group,special players,0 to below 20,9707,400,0.767647,0.108551,0.515640
+closed group,special players,20 to below 40,12581,400,0.767019,0.109699,0.510157
+closed group,special players,40 to below 60,17422,400,0.767439,0.095190,0.500188
+closed group,special players,60 to below 80,22825,400,0.757154,0.081404,0.481829
+closed group,special players,80 to below 90,11625,400,0.751988,0.073877,0.470244
+closed group,special players,90 to below 100,6757,388,0.741252,0.061608,0.457517
+closed group,special players,exactly 100,173,85,0.725866,0.101961,0.457132
+fixed pairs,regulars,0 to below 20,19410,400,0.367587,0.406137,0.449370
+fixed pairs,regulars,20 to below 40,35387,400,0.342495,0.442862,0.433842
+fixed pairs,regulars,40 to below 60,45504,400,0.309801,0.482003,0.407202
+fixed pairs,regulars,60 to below 80,66794,400,0.270889,0.541014,0.380114
+fixed pairs,regulars,80 to below 90,45011,400,0.241762,0.588331,0.360386
+fixed pairs,regulars,90 to below 100,53670,400,0.216057,0.643372,0.345184
+fixed pairs,regulars,exactly 100,19665,400,0.189127,0.710128,0.333399
+fixed pairs,special players,0 to below 20,6026,400,0.388870,0.392583,0.458860
+fixed pairs,special players,20 to below 40,9312,400,0.374944,0.402370,0.445693
+fixed pairs,special players,40 to below 60,13222,400,0.357486,0.426429,0.437798
+fixed pairs,special players,60 to below 80,19380,400,0.340747,0.447247,0.423449
+fixed pairs,special players,80 to below 90,12978,400,0.321235,0.463196,0.407320
+fixed pairs,special players,90 to below 100,15604,399,0.314398,0.477599,0.401232
+fixed pairs,special players,exactly 100,4880,335,0.294950,0.524799,0.390565
+tanking,regulars,0 to below 20,18545,400,0.367411,0.415992,0.449078
+tanking,regulars,20 to below 40,33021,400,0.340652,0.445520,0.428991
+tanking,regulars,40 to below 60,43112,400,0.308900,0.484152,0.405764
+tanking,regulars,60 to below 80,62342,400,0.284531,0.516448,0.373913
+tanking,regulars,80 to below 90,41574,400,0.262531,0.558389,0.347280
+tanking,regulars,90 to below 100,48894,400,0.240199,0.597298,0.318382
+tanking,regulars,exactly 100,17519,400,0.214842,0.644908,0.299134
+tanking,special players,0 to below 20,0,0,,,
+tanking,special players,20 to below 40,41,17,0.281705,0.487255,0.460924
+tanking,special players,40 to below 60,440,118,0.649836,0.186361,0.820633
+tanking,special players,60 to below 80,2362,336,0.770277,0.164759,0.985017
+tanking,special players,80 to below 90,2590,390,0.900412,0.114599,1.131217
+tanking,special players,90 to below 100,3735,382,1.028971,0.052168,1.258520
+tanking,special players,exactly 100,1232,251,0.998814,0.017663,1.230439
+fabricated,regulars,0 to below 20,17167,400,0.367958,0.414388,0.450410
+fabricated,regulars,20 to below 40,30476,400,0.343323,0.440592,0.430844
+fabricated,regulars,40 to below 60,39814,400,0.308113,0.481609,0.408279
+fabricated,regulars,60 to below 80,57397,400,0.273222,0.536532,0.381108
+fabricated,regulars,80 to below 90,38435,400,0.239950,0.597608,0.359219
+fabricated,regulars,90 to below 100,45173,400,0.213325,0.650882,0.341988
+fabricated,regulars,exactly 100,16194,400,0.189323,0.704393,0.330501
+fabricated,special players,0 to below 20,1065,346,0.600807,0.256510,0.688149
+fabricated,special players,20 to below 40,4128,400,0.617972,0.238047,0.695843
+fabricated,special players,40 to below 60,6311,400,0.541438,0.276586,0.619562
+fabricated,special players,60 to below 80,9734,400,0.420378,0.356778,0.512551
+fabricated,special players,80 to below 90,7088,400,0.353247,0.418543,0.451761
+fabricated,special players,90 to below 100,9284,400,0.294053,0.506383,0.400605
+fabricated,special players,exactly 100,3990,371,0.246999,0.582539,0.367965
+breaks,regulars,0 to below 20,17160,400,0.366825,0.415834,0.449519
+breaks,regulars,20 to below 40,30478,400,0.339640,0.448571,0.428408
+breaks,regulars,40 to below 60,39813,400,0.304603,0.489210,0.406810
+breaks,regulars,60 to below 80,57860,400,0.268319,0.544543,0.378679
+breaks,regulars,80 to below 90,38660,400,0.238092,0.601543,0.357412
+breaks,regulars,90 to below 100,45245,400,0.211918,0.654168,0.340468
+breaks,regulars,exactly 100,15440,400,0.189177,0.704960,0.332905
+breaks,special players,0 to below 20,183,20,0.410549,0.331667,0.501651
+breaks,special players,20 to below 40,1809,141,0.359849,0.416308,0.438761
+breaks,special players,40 to below 60,6754,358,0.319827,0.463193,0.407487
+breaks,special players,60 to below 80,12892,400,0.299615,0.497098,0.402192
+breaks,special players,80 to below 90,3181,388,0.285632,0.512052,0.391165
+breaks,special players,90 to below 100,757,259,0.250136,0.562443,0.354331
+breaks,special players,exactly 100,1,1,0.168199,1.000000,0.421248
+self-reporters,regulars,0 to below 20,13568,400,0.390786,0.386330,0.470027
+self-reporters,regulars,20 to below 40,23043,400,0.367633,0.419896,0.453191
+self-reporters,regulars,40 to below 60,30278,400,0.339862,0.447606,0.431433
+self-reporters,regulars,60 to below 80,45183,400,0.306359,0.484626,0.403595
+self-reporters,regulars,80 to below 90,31618,400,0.271278,0.540085,0.377422
+self-reporters,regulars,90 to below 100,40525,400,0.244360,0.588513,0.363862
+self-reporters,regulars,exactly 100,19660,400,0.213705,0.651275,0.338488
+self-reporters,special players,0 to below 20,7340,400,0.405184,0.370621,0.462488
+self-reporters,special players,20 to below 40,14129,400,0.383767,0.397308,0.451091
+self-reporters,special players,40 to below 60,17785,400,0.345713,0.437689,0.425155
+self-reporters,special players,60 to below 80,22895,400,0.310662,0.485465,0.398289
+self-reporters,special players,80 to below 90,11556,400,0.274305,0.538829,0.376737
+self-reporters,special players,90 to below 100,7810,398,0.245163,0.584777,0.362008
+self-reporters,special players,exactly 100,36,32,0.242324,0.546875,0.349438
+less noise,regulars,0 to below 20,19953,400,0.348054,0.429678,0.433209
+less noise,regulars,20 to below 40,35568,400,0.303178,0.488146,0.400466
+less noise,regulars,40 to below 60,46402,400,0.261698,0.551353,0.372956
+less noise,regulars,60 to below 80,67317,400,0.224516,0.626434,0.349893
+less noise,regulars,80 to below 90,44749,400,0.197775,0.687950,0.336412
+less noise,regulars,90 to below 100,52686,400,0.175183,0.747166,0.323815
+less noise,regulars,exactly 100,18751,400,0.158519,0.792666,0.314959
+more noise,regulars,0 to below 20,19953,400,0.416300,0.372521,0.491061
+more noise,regulars,20 to below 40,35568,400,0.420169,0.367355,0.494149
+more noise,regulars,40 to below 60,46402,400,0.400537,0.380667,0.477386
+more noise,regulars,60 to below 80,67317,400,0.364777,0.412621,0.447521
+more noise,regulars,80 to below 90,44749,400,0.328273,0.457287,0.419372
+more noise,regulars,90 to below 100,52686,400,0.295746,0.502765,0.398083
+more noise,regulars,exactly 100,18751,400,0.264728,0.552018,0.371866
+fast drift,regulars,0 to below 20,19953,400,0.380648,0.405561,0.460573
+fast drift,regulars,20 to below 40,35568,400,0.361726,0.423541,0.445171
+fast drift,regulars,40 to below 60,46402,400,0.340858,0.442491,0.431063
+fast drift,regulars,60 to below 80,67317,400,0.325128,0.457369,0.420996
+fast drift,regulars,80 to below 90,44749,400,0.307121,0.486196,0.409978
+fast drift,regulars,90 to below 100,52686,400,0.295190,0.498431,0.403950
+fast drift,regulars,exactly 100,18751,400,0.287115,0.506946,0.401229
+wider skill,regulars,0 to below 20,19953,400,0.522287,0.292092,0.590207
+wider skill,regulars,20 to below 40,35568,400,0.441971,0.343402,0.520995
+wider skill,regulars,40 to below 60,46402,400,0.360226,0.419025,0.457414
+wider skill,regulars,60 to below 80,67317,400,0.302964,0.487663,0.414307
+wider skill,regulars,80 to below 90,44749,400,0.259089,0.558590,0.387506
+wider skill,regulars,90 to below 100,52686,400,0.226828,0.619695,0.369065
+wider skill,regulars,exactly 100,18751,400,0.198522,0.687141,0.354881
+"closed group, same level",regulars,0 to below 20,19899,400,0.365327,0.410160,0.445548
+"closed group, same level",regulars,20 to below 40,35700,400,0.340566,0.442926,0.431141
+"closed group, same level",regulars,40 to below 60,46231,400,0.307350,0.481107,0.404546
+"closed group, same level",regulars,60 to below 80,67489,400,0.268435,0.542620,0.376607
+"closed group, same level",regulars,80 to below 90,44668,400,0.239453,0.592255,0.356296
+"closed group, same level",regulars,90 to below 100,52754,400,0.214249,0.646125,0.345826
+"closed group, same level",regulars,exactly 100,18683,400,0.189705,0.708411,0.334076
+"closed group, same level",special players,0 to below 20,9707,400,0.381629,0.396285,0.455299
+"closed group, same level",special players,20 to below 40,12581,400,0.357553,0.420116,0.429044
+"closed group, same level",special players,40 to below 60,17422,400,0.328461,0.464632,0.409205
+"closed group, same level",special players,60 to below 80,22825,400,0.297453,0.491443,0.386489
+"closed group, same level",special players,80 to below 90,11625,400,0.271363,0.536805,0.370570
+"closed group, same level",special players,90 to below 100,6757,388,0.260275,0.552021,0.366072
+"closed group, same level",special players,exactly 100,173,85,0.279097,0.521961,0.371805

@@ -1,0 +1,27 @@
+world,players,leaning_readings,share_pointing_to_the_error
+steady,regulars,9300,0.398382
+drift,regulars,10220,0.469414
+shock,regulars,8422,0.398831
+shock,special players,1586,0.843094
+improvers,regulars,8160,0.404546
+improvers,special players,1478,0.712742
+newcomers,regulars,9562,0.393091
+newcomers,special players,3120,0.722940
+closed group,regulars,9264,0.408766
+closed group,special players,1921,0.440163
+fixed pairs,regulars,9707,0.417712
+fixed pairs,special players,1592,0.383232
+tanking,regulars,8228,0.353931
+tanking,special players,4575,0.056202
+fabricated,regulars,7988,0.403702
+fabricated,special players,5007,0.077016
+breaks,regulars,8055,0.388969
+breaks,special players,766,0.417992
+self-reporters,regulars,4697,0.319059
+self-reporters,special players,2035,0.295913
+less noise,regulars,12329,0.461083
+more noise,regulars,6846,0.331243
+fast drift,regulars,12590,0.590532
+wider skill,regulars,15199,0.593974
+"closed group, same level",regulars,9255,0.413211
+"closed group, same level",special players,2254,0.370787

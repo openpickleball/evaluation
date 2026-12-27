@@ -1,0 +1,1009 @@
+world,label,target,median_matches,share_who_got_there
+steady,present,60,19,0.994286
+steady,present,90,41,0.757321
+steady,present,established,19,0.992500
+steady,"connectivity cap, 55",60,19,0.994286
+steady,"connectivity cap, 55",90,41,0.757321
+steady,"connectivity cap, 55",established,19,0.992500
+steady,"connectivity cap, 40",60,19,0.994286
+steady,"connectivity cap, 40",90,41,0.757321
+steady,"connectivity cap, 40",established,19,0.992500
+steady,"connectivity cap, 20",60,19,0.994286
+steady,"connectivity cap, 20",90,41,0.757321
+steady,"connectivity cap, 20",established,19,0.992500
+steady,"partner concentration, 0.25",60,19,0.994286
+steady,"partner concentration, 0.25",90,41,0.757321
+steady,"partner concentration, 0.25",established,19,0.992500
+steady,"partner concentration, 0.50",60,19,0.994286
+steady,"partner concentration, 0.50",90,41,0.757321
+steady,"partner concentration, 0.50",established,19,0.992500
+steady,"partner concentration, 0.75",60,19,0.994286
+steady,"partner concentration, 0.75",90,41,0.757321
+steady,"partner concentration, 0.75",established,19,0.992500
+steady,"self-reported share, 0.25",60,26,0.954911
+steady,"self-reported share, 0.25",90,not reached,0.000000
+steady,"self-reported share, 0.25",established,26,0.954643
+steady,"self-reported share, 0.50",60,56,0.548125
+steady,"self-reported share, 0.50",90,not reached,0.000000
+steady,"self-reported share, 0.50",established,56,0.548125
+steady,"self-reported share, 0.75",60,not reached,0.002143
+steady,"self-reported share, 0.75",90,not reached,0.000000
+steady,"self-reported share, 0.75",established,not reached,0.002143
+steady,"faster inactivity, 0.02",60,19,0.994286
+steady,"faster inactivity, 0.02",90,41,0.757321
+steady,"faster inactivity, 0.02",established,19,0.992500
+steady,"faster inactivity, 0.04",60,19,0.994286
+steady,"faster inactivity, 0.04",90,41,0.757321
+steady,"faster inactivity, 0.04",established,19,0.992500
+steady,"faster inactivity, 0.08",60,19,0.994286
+steady,"faster inactivity, 0.08",90,41,0.757321
+steady,"faster inactivity, 0.08",established,19,0.992500
+steady,"leaning misses, 0.25",60,20,0.992679
+steady,"leaning misses, 0.25",90,42,0.722589
+steady,"leaning misses, 0.25",established,20,0.990893
+steady,"leaning misses, 0.50",60,20,0.990357
+steady,"leaning misses, 0.50",90,42,0.713393
+steady,"leaning misses, 0.50",established,20,0.988393
+steady,"leaning misses, 0.75",60,20,0.988214
+steady,"leaning misses, 0.75",90,42,0.708839
+steady,"leaning misses, 0.75",established,20,0.986250
+steady,"change-point flag, 55",60,19,0.992321
+steady,"change-point flag, 55",90,41,0.744018
+steady,"change-point flag, 55",established,19,0.990000
+steady,"change-point flag, 40",60,19,0.992321
+steady,"change-point flag, 40",90,41,0.744018
+steady,"change-point flag, 40",established,19,0.990000
+steady,"change-point flag, 20",60,19,0.992321
+steady,"change-point flag, 20",90,41,0.744018
+steady,"change-point flag, 20",established,19,0.990000
+steady,all together,60,not reached,0.494554
+steady,all together,90,not reached,0.000000
+steady,all together,established,not reached,0.494554
+steady,RD alone,60,19,0.994196
+steady,RD alone,90,41,0.756339
+steady,RD alone,established,19,0.992411
+drift,present,60,19,0.994286
+drift,present,90,41,0.757321
+drift,present,established,19,0.992500
+drift,"connectivity cap, 55",60,19,0.994286
+drift,"connectivity cap, 55",90,41,0.757321
+drift,"connectivity cap, 55",established,19,0.992500
+drift,"connectivity cap, 40",60,19,0.994286
+drift,"connectivity cap, 40",90,41,0.757321
+drift,"connectivity cap, 40",established,19,0.992500
+drift,"connectivity cap, 20",60,19,0.994286
+drift,"connectivity cap, 20",90,41,0.757321
+drift,"connectivity cap, 20",established,19,0.992500
+drift,"partner concentration, 0.25",60,19,0.994286
+drift,"partner concentration, 0.25",90,41,0.757321
+drift,"partner concentration, 0.25",established,19,0.992500
+drift,"partner concentration, 0.50",60,19,0.994286
+drift,"partner concentration, 0.50",90,41,0.757321
+drift,"partner concentration, 0.50",established,19,0.992500
+drift,"partner concentration, 0.75",60,19,0.994286
+drift,"partner concentration, 0.75",90,41,0.757321
+drift,"partner concentration, 0.75",established,19,0.992500
+drift,"self-reported share, 0.25",60,26,0.954911
+drift,"self-reported share, 0.25",90,not reached,0.000000
+drift,"self-reported share, 0.25",established,26,0.954643
+drift,"self-reported share, 0.50",60,56,0.548125
+drift,"self-reported share, 0.50",90,not reached,0.000000
+drift,"self-reported share, 0.50",established,56,0.548125
+drift,"self-reported share, 0.75",60,not reached,0.002143
+drift,"self-reported share, 0.75",90,not reached,0.000000
+drift,"self-reported share, 0.75",established,not reached,0.002143
+drift,"faster inactivity, 0.02",60,19,0.994286
+drift,"faster inactivity, 0.02",90,41,0.757321
+drift,"faster inactivity, 0.02",established,19,0.992500
+drift,"faster inactivity, 0.04",60,19,0.994286
+drift,"faster inactivity, 0.04",90,41,0.757321
+drift,"faster inactivity, 0.04",established,19,0.992500
+drift,"faster inactivity, 0.08",60,19,0.994286
+drift,"faster inactivity, 0.08",90,41,0.757321
+drift,"faster inactivity, 0.08",established,19,0.992500
+drift,"leaning misses, 0.25",60,20,0.992857
+drift,"leaning misses, 0.25",90,42,0.719821
+drift,"leaning misses, 0.25",established,20,0.991161
+drift,"leaning misses, 0.50",60,20,0.989375
+drift,"leaning misses, 0.50",90,42,0.706786
+drift,"leaning misses, 0.50",established,20,0.987768
+drift,"leaning misses, 0.75",60,20,0.986339
+drift,"leaning misses, 0.75",90,42,0.702232
+drift,"leaning misses, 0.75",established,20,0.984643
+drift,"change-point flag, 55",60,19,0.991607
+drift,"change-point flag, 55",90,41,0.743482
+drift,"change-point flag, 55",established,19,0.989732
+drift,"change-point flag, 40",60,19,0.991607
+drift,"change-point flag, 40",90,41,0.743482
+drift,"change-point flag, 40",established,19,0.989732
+drift,"change-point flag, 20",60,19,0.991607
+drift,"change-point flag, 20",90,41,0.743482
+drift,"change-point flag, 20",established,19,0.989732
+drift,all together,60,not reached,0.487500
+drift,all together,90,not reached,0.000000
+drift,all together,established,not reached,0.487500
+drift,RD alone,60,19,0.994196
+drift,RD alone,90,41,0.756339
+drift,RD alone,established,19,0.992411
+shock,present,60,19,0.994375
+shock,present,90,41,0.758854
+shock,present,established,19,0.992812
+shock,"connectivity cap, 55",60,19,0.994375
+shock,"connectivity cap, 55",90,41,0.758854
+shock,"connectivity cap, 55",established,19,0.992812
+shock,"connectivity cap, 40",60,19,0.994375
+shock,"connectivity cap, 40",90,41,0.758854
+shock,"connectivity cap, 40",established,19,0.992812
+shock,"connectivity cap, 20",60,19,0.994375
+shock,"connectivity cap, 20",90,41,0.758854
+shock,"connectivity cap, 20",established,19,0.992812
+shock,"partner concentration, 0.25",60,19,0.994375
+shock,"partner concentration, 0.25",90,41,0.758854
+shock,"partner concentration, 0.25",established,19,0.992812
+shock,"partner concentration, 0.50",60,19,0.994375
+shock,"partner concentration, 0.50",90,41,0.758854
+shock,"partner concentration, 0.50",established,19,0.992812
+shock,"partner concentration, 0.75",60,19,0.994375
+shock,"partner concentration, 0.75",90,41,0.758854
+shock,"partner concentration, 0.75",established,19,0.992812
+shock,"self-reported share, 0.25",60,27,0.953646
+shock,"self-reported share, 0.25",90,not reached,0.000000
+shock,"self-reported share, 0.25",established,27,0.953438
+shock,"self-reported share, 0.50",60,56,0.549375
+shock,"self-reported share, 0.50",90,not reached,0.000000
+shock,"self-reported share, 0.50",established,56,0.549375
+shock,"self-reported share, 0.75",60,not reached,0.002396
+shock,"self-reported share, 0.75",90,not reached,0.000000
+shock,"self-reported share, 0.75",established,not reached,0.002396
+shock,"faster inactivity, 0.02",60,19,0.994375
+shock,"faster inactivity, 0.02",90,41,0.758854
+shock,"faster inactivity, 0.02",established,19,0.992812
+shock,"faster inactivity, 0.04",60,19,0.994375
+shock,"faster inactivity, 0.04",90,41,0.758854
+shock,"faster inactivity, 0.04",established,19,0.992812
+shock,"faster inactivity, 0.08",60,19,0.994375
+shock,"faster inactivity, 0.08",90,41,0.758854
+shock,"faster inactivity, 0.08",established,19,0.992812
+shock,"leaning misses, 0.25",60,20,0.992500
+shock,"leaning misses, 0.25",90,42,0.724063
+shock,"leaning misses, 0.25",established,20,0.991042
+shock,"leaning misses, 0.50",60,20,0.989479
+shock,"leaning misses, 0.50",90,42,0.713750
+shock,"leaning misses, 0.50",established,20,0.988021
+shock,"leaning misses, 0.75",60,20,0.986875
+shock,"leaning misses, 0.75",90,42,0.709167
+shock,"leaning misses, 0.75",established,20,0.985313
+shock,"change-point flag, 55",60,19,0.991146
+shock,"change-point flag, 55",90,41,0.746458
+shock,"change-point flag, 55",established,19,0.989167
+shock,"change-point flag, 40",60,19,0.991146
+shock,"change-point flag, 40",90,41,0.746458
+shock,"change-point flag, 40",established,19,0.989167
+shock,"change-point flag, 20",60,19,0.991146
+shock,"change-point flag, 20",90,41,0.746458
+shock,"change-point flag, 20",established,19,0.989167
+shock,all together,60,not reached,0.499688
+shock,all together,90,not reached,0.000000
+shock,all together,established,not reached,0.499688
+shock,RD alone,60,19,0.994271
+shock,RD alone,90,41,0.757812
+shock,RD alone,established,19,0.992708
+improvers,present,60,19,0.994375
+improvers,present,90,41,0.758854
+improvers,present,established,19,0.992812
+improvers,"connectivity cap, 55",60,19,0.994375
+improvers,"connectivity cap, 55",90,41,0.758854
+improvers,"connectivity cap, 55",established,19,0.992812
+improvers,"connectivity cap, 40",60,19,0.994375
+improvers,"connectivity cap, 40",90,41,0.758854
+improvers,"connectivity cap, 40",established,19,0.992812
+improvers,"connectivity cap, 20",60,19,0.994375
+improvers,"connectivity cap, 20",90,41,0.758854
+improvers,"connectivity cap, 20",established,19,0.992812
+improvers,"partner concentration, 0.25",60,19,0.994375
+improvers,"partner concentration, 0.25",90,41,0.758854
+improvers,"partner concentration, 0.25",established,19,0.992812
+improvers,"partner concentration, 0.50",60,19,0.994375
+improvers,"partner concentration, 0.50",90,41,0.758854
+improvers,"partner concentration, 0.50",established,19,0.992812
+improvers,"partner concentration, 0.75",60,19,0.994375
+improvers,"partner concentration, 0.75",90,41,0.758854
+improvers,"partner concentration, 0.75",established,19,0.992812
+improvers,"self-reported share, 0.25",60,27,0.953646
+improvers,"self-reported share, 0.25",90,not reached,0.000000
+improvers,"self-reported share, 0.25",established,27,0.953438
+improvers,"self-reported share, 0.50",60,56,0.549375
+improvers,"self-reported share, 0.50",90,not reached,0.000000
+improvers,"self-reported share, 0.50",established,56,0.549375
+improvers,"self-reported share, 0.75",60,not reached,0.002396
+improvers,"self-reported share, 0.75",90,not reached,0.000000
+improvers,"self-reported share, 0.75",established,not reached,0.002396
+improvers,"faster inactivity, 0.02",60,19,0.994375
+improvers,"faster inactivity, 0.02",90,41,0.758854
+improvers,"faster inactivity, 0.02",established,19,0.992812
+improvers,"faster inactivity, 0.04",60,19,0.994375
+improvers,"faster inactivity, 0.04",90,41,0.758854
+improvers,"faster inactivity, 0.04",established,19,0.992812
+improvers,"faster inactivity, 0.08",60,19,0.994375
+improvers,"faster inactivity, 0.08",90,41,0.758854
+improvers,"faster inactivity, 0.08",established,19,0.992812
+improvers,"leaning misses, 0.25",60,20,0.992917
+improvers,"leaning misses, 0.25",90,42,0.725833
+improvers,"leaning misses, 0.25",established,20,0.991354
+improvers,"leaning misses, 0.50",60,20,0.990104
+improvers,"leaning misses, 0.50",90,42,0.714688
+improvers,"leaning misses, 0.50",established,20,0.988542
+improvers,"leaning misses, 0.75",60,20,0.987500
+improvers,"leaning misses, 0.75",90,42,0.710104
+improvers,"leaning misses, 0.75",established,20,0.985625
+improvers,"change-point flag, 55",60,19,0.991875
+improvers,"change-point flag, 55",90,41,0.746771
+improvers,"change-point flag, 55",established,19,0.990104
+improvers,"change-point flag, 40",60,19,0.991875
+improvers,"change-point flag, 40",90,41,0.746771
+improvers,"change-point flag, 40",established,19,0.990104
+improvers,"change-point flag, 20",60,19,0.991875
+improvers,"change-point flag, 20",90,41,0.746771
+improvers,"change-point flag, 20",established,19,0.990104
+improvers,all together,60,not reached,0.494896
+improvers,all together,90,not reached,0.000000
+improvers,all together,established,not reached,0.494896
+improvers,RD alone,60,19,0.994271
+improvers,RD alone,90,41,0.757812
+improvers,RD alone,established,19,0.992708
+newcomers,present,60,19,0.994911
+newcomers,present,90,40,0.763571
+newcomers,present,established,19,0.993214
+newcomers,"connectivity cap, 55",60,19,0.994911
+newcomers,"connectivity cap, 55",90,40,0.763571
+newcomers,"connectivity cap, 55",established,19,0.993214
+newcomers,"connectivity cap, 40",60,19,0.994911
+newcomers,"connectivity cap, 40",90,40,0.763571
+newcomers,"connectivity cap, 40",established,19,0.993214
+newcomers,"connectivity cap, 20",60,19,0.994911
+newcomers,"connectivity cap, 20",90,40,0.763571
+newcomers,"connectivity cap, 20",established,19,0.993214
+newcomers,"partner concentration, 0.25",60,19,0.994911
+newcomers,"partner concentration, 0.25",90,40,0.763571
+newcomers,"partner concentration, 0.25",established,19,0.993214
+newcomers,"partner concentration, 0.50",60,19,0.994911
+newcomers,"partner concentration, 0.50",90,40,0.763571
+newcomers,"partner concentration, 0.50",established,19,0.993214
+newcomers,"partner concentration, 0.75",60,19,0.994911
+newcomers,"partner concentration, 0.75",90,40,0.763571
+newcomers,"partner concentration, 0.75",established,19,0.993214
+newcomers,"self-reported share, 0.25",60,26,0.959018
+newcomers,"self-reported share, 0.25",90,not reached,0.000000
+newcomers,"self-reported share, 0.25",established,26,0.959018
+newcomers,"self-reported share, 0.50",60,55,0.551875
+newcomers,"self-reported share, 0.50",90,not reached,0.000000
+newcomers,"self-reported share, 0.50",established,55,0.551875
+newcomers,"self-reported share, 0.75",60,not reached,0.001339
+newcomers,"self-reported share, 0.75",90,not reached,0.000000
+newcomers,"self-reported share, 0.75",established,not reached,0.001339
+newcomers,"faster inactivity, 0.02",60,19,0.994911
+newcomers,"faster inactivity, 0.02",90,40,0.763571
+newcomers,"faster inactivity, 0.02",established,19,0.993214
+newcomers,"faster inactivity, 0.04",60,19,0.994911
+newcomers,"faster inactivity, 0.04",90,40,0.763571
+newcomers,"faster inactivity, 0.04",established,19,0.993214
+newcomers,"faster inactivity, 0.08",60,19,0.994911
+newcomers,"faster inactivity, 0.08",90,40,0.763571
+newcomers,"faster inactivity, 0.08",established,19,0.993214
+newcomers,"leaning misses, 0.25",60,20,0.993750
+newcomers,"leaning misses, 0.25",90,42,0.727857
+newcomers,"leaning misses, 0.25",established,20,0.992321
+newcomers,"leaning misses, 0.50",60,20,0.991071
+newcomers,"leaning misses, 0.50",90,42,0.716518
+newcomers,"leaning misses, 0.50",established,20,0.989643
+newcomers,"leaning misses, 0.75",60,20,0.989196
+newcomers,"leaning misses, 0.75",90,42,0.712679
+newcomers,"leaning misses, 0.75",established,20,0.987589
+newcomers,"change-point flag, 55",60,19,0.992857
+newcomers,"change-point flag, 55",90,41,0.752054
+newcomers,"change-point flag, 55",established,19,0.990625
+newcomers,"change-point flag, 40",60,19,0.992857
+newcomers,"change-point flag, 40",90,41,0.752054
+newcomers,"change-point flag, 40",established,19,0.990625
+newcomers,"change-point flag, 20",60,19,0.992857
+newcomers,"change-point flag, 20",90,41,0.752054
+newcomers,"change-point flag, 20",established,19,0.990625
+newcomers,all together,60,not reached,0.497321
+newcomers,all together,90,not reached,0.000000
+newcomers,all together,established,not reached,0.497321
+newcomers,RD alone,60,19,0.994911
+newcomers,RD alone,90,40,0.762411
+newcomers,RD alone,established,19,0.993214
+closed group,present,60,19,0.994732
+closed group,present,90,41,0.753839
+closed group,present,established,19,0.992054
+closed group,"connectivity cap, 55",60,19,0.994732
+closed group,"connectivity cap, 55",90,41,0.753839
+closed group,"connectivity cap, 55",established,19,0.992054
+closed group,"connectivity cap, 40",60,19,0.994732
+closed group,"connectivity cap, 40",90,41,0.753839
+closed group,"connectivity cap, 40",established,19,0.992054
+closed group,"connectivity cap, 20",60,19,0.994732
+closed group,"connectivity cap, 20",90,41,0.753839
+closed group,"connectivity cap, 20",established,19,0.992054
+closed group,"partner concentration, 0.25",60,19,0.994643
+closed group,"partner concentration, 0.25",90,41,0.753839
+closed group,"partner concentration, 0.25",established,19,0.991964
+closed group,"partner concentration, 0.50",60,19,0.994643
+closed group,"partner concentration, 0.50",90,41,0.753839
+closed group,"partner concentration, 0.50",established,19,0.991964
+closed group,"partner concentration, 0.75",60,19,0.994643
+closed group,"partner concentration, 0.75",90,41,0.753839
+closed group,"partner concentration, 0.75",established,19,0.991964
+closed group,"self-reported share, 0.25",60,26,0.957679
+closed group,"self-reported share, 0.25",90,not reached,0.000000
+closed group,"self-reported share, 0.25",established,26,0.957321
+closed group,"self-reported share, 0.50",60,56,0.540536
+closed group,"self-reported share, 0.50",90,not reached,0.000000
+closed group,"self-reported share, 0.50",established,56,0.540536
+closed group,"self-reported share, 0.75",60,not reached,0.001786
+closed group,"self-reported share, 0.75",90,not reached,0.000000
+closed group,"self-reported share, 0.75",established,not reached,0.001786
+closed group,"faster inactivity, 0.02",60,19,0.994732
+closed group,"faster inactivity, 0.02",90,41,0.753839
+closed group,"faster inactivity, 0.02",established,19,0.992054
+closed group,"faster inactivity, 0.04",60,19,0.994732
+closed group,"faster inactivity, 0.04",90,41,0.753839
+closed group,"faster inactivity, 0.04",established,19,0.992054
+closed group,"faster inactivity, 0.08",60,19,0.994732
+closed group,"faster inactivity, 0.08",90,41,0.753839
+closed group,"faster inactivity, 0.08",established,19,0.992054
+closed group,"leaning misses, 0.25",60,20,0.993036
+closed group,"leaning misses, 0.25",90,42,0.718750
+closed group,"leaning misses, 0.25",established,20,0.990446
+closed group,"leaning misses, 0.50",60,20,0.989911
+closed group,"leaning misses, 0.50",90,42,0.708393
+closed group,"leaning misses, 0.50",established,20,0.987589
+closed group,"leaning misses, 0.75",60,20,0.988214
+closed group,"leaning misses, 0.75",90,42,0.703929
+closed group,"leaning misses, 0.75",established,20,0.985982
+closed group,"change-point flag, 55",60,19,0.992589
+closed group,"change-point flag, 55",90,41,0.742143
+closed group,"change-point flag, 55",established,19,0.989732
+closed group,"change-point flag, 40",60,19,0.992589
+closed group,"change-point flag, 40",90,41,0.742143
+closed group,"change-point flag, 40",established,19,0.989732
+closed group,"change-point flag, 20",60,19,0.992589
+closed group,"change-point flag, 20",90,41,0.742143
+closed group,"change-point flag, 20",established,19,0.989732
+closed group,all together,60,not reached,0.491429
+closed group,all together,90,not reached,0.000000
+closed group,all together,established,not reached,0.491429
+closed group,RD alone,60,19,0.994732
+closed group,RD alone,90,41,0.752768
+closed group,RD alone,established,19,0.992054
+fixed pairs,present,60,19,0.994554
+fixed pairs,present,90,41,0.768839
+fixed pairs,present,established,19,0.992411
+fixed pairs,"connectivity cap, 55",60,19,0.994554
+fixed pairs,"connectivity cap, 55",90,41,0.768839
+fixed pairs,"connectivity cap, 55",established,19,0.992411
+fixed pairs,"connectivity cap, 40",60,19,0.994554
+fixed pairs,"connectivity cap, 40",90,41,0.768839
+fixed pairs,"connectivity cap, 40",established,19,0.992411
+fixed pairs,"connectivity cap, 20",60,19,0.994554
+fixed pairs,"connectivity cap, 20",90,41,0.768839
+fixed pairs,"connectivity cap, 20",established,19,0.992411
+fixed pairs,"partner concentration, 0.25",60,19,0.994554
+fixed pairs,"partner concentration, 0.25",90,41,0.768839
+fixed pairs,"partner concentration, 0.25",established,19,0.992411
+fixed pairs,"partner concentration, 0.50",60,19,0.994554
+fixed pairs,"partner concentration, 0.50",90,41,0.768839
+fixed pairs,"partner concentration, 0.50",established,19,0.992411
+fixed pairs,"partner concentration, 0.75",60,19,0.994554
+fixed pairs,"partner concentration, 0.75",90,41,0.768839
+fixed pairs,"partner concentration, 0.75",established,19,0.992411
+fixed pairs,"self-reported share, 0.25",60,26,0.960000
+fixed pairs,"self-reported share, 0.25",90,not reached,0.000000
+fixed pairs,"self-reported share, 0.25",established,26,0.959911
+fixed pairs,"self-reported share, 0.50",60,55,0.555893
+fixed pairs,"self-reported share, 0.50",90,not reached,0.000000
+fixed pairs,"self-reported share, 0.50",established,55,0.555893
+fixed pairs,"self-reported share, 0.75",60,not reached,0.002054
+fixed pairs,"self-reported share, 0.75",90,not reached,0.000000
+fixed pairs,"self-reported share, 0.75",established,not reached,0.002054
+fixed pairs,"faster inactivity, 0.02",60,19,0.994554
+fixed pairs,"faster inactivity, 0.02",90,41,0.768839
+fixed pairs,"faster inactivity, 0.02",established,19,0.992411
+fixed pairs,"faster inactivity, 0.04",60,19,0.994554
+fixed pairs,"faster inactivity, 0.04",90,41,0.768839
+fixed pairs,"faster inactivity, 0.04",established,19,0.992411
+fixed pairs,"faster inactivity, 0.08",60,19,0.994554
+fixed pairs,"faster inactivity, 0.08",90,41,0.768839
+fixed pairs,"faster inactivity, 0.08",established,19,0.992411
+fixed pairs,"leaning misses, 0.25",60,20,0.993214
+fixed pairs,"leaning misses, 0.25",90,42,0.735893
+fixed pairs,"leaning misses, 0.25",established,20,0.991161
+fixed pairs,"leaning misses, 0.50",60,20,0.991161
+fixed pairs,"leaning misses, 0.50",90,42,0.723750
+fixed pairs,"leaning misses, 0.50",established,20,0.989196
+fixed pairs,"leaning misses, 0.75",60,20,0.988839
+fixed pairs,"leaning misses, 0.75",90,42,0.718125
+fixed pairs,"leaning misses, 0.75",established,20,0.986607
+fixed pairs,"change-point flag, 55",60,19,0.992500
+fixed pairs,"change-point flag, 55",90,41,0.758839
+fixed pairs,"change-point flag, 55",established,19,0.990179
+fixed pairs,"change-point flag, 40",60,19,0.992500
+fixed pairs,"change-point flag, 40",90,41,0.758839
+fixed pairs,"change-point flag, 40",established,19,0.990179
+fixed pairs,"change-point flag, 20",60,19,0.992500
+fixed pairs,"change-point flag, 20",90,41,0.758839
+fixed pairs,"change-point flag, 20",established,19,0.990179
+fixed pairs,all together,60,74,0.500714
+fixed pairs,all together,90,not reached,0.000000
+fixed pairs,all together,established,74,0.500714
+fixed pairs,RD alone,60,19,0.994554
+fixed pairs,RD alone,90,41,0.768036
+fixed pairs,RD alone,established,19,0.992411
+tanking,present,60,19,0.994327
+tanking,present,90,41,0.757308
+tanking,present,established,19,0.992788
+tanking,"connectivity cap, 55",60,19,0.994327
+tanking,"connectivity cap, 55",90,41,0.757308
+tanking,"connectivity cap, 55",established,19,0.992788
+tanking,"connectivity cap, 40",60,19,0.994327
+tanking,"connectivity cap, 40",90,41,0.757308
+tanking,"connectivity cap, 40",established,19,0.992788
+tanking,"connectivity cap, 20",60,19,0.994327
+tanking,"connectivity cap, 20",90,41,0.757308
+tanking,"connectivity cap, 20",established,19,0.992788
+tanking,"partner concentration, 0.25",60,19,0.994327
+tanking,"partner concentration, 0.25",90,41,0.757308
+tanking,"partner concentration, 0.25",established,19,0.992788
+tanking,"partner concentration, 0.50",60,19,0.994327
+tanking,"partner concentration, 0.50",90,41,0.757308
+tanking,"partner concentration, 0.50",established,19,0.992788
+tanking,"partner concentration, 0.75",60,19,0.994327
+tanking,"partner concentration, 0.75",90,41,0.757308
+tanking,"partner concentration, 0.75",established,19,0.992788
+tanking,"self-reported share, 0.25",60,26,0.954327
+tanking,"self-reported share, 0.25",90,not reached,0.000000
+tanking,"self-reported share, 0.25",established,26,0.954135
+tanking,"self-reported share, 0.50",60,56,0.548942
+tanking,"self-reported share, 0.50",90,not reached,0.000000
+tanking,"self-reported share, 0.50",established,56,0.548942
+tanking,"self-reported share, 0.75",60,not reached,0.002308
+tanking,"self-reported share, 0.75",90,not reached,0.000000
+tanking,"self-reported share, 0.75",established,not reached,0.002308
+tanking,"faster inactivity, 0.02",60,19,0.994327
+tanking,"faster inactivity, 0.02",90,41,0.757308
+tanking,"faster inactivity, 0.02",established,19,0.992788
+tanking,"faster inactivity, 0.04",60,19,0.994327
+tanking,"faster inactivity, 0.04",90,41,0.757308
+tanking,"faster inactivity, 0.04",established,19,0.992788
+tanking,"faster inactivity, 0.08",60,19,0.994327
+tanking,"faster inactivity, 0.08",90,41,0.757308
+tanking,"faster inactivity, 0.08",established,19,0.992788
+tanking,"leaning misses, 0.25",60,20,0.992692
+tanking,"leaning misses, 0.25",90,42,0.727212
+tanking,"leaning misses, 0.25",established,20,0.991250
+tanking,"leaning misses, 0.50",60,20,0.990577
+tanking,"leaning misses, 0.50",90,42,0.720385
+tanking,"leaning misses, 0.50",established,20,0.989231
+tanking,"leaning misses, 0.75",60,20,0.988365
+tanking,"leaning misses, 0.75",90,42,0.716058
+tanking,"leaning misses, 0.75",established,20,0.987019
+tanking,"change-point flag, 55",60,19,0.988365
+tanking,"change-point flag, 55",90,42,0.737308
+tanking,"change-point flag, 55",established,19,0.986442
+tanking,"change-point flag, 40",60,19,0.988365
+tanking,"change-point flag, 40",90,42,0.737308
+tanking,"change-point flag, 40",established,19,0.986442
+tanking,"change-point flag, 20",60,19,0.988365
+tanking,"change-point flag, 20",90,42,0.737308
+tanking,"change-point flag, 20",established,19,0.986442
+tanking,all together,60,not reached,0.487981
+tanking,all together,90,not reached,0.000000
+tanking,all together,established,not reached,0.487981
+tanking,RD alone,60,19,0.994231
+tanking,RD alone,90,41,0.756346
+tanking,RD alone,established,19,0.992692
+fabricated,present,60,19,0.994375
+fabricated,present,90,41,0.758854
+fabricated,present,established,19,0.992812
+fabricated,"connectivity cap, 55",60,19,0.994375
+fabricated,"connectivity cap, 55",90,41,0.758854
+fabricated,"connectivity cap, 55",established,19,0.992812
+fabricated,"connectivity cap, 40",60,19,0.994375
+fabricated,"connectivity cap, 40",90,41,0.758854
+fabricated,"connectivity cap, 40",established,19,0.992812
+fabricated,"connectivity cap, 20",60,19,0.994375
+fabricated,"connectivity cap, 20",90,41,0.758854
+fabricated,"connectivity cap, 20",established,19,0.992812
+fabricated,"partner concentration, 0.25",60,19,0.994375
+fabricated,"partner concentration, 0.25",90,41,0.758854
+fabricated,"partner concentration, 0.25",established,19,0.992812
+fabricated,"partner concentration, 0.50",60,19,0.994375
+fabricated,"partner concentration, 0.50",90,41,0.758854
+fabricated,"partner concentration, 0.50",established,19,0.992812
+fabricated,"partner concentration, 0.75",60,19,0.994375
+fabricated,"partner concentration, 0.75",90,41,0.758854
+fabricated,"partner concentration, 0.75",established,19,0.992812
+fabricated,"self-reported share, 0.25",60,27,0.953646
+fabricated,"self-reported share, 0.25",90,not reached,0.000000
+fabricated,"self-reported share, 0.25",established,27,0.953438
+fabricated,"self-reported share, 0.50",60,56,0.549375
+fabricated,"self-reported share, 0.50",90,not reached,0.000000
+fabricated,"self-reported share, 0.50",established,56,0.549375
+fabricated,"self-reported share, 0.75",60,not reached,0.002396
+fabricated,"self-reported share, 0.75",90,not reached,0.000000
+fabricated,"self-reported share, 0.75",established,not reached,0.002396
+fabricated,"faster inactivity, 0.02",60,19,0.994375
+fabricated,"faster inactivity, 0.02",90,41,0.758854
+fabricated,"faster inactivity, 0.02",established,19,0.992812
+fabricated,"faster inactivity, 0.04",60,19,0.994375
+fabricated,"faster inactivity, 0.04",90,41,0.758854
+fabricated,"faster inactivity, 0.04",established,19,0.992812
+fabricated,"faster inactivity, 0.08",60,19,0.994375
+fabricated,"faster inactivity, 0.08",90,41,0.758854
+fabricated,"faster inactivity, 0.08",established,19,0.992812
+fabricated,"leaning misses, 0.25",60,20,0.992500
+fabricated,"leaning misses, 0.25",90,42,0.724271
+fabricated,"leaning misses, 0.25",established,20,0.990938
+fabricated,"leaning misses, 0.50",60,20,0.990208
+fabricated,"leaning misses, 0.50",90,42,0.715521
+fabricated,"leaning misses, 0.50",established,20,0.988646
+fabricated,"leaning misses, 0.75",60,20,0.987812
+fabricated,"leaning misses, 0.75",90,42,0.711250
+fabricated,"leaning misses, 0.75",established,20,0.985938
+fabricated,"change-point flag, 55",60,19,0.991875
+fabricated,"change-point flag, 55",90,41,0.745521
+fabricated,"change-point flag, 55",established,19,0.989792
+fabricated,"change-point flag, 40",60,19,0.991875
+fabricated,"change-point flag, 40",90,41,0.745521
+fabricated,"change-point flag, 40",established,19,0.989792
+fabricated,"change-point flag, 20",60,19,0.991875
+fabricated,"change-point flag, 20",90,41,0.745521
+fabricated,"change-point flag, 20",established,19,0.989792
+fabricated,all together,60,not reached,0.497083
+fabricated,all together,90,not reached,0.000000
+fabricated,all together,established,not reached,0.497083
+fabricated,RD alone,60,19,0.994271
+fabricated,RD alone,90,41,0.757812
+fabricated,RD alone,established,19,0.992708
+breaks,present,60,19,0.995729
+breaks,present,90,41,0.756250
+breaks,present,established,19,0.992604
+breaks,"connectivity cap, 55",60,19,0.995729
+breaks,"connectivity cap, 55",90,41,0.756250
+breaks,"connectivity cap, 55",established,19,0.992604
+breaks,"connectivity cap, 40",60,19,0.995729
+breaks,"connectivity cap, 40",90,41,0.756250
+breaks,"connectivity cap, 40",established,19,0.992604
+breaks,"connectivity cap, 20",60,19,0.995729
+breaks,"connectivity cap, 20",90,41,0.756250
+breaks,"connectivity cap, 20",established,19,0.992604
+breaks,"partner concentration, 0.25",60,19,0.995625
+breaks,"partner concentration, 0.25",90,41,0.756250
+breaks,"partner concentration, 0.25",established,19,0.992604
+breaks,"partner concentration, 0.50",60,19,0.995625
+breaks,"partner concentration, 0.50",90,41,0.756250
+breaks,"partner concentration, 0.50",established,19,0.992604
+breaks,"partner concentration, 0.75",60,19,0.995625
+breaks,"partner concentration, 0.75",90,41,0.756250
+breaks,"partner concentration, 0.75",established,19,0.992604
+breaks,"self-reported share, 0.25",60,26,0.953750
+breaks,"self-reported share, 0.25",90,not reached,0.000000
+breaks,"self-reported share, 0.25",established,26,0.953333
+breaks,"self-reported share, 0.50",60,56,0.546667
+breaks,"self-reported share, 0.50",90,not reached,0.000000
+breaks,"self-reported share, 0.50",established,56,0.546667
+breaks,"self-reported share, 0.75",60,not reached,0.001458
+breaks,"self-reported share, 0.75",90,not reached,0.000000
+breaks,"self-reported share, 0.75",established,not reached,0.001458
+breaks,"faster inactivity, 0.02",60,19,0.995729
+breaks,"faster inactivity, 0.02",90,41,0.756250
+breaks,"faster inactivity, 0.02",established,19,0.992604
+breaks,"faster inactivity, 0.04",60,19,0.995729
+breaks,"faster inactivity, 0.04",90,41,0.756250
+breaks,"faster inactivity, 0.04",established,19,0.992604
+breaks,"faster inactivity, 0.08",60,19,0.995729
+breaks,"faster inactivity, 0.08",90,41,0.756250
+breaks,"faster inactivity, 0.08",established,19,0.992604
+breaks,"leaning misses, 0.25",60,20,0.993542
+breaks,"leaning misses, 0.25",90,42,0.719896
+breaks,"leaning misses, 0.25",established,20,0.990625
+breaks,"leaning misses, 0.50",60,20,0.990625
+breaks,"leaning misses, 0.50",90,42,0.709271
+breaks,"leaning misses, 0.50",established,20,0.987917
+breaks,"leaning misses, 0.75",60,20,0.987500
+breaks,"leaning misses, 0.75",90,42,0.705208
+breaks,"leaning misses, 0.75",established,20,0.984688
+breaks,"change-point flag, 55",60,19,0.993542
+breaks,"change-point flag, 55",90,41,0.743229
+breaks,"change-point flag, 55",established,19,0.990417
+breaks,"change-point flag, 40",60,19,0.993542
+breaks,"change-point flag, 40",90,41,0.743229
+breaks,"change-point flag, 40",established,19,0.990417
+breaks,"change-point flag, 20",60,19,0.993542
+breaks,"change-point flag, 20",90,41,0.743229
+breaks,"change-point flag, 20",established,19,0.990417
+breaks,all together,60,not reached,0.495208
+breaks,all together,90,not reached,0.000000
+breaks,all together,established,not reached,0.495208
+breaks,RD alone,60,19,0.995625
+breaks,RD alone,90,41,0.754062
+breaks,RD alone,established,19,0.992604
+self-reporters,present,60,18,0.996000
+self-reporters,present,90,37,0.812375
+self-reporters,present,established,18,0.995625
+self-reporters,"connectivity cap, 55",60,18,0.996000
+self-reporters,"connectivity cap, 55",90,37,0.812375
+self-reporters,"connectivity cap, 55",established,18,0.995625
+self-reporters,"connectivity cap, 40",60,18,0.996000
+self-reporters,"connectivity cap, 40",90,37,0.812375
+self-reporters,"connectivity cap, 40",established,18,0.995625
+self-reporters,"connectivity cap, 20",60,18,0.996000
+self-reporters,"connectivity cap, 20",90,37,0.812375
+self-reporters,"connectivity cap, 20",established,18,0.995625
+self-reporters,"partner concentration, 0.25",60,18,0.996000
+self-reporters,"partner concentration, 0.25",90,37,0.812375
+self-reporters,"partner concentration, 0.25",established,18,0.995625
+self-reporters,"partner concentration, 0.50",60,18,0.996000
+self-reporters,"partner concentration, 0.50",90,37,0.812375
+self-reporters,"partner concentration, 0.50",established,18,0.995625
+self-reporters,"partner concentration, 0.75",60,18,0.996000
+self-reporters,"partner concentration, 0.75",90,37,0.812375
+self-reporters,"partner concentration, 0.75",established,18,0.995625
+self-reporters,"self-reported share, 0.25",60,24,0.974875
+self-reporters,"self-reported share, 0.25",90,not reached,0.001875
+self-reporters,"self-reported share, 0.25",established,24,0.974875
+self-reporters,"self-reported share, 0.50",60,38,0.772375
+self-reporters,"self-reported share, 0.50",90,not reached,0.000000
+self-reporters,"self-reported share, 0.50",established,38,0.772375
+self-reporters,"self-reported share, 0.75",60,not reached,0.065500
+self-reporters,"self-reported share, 0.75",90,not reached,0.000000
+self-reporters,"self-reported share, 0.75",established,not reached,0.065500
+self-reporters,"faster inactivity, 0.02",60,18,0.996000
+self-reporters,"faster inactivity, 0.02",90,37,0.812375
+self-reporters,"faster inactivity, 0.02",established,18,0.995625
+self-reporters,"faster inactivity, 0.04",60,18,0.996000
+self-reporters,"faster inactivity, 0.04",90,37,0.812375
+self-reporters,"faster inactivity, 0.04",established,18,0.995625
+self-reporters,"faster inactivity, 0.08",60,18,0.996000
+self-reporters,"faster inactivity, 0.08",90,37,0.812375
+self-reporters,"faster inactivity, 0.08",established,18,0.995625
+self-reporters,"leaning misses, 0.25",60,18,0.995125
+self-reporters,"leaning misses, 0.25",90,38,0.786875
+self-reporters,"leaning misses, 0.25",established,18,0.994875
+self-reporters,"leaning misses, 0.50",60,18,0.994500
+self-reporters,"leaning misses, 0.50",90,39,0.778250
+self-reporters,"leaning misses, 0.50",established,18,0.994250
+self-reporters,"leaning misses, 0.75",60,18,0.994000
+self-reporters,"leaning misses, 0.75",90,39,0.774750
+self-reporters,"leaning misses, 0.75",established,18,0.993750
+self-reporters,"change-point flag, 55",60,18,0.989500
+self-reporters,"change-point flag, 55",90,38,0.781875
+self-reporters,"change-point flag, 55",established,18,0.989125
+self-reporters,"change-point flag, 40",60,18,0.989500
+self-reporters,"change-point flag, 40",90,38,0.781875
+self-reporters,"change-point flag, 40",established,18,0.989125
+self-reporters,"change-point flag, 20",60,18,0.989500
+self-reporters,"change-point flag, 20",90,38,0.781875
+self-reporters,"change-point flag, 20",established,18,0.989125
+self-reporters,all together,60,41,0.715750
+self-reporters,all together,90,not reached,0.000000
+self-reporters,all together,established,41,0.715750
+self-reporters,RD alone,60,18,0.996000
+self-reporters,RD alone,90,37,0.811125
+self-reporters,RD alone,established,18,0.995625
+less noise,present,60,19,0.994286
+less noise,present,90,41,0.757321
+less noise,present,established,19,0.992500
+less noise,"connectivity cap, 55",60,19,0.994286
+less noise,"connectivity cap, 55",90,41,0.757321
+less noise,"connectivity cap, 55",established,19,0.992500
+less noise,"connectivity cap, 40",60,19,0.994286
+less noise,"connectivity cap, 40",90,41,0.757321
+less noise,"connectivity cap, 40",established,19,0.992500
+less noise,"connectivity cap, 20",60,19,0.994286
+less noise,"connectivity cap, 20",90,41,0.757321
+less noise,"connectivity cap, 20",established,19,0.992500
+less noise,"partner concentration, 0.25",60,19,0.994286
+less noise,"partner concentration, 0.25",90,41,0.757321
+less noise,"partner concentration, 0.25",established,19,0.992500
+less noise,"partner concentration, 0.50",60,19,0.994286
+less noise,"partner concentration, 0.50",90,41,0.757321
+less noise,"partner concentration, 0.50",established,19,0.992500
+less noise,"partner concentration, 0.75",60,19,0.994286
+less noise,"partner concentration, 0.75",90,41,0.757321
+less noise,"partner concentration, 0.75",established,19,0.992500
+less noise,"self-reported share, 0.25",60,26,0.954911
+less noise,"self-reported share, 0.25",90,not reached,0.000000
+less noise,"self-reported share, 0.25",established,26,0.954643
+less noise,"self-reported share, 0.50",60,56,0.548125
+less noise,"self-reported share, 0.50",90,not reached,0.000000
+less noise,"self-reported share, 0.50",established,56,0.548125
+less noise,"self-reported share, 0.75",60,not reached,0.002143
+less noise,"self-reported share, 0.75",90,not reached,0.000000
+less noise,"self-reported share, 0.75",established,not reached,0.002143
+less noise,"faster inactivity, 0.02",60,19,0.994286
+less noise,"faster inactivity, 0.02",90,41,0.757321
+less noise,"faster inactivity, 0.02",established,19,0.992500
+less noise,"faster inactivity, 0.04",60,19,0.994286
+less noise,"faster inactivity, 0.04",90,41,0.757321
+less noise,"faster inactivity, 0.04",established,19,0.992500
+less noise,"faster inactivity, 0.08",60,19,0.994286
+less noise,"faster inactivity, 0.08",90,41,0.757321
+less noise,"faster inactivity, 0.08",established,19,0.992500
+less noise,"leaning misses, 0.25",60,20,0.992946
+less noise,"leaning misses, 0.25",90,42,0.720000
+less noise,"leaning misses, 0.25",established,20,0.991339
+less noise,"leaning misses, 0.50",60,20,0.989286
+less noise,"leaning misses, 0.50",90,42,0.708125
+less noise,"leaning misses, 0.50",established,20,0.987500
+less noise,"leaning misses, 0.75",60,20,0.986071
+less noise,"leaning misses, 0.75",90,42,0.703839
+less noise,"leaning misses, 0.75",established,20,0.984286
+less noise,"change-point flag, 55",60,19,0.993571
+less noise,"change-point flag, 55",90,41,0.753125
+less noise,"change-point flag, 55",established,19,0.991875
+less noise,"change-point flag, 40",60,19,0.993571
+less noise,"change-point flag, 40",90,41,0.753125
+less noise,"change-point flag, 40",established,19,0.991875
+less noise,"change-point flag, 20",60,19,0.993571
+less noise,"change-point flag, 20",90,41,0.753125
+less noise,"change-point flag, 20",established,19,0.991875
+less noise,all together,60,not reached,0.497768
+less noise,all together,90,not reached,0.000000
+less noise,all together,established,not reached,0.497768
+less noise,RD alone,60,19,0.994196
+less noise,RD alone,90,41,0.756339
+less noise,RD alone,established,19,0.992411
+more noise,present,60,19,0.994286
+more noise,present,90,41,0.757321
+more noise,present,established,19,0.992500
+more noise,"connectivity cap, 55",60,19,0.994286
+more noise,"connectivity cap, 55",90,41,0.757321
+more noise,"connectivity cap, 55",established,19,0.992500
+more noise,"connectivity cap, 40",60,19,0.994286
+more noise,"connectivity cap, 40",90,41,0.757321
+more noise,"connectivity cap, 40",established,19,0.992500
+more noise,"connectivity cap, 20",60,19,0.994286
+more noise,"connectivity cap, 20",90,41,0.757321
+more noise,"connectivity cap, 20",established,19,0.992500
+more noise,"partner concentration, 0.25",60,19,0.994286
+more noise,"partner concentration, 0.25",90,41,0.757321
+more noise,"partner concentration, 0.25",established,19,0.992500
+more noise,"partner concentration, 0.50",60,19,0.994286
+more noise,"partner concentration, 0.50",90,41,0.757321
+more noise,"partner concentration, 0.50",established,19,0.992500
+more noise,"partner concentration, 0.75",60,19,0.994286
+more noise,"partner concentration, 0.75",90,41,0.757321
+more noise,"partner concentration, 0.75",established,19,0.992500
+more noise,"self-reported share, 0.25",60,26,0.954911
+more noise,"self-reported share, 0.25",90,not reached,0.000000
+more noise,"self-reported share, 0.25",established,26,0.954643
+more noise,"self-reported share, 0.50",60,56,0.548125
+more noise,"self-reported share, 0.50",90,not reached,0.000000
+more noise,"self-reported share, 0.50",established,56,0.548125
+more noise,"self-reported share, 0.75",60,not reached,0.002143
+more noise,"self-reported share, 0.75",90,not reached,0.000000
+more noise,"self-reported share, 0.75",established,not reached,0.002143
+more noise,"faster inactivity, 0.02",60,19,0.994286
+more noise,"faster inactivity, 0.02",90,41,0.757321
+more noise,"faster inactivity, 0.02",established,19,0.992500
+more noise,"faster inactivity, 0.04",60,19,0.994286
+more noise,"faster inactivity, 0.04",90,41,0.757321
+more noise,"faster inactivity, 0.04",established,19,0.992500
+more noise,"faster inactivity, 0.08",60,19,0.994286
+more noise,"faster inactivity, 0.08",90,41,0.757321
+more noise,"faster inactivity, 0.08",established,19,0.992500
+more noise,"leaning misses, 0.25",60,20,0.993571
+more noise,"leaning misses, 0.25",90,42,0.727500
+more noise,"leaning misses, 0.25",established,20,0.991786
+more noise,"leaning misses, 0.50",60,20,0.992232
+more noise,"leaning misses, 0.50",90,42,0.718304
+more noise,"leaning misses, 0.50",established,20,0.990625
+more noise,"leaning misses, 0.75",60,20,0.990625
+more noise,"leaning misses, 0.75",90,42,0.714018
+more noise,"leaning misses, 0.75",established,20,0.988839
+more noise,"change-point flag, 55",60,20,0.980179
+more noise,"change-point flag, 55",90,42,0.709375
+more noise,"change-point flag, 55",established,20,0.977054
+more noise,"change-point flag, 40",60,20,0.980179
+more noise,"change-point flag, 40",90,42,0.709375
+more noise,"change-point flag, 40",established,20,0.977054
+more noise,"change-point flag, 20",60,20,0.980179
+more noise,"change-point flag, 20",90,42,0.709375
+more noise,"change-point flag, 20",established,20,0.977054
+more noise,all together,60,not reached,0.466250
+more noise,all together,90,not reached,0.000000
+more noise,all together,established,not reached,0.466250
+more noise,RD alone,60,19,0.994196
+more noise,RD alone,90,41,0.756339
+more noise,RD alone,established,19,0.992411
+fast drift,present,60,19,0.994286
+fast drift,present,90,41,0.757321
+fast drift,present,established,19,0.992500
+fast drift,"connectivity cap, 55",60,19,0.994286
+fast drift,"connectivity cap, 55",90,41,0.757321
+fast drift,"connectivity cap, 55",established,19,0.992500
+fast drift,"connectivity cap, 40",60,19,0.994286
+fast drift,"connectivity cap, 40",90,41,0.757321
+fast drift,"connectivity cap, 40",established,19,0.992500
+fast drift,"connectivity cap, 20",60,19,0.994286
+fast drift,"connectivity cap, 20",90,41,0.757321
+fast drift,"connectivity cap, 20",established,19,0.992500
+fast drift,"partner concentration, 0.25",60,19,0.994286
+fast drift,"partner concentration, 0.25",90,41,0.757321
+fast drift,"partner concentration, 0.25",established,19,0.992500
+fast drift,"partner concentration, 0.50",60,19,0.994286
+fast drift,"partner concentration, 0.50",90,41,0.757321
+fast drift,"partner concentration, 0.50",established,19,0.992500
+fast drift,"partner concentration, 0.75",60,19,0.994286
+fast drift,"partner concentration, 0.75",90,41,0.757321
+fast drift,"partner concentration, 0.75",established,19,0.992500
+fast drift,"self-reported share, 0.25",60,26,0.954911
+fast drift,"self-reported share, 0.25",90,not reached,0.000000
+fast drift,"self-reported share, 0.25",established,26,0.954643
+fast drift,"self-reported share, 0.50",60,56,0.548125
+fast drift,"self-reported share, 0.50",90,not reached,0.000000
+fast drift,"self-reported share, 0.50",established,56,0.548125
+fast drift,"self-reported share, 0.75",60,not reached,0.002143
+fast drift,"self-reported share, 0.75",90,not reached,0.000000
+fast drift,"self-reported share, 0.75",established,not reached,0.002143
+fast drift,"faster inactivity, 0.02",60,19,0.994286
+fast drift,"faster inactivity, 0.02",90,41,0.757321
+fast drift,"faster inactivity, 0.02",established,19,0.992500
+fast drift,"faster inactivity, 0.04",60,19,0.994286
+fast drift,"faster inactivity, 0.04",90,41,0.757321
+fast drift,"faster inactivity, 0.04",established,19,0.992500
+fast drift,"faster inactivity, 0.08",60,19,0.994286
+fast drift,"faster inactivity, 0.08",90,41,0.757321
+fast drift,"faster inactivity, 0.08",established,19,0.992500
+fast drift,"leaning misses, 0.25",60,20,0.992768
+fast drift,"leaning misses, 0.25",90,42,0.709196
+fast drift,"leaning misses, 0.25",established,20,0.990893
+fast drift,"leaning misses, 0.50",60,20,0.987857
+fast drift,"leaning misses, 0.50",90,43,0.693482
+fast drift,"leaning misses, 0.50",established,20,0.986071
+fast drift,"leaning misses, 0.75",60,20,0.983750
+fast drift,"leaning misses, 0.75",90,43,0.688393
+fast drift,"leaning misses, 0.75",established,20,0.981786
+fast drift,"change-point flag, 55",60,20,0.991518
+fast drift,"change-point flag, 55",90,41,0.740804
+fast drift,"change-point flag, 55",established,20,0.989107
+fast drift,"change-point flag, 40",60,20,0.991518
+fast drift,"change-point flag, 40",90,41,0.740804
+fast drift,"change-point flag, 40",established,20,0.989107
+fast drift,"change-point flag, 20",60,20,0.991518
+fast drift,"change-point flag, 20",90,41,0.740804
+fast drift,"change-point flag, 20",established,20,0.989107
+fast drift,all together,60,not reached,0.475179
+fast drift,all together,90,not reached,0.000000
+fast drift,all together,established,not reached,0.475179
+fast drift,RD alone,60,19,0.994196
+fast drift,RD alone,90,41,0.756339
+fast drift,RD alone,established,19,0.992411
+wider skill,present,60,19,0.994286
+wider skill,present,90,41,0.757321
+wider skill,present,established,19,0.992500
+wider skill,"connectivity cap, 55",60,19,0.994286
+wider skill,"connectivity cap, 55",90,41,0.757321
+wider skill,"connectivity cap, 55",established,19,0.992500
+wider skill,"connectivity cap, 40",60,19,0.994286
+wider skill,"connectivity cap, 40",90,41,0.757321
+wider skill,"connectivity cap, 40",established,19,0.992500
+wider skill,"connectivity cap, 20",60,19,0.994286
+wider skill,"connectivity cap, 20",90,41,0.757321
+wider skill,"connectivity cap, 20",established,19,0.992500
+wider skill,"partner concentration, 0.25",60,19,0.994286
+wider skill,"partner concentration, 0.25",90,41,0.757321
+wider skill,"partner concentration, 0.25",established,19,0.992500
+wider skill,"partner concentration, 0.50",60,19,0.994286
+wider skill,"partner concentration, 0.50",90,41,0.757321
+wider skill,"partner concentration, 0.50",established,19,0.992500
+wider skill,"partner concentration, 0.75",60,19,0.994286
+wider skill,"partner concentration, 0.75",90,41,0.757321
+wider skill,"partner concentration, 0.75",established,19,0.992500
+wider skill,"self-reported share, 0.25",60,26,0.954911
+wider skill,"self-reported share, 0.25",90,not reached,0.000000
+wider skill,"self-reported share, 0.25",established,26,0.954643
+wider skill,"self-reported share, 0.50",60,56,0.548125
+wider skill,"self-reported share, 0.50",90,not reached,0.000000
+wider skill,"self-reported share, 0.50",established,56,0.548125
+wider skill,"self-reported share, 0.75",60,not reached,0.002143
+wider skill,"self-reported share, 0.75",90,not reached,0.000000
+wider skill,"self-reported share, 0.75",established,not reached,0.002143
+wider skill,"faster inactivity, 0.02",60,19,0.994286
+wider skill,"faster inactivity, 0.02",90,41,0.757321
+wider skill,"faster inactivity, 0.02",established,19,0.992500
+wider skill,"faster inactivity, 0.04",60,19,0.994286
+wider skill,"faster inactivity, 0.04",90,41,0.757321
+wider skill,"faster inactivity, 0.04",established,19,0.992500
+wider skill,"faster inactivity, 0.08",60,19,0.994286
+wider skill,"faster inactivity, 0.08",90,41,0.757321
+wider skill,"faster inactivity, 0.08",established,19,0.992500
+wider skill,"leaning misses, 0.25",60,20,0.991696
+wider skill,"leaning misses, 0.25",90,42,0.717232
+wider skill,"leaning misses, 0.25",established,20,0.989911
+wider skill,"leaning misses, 0.50",60,20,0.985804
+wider skill,"leaning misses, 0.50",90,42,0.704018
+wider skill,"leaning misses, 0.50",established,20,0.984107
+wider skill,"leaning misses, 0.75",60,20,0.980893
+wider skill,"leaning misses, 0.75",90,43,0.699643
+wider skill,"leaning misses, 0.75",established,20,0.979196
+wider skill,"change-point flag, 55",60,20,0.991250
+wider skill,"change-point flag, 55",90,41,0.746518
+wider skill,"change-point flag, 55",established,20,0.989107
+wider skill,"change-point flag, 40",60,20,0.991250
+wider skill,"change-point flag, 40",90,41,0.746518
+wider skill,"change-point flag, 40",established,20,0.989107
+wider skill,"change-point flag, 20",60,20,0.991250
+wider skill,"change-point flag, 20",90,41,0.746518
+wider skill,"change-point flag, 20",established,20,0.989107
+wider skill,all together,60,not reached,0.489196
+wider skill,all together,90,not reached,0.000000
+wider skill,all together,established,not reached,0.489196
+wider skill,RD alone,60,19,0.994196
+wider skill,RD alone,90,41,0.756339
+wider skill,RD alone,established,19,0.992411
+"closed group, same level",present,60,19,0.994732
+"closed group, same level",present,90,41,0.753839
+"closed group, same level",present,established,19,0.992054
+"closed group, same level","connectivity cap, 55",60,19,0.994732
+"closed group, same level","connectivity cap, 55",90,41,0.753839
+"closed group, same level","connectivity cap, 55",established,19,0.992054
+"closed group, same level","connectivity cap, 40",60,19,0.994732
+"closed group, same level","connectivity cap, 40",90,41,0.753839
+"closed group, same level","connectivity cap, 40",established,19,0.992054
+"closed group, same level","connectivity cap, 20",60,19,0.994732
+"closed group, same level","connectivity cap, 20",90,41,0.753839
+"closed group, same level","connectivity cap, 20",established,19,0.992054
+"closed group, same level","partner concentration, 0.25",60,19,0.994643
+"closed group, same level","partner concentration, 0.25",90,41,0.753839
+"closed group, same level","partner concentration, 0.25",established,19,0.991964
+"closed group, same level","partner concentration, 0.50",60,19,0.994643
+"closed group, same level","partner concentration, 0.50",90,41,0.753839
+"closed group, same level","partner concentration, 0.50",established,19,0.991964
+"closed group, same level","partner concentration, 0.75",60,19,0.994643
+"closed group, same level","partner concentration, 0.75",90,41,0.753839
+"closed group, same level","partner concentration, 0.75",established,19,0.991964
+"closed group, same level","self-reported share, 0.25",60,26,0.957679
+"closed group, same level","self-reported share, 0.25",90,not reached,0.000000
+"closed group, same level","self-reported share, 0.25",established,26,0.957321
+"closed group, same level","self-reported share, 0.50",60,56,0.540536
+"closed group, same level","self-reported share, 0.50",90,not reached,0.000000
+"closed group, same level","self-reported share, 0.50",established,56,0.540536
+"closed group, same level","self-reported share, 0.75",60,not reached,0.001786
+"closed group, same level","self-reported share, 0.75",90,not reached,0.000000
+"closed group, same level","self-reported share, 0.75",established,not reached,0.001786
+"closed group, same level","faster inactivity, 0.02",60,19,0.994732
+"closed group, same level","faster inactivity, 0.02",90,41,0.753839
+"closed group, same level","faster inactivity, 0.02",established,19,0.992054
+"closed group, same level","faster inactivity, 0.04",60,19,0.994732
+"closed group, same level","faster inactivity, 0.04",90,41,0.753839
+"closed group, same level","faster inactivity, 0.04",established,19,0.992054
+"closed group, same level","faster inactivity, 0.08",60,19,0.994732
+"closed group, same level","faster inactivity, 0.08",90,41,0.753839
+"closed group, same level","faster inactivity, 0.08",established,19,0.992054
+"closed group, same level","leaning misses, 0.25",60,20,0.993125
+"closed group, same level","leaning misses, 0.25",90,42,0.716964
+"closed group, same level","leaning misses, 0.25",established,20,0.990714
+"closed group, same level","leaning misses, 0.50",60,20,0.989732
+"closed group, same level","leaning misses, 0.50",90,42,0.706250
+"closed group, same level","leaning misses, 0.50",established,20,0.987411
+"closed group, same level","leaning misses, 0.75",60,20,0.988571
+"closed group, same level","leaning misses, 0.75",90,42,0.701607
+"closed group, same level","leaning misses, 0.75",established,20,0.986250
+"closed group, same level","change-point flag, 55",60,19,0.992679
+"closed group, same level","change-point flag, 55",90,41,0.742500
+"closed group, same level","change-point flag, 55",established,19,0.989643
+"closed group, same level","change-point flag, 40",60,19,0.992679
+"closed group, same level","change-point flag, 40",90,41,0.742500
+"closed group, same level","change-point flag, 40",established,19,0.989643
+"closed group, same level","change-point flag, 20",60,19,0.992679
+"closed group, same level","change-point flag, 20",90,41,0.742500
+"closed group, same level","change-point flag, 20",established,19,0.989643
+"closed group, same level",all together,60,not reached,0.492589
+"closed group, same level",all together,90,not reached,0.000000
+"closed group, same level",all together,established,not reached,0.492589
+"closed group, same level",RD alone,60,19,0.994732
+"closed group, same level",RD alone,90,41,0.752768
+"closed group, same level",RD alone,established,19,0.992054

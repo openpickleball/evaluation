@@ -1,0 +1,111 @@
+world,night,label,difference,low_95,high_95
+tanking,18,present,0.000000,0.000000,0.000000
+tanking,18,"connectivity cap, 55",0.000000,0.000000,0.000000
+tanking,18,"connectivity cap, 40",0.000000,0.000000,0.000000
+tanking,18,"connectivity cap, 20",0.000000,0.000000,0.000000
+tanking,18,"partner concentration, 0.25",0.000000,0.000000,0.000000
+tanking,18,"partner concentration, 0.50",0.000000,0.000000,0.000000
+tanking,18,"partner concentration, 0.75",0.000000,0.000000,0.000000
+tanking,18,"self-reported share, 0.25",0.000000,0.000000,0.000000
+tanking,18,"self-reported share, 0.50",0.000000,0.000000,0.000000
+tanking,18,"self-reported share, 0.75",0.000000,0.000000,0.000000
+tanking,18,"faster inactivity, 0.02",0.000000,0.000000,0.000000
+tanking,18,"faster inactivity, 0.04",0.000000,0.000000,0.000000
+tanking,18,"faster inactivity, 0.08",0.000000,0.000000,0.000000
+tanking,18,"leaning misses, 0.25",-14.430459,-14.964571,-13.896347
+tanking,18,"leaning misses, 0.50",-28.860918,-29.929142,-27.792694
+tanking,18,"leaning misses, 0.75",-43.291377,-44.893713,-41.689041
+tanking,18,"change-point flag, 55",-26.368375,-27.339216,-25.397534
+tanking,18,"change-point flag, 40",-39.626250,-40.853329,-38.399171
+tanking,18,"change-point flag, 20",-57.543500,-59.127367,-55.959633
+tanking,18,all together,-17.811728,-18.476051,-17.147406
+tanking,18,RD alone,0.000000,0.000000,0.000000
+tanking,18,matches,0.000000,0.000000,0.000000
+tanking,26,present,0.000000,0.000000,0.000000
+tanking,26,"connectivity cap, 55",0.000000,0.000000,0.000000
+tanking,26,"connectivity cap, 40",0.000000,0.000000,0.000000
+tanking,26,"connectivity cap, 20",0.000000,0.000000,0.000000
+tanking,26,"partner concentration, 0.25",0.000000,0.000000,0.000000
+tanking,26,"partner concentration, 0.50",0.000000,0.000000,0.000000
+tanking,26,"partner concentration, 0.75",0.000000,0.000000,0.000000
+tanking,26,"self-reported share, 0.25",0.000000,0.000000,0.000000
+tanking,26,"self-reported share, 0.50",0.000000,0.000000,0.000000
+tanking,26,"self-reported share, 0.75",0.000000,0.000000,0.000000
+tanking,26,"faster inactivity, 0.02",0.000000,0.000000,0.000000
+tanking,26,"faster inactivity, 0.04",0.000000,0.000000,0.000000
+tanking,26,"faster inactivity, 0.08",0.000000,0.000000,0.000000
+tanking,26,"leaning misses, 0.25",-4.568171,-5.132200,-4.004142
+tanking,26,"leaning misses, 0.50",-9.136342,-10.264400,-8.008284
+tanking,26,"leaning misses, 0.75",-13.704513,-15.396600,-12.012426
+tanking,26,"change-point flag, 55",-14.502375,-16.060935,-12.943815
+tanking,26,"change-point flag, 40",-20.231875,-22.363779,-18.099971
+tanking,26,"change-point flag, 20",-27.881875,-30.787007,-24.976743
+tanking,26,all together,-9.180260,-9.940697,-8.419824
+tanking,26,RD alone,0.000000,0.000000,0.000000
+tanking,26,matches,0.000000,0.000000,0.000000
+fabricated,5,present,12.679063,12.563255,12.794870
+fabricated,5,"connectivity cap, 55",12.673563,12.556975,12.790150
+fabricated,5,"connectivity cap, 40",12.589000,12.464794,12.713206
+fabricated,5,"connectivity cap, 20",11.693000,11.487268,11.898732
+fabricated,5,"partner concentration, 0.25",12.710503,12.592816,12.828190
+fabricated,5,"partner concentration, 0.50",12.741944,12.619178,12.864710
+fabricated,5,"partner concentration, 0.75",12.773384,12.642711,12.904057
+fabricated,5,"self-reported share, 0.25",8.488512,8.373064,8.603959
+fabricated,5,"self-reported share, 0.50",4.297961,4.171780,4.424141
+fabricated,5,"self-reported share, 0.75",0.107410,-0.038164,0.252984
+fabricated,5,"faster inactivity, 0.02",12.690312,12.573099,12.807526
+fabricated,5,"faster inactivity, 0.04",12.759438,12.633380,12.885495
+fabricated,5,"faster inactivity, 0.08",12.947250,12.782941,13.111559
+fabricated,5,"leaning misses, 0.25",10.832398,10.675727,10.989069
+fabricated,5,"leaning misses, 0.50",8.985733,8.734582,9.236885
+fabricated,5,"leaning misses, 0.75",7.139069,6.779895,7.498242
+fabricated,5,"change-point flag, 55",11.670500,11.458155,11.882845
+fabricated,5,"change-point flag, 40",7.208938,6.770369,7.647506
+fabricated,5,"change-point flag, 20",-2.478875,-3.228271,-1.729479
+fabricated,5,all together,2.515787,2.324919,2.706655
+fabricated,5,RD alone,12.612377,12.504619,12.720135
+fabricated,5,matches,11.997500,11.992585,12.002415
+fabricated,10,present,8.425687,8.300433,8.550942
+fabricated,10,"connectivity cap, 55",8.425687,8.300433,8.550942
+fabricated,10,"connectivity cap, 40",8.423625,8.298675,8.548575
+fabricated,10,"connectivity cap, 20",8.416875,8.277265,8.556485
+fabricated,10,"partner concentration, 0.25",8.432463,8.305877,8.559050
+fabricated,10,"partner concentration, 0.50",8.439239,8.310648,8.567831
+fabricated,10,"partner concentration, 0.75",8.446015,8.314777,8.577254
+fabricated,10,"self-reported share, 0.25",5.094598,4.980383,5.208814
+fabricated,10,"self-reported share, 0.50",1.763509,1.650130,1.876889
+fabricated,10,"self-reported share, 0.75",-1.567580,-1.690535,-1.444625
+fabricated,10,"faster inactivity, 0.02",8.393250,8.269253,8.517247
+fabricated,10,"faster inactivity, 0.04",8.260562,8.141110,8.380015
+fabricated,10,"faster inactivity, 0.08",7.821750,7.711007,7.932493
+fabricated,10,"leaning misses, 0.25",8.321484,8.162532,8.480435
+fabricated,10,"leaning misses, 0.50",8.217280,7.943278,8.491282
+fabricated,10,"leaning misses, 0.75",8.113076,7.706723,8.519429
+fabricated,10,"change-point flag, 55",6.048687,5.653281,6.444094
+fabricated,10,"change-point flag, 40",3.672687,3.032855,4.312520
+fabricated,10,"change-point flag, 20",0.077500,-0.944091,1.099091
+fabricated,10,all together,1.406518,1.206667,1.606368
+fabricated,10,RD alone,8.424655,8.299792,8.549518
+fabricated,10,matches,11.997500,11.992585,12.002415
+fabricated,26,present,2.235500,2.117154,2.353846
+fabricated,26,"connectivity cap, 55",2.235500,2.117154,2.353846
+fabricated,26,"connectivity cap, 40",2.235500,2.117154,2.353846
+fabricated,26,"connectivity cap, 20",2.235500,2.117154,2.353846
+fabricated,26,"partner concentration, 0.25",2.234989,2.116716,2.353262
+fabricated,26,"partner concentration, 0.50",2.234478,2.116274,2.352682
+fabricated,26,"partner concentration, 0.75",2.233967,2.115829,2.352105
+fabricated,26,"self-reported share, 0.25",-0.176860,-0.272267,-0.081454
+fabricated,26,"self-reported share, 0.50",-2.589221,-2.675881,-2.502561
+fabricated,26,"self-reported share, 0.75",-5.001581,-5.097646,-4.905516
+fabricated,26,"faster inactivity, 0.02",2.187625,2.071158,2.304092
+fabricated,26,"faster inactivity, 0.04",2.046187,1.934868,2.157507
+fabricated,26,"faster inactivity, 0.08",1.800063,1.697200,1.902925
+fabricated,26,"leaning misses, 0.25",1.890706,1.655216,2.126196
+fabricated,26,"leaning misses, 0.50",1.545912,1.123025,1.968799
+fabricated,26,"leaning misses, 0.75",1.201118,0.581328,1.820908
+fabricated,26,"change-point flag, 55",-0.550750,-1.244834,0.143334
+fabricated,26,"change-point flag, 40",-1.666375,-2.623848,-0.708902
+fabricated,26,"change-point flag, 20",-3.153875,-4.469752,-1.837998
+fabricated,26,all together,-3.294110,-3.582817,-3.005403
+fabricated,26,RD alone,2.234827,2.116444,2.353210
+fabricated,26,matches,23.985000,23.973037,23.996963
