@@ -25,6 +25,7 @@ from open_evaluation.simulations.win_weight_study import (
     Sizes,
     WinWeightResults,
     measures_of,
+    run_win_weight,
 )
 
 SMALL_SEED = 7
@@ -48,7 +49,7 @@ def small_win_weight() -> WinWeightResults:
     """A run in this process."""
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(study, "PARTS", FEW_PARTS)
-        return study.run_win_weight(SMALL_SEED, SMALL_SIZES, 1)
+        return run_win_weight(SMALL_SEED, SMALL_SIZES, 1)
 
 
 def interval(estimate: float, half: float) -> Interval:
