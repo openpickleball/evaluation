@@ -45,6 +45,7 @@ The published isolation scenario (`reports/behavior-2026-11/`) was known too: a 
 - The seed is **20261228**. It stands in the code as a constant, and no option changes it.
 - Each world has 500 leagues, numbered from 0. Leagues 0 to 99 are the **tuning leagues** and 100 to 499 the **test leagues**. The tuning leagues fit the calibration and the stretch of each setting. Every other published number comes from the test leagues.
 - League `n` starts from `seeded(20261228, "win weight", n)` in part 1 and `seeded(20261228, "bridges", n)` in part 2. Each kind of draw has its own generator, seeded in a fixed order from that one: skills of the pool, skills of the others, schedule, form, rallies, skill steps, closing edges, presence, exhibitions, exhibition form, exhibition rallies. A new kind goes last. So the worlds of a part share draws, and are **not independent confirmations** of each other. The report says so.
+- The nights of the season (40, with the event from night 21 and 5 thrown nights) travel with the sizes, so that a test can use a shorter season. The published ones are constants that a test pins.
 - Engine 1.1.0, base settings `v1` only, because a candidate is tested against `v1`. Matches are rated live, in order of play.
 
 ### Common to both parts
@@ -57,7 +58,7 @@ The published isolation scenario (`reports/behavior-2026-11/`) was known too: a 
 ### Scales
 
 - **Nominal:** `to_truth_scale` of the repository, the conversion that #18 used. It moves a rating under `v1` to the scale of true skill without a fit.
-- **Fitted stretch `b` of a setting in a world:** the slope of the nominal rating on true skill at the end of night 40, over the tuning leagues. In each league and pool, take each player's nominal rating minus the pool's mean, and true skill minus the pool's mean. `b` is the sum of the products of the two, divided by the sum of the squares of the second, over all players, pools and tuning leagues together. In part 1 the league with nothing thrown is used, and the thrower counts as a player. In part 2 the difference between the pools does not enter. In a world with thrown matches in part 2 no stretch is needed.
+- **Fitted stretch `b` of a setting in a world:** the slope of the nominal rating on true skill at the end of night 40, over the tuning leagues. In each league and pool, take each player's nominal rating minus the pool's mean, and true skill minus the pool's mean. `b` is the sum of the products of the two, divided by the sum of the squares of the second, over all players, pools and tuning leagues together. In part 1 the league with nothing thrown is used, and the thrower counts as a player. In part 2 the difference between the pools does not enter. `fed wins` gets neither `a` nor `b`, because its measures use neither.
 - A slope that is not finite or is below 0.1 is unusable. `b` is then 1, and the tables mark it.
 - **Own stretch** divides by the setting's own `b`, and **present stretch** by the `b` of the present setting in that world.
 
@@ -123,7 +124,7 @@ The gap is the thrower's nominal rating in the twin minus the one in the league 
 
 ### Part 2: bridge weighting
 
-A main pool of 32 (mean true skill 3.8) and a group of 12 (mean 3.2). On nights 1 to 20 each plays random doubles among itself. On nights 21 to 40 there are also cross-pool matches, two random players of the main pool against two of the group. The k-th of a night is in round k mod 3, first in its round. The other players of each pool fill as many courts as they can, and who is left over sits out. On nights 21 to 40, before play, 12 exhibition matches of two random main players against two random group players are predicted and played with form SD 0.6, and never entered.
+A main pool of 32 (mean true skill 3.8) and a group of 12 (mean 3.2). On nights 1 to 20 each plays random doubles among itself. On nights 21 to 40 there are also cross-pool matches, two random players of the main pool against two of the group. The k-th of a night, counted from k = 0, is in round k mod 3, first in its round, so a single one is in the first round. The other players of each pool fill as many courts as they can, and who is left over sits out. On nights 21 to 40, before play, 12 exhibition matches of two random main players against two random group players are predicted and played with form SD 0.6, and never entered. The loose pool and `fed wins` have none, because no measure there uses them.
 
 **The bridge rule.** It is worked out just before the engine is told about a match, only from what the engine has stored then, and never from the score or from who belongs to which pool:
 
@@ -188,7 +189,7 @@ In `loose pool` (4): Brier score with own and with present `a` (settled matches 
 
 In `fed wins` (2): the gain per fed match (bar 0.005), which is the first player's nominal rating minus the one in the twin at the end of night 25, divided by 15, and the mean gain after each of their 45 matches on nights 26 to 40 (bar 0.05). Lower is better.
 
-**For information:** the share of matches that the rule flags, across and inside pools, in blocks of 5 nights; and **connectivity**, from the engine's own `connected` with its present settings. For each linked world: the share of the group's players that the engine calls connected at the end of night 20, the median number of cross-pool matches after which every player of the group is, taken after each night, and the share of leagues where that never happens. The code of the engine says that an isolated group with at least half as many players as the largest one counts as connected, and the group of 20 should show it. This is no verdict, because openpickleball/engine#58 is closed as built.
+**For information:** the share of matches that the rule flags, across and inside pools, in blocks of 5 nights; and **connectivity**, from the engine's own `connected` with its present settings. For each linked world: the share of the group's players that the engine calls connected at the end of night 20, the median number of cross-pool matches after which every player of the group is, taken after each night, and the share of leagues where that never happens. The group is looked at after night 20 and after every later night, and the median is over the leagues that get there. So 0 matches means that the engine already called the isolated group connected, and the report says so. The code of the engine says that an isolated group with at least half as many players as the largest one counts as connected, and the group of 20 should show it. This is no verdict, because openpickleball/engine#58 is closed as built.
 
 ### Verdicts
 
@@ -230,7 +231,7 @@ The result of `fed wins` stands in the same table as every gain. The report give
 
 Then for each part: a table with each gain and its price side by side, for the players who pay it (the honest players, the thrower's partners, the group, the main pool, the fed player), the tables for each world, the way that an adapting thrower would pick, and the information above. Beside the pick stands the plain consequence of the formula, shown by the table of one match: from the same ratings a 0-11 loss costs the same at every `win_weight`, so a higher value can't deter that way. It is worded as following from the engine's formula and not as a finding of the simulation.
 
-Text files: the report, `comparisons.csv` (every contrast with both intervals and the verdict), `scores.csv` (every measure for every setting, information included), `fits.csv` (`a` and `b`), `throwing.csv`, `one-match.csv`, `bridges.csv` (flags and extra weight), `connected.csv`, `outcomes.csv`, and `curves.csv` (the thrower's mean gap after each match, and the gap error after each night). Figures: the thrower's gap by match, for the three ways, and the gap error by night, in `as league` and `three a night`.
+Text files: the report, `comparisons.csv` (every contrast with both intervals and the verdict), `scores.csv` (every measure for every setting, information included), `fits.csv` (`a` and `b`), `throwing.csv`, `one-match.csv`, `bridges.csv` (flags and extra weight), `connected.csv`, `outcomes.csv`, and `curves.csv` (the thrower's mean gap after each match from the first thrown one on, with own stretch, and the gap error after each night from 21 on). Figures: the thrower's gap by match, for the three ways, and the gap error by night, in `as league` and `three a night`.
 
 ## Acceptance criteria
 
@@ -249,7 +250,7 @@ Text files: the report, `comparisons.csv` (every contrast with both intervals an
 
 New in `src/open_evaluation/simulations/`:
 - `pool_leagues.py`: the leagues of both parts, with their own random streams, and the ways to throw. It uses the pieces of `league.py` and `entered_match`.
-- `bridges.py`: the rule, the control's queue, and the engine that weights matches.
+- `bridges.py`: the rule, the control's queue, and the engine that weights matches. The flags of a league are the same under every setting, because contacts depend on no weight and no score. So they are worked out once a league, by the engine with its present settings, and a test checks that weights and scores don't change them.
 - `win_weight_study.py`: constants, settings, worlds, measures, the tuning and the test phase over processes. It uses `paired_interval`, `verdict`, `calibrated`, `A_GRID` and `lowest` of `study.py`, and `in_processes`.
 - `reading_rule.py`: the outcomes, from the verdicts alone.
 - `win_weight_report.py`, `win_weight_figures.py`.
