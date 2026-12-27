@@ -171,7 +171,9 @@ def check_candidate_rule(candidate: Candidate, rule: Rule) -> None:
 def check_not_on_hold(candidate: Candidate) -> None:
     """Raise CyclePlanError for a candidate that no plan may use for now."""
     if isinstance(candidate, InRepositoryCandidate) and (why := registered(candidate).on_hold):
-        raise CyclePlanError(f"the candidate {candidate.name} is on hold. {why}")
+        raise CyclePlanError(
+            f"the candidate {candidate.name} is on hold, so plan the cycle without it. {why}"
+        )
 
 
 def check_fitted_value(plan: CyclePlan) -> None:

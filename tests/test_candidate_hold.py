@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import git
+from conftest import engine_match, git
 from holds import lift_the_hold
 from lock_repo import Place
 from open_evaluation import weight_fit
@@ -34,6 +34,7 @@ from test_fit_command import (
     fit,
     folders,
     weighted,
+    write,
 )
 from test_lock import merge_plan, refused
 from test_team_weight_cycle import MOVE, Check, W, check, weight_plan
@@ -41,7 +42,7 @@ from test_team_weight_cycle import MOVE, Check, W, check, weight_plan
 __all__ = ["canned", "check", "folders", "refused"]  # fixtures
 
 DECIDED = "The maintainer decided this on 2026-12-27"
-HOLD = f"the candidate team-weight is on hold. {DECIDED}"
+HOLD = f"the candidate team-weight is on hold, so plan the cycle without it. {DECIDED}"
 SCREEN = (
     "no value: the candidate team-weight is on hold, whatever the data show. The fit is kept in "
     "the files. It is no offer, and no plan may use it"
@@ -76,6 +77,17 @@ def test_the_screen_names_the_hold_and_never_what_was_found(
         SCREEN,
         f"files: {path} and {path.with_suffix('.md').name}",
     ]
+
+
+def test_the_warning_of_a_date_speaks_of_no_plan(
+    folders: tuple[Path, Path], canned: Callable[..., None], capsys: pytest.CaptureFixture[str]
+) -> None:
+    canned()
+    write(folders[0], [engine_match(1, day=170)])
+    assert command(folders) == 0
+    [line] = [line for line in capsys.readouterr().out.splitlines() if "WARNING" in line]
+    assert "2027-08-30 may not be the date of this export" in line
+    assert line.endswith("this fit is saved and counted under a wrong date")
 
 
 def test_the_file_keeps_the_fit_and_gives_no_value(
@@ -135,6 +147,14 @@ def test_the_check_and_the_lock_refuse_a_plan_that_is_right_in_all_else(
     assert "Only a later decision of the maintainer, in a reviewed pull request" in line
     merge_plan(place, **fields)
     refused(re.escape(HOLD))
+
+
+def test_the_hold_hides_no_code_in_the_plan(place: Place, check: Check) -> None:
+    """The person who wrote the plan has to learn of it."""
+    fields = weight_plan(place, MOVE | {"reason": "See P-ABCD2345."}, w=W)
+    code, [line] = check(fields)
+    assert code == 1
+    assert "holds text in the form of a code" in line and "P-ABCD2345" not in line
 
 
 def test_the_same_plan_passes_without_the_hold(

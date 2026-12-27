@@ -463,7 +463,12 @@ def _run(args: argparse.Namespace) -> int:
     if record.date_in_doubt:
         say(
             f"WARNING: the last match is of {record.last_match}, so {record.export_date} may not "
-            "be the date of this export. If it is not, the last day for a plan would be wrong"
+            "be the date of this export. If it is not, "
+            + (
+                "the last day for a plan would be wrong"
+                if record.on_hold is None
+                else "this fit is saved and counted under a wrong date"
+            )
         )
     say(f"files: {done.path} and {done.text.name}")
     return 0

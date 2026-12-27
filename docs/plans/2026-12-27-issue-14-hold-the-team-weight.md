@@ -5,7 +5,7 @@ The study planned in `2026-12-27-issue-14-team-weight-study.md` was run once, fr
 ## What came out
 
 - **Mistakes (true weight 0.50):** one of 35 cells fails, `compressed weak end` at 6,400 matches: 33 of 200, 16.5% [12.0%, 22.3%]. With five looks it is 17.0% [12.4%, 22.8%]. The six other worlds had none.
-- **Misses:** a true weight of 0.58 was usually missed at every size, and one of 2/3 up to 3,200 matches.
+- **Misses:** a true weight of 0.58 was usually missed at every size, and one of 2/3 up to 3,200 matches. "Usually missed" is the study's reading: found in clearly less than half of the leagues in at least 5 of the 7 worlds.
 - **Probable cause:** a bias. Ratings that are compressed at the weak end look like a weight above 0.5. The mean fit was 0.02 too high at 400 matches and 0.08 at 6,400. We chose how strong the compression is. A small check outside the study, with true strengths only and on a coarse grid, pointed the same way.
 
 ## Decisions
@@ -23,8 +23,8 @@ Of the coordinating session:
 
 ## What does not change
 
-The bar, the worlds, the seed, the rules, the first output of the study, `METHOD.md`, and the fit that the study and a cycle's report use.
+The bar, the worlds, the seed, the rules, the first output of the study, `METHOD.md`, and the fit that the study and a cycle's report use. The warning with the measured rates also stands in a cycle's report, as the old one did.
 
 ## Known limit
 
-If a hold were set after a cycle had locked too late with that candidate, the next lock would refuse the same plan. No cycle has locked, so this cannot happen for `team-weight` now.
+If a hold were set after a cycle had locked too late with that candidate, the next lock would refuse the same plan. If the release had changed too, it would first ask for the plan to be brought up to date. No cycle has locked, so this cannot happen for `team-weight` now.

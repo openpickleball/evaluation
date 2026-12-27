@@ -105,12 +105,12 @@ There are 7 made-up worlds, with 200 leagues each for three true weights: 0.50 (
 | | What the rule did |
 | --- | --- |
 | Offered a value by mistake (true weight 0.50) | In the world with compressed ratings: in 16.5% of the leagues (95% interval 12.0% to 22.3%) at 6,400 matches, in at most 1.0% at the smaller sizes, and in 17.0% (12.4% to 22.8%) when a league was fitted at all five sizes. In the six other worlds: never |
-| Found a true weight of 0.58 | Usually missed at every size. At 6,400 matches it was found in 0% to 14% of the leagues of six worlds, and in 72% in the world with compressed ratings, where the fit is too high |
-| Found a true weight of 2/3 | Usually missed up to 3,200 matches. At 6,400 it was found in 1% to 98.5% of the leagues, depending on the world |
+| Found a true weight of 0.58 | Missed in more than half of the leagues at every size, in at least 6 of the 7 worlds. At 6,400 matches it was found in 0% to 14% of the leagues of six worlds, and in 72% in the world with compressed ratings, where the fit is too high |
+| Found a true weight of 2/3 | Missed in more than half of the leagues up to 3,200 matches, in at least 5 of the 7 worlds. At 6,400 it was found in 1% to 98.5% of the leagues, depending on the world |
 
 - **The probable cause of the mistakes is a bias, not bad luck.** In that world skill counts for less among weaker players, so that ratings at the weak end are compressed. We chose how strong that is, and we don't know whether real play is like it. A weight above 0.5 then seems to fit better although both partners count the same.
-- **The bias grew with the number of matches**, from 0.02 too high at 400 to 0.08 at 6,400. We expect that it does not go away with more, but no larger size was studied.
-- **In most other worlds the fit was too low, not too high**, where the true weight was above 0.5. That is one reason why the rule misses so much.
+- **The bias grew with the number of matches.** In that world, with a true weight of 0.50, the mean fit went from 0.02 too high at 400 to 0.08 at 6,400. We expect that it does not go away with more, but no larger size was studied. In such a league, 6,400 matches take longer than the 18 months that an export may hold.
+- **In most other worlds the fit was too low, not too high**, where the true weight was above 0.5. That is one reason why the rule misses so much. Another is that its interval is wide on purpose, to keep mistakes rare.
 
 ## Layout
 
