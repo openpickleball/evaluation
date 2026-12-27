@@ -26,6 +26,12 @@ GRID = tuple(n / _STEPS for n in range(_STEPS + 1))
 K_FACTORS = (0.8, 0.9, 1.0, 1.1, 1.2)
 MIN_MATCHES = 400
 _SAME_LOSS = 1e-12
+# What every text on a fitted weight has to say.
+WARNINGS = (
+    "A weight above 0.5 can also come from something that looks like it: compressed ratings, "
+    "skewed skills or fixed partners.",
+    "How often this rule offers a value by mistake has not been measured yet.",
+)
 
 Reason = Literal["too_few_matches", "flat", "grid_end", "one_date", "not_above", "rounded"]
 
@@ -86,6 +92,20 @@ def fit_team_weight(ledger: Iterable[Match], cfg: Config, jobs: int) -> WeightFi
     tasks = [(matches, _with_k(cfg, *pair)) for pair in factors]
     runs = dict(zip(factors, in_processes(_replay, tasks, jobs), strict=True))
     scored, losses = runs[1.0, 1.0]
+    found = _fit(scored, losses)
+    if not scored:
+        return found
+    # Losses over other matches cannot be compared.
+    alike = {pair: rows for pair, (at, rows) in runs.items() if _ids(at) == _ids(scored)}
+    return replace(found, other_k=_best_k({pair: fit_grid(rows) for pair, rows in alike.items()}))
+
+
+def fit_weight(ledger: Iterable[Match], cfg: Config) -> WeightFit:
+    """The same fit without the other K values, in this process."""
+    return _fit(*_replay((list(ledger), cfg)))
+
+
+def _fit(scored: Sequence[PrequentialPrediction], losses: Sequence[Sequence[float]]) -> WeightFit:
     if not scored:
         return WeightFit(0, 0, (), None, None, None, None, None, None, "too_few_matches")
     grid = fit_grid(losses)
@@ -103,10 +123,7 @@ def fit_team_weight(ledger: Iterable[Match], cfg: Config, jobs: int) -> WeightFi
         fit=grid.fit,
         two_way=two_way,
         by_date=by_date,
-        other_k=_best_k(
-            # Losses over other matches cannot be compared.
-            {pair: fit_grid(rows) for pair, (at, rows) in runs.items() if _ids(at) == _ids(scored)}
-        ),
+        other_k=None,
         offered=offered,
         reason=reason,
     )
@@ -222,9 +239,12 @@ def explain(found: WeightFit) -> str:
 
 
 def shown(value: float) -> str:
-    """The number with two decimals, or with more when it would else look like 0.5."""
+    """The number with two decimals, or with more when it would else look like 0.5.
+
+    A number that rounds to zero has no sign.
+    """
     for digits in range(2, 17):
         text = f"{value:.{digits}f}"
         if float(text) != NO_CHANGE or value == NO_CHANGE:
-            return text
+            return text if float(text) else text.removeprefix("-")
     return repr(value)

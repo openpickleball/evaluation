@@ -11,7 +11,8 @@ from collections.abc import Callable
 from .candidate import gives_ratings
 from .candidate_caps import build_change_caps
 from .cycle_data import CycleData
-from .cycle_plan import CyclePlan, Rule
+from .cycle_plan import CyclePlan, InRepositoryCandidate, Rule
+from .lopsided_teams import build_lopsided_teams
 from .rating_shifts import build_rating_shifts
 from .report_section import (
     CHANGE_CAPS,
@@ -56,6 +57,10 @@ BUILDERS: dict[str, Callable[[CycleData], Section]] = {
     CHANGE_CAPS: build_change_caps,
 }
 
+# The part that one candidate in this repository has of its own, by the name of the candidate. It
+# comes after the parts of the rule. No rule asks for it, so it is in none of the lists above.
+OWN_BUILDERS: dict[str, Callable[[CycleData], Section]] = {"team-weight": build_lopsided_teams}
+
 
 def _required(rule: Rule, tested: bool) -> tuple[str, ...]:
     match rule:
@@ -96,7 +101,14 @@ def build_sections(data: CycleData) -> tuple[Section, ...]:
     tested = not data.untested
     lacking = missing_for(data.plan, tested=tested)
     parts = _required(data.plan.rule, tested)
-    return tuple(_build(part, data) for part in parts if part not in lacking)
+    found = [_build(part, data) for part in parts if part not in lacking]
+    candidate = data.plan.candidate
+    if isinstance(candidate, InRepositoryCandidate) and candidate.name in OWN_BUILDERS:
+        own = OWN_BUILDERS[candidate.name](data)
+        if own.caps is not None or own.moves or own.within:
+            raise SectionError(f"the part {own.title} gave a result of the change caps")
+        found.append(own)
+    return tuple(found)
 
 
 def _build(part: str, data: CycleData) -> Section:
