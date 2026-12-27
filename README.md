@@ -96,6 +96,22 @@ The rule for reading the results was fixed before the run. A setting "points tow
 - **Tournament weight:** counting matches between the groups as tournament matches (E), the weight that the engine already has, made no material difference to the gap in 8 of 8 worlds. Predictions between the groups were better in 5 of 8, with no material difference in 2 and 1 not settled. Nothing was worse in these 8 worlds. But the player to whom others lost on purpose gained 8% more from each such match. The reading rule gives this setting no outcome.
 - **What the study can't say:** the control gave the same extra weight to matches inside a group. Those can hardly move the gap, so doing better than the control adds little. That extra weight had a price too: at 3 times (E), predictions inside the groups were worse in 8 of 8 worlds, and rating errors in the large group in 3 of 8. The study did not test whether larger rating changes for everybody would close the gap as well.
 
+## The fit of the team weight on simulated leagues
+
+The engine takes the mean of two partners as the level of their team. The candidate `team-weight` lets the weaker partner count for more, and `fit-team-weight` fits the weight from older matches. [This study](reports/team-weight-2026-12/team-weight.md) asks how often that fit is right. **Every number comes from leagues that we made up**, so it says nothing certain about real play, and it is no reason to choose a weight.
+
+There are 7 made-up worlds, with 200 leagues each for three true weights: 0.50 (both partners count the same), 0.58 and 2/3. Each league was fitted at 400, 800, 1,600, 3,200 and 6,400 matches. The seed, the worlds and the bar were fixed before the run. The bar was that no world and size may have a rate of mistakes clearly above 5%. **The bar failed in 1 of 35 cases, so the maintainer put the candidate on hold on 2026-12-27.** The tool gives no value, and no cycle can lock with the candidate. Only a later decision of the maintainer, in a reviewed pull request, ends the hold.
+
+| | What the rule did |
+| --- | --- |
+| Offered a value by mistake (true weight 0.50) | In the world with compressed ratings: in 16.5% of the leagues (95% interval 12.0% to 22.3%) at 6,400 matches, in at most 1.0% at the smaller sizes, and in 17.0% (12.4% to 22.8%) when a league was fitted at all five sizes. In the six other worlds: never |
+| Found a true weight of 0.58 | Usually missed at every size. At 6,400 matches it was found in 0% to 14% of the leagues of six worlds, and in 72% in the world with compressed ratings, where the fit is too high |
+| Found a true weight of 2/3 | Usually missed up to 3,200 matches. At 6,400 it was found in 1% to 98.5% of the leagues, depending on the world |
+
+- **The probable cause of the mistakes is a bias, not bad luck.** In that world skill counts for less among weaker players, so that ratings at the weak end are compressed. We chose how strong that is, and we don't know whether real play is like it. A weight above 0.5 then seems to fit better although both partners count the same.
+- **The bias grew with the number of matches**, from 0.02 too high at 400 to 0.08 at 6,400. We expect that it does not go away with more, but no larger size was studied.
+- **In most other worlds the fit was too low, not too high**, where the true weight was above 0.5. That is one reason why the rule misses so much.
+
 ## Layout
 
 | Path | What it holds |
@@ -111,8 +127,9 @@ The rule for reading the results was fixed before the run. A setting "points tow
 | `reports/self-reported-2026-12/` | A study of the self-reported weight and the repeat limit on simulated leagues, with CSV and figure files. Its results depend on noise that we assumed |
 | `reports/reliability-2026-12/` | A study of reliability against the error of a rating on simulated leagues, with CSV and figure files. Its results depend on leagues that we made up |
 | `reports/win-weight-and-bridges-2026-12/` | A study of `win_weight` and of extra weight for matches between groups on simulated leagues, with CSV and figure files. Its results depend on leagues that we made up |
+| `reports/team-weight-2026-12/` | A study of how often the fit of the team weight is right on simulated leagues, with CSV and figure files. Its results depend on leagues that we made up |
 | `preregistration/` | The plan for a pre-registered test on play after 2026-11-24, and its lock record. Withdrawn on 2026-12-05 and never scored; see its README |
-| `src/open_evaluation/`, `tests/` | The code for the next evaluation: the input validation, the privacy and wording checks, the weekly count and the lock of a cycle, the correction of a wrong lock record, the monitoring of the open window, the deletion of exports that are due, a cycle's score, report, PDF and ship decision, the scoring core (predictions, metrics, baselines, intervals), the simulations and a synthetic stand-in for the match data. A report on a candidate also has how far its ratings move, its results by match type, club and rating band, and the check of its change caps. The one on `team-weight` also has the results of lopsided teams and the fit of its value again. One candidate is built here: `team-weight`, another weight for the weaker player of a doubles team, with the command that fits it for a plan |
+| `src/open_evaluation/`, `tests/` | The code for the next evaluation: the input validation, the privacy and wording checks, the weekly count and the lock of a cycle, the correction of a wrong lock record, the monitoring of the open window, the deletion of exports that are due, a cycle's score, report, PDF and ship decision, the scoring core (predictions, metrics, baselines, intervals), the simulations and a synthetic stand-in for the match data. A report on a candidate also has how far its ratings move, its results by match type, club and rating band, and the check of its change caps. The one on `team-weight` also has the results of lopsided teams and the fit of its value again. One candidate is built here: `team-weight`, another weight for the weaker player of a doubles team, on hold since 2026-12-27 so that no plan can use it, with the command that fits it |
 | `cycles/` | The format of a cycle's plan and result, how a cycle is locked, monitored and scored, how its lock record is corrected, and how exports are deleted. Each cycle that locks gets a folder here |
 | `release.json` | The engine release that the next lock takes up |
 | `checks/` | How the wording check works and how its hash list is made |
@@ -163,6 +180,12 @@ uv run open-eval study --name reliability --out ../reliability --compare reports
 
 ```sh
 uv run open-eval study --name win-weight-and-bridges --out ../win-weight-and-bridges --compare reports/win-weight-and-bridges-2026-12
+```
+
+**The study in `reports/team-weight-2026-12/`**, in the same way. It took about 1 hour and 46 minutes with 16 processes, on a computer that was busy with other work:
+
+```sh
+uv run open-eval study --name team-weight --out ../team-weight --compare reports/team-weight-2026-12
 ```
 
 **The tests**, on as many processors as the computer has:
