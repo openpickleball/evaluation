@@ -295,6 +295,31 @@ def test_a_bin_on_few_dates_must_hold_enough_on_each(rated: Rated) -> None:
     assert lopsided_of(rated(teams)).bins[0].hidden is None
 
 
+@pytest.mark.parametrize(
+    ("own", "others"),
+    [
+        ({"kind": MatchType.TOURNAMENT}, {}),
+        ({"locked": 0.65}, {}),
+        ({}, {"candidate": None}),
+        ({}, {"default": None}),
+    ],
+)
+def test_the_single_dates_of_an_older_number_can_hide_a_bin(
+    own: dict[str, object], others: dict[str, object], rated: Rated
+) -> None:
+    """A number on three dates gives each of them, and the bin is most of the first one."""
+    lopsided, equal = Teams(0.4, 0.0), Teams(0.7, 0.7)
+    first = [*[replace(lopsided, day=20)] * 40, *[replace(equal, day=20)] * 5]
+    rest = [*[replace(equal, day=21)] * 30, *[replace(equal, day=22)] * 30]
+
+    def hidden(own: dict[str, object], others: dict[str, object]) -> str | None:
+        teams = [replace(one, **own) for one in (*first, *rest)]
+        return lopsided_of(rated([*teams, *[replace(equal, **others)] * 45])).bins[0].hidden
+
+    assert hidden(own, others) == WITHHELD
+    assert hidden({}, {}) is None
+
+
 def test_who_won_never_decides_what_is_shown(rated: Rated) -> None:
     teams = [*[FIRST] * 40, *[SECOND] * 30, *[Teams(1.6, 0.0)] * 10]
     other = [replace(one, points=(3, 11)) for one in teams]
