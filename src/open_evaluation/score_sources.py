@@ -20,6 +20,7 @@ from .candidate import (
     check_approved_moves,
     check_candidate_rule,
     check_caps_known,
+    check_fitted_value,
     is_stale,
     release_lock,
 )
@@ -493,6 +494,7 @@ def read_base(top: Path, names: CycleNames, wheel: Path | None) -> Base:
         plan = parse_cycle_plan(files[cycle_json], names.cycle)
         if plan.candidate is not None:
             check_candidate_rule(plan.candidate, plan.rule)
+            check_fitted_value(plan)
     except CyclePlanError as error:
         raise ScoreError(f"{cycle_json}: {error}") from None
     if wheel is not None and not isinstance(plan.candidate, EngineCandidate):

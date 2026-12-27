@@ -22,6 +22,7 @@ The commands are for Linux. Run them from the top of a checkout of this reposito
 
 - `RECORDS`: the private records folder, for example `~/open-evaluation/records`
 - `DATA`: the folder of today's export, for example `~/open-evaluation/incoming/2027-02-01`
+- `FITS`: the private folder of all fits for a plan, for example `~/open-evaluation/fits`
 - `BACKUP`: the folder on the encrypted backup disk
 
 ## Setup
@@ -33,8 +34,10 @@ Do this once, before the first count.
 They are ordinary folders on your own encrypted disk, outside every checkout. They are not links to another disk, and no cloud service syncs them.
 
 ```sh
-mkdir -m 700 ~/open-evaluation ~/open-evaluation/records ~/open-evaluation/incoming
+mkdir -m 700 ~/open-evaluation ~/open-evaluation/records ~/open-evaluation/incoming ~/open-evaluation/fits
 ```
+
+`fits` has the result of every `fit-team-weight`. It is not inside `RECORDS`, because `delete-exports` checks every name there and does not know this one.
 
 Check that the disk is encrypted. The output has to have a line with the type `crypt`. Without one, stop: the folder cannot be used.
 
@@ -156,6 +159,15 @@ Every Monday, before 10:00 UTC. Start early, so that there is time to try again.
    rsync -rcn --itemize-changes RECORDS/ BACKUP/records/
    ```
 
+   When you made a fit since the last copy, copy the fits too:
+
+   ```sh
+   rsync -a --ignore-existing FITS/ BACKUP/fits/
+   rsync -rcn --itemize-changes FITS/ BACKUP/fits/
+   ```
+
+   The second line compares both and has to print nothing.
+
    Disconnect the disk.
 
 ## An alarm
@@ -275,7 +287,7 @@ When the score says that a release ships, open a pull request of its own that mo
 1. Move the pin and the lock file, here to an invented version: `uv add "openpickleball-engine==9.0.0"`
 2. Copy the four fields under `ship` in `cycles/NN/score.json` into `release.json`, and copy the change caps of the release into `src/open_evaluation/engine_caps.py`. "The caps of an engine release" in `cycles/README.md` says from where.
 3. `METHOD.md` and the tests name the release too. [#41](https://github.com/openpickleball/evaluation/pull/41) shows the places. One needs new words at the first ship: "The release that cycle 1 will lock" in section 4 must not name a release that cycle 1 did not lock, and `tests/test_method_release.py` compares that sentence with `release.json`. The maintainer approves the text of `METHOD.md`.
-4. Compare the update step of the new engine, `_compute` and `_update_players` in `open_engine/_engine.py`, with what `src/open_evaluation/team_weight.py` assumes of it: `_update_players` still runs once for each update, and its surprise is still the match's performance minus the expected share of the mean ratings. If so, add the version to `KNOWN_ENGINES` in that file. If not, change the code first. Until then a plan with the candidate `team-weight` is refused.
+4. Compare the update step of the new engine, `_compute` and `_update_players` in `open_engine/_engine.py`, with what `src/open_evaluation/team_weight.py` assumes of it: `_update_players` still runs once for each update, and its surprise is still the match's performance minus the expected share of the mean ratings. If so, add the version to `KNOWN_ENGINES` in that file. If not, change the code first. Until then a plan with the candidate `team-weight` is refused, and `fit-team-weight` too.
 5. Run all tests, open the pull request and merge it.
 
 For the engine's `PARAMETERS.md`, `uv run open-eval changelog --repo . --cycle 1` prints the scored cycle in the form of an entry there.
@@ -320,6 +332,30 @@ Merge the plan of the next cycle as soon as the present one has locked. Nobody k
 4. Open the pull request and merge it.
 
 If the engine release changes after a plan with a candidate was merged, bring that plan up to date before the lock. Changes to `METHOD.md` and the code also merge between locks. They count from the next lock on and never for a cycle that has locked.
+
+### Fit the team weight
+
+A plan with the candidate `team-weight` needs a value that was fitted before the lock ([`METHOD.md`](METHOD.md), section 9). Decide first that the next cycle should test it, because every fit is a look at the outcomes.
+
+1. Use the export of a Monday session, after `count` or `lock` has kept it in the records. Fit it from main, here on the export of 2027-03-15:
+
+   ```sh
+   uv run open-eval fit-team-weight --data DATA --export-date 2027-03-15 --out FITS
+   ```
+
+   **Use the same `FITS` for every fit, and keep every file in it**, also those with no candidate. The command counts the earlier fits from them. A fit can be repeated, and counts once as long as the export, its date, the release and the version of this code are the same. With any of these changed it is another fit. Only one fit can run at a time.
+
+   **`--export-date` is the Monday on which this export was made**, not the day of the fit. The export does not hold that date, so a wrong one gives a false last day. When the screen shows a `WARNING` that the last match is more than 7 days older, check the date before you go on.
+
+2. Read the `.md` file that it names. It is private, and only its part "For the plan" may be made public.
+   - **No candidate** means that this export gives no value to test. Plan the cycle without `team-weight`. Do not choose a value by hand, and do not try other dates or exports until one gives a value. A later cycle can fit a newer export.
+   - **A value** means that the weaker player seems to count for more than half. It does not show why. Compressed ratings, skewed skills and fixed partners can look the same, and how often the rule offers a value by mistake has not been measured yet. The part on other K values shows whether the weight may only stand in for a K that does not fit.
+3. With a value, copy the fields into `cycle.json`, with the rule `parameter-set`, and the sentences into `plan.md`. They state how many other fits there were before, and how many of them found a value. Leave these numbers in. Add `package_version`, `package_sha256` and `built_on` to the candidate.
+4. **Merge the plan on or before the last day that the file names**, 28 days after the date of the export. No check tests this. After that day, fit a newer export. The one exception is a plan that takes the place of a late lock: it is copied as "After a lock that was too late" in `cycles/README.md` says, and its value is not fitted again.
+5. Until the plan is merged, add `--keep DATA_VERSION` with the data version of this export to every `delete-exports`, also to the one that only lists. After the merge, the plan names the export, and the command keeps it by itself, but never for more than 18 months. After that limit it deletes the export, also when a plan or `--keep` names it.
+6. **If the export would pass 18 months before the report of the cycle, fit the value again** on a newer export, and merge the plan with it before the lock.
+7. When the release changes after the fit, the value does not have to be fitted again for that reason. The sentences in `plan.md` name the release that it was fitted with. Leave them as they are when you bring `built_on` up to date.
+8. Copy `FITS` to the backup, as in the weekly session.
 
 ## Deletions
 

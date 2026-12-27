@@ -118,7 +118,7 @@ The file holds exactly these fields. Only `approved_moves` can be left out.
 | `cycle` | The cycle's number, for example `2` in the folder `02` |
 | `rule` | `none`, `feature` or `parameter-set` (`METHOD.md`, section 9) |
 | `candidate` | An object as described below, or `null`. It is `null` exactly when the rule is `none` |
-| `fitted_value` | `null`, or an object with `name`, `value` (a number), `data_version` (of the export it was fitted on) and `cutoff` (that export's date). It is `null` when `candidate` is |
+| `fitted_value` | `null`, or an object with `name`, `value` (a number), `data_version` (of the export it was fitted on) and `cutoff` (that export's date). It is `null` when `candidate` is. The candidate `team-weight` needs it, with the name `w` and the value of its setting |
 | `standard_plan` | `false`. Only `open-eval lock` writes `true` |
 | `standard_plan_reason` | `null` |
 | `reason` | Why the change is made. Needed for the rule `feature`, otherwise text or `null` |
@@ -162,7 +162,7 @@ A later change to the package changes this hash, so the plan has to be updated w
 
 The code registers itself in `IN_REPOSITORY` of `src/open_evaluation/candidate.py`, as an `InRepository`. Its function `ratings` gives the rating of each player for the summary of the rating shifts. It gets the matches through the day on which the window ended, the settings of the release, the candidate's setting and that day, and gives a rating per player for `doubles` and for `singles`. A category format is left out. At the setting that repeats the release, the predictions and the ratings have to be exactly those of the release, and the lock checks that on invented matches, for the ratings also on singles. Every number has to be a plain `float` or `int` of Python, because the score refuses any other, for example one of numpy. Code without `ratings` cannot have that summary, so a cycle with it gets no locked result. The report never shows it as no change.
 
-An entry can also have `check_setting`, which refuses a setting that the code cannot run or that changes nothing, and `check_engine`, which refuses an engine that the code does not know. CI and `open-eval lock` run both and show what to do, and so does `open-eval score`.
+An entry can also have `check_setting`, which refuses a setting that the code cannot run or that changes nothing, and `check_engine`, which refuses an engine that the code does not know. CI and `open-eval lock` run both and show what to do, and so does `open-eval score`. With `fitted`, the name of a setting, they also refuse a plan whose `fitted_value` does not have that name and the value of the setting.
 
 One candidate is registered:
 
@@ -170,7 +170,7 @@ One candidate is registered:
 | --- | --- | --- | --- |
 | `team-weight` | The rating of a doubles team is `w * weaker + (1 - w) * stronger` and no longer the mean of its two players. Singles never change | Exactly `w`, a number above 0.5 and below 1 | `{"w": 0.5}` |
 
-Its setting is a parameter value that the release does not have, so its plan has the rule `parameter-set`, and it breaks the change caps without an approved move, for example `{"setting": "w", "from": 0.5, "to": 0.6, "reason": "An example."}`.
+Its setting is a parameter value that the release does not have, so its plan has the rule `parameter-set`, and it breaks the change caps without an approved move, for example `{"setting": "w", "from": 0.5, "to": 0.6, "reason": "An example."}`. The value is fitted before the lock with `open-eval fit-team-weight`, and `RUNBOOK.md` has the steps ("Fit the team weight").
 
 ### Which rule
 
@@ -484,6 +484,7 @@ CI runs `open-eval check-cycles` on each pull request. It fails when:
 - the plan of a cycle that has not locked has an approved move for something that is not a single setting, or with a `from` that is not where the candidate starts, unless the plan is stale. The start is the value in the locked release, `null` for a setting that only an `engine` candidate has, and the value at which the code repeats the release for a setting of an `in_repository` candidate. `lock` and `score` refuse it too. CI takes any new name for an `engine` candidate, and the lock finds one that its engine does not have
 - the plan of a cycle that has not locked has the rule `parameter-set` on a release without a copy of its change caps, unless the plan is stale. `lock` and `score` refuse it too
 - `--candidate-wheel` gives a wheel that is not the one in the plan, or whose settings cannot be read, or no plan that waits for its lock has an `engine` candidate. CI does not use this option
+- the plan of a cycle that has not locked has a candidate in this repository with a setting that has to be fitted, and a `fitted_value` that is missing or does not match it, unless the plan is stale. `lock` and `score` refuse it too. No check tests how old the export of the fit is
 - the plan of a cycle that has not locked has a candidate in this repository with a setting that its code refuses, or whose code does not know the engine in `release.json`, unless the plan is stale. `lock` and `score` refuse it too
 - the plan of a cycle that has not locked names a package source, a candidate or a fingerprint that this repository does not have, unless the plan is stale. The wheel, version and fingerprint of an `engine` candidate are checked only at the lock, because CI does not have the wheel
 - `plan.md`, `cycle.json` or `lock.md` of a locked cycle is not the file that the cycle's tag holds

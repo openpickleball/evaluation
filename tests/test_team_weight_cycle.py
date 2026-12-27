@@ -35,6 +35,7 @@ __all__ = ["refused"]  # a fixture
 W = 0.6
 REASON = "The older matches point to it."
 MOVE = {"setting": "w", "from": 0.5, "to": W, "reason": REASON}
+FITTED = {"name": "w", "value": W, "data_version": "a" * 12, "cutoff": "2027-02-22"}
 MOVED = "| `w` | none for a new setting | 0.5 to 0.6 |"
 
 
@@ -46,6 +47,8 @@ def quick(monkeypatch: pytest.MonkeyPatch, no_flush: None) -> None:
 def weight_plan(place: Place, *moves: object, **setting: object) -> dict[str, object]:
     candidate = in_repository(place, name="team-weight", setting=setting)
     fields = plan("parameter-set", candidate)
+    if setting == {"w": W}:
+        fields["fitted_value"] = FITTED
     return fields | ({"approved_moves": list(moves)} if moves else {})
 
 
