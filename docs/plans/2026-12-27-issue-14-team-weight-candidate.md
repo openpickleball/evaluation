@@ -40,6 +40,7 @@ A doubles team's rating is `w * weaker + (1 - w) * stronger`. With it the expect
 `candidate.py`:
 
 - `InRepository` gets `check_setting`, by default `None`. It raises `CyclePlanError` for a setting that the code cannot run or that changes nothing. `check_candidate_rule` calls it, so `check-cycles`, `lock` and `score` all do, before anything is written. Without it a plan with `w` 1.5 would lock and then never have a result.
+- `InRepository` also gets `check_engine`, by default `None`, and `candidate_lock` calls it. This was added during the work: `parity_holds` takes every error of the code as a difference, so on an engine that is not in `KNOWN_ENGINES` the lock would have taken the standard plan without the message of (a). It is apart from `check_setting`, because an engine that the code does not know says nothing on the plan: the lock that replaces a late one must not drop the plan for it.
 - `IN_REPOSITORY["team-weight"]`: no change at `{"w": 0.5}`, `changes_parameter` true, with ratings.
 - The setting has exactly the key `w`, a number (no bool) above 0.5 and below 1. 0.5 repeats the release, and `METHOD.md` has a candidate change something.
 

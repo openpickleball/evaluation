@@ -300,8 +300,8 @@ def test_parity_asks_for_the_same_numbers_on_the_stand_in(
     assert seeds == [1] * 4
 
 
-def test_no_candidate_is_registered_yet() -> None:
-    assert IN_REPOSITORY == {}
+def test_the_registered_candidates() -> None:
+    assert IN_REPOSITORY.keys() == {"team-weight"}
 
 
 def test_the_wheel_runs_apart_from_this_process(

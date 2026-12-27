@@ -39,6 +39,13 @@ from .predict import Ratings, predict, rate
 from .release import DISTRIBUTION, EngineRecord, Release, files_digest, same_release
 from .source import Package
 from .standin import generate
+from .team_weight import (
+    NO_CHANGE,
+    check_known_engine,
+    check_team_weight,
+    predict_weighted,
+    rate_weighted,
+)
 
 _ENGINE_FOLDER = "open_engine/"
 _METADATA = re.compile(r"[^/]+\.dist-info/METADATA")
@@ -86,16 +93,32 @@ class InRepository:
     ratings gives the ratings from the ledger, the release's Config, the setting and the date
     on which they are read, as predict.rate does for the release. Without it no report can say
     how far the ratings move, so a cycle with this candidate has to wait.
+
+    check_setting raises CyclePlanError for a setting that the code cannot run or that changes
+    nothing. check_engine raises when the code cannot run on the installed engine. Both run
+    before a plan is merged and before its lock, because no error of the code is shown there:
+    parity_holds takes each one as a difference from the release.
     """
 
     predict: Callable[[Sequence[Match], Config, Mapping[str, Any]], Sequence[PrequentialPrediction]]
     no_change: Mapping[str, Any]
     changes_parameter: bool
     ratings: Callable[[Sequence[Match], Config, Mapping[str, Any], date], Ratings] | None = None
+    check_setting: Callable[[Mapping[str, Any]], None] | None = None
+    check_engine: Callable[[], None] | None = None
 
 
 # The candidates by the name that a cycle.json gives them.
-IN_REPOSITORY: dict[str, InRepository] = {}
+IN_REPOSITORY: dict[str, InRepository] = {
+    "team-weight": InRepository(
+        predict=predict_weighted,
+        no_change={"w": NO_CHANGE},
+        changes_parameter=True,
+        ratings=rate_weighted,
+        check_setting=check_team_weight,
+        check_engine=check_known_engine,
+    ),
+}
 
 
 def is_stale(candidate: Candidate, release: Release) -> bool:
@@ -118,12 +141,15 @@ def release_lock(locked: EngineRecord) -> EngineLock:
 
 
 def check_candidate_rule(candidate: Candidate, rule: Rule) -> None:
-    """Raise CyclePlanError when a candidate in this package has the wrong rule.
+    """Raise CyclePlanError when a candidate in this package has the wrong rule or setting.
 
     cycle.json says enough about the other kinds, so its reader checks theirs.
     """
     if isinstance(candidate, InRepositoryCandidate):
-        check_rule(rule, registered(candidate).changes_parameter)
+        entry = registered(candidate)
+        check_rule(rule, entry.changes_parameter)
+        if entry.check_setting is not None:
+            entry.check_setting(candidate.setting)
 
 
 def check_caps_known(rule: Rule, version: str) -> None:
@@ -215,7 +241,9 @@ def candidate_lock(
             )
         case InRepositoryCandidate():
             _check_package(candidate, package)
-            registered(candidate)
+            entry = registered(candidate)
+            if entry.check_engine is not None:
+                entry.check_engine()
             return replace(
                 release_lock(locked),
                 kind="in_repository",
