@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 from open_engine import Match
 
-from conftest import git, match_row
+from conftest import engine_match, git, match_row
 from lock_repo import FakeClock, Place, at
 from made_up_leagues import league
 from open_evaluation import OpenEvalError, fit_command, weight_fit
@@ -73,7 +73,7 @@ def folders(tmp_path: Path) -> tuple[Path, Path]:
     data, out = tmp_path / "export", tmp_path / "fits"
     data.mkdir()
     out.mkdir()
-    write(data, league(0.75, 1)[:1])
+    write(data, [engine_match(1, day=180)])  # two days before the date of the export
     return data, out
 
 
@@ -330,6 +330,41 @@ def test_a_match_after_the_date_of_the_export_changes_only_its_count(
     assert on_the_day.left_out == 0 and on_the_day.fit.matches > found.fit.matches
 
 
+@pytest.mark.parametrize(("days", "warned"), [(0, False), (7, False), (8, True), (28, True)])
+def test_an_export_date_long_after_the_last_match_gets_a_warning(
+    days: int,
+    warned: bool,
+    folders: tuple[Path, Path],
+    canned: Callable[..., None],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """An old export with a later Monday would get a false last day and a false cutoff."""
+    canned()
+    last = 182 - days  # the date of the export is day 182
+    write(folders[0], [engine_match(1, day=last - 1), engine_match(2, day=last)])
+    assert command(folders) == 0
+    day = EXPORT_DATE - timedelta(days=days)
+    warnings = [line for line in capsys.readouterr().out.splitlines() if "WARNING" in line]
+    assert len(warnings) == warned
+    for line in warnings:
+        assert f"{day}" in line and "2027-08-30 may not be the date of this export" in line
+        assert "the last day for a plan would be wrong" in line
+    [path] = folders[1].glob("*.json")
+    assert decode(FitRecord, path.read_bytes()).last_match == day
+    line = f"- Last match on or before the date of the export: {day}"
+    assert line in path.with_suffix(".md").read_text().splitlines()
+
+
+def test_a_match_after_the_date_of_the_export_is_not_its_last_match(
+    folders: tuple[Path, Path], canned: Callable[..., None]
+) -> None:
+    canned()
+    write(folders[0], [engine_match(1, day=170), engine_match(2, day=183)])
+    assert fit(folders).record.last_match == EXPORT_DATE - timedelta(days=12)
+    write(folders[0], [engine_match(2, day=183)])
+    assert fit(folders, now=NOW + timedelta(hours=1)).record.last_match is None
+
+
 def test_the_number_of_jobs_changes_no_file(
     folders: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -347,32 +382,140 @@ def test_the_number_of_jobs_changes_no_file(
 # The earlier fits.
 
 
+def counted(record: FitRecord) -> tuple[int, int]:
+    """The other fits before this one, and how many of them found a value."""
+    return record.earlier.others, record.earlier.offered
+
+
+NONE = replace(FOUND, offered=None, reason="not_above")
+
+
 def test_the_earlier_fits_are_counted_once_for_each_export_and_date(
     folders: tuple[Path, Path], canned: Callable[..., None]
 ) -> None:
     def next_fit(day: date = EXPORT_DATE) -> tuple[int, int]:
         hour = len(list(folders[1].glob("*.json")))
-        record = fit(folders, day=day, now=NOW + timedelta(hours=hour)).record
-        line = (
-            f"Other exports or dates that were fitted before: {record.earlier.others}. "
-            f"Of these, {record.earlier.offered} gave a value."
-        )
-        assert record.plan_text is None or line in record.plan_text
-        return record.earlier.others, record.earlier.offered
+        return counted(fit(folders, day=day, now=NOW + timedelta(hours=hour)).record)
 
-    none = replace(FOUND, offered=None, reason="not_above")
-    canned(none)
+    canned(NONE)
     assert next_fit() == (0, 0)
     assert next_fit() == (0, 0)  # the same one again
     canned()
     assert next_fit(EXPORT_DATE - timedelta(days=7)) == (1, 0)  # another date
-    canned(none)
+    canned(NONE)
     write(folders[0], league(0.75, 1)[:2])
-    assert next_fit() == (2, 1)  # another export, after one that gave a value
+    assert next_fit() == (2, 1)  # another export, after one that found a value
     assert next_fit() == (2, 1)
     write(folders[0], league(0.75, 1)[:3])
     canned()
     assert next_fit() == (3, 1)
+    text = fit(folders, now=NOW + timedelta(hours=9)).record.plan_text
+    assert text is not None
+    assert "Other fits before this one: 3. Of these, 1 found a value." in text
+
+
+@pytest.mark.parametrize("changed", ["release", "package"])
+def test_the_same_export_under_other_code_or_another_release_is_another_fit(
+    changed: str,
+    folders: tuple[Path, Path],
+    canned: Callable[..., None],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    canned()
+    fit(folders)
+    real = fit_command.read_running
+
+    def other(top: Path, commit: str) -> object:
+        running = real(top, commit)
+        if changed == "package":
+            return replace(running, package=replace(running.package, sha256="7" * 64))
+        release = replace(running.engine.release, wheel_sha256="7" * 64)
+        return replace(running, engine=replace(running.engine, release=release))
+
+    monkeypatch.setattr(fit_command, "read_running", other)
+    assert counted(fit(folders, now=NOW + timedelta(hours=1)).record) == (1, 1)
+    assert counted(fit(folders, now=NOW + timedelta(hours=2)).record) == (1, 1)
+
+
+def test_a_fit_after_the_last_day_counts_by_what_it_found(
+    folders: tuple[Path, Path], canned: Callable[..., None]
+) -> None:
+    canned()
+    old = fit(folders, day=EXPORT_DATE - timedelta(days=35)).record
+    assert (old.value, old.fit.offered) == (None, 0.73)
+    assert counted(fit(folders, now=NOW + timedelta(hours=1)).record) == (1, 1)
+
+
+def test_two_fits_at_a_time_are_refused(
+    folders: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each of them would else miss the other in its count."""
+    other = folders[0].parent / "other"
+    other.mkdir()
+    write(other, league(0.75, 1)[:3])
+
+    def overlapping(*args: object, **options: object) -> WeightFit:
+        monkeypatch.setattr(fit_command, "fit_team_weight", lambda *args: FOUND)
+        with pytest.raises(FitError, match="another fit is running"):
+            fit((other, folders[1]), now=NOW + timedelta(minutes=1))
+        return FOUND
+
+    monkeypatch.setattr(fit_command, "fit_team_weight", overlapping)
+    fit(folders)
+    assert len(list(folders[1].iterdir())) == 2
+    after = fit((other, folders[1]), now=NOW + timedelta(minutes=2))
+    assert counted(after.record) == (1, 1)
+
+
+def test_a_fit_that_stopped_does_not_stop_the_next_one(
+    folders: tuple[Path, Path], canned: Callable[..., None], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(fit_command, "fit_team_weight", never)
+    with pytest.raises(AssertionError, match="the fit ran"):
+        fit(folders)
+    assert list(folders[1].iterdir()) == []
+    canned()
+    fit(folders)
+
+
+def test_an_earlier_result_with_a_later_field_is_still_counted(
+    folders: tuple[Path, Path], canned: Callable[..., None]
+) -> None:
+    canned()
+    path = fit(folders, day=EXPORT_DATE - timedelta(days=7)).path
+    fields = json.loads(path.read_text())
+    for part in (fields, fields["fit"], fields["release"], fields["package"]):
+        part["a_later_field"] = [1]
+    del fields["left_out"], fields["fit"]["losses"]  # the count needs neither
+    path.write_text(json.dumps(fields))
+    assert counted(fit(folders).record) == (1, 1)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "fitted_at",
+        "export_date",
+        "data_version",
+        "release",
+        "package",
+        "fit",
+        "fit.offered",
+        "release.wheel_sha256",
+        "package.sha256",
+    ],
+)
+def test_an_earlier_result_without_a_field_of_the_count_stops_the_fit(
+    name: str, folders: tuple[Path, Path], canned: Callable[..., None]
+) -> None:
+    canned()
+    path = fit(folders).path
+    fields = json.loads(path.read_text())
+    *above, last = name.split(".")
+    del (fields[above[0]] if above else fields)[last]
+    path.write_text(json.dumps(fields))
+    with pytest.raises(FitError, match=f"{last}.*earlier fits"):
+        fit(folders, now=NOW + timedelta(hours=1))
 
 
 def test_no_result_is_written_over(folders: tuple[Path, Path], canned: Callable[..., None]) -> None:

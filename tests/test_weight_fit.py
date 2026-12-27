@@ -12,7 +12,7 @@ from open_engine import Config, Match, MatchType, PrequentialPrediction
 
 from conftest import engine_match
 from made_up_leagues import league
-from open_evaluation import weight_fit
+from open_evaluation import OpenEvalError, weight_fit
 from open_evaluation.eligibility import eligible
 from open_evaluation.intervals import Interval, date_interval, two_way_interval
 from open_evaluation.predict import predict
@@ -135,6 +135,34 @@ def test_the_number_of_jobs_changes_nothing(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr(weight_fit, "K_FACTORS", (0.8, 1.0))
     matches = league(0.75, 10)
     assert fit_team_weight(matches, V1, 3) == fit_team_weight(matches, V1, 1)
+
+
+@pytest.mark.parametrize("gap", [0.3, 0.6])
+def test_weights_that_score_other_matches_are_refused(gap: float, one_k: None) -> None:
+    """The engine's filter on the gap of partners reads the ratings, and they follow the weight."""
+    cfg = replace(V1, params_version=None, max_doubles_partner_gap=gap)
+    matches = league(0.75, 8)
+    wanted = {match.match_id for match in eligible(matches, cfg)}
+    runs = [
+        [one.match_id for one in predict_weighted(matches, cfg, {"w": w}) if one.match_id in wanted]
+        for w in GRID
+    ]
+    assert any(run != runs[0] for run in runs)
+    with pytest.raises(OpenEvalError, match="other matches at another weight") as caught:
+        fit_team_weight(matches, cfg, 1)
+    assert "TEST" not in str(caught.value)
+
+
+def test_other_matches_are_found_when_their_number_is_the_same(
+    one_k: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def one_less(ledger: Sequence[Match], cfg: Config, setting: dict[str, float]) -> list:
+        found = predict_weighted(ledger, cfg, setting)
+        return found[:-1] if setting["w"] < 0.5 else [*found[:-2], found[-1]]
+
+    monkeypatch.setattr(weight_fit, "predict_weighted", one_less)
+    with pytest.raises(OpenEvalError, match="other matches at another weight"):
+        fit_team_weight(league(0.75, 8), V1, 1)
 
 
 # The intervals.
