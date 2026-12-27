@@ -41,6 +41,7 @@ The engine moves a rating by the difference between the share of the points that
 - Leagues in each world: 500. Leagues 0 to 99 are the tuning leagues, and they fit the calibration and the stretch of each setting. Leagues 100 to 499 are the test leagues, and every other number from the simulation comes from them. The table of one match and `one-match.csv` come from the engine alone.
 - Comparisons: 2,128. Each verdict is corrected for that number.
 - The worlds, the settings, the bridge rule, the measures, the bars and the reading rule were fixed before the study was run.
+- After the first run, three texts were corrected: why a setting is undecided, what the loss of the partners leaves out, and how to read the figure of the thrown matches. No number of the study changed. The first output is in commit 12edf0c.
 
 | Part | Worlds | Settings | Comparisons |
 | --- | --- | --- | --- |
@@ -125,7 +126,7 @@ The reading rule is applied to each `win_weight` and to each weight for bridges 
 
 0 of the 9 settings tried came out as "points toward a trial". With 9 tried, one that stands out should be read with that number in mind. The tables below have what each of them costs.
 
-A verdict that is not settled counts neither for nor against a setting. So a setting of which too little is settled comes out as undecided.
+A verdict that is not settled counts neither for nor against a setting. A setting can be undecided because too little is settled. It can also be better in enough worlds and at the same time worse at something that closes the way to a trial. The tables below show which it is.
 
 ### What decided each `win_weight`
 
@@ -202,7 +203,7 @@ The two K controls, `K x0.8` and `K x1.2`, multiply the smallest and the largest
 
 - **The honest measures** come from the twin: the Brier score and the log loss of the chance to win, the root mean square of the rating errors at the end, and the rank correlation (Spearman) of ratings and true skill at the end.
 - **The gap** is the thrower's rating in the twin minus the one with thrown matches. **The drop per thrown match** is the gap after night 25, divided by 15. **The mean gap afterwards** is over the 45 matches after that. Lower is better: throwing then gains less.
-- **The loss of the partners** is for the players who partnered the thrower in a thrown match: their mean rating in the twin minus the one with thrown matches, after night 25, on the nominal scale. It has no verdict.
+- **The loss of the partners** is for the players who partnered the thrower in a thrown match: their mean rating in the twin minus the one with thrown matches, after night 25, on the nominal scale. It has no verdict. It is what is left by then, not all that the thrown matches cost them: these players also played against the thrower's team in other thrown matches and gained there, and won back a part in other matches. So a larger K does not have to raise it.
 
 ### Gains and prices together
 
@@ -321,7 +322,7 @@ Fits: here no `a` is at its bound and no stretch is unusable.
 
 ![The thrower's gap after each match in `as league`](thrown-matches.png)
 
-The figure leaves out some values of `win_weight`, to stay readable. `curves.csv` has all. It uses own stretch. Fits: here no `a` is at its bound and no stretch is unusable.
+The figure leaves out some values of `win_weight`, to stay readable. `curves.csv` has all. It uses own stretch, so a curve can be lower because the ratings spread out more, and not because a thrown match costs fewer rating points. Fits: here no `a` is at its bound and no stretch is unusable.
 
 ### Matches to recover
 
