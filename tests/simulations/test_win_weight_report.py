@@ -133,6 +133,8 @@ def test_what_was_run_comes_from_the_results() -> None:
         "Leagues in each world: 500.",
         "Leagues 0 to 99 are the tuning",
         "Leagues 100 to 499 are the test",
+        "every other number from the simulation comes from them",
+        "The table of one match and `one-match.csv` come from the engine alone",
         "2,128",
         "openpickleball-engine 1.1.0",
         "f9149f3c38a01efc",
@@ -304,6 +306,20 @@ def test_the_worlds_in_which_a_k_control_does_the_same_are_counted() -> None:
     assert row["closed_by_k_controls_only"] == both
 
 
+def test_a_tanking_route_that_holds_is_not_named_as_closed_by_k() -> None:
+    drop = "lose 9-11: drop per thrown match, own stretch"
+    after = "lose 0-11: mean gap afterwards, own stretch"
+    better = {("win_weight 0.10", drop), ("win_weight 0.10", after), ("K x1.2", after)}
+    results = made_up(lambda row: ABOVE if (row.setting, row.measure) in better else WITHIN)
+    rows, text = decided(results)
+    assert plain(rows["win_weight 0.10"]["Outcome"]) == "points toward a trial"
+    _, win, _ = tables(text)
+    row = next(row for row in win if plain(row["Setting"]) == "win_weight 0.10")
+    assert row["A route that only the K controls close"] == "nothing"
+    row = next(row for row in rows_of(results, OUTCOMES) if row["setting"] == "win_weight 0.10")
+    assert row["closed_by_k_controls_only"] == ""
+
+
 def test_a_gap_error_that_is_worse_somewhere_is_named_without_closing_the_way() -> None:
     linked = [world.name for world in BRIDGES.worlds]
 
@@ -321,7 +337,9 @@ def test_a_gap_error_that_is_worse_somewhere_is_named_without_closing_the_way() 
     row = next(row for row in bridge if plain(row["Setting"]) == "bridges x2")
     both = f"{GAP} in 2 of 8; rating error in the group in 1 of 8"
     assert row["Worse in any world"] == both
-    assert "by itself it does not close the way to a trial" in decided(results)[1]
+    text = decided(results)[1]
+    assert f"A {GAP} that is worse in up to 3 linked worlds does not by itself" in text
+    assert "From 4 worlds on it is a reason for" in text
     row = next(row for row in rows_of(results, OUTCOMES) if row["setting"] == "bridges x2")
     assert row["worse_somewhere"] == both
 
@@ -841,8 +859,10 @@ def test_the_report_says_what_the_control_can_show() -> None:
     ):
         assert words in gains, words
     outcomes = section(text, "The outcomes")
-    assert "`no real gap` has almost no gap to close" in outcomes
-    assert "4 of the other 7" in outcomes
+    assert "In `no real gap` the two pools only differ by chance" in outcomes
+    assert "less to gain there than in the other linked worlds" in outcomes
+    assert "almost no gap" not in outcomes
+    assert "other 7" not in outcomes
     assert "A K control whose verdict is not settled does not stop a world" in outcomes
     counts = section(section(text, "Bridge weights"), "How often the rule applies")
     assert "early matches inside a pool" in counts

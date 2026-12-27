@@ -165,6 +165,30 @@ def test_the_other_k_control_counts_too() -> None:
     assert outcomes(table)[OURS].same_by_k == (Count(BRIER, 4, 8),)
 
 
+def test_k_does_not_close_a_tanking_route_that_another_measure_holds() -> None:
+    after = "lose 0-11: mean gap afterwards, own stretch"
+    other = "win only 11-9: drop per thrown match, own stretch"
+    found = win({DROP: [B] * 8, after: [B] * 8}, k={after: [B] * 8})
+    assert found.answer is Answer.TOWARD and found.held == (Count(DROP, 8, 8),)
+    assert found.same_by_k == ()
+    # The order of the measures does not matter: here the closed one comes last.
+    found = win({DROP: [B] * 8, other: [B] * 8}, k={other: [B] * 8})
+    assert found.held == (Count(DROP, 8, 8),) and found.same_by_k == ()
+    # With no measure left the route is closed, and both are named.
+    found = win({DROP: [B] * 8, after: [B] * 7}, k={DROP: [B] * 8, after: [B] * 7})
+    assert found.answer is Answer.UNDECIDED
+    assert set(found.same_by_k) == {Count(DROP, 8, 8), Count(after, 7, 8)}
+
+
+def test_each_route_is_judged_by_itself_when_k_closes_the_other() -> None:
+    found = win({BRIER: [B] * 8, DROP: [B] * 8}, k={BRIER: [B] * 8})
+    assert found.held == (Count(DROP, 8, 8),)
+    assert found.same_by_k == (Count(BRIER, 8, 8),)
+    found = win({BRIER: [B] * 8, DROP: [B] * 8}, k={DROP: [B] * 8})
+    assert found.held == (Count(BRIER, 8, 8),)
+    assert found.same_by_k == (Count(DROP, 8, 8),)
+
+
 def test_k_is_not_blamed_when_a_route_fails_for_another_reason() -> None:
     found = win({BRIER: [B] * 4, "log loss, own a": [W]}, k={BRIER: [B] * 4})
     assert found.answer is Answer.UNDECIDED and found.same_by_k == ()
