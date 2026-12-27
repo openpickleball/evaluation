@@ -300,6 +300,7 @@ class Run:
     predictions: tuple[Prediction, ...]
     ratings: tuple[Mapping[str, float], ...]  # nominal, after every night
     path: tuple[tuple[int, float], ...]  # the first player's, after each of their matches
+    clamped: bool  # the end of the engine's range cut a change short at least once
 
 
 def rate(
@@ -319,15 +320,16 @@ def rate(
     predictions = []
     ratings: list[dict[str, float]] = []
     path = []
+    clamped = False
 
     def close_night() -> None:
         ratings.append({p: live.truth_rating(p) for pool in league.pools for p in pool})
 
     night = 1
     for game, extra in zip(league.games, given, strict=True):
-        if game.night > night:
+        while night < game.night:
             close_night()
-            night = game.night
+            night += 1
         if predict and all(entered[player] >= SETTLED_MATCHES for player in game.players):
             share = live.share(game)
             chance = match_win_probability(share, GAME, 1)
@@ -339,12 +341,14 @@ def rate(
             )
         if game.sequence is None:
             continue
-        live.enter(game, extra=extra)
+        clamped |= bool(live.enter(game, extra=extra).clamped)
         entered.update(game.players)
         if league.first in game.players:
             path.append((night, live.truth_rating(league.first)))
-    close_night()
-    return Run(tuple(predictions), tuple(ratings), tuple(path))
+    while night <= len(league.skill):
+        close_night()
+        night += 1
+    return Run(tuple(predictions), tuple(ratings), tuple(path), clamped)
 
 
 # The tuning leagues
@@ -657,6 +661,7 @@ class Tested:
     throws: list[dict[Way, tuple[float, ...]]] = field(default_factory=list)
     errors: list[tuple[float, ...]] = field(default_factory=list)
     extra: list[tuple[float, int]] = field(default_factory=list)  # the weight, and what is owed
+    clamped: list[bool] = field(default_factory=list)
     flagged: list[Flagged] = field(default_factory=list)
     linking: Linking | None = None
 
@@ -678,6 +683,7 @@ def _test_throwing(task: _TestTask, world: ThrowWorld) -> Tested:
         scores, curves = _throw_scores(twin, runs, honest, task.season, own, present)
         found.scores.append(_whole_scores(twin, honest, own, present) | scores)
         found.throws.append(curves)
+        found.clamped.append(honest.clamped)
     return found
 
 
@@ -696,6 +702,7 @@ def _test_bridges(task: _TestTask, world: LinkWorld) -> Tested:
         run = rate(league, setting, flags=flags, predict=not fed)
         given, owed = spread_extra(setting.extra, league.games, flags)
         found.extra.append((sum(given) * setting.added, owed))
+        found.clamped.append(run.clamped)
         if fed:
             honest = rate(twin, setting, flags=flags, predict=False)
             found.scores.append(_fed_scores(run, honest, season))
@@ -789,6 +796,16 @@ class CurveRow:
 
 
 @dataclass(frozen=True)
+class ClampRow:
+    """The share of test leagues in which the end of the engine's range cut a change short."""
+
+    part: str
+    world: str
+    setting: str
+    share: float
+
+
+@dataclass(frozen=True)
 class Rows:
     fits: list[Fit] = field(default_factory=list)
     contrasts: list[ContrastRow] = field(default_factory=list)
@@ -798,6 +815,7 @@ class Rows:
     extra: list[ExtraRow] = field(default_factory=list)
     links: list[LinkRow] = field(default_factory=list)
     curves: list[CurveRow] = field(default_factory=list)
+    clamped: list[ClampRow] = field(default_factory=list)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -868,6 +886,8 @@ def rows_of_world(
             rows.scores.append(
                 ScoreRow(part.name, world.name, setting.name, name, name in judged, mean)
             )
+        share = sum(league.clamped[at] for league in leagues) / len(leagues)
+        rows.clamped.append(ClampRow(part.name, world.name, setting.name, share))
         if isinstance(world, ThrowWorld):
             thrown = season.thrown * ROUNDS
             for way in Way:

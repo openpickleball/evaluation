@@ -120,6 +120,7 @@ The gap is the thrower's nominal rating in the twin minus the one in the league 
 - the loss of the thrower's partners: every other player who partnered the thrower in at least one of the 15 matches, their rating in the twin minus the one with thrown matches at the end of night 25, on the nominal scale, as a mean over those players;
 - favourite-side point-share bias (`METHOD.md`, section 5) on the settled matches of the twin;
 - the drop per thrown match in the engine's own rating points;
+- how often the engine's range of ratings (2 to 8) cut a change short: for each setting, the share of test leagues with at least one such update, in the league with nothing thrown. A high `win_weight` spreads the ratings so far that some can reach the end. Such ratings also depend on where that end is, and the report says so. Part 2 has the same number, from the league itself (in `fed wins` the one with the fed wins);
 - the table of one match above, made by the engine when the report is written.
 
 ### Part 2: bridge weighting
@@ -201,9 +202,11 @@ The bars are our assumptions. 0.001 in Brier is that of #19.
 
 ### The reading rule
 
-It is applied to each `win_weight` value and each `bridges` setting **alone**, never to a mix, and to nothing else. The controls, the tournament weight and the ceilings get their verdicts and no outcome. "Not settled" never counts as better and never blocks, but the report lists how many there were. These are statements about simulated leagues, never a ship verdict.
+It is applied to each `win_weight` value and each `bridges` setting **alone**, never to a mix, and to nothing else. The controls, the tournament weight and the ceilings get their verdicts and no outcome. "Not settled" counts neither for nor against a setting, but the report lists how many there were. These are statements about simulated leagues, never a ship verdict.
 
-**When both hold.** The conditions of "points toward" and of "points away" can hold together. A `win_weight` can be more accurate while a way to throw pays more, and a gap error can be better in 4 linked worlds and worse in the other 4. The outcome is then **undecided**, and the report says that both held and what decided each. So "points toward" is only given when "points away" does not hold. (The coordinating session settled this before any result was seen.)
+**When both hold.** The conditions of "points toward" and of "points away" can hold together. A `win_weight` can be more accurate while a way to throw pays more, and a gap error can be better in 4 linked worlds and worse in the other 4. The outcome is then **undecided**, and the report says that both held and what decided each. So "points toward" is only given when "points away" does not hold.
+
+**Who settled what.** The session that works on this issue settled two points of the rule after the first version of this plan: the outcome when both conditions hold, and the least number of worlds with a verdict in "points away" for a bridge weight, below. It settled both before any result of the study was seen, and puts both to the coordinating session before the merge.
 
 **`win_weight`.** "One of the worlds that count" below means that the setting is better on the named measure there and that **neither K control is better on the same measure in that world**.
 
@@ -218,8 +221,10 @@ If a route would hold without the clause on the K controls and fails with it, th
 **Bridge weights.**
 
 - **Points toward a trial** when the gap error is better than at present in at least 4 of the 8 linked worlds, it is better than under the control with the same factor in at least 4 of the 8, and no Brier score, rating error or rank correlation is worse than at present in any linked world or in the loose pool.
-- **Points away** when the gap error is better than at present in none of the 8, or one measure is worse than at present in at least 4 of them.
+- **Points away** when the gap error is better than at present in none of the 8 and it is worse or shows no material difference in at least 4 of them, or when one measure is worse than at present in at least 4 of them.
 - **Undecided** otherwise.
+
+Without the second half of the first condition, a setting with 8 verdicts that are not settled would point away. But "not settled" is no evidence against a setting. It only says that the study can't tell. So a setting with too little settled is undecided.
 
 The result of `fed wins` stands in the same table as every gain. The verdicts that the rule reads, among which the report counts those that are not settled, are 149 for a `win_weight` and 84 for a bridge weight (76 against the present setting in the linked worlds and the loose pool, and 8 for the gap error against the control). The report gives the outcome of all 9 settings together, and names the number tried beside any that stands out.
 
@@ -233,7 +238,7 @@ The result of `fed wins` stands in the same table as every gain. The verdicts th
 
 Then for each part: a table with each gain and its price side by side, for the players who pay it (the honest players, the thrower's partners, the group, the main pool, the fed player), the tables for each world, the way that an adapting thrower would pick, and the information above. Beside the pick stands the plain consequence of the formula, shown by the table of one match: from the same ratings a 0-11 loss costs the same at every `win_weight`, so a higher value can't deter that way. It is worded as following from the engine's formula and not as a finding of the simulation.
 
-Text files: the report, `comparisons.csv` (every contrast with both intervals and the verdict), `scores.csv` (every measure for every setting, information included), `fits.csv` (`a` and `b`), `throwing.csv`, `one-match.csv`, `bridges.csv` (flags and extra weight), `connected.csv`, `outcomes.csv`, and `curves.csv` (the thrower's mean gap after each match from the first thrown one on, with own stretch, and the gap error after each night from 21 on). Figures: the thrower's gap by match, for the three ways, and the gap error by night, in `as league` and `three a night`. To stay readable, the first shows the present setting, `win_weight` 0.10, 0.30 and 1.00 and both K controls, and the second one panel a factor with the present setting, the rule, its control and the ceiling. `curves.csv` has the rest, and the report says so.
+Text files: the report, `comparisons.csv` (every contrast with both intervals and the verdict), `scores.csv` (every measure for every setting, information included), `fits.csv` (`a` and `b`), `throwing.csv`, `one-match.csv`, `bridges.csv` (flags and extra weight), `connected.csv`, `clamped.csv`, `outcomes.csv`, and `curves.csv` (the thrower's mean gap after each match from the first thrown one on, with own stretch, and the gap error after each night from 21 on). Figures: the thrower's gap by match, for the three ways, and the gap error by night, in `as league` and `three a night`. To stay readable, the first shows the present setting, `win_weight` 0.10, 0.30 and 1.00 and both K controls, and the second one panel a factor with the present setting, the rule, its control and the ceiling. `curves.csv` has the rest, and the report says so.
 
 A setting that needs an approved exception has the mark (E) behind its name in every table, paragraph and figure, each with a legend, and a column `needs_exception` in the CSV files.
 

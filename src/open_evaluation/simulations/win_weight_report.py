@@ -96,6 +96,7 @@ THROWING = "throwing.csv"
 ONE_MATCH = "one-match.csv"
 BRIDGE_COUNTS = "bridges.csv"
 CONNECTED = "connected.csv"
+CLAMPED = "clamped.csv"
 OUTCOMES = "outcomes.csv"
 CURVES = "curves.csv"
 CSV_NAMES = (
@@ -106,6 +107,7 @@ CSV_NAMES = (
     ONE_MATCH,
     BRIDGE_COUNTS,
     CONNECTED,
+    CLAMPED,
     OUTCOMES,
     CURVES,
 )
@@ -420,8 +422,8 @@ def _outcomes(found: _Found) -> list[str]:
             f'"{Answer.TOWARD}"{listed}. With {len(outcomes)} tried, one that stands out should '
             "be read with that number in mind. The tables below have what each of them costs."
         ),
-        f"A verdict that is {Verdict.NOT_SETTLED} never counts as better, and it never blocks an "
-        "outcome.",
+        f"A verdict that is {Verdict.NOT_SETTLED} counts neither for nor against a setting. So a "
+        f"setting of which too little is settled comes out as {Answer.UNDECIDED}.",
         *map(_both, both),
         "### What decided each `win_weight`",
         _bullets(
@@ -472,6 +474,7 @@ def _outcomes(found: _Found) -> list[str]:
                 f"factor in at least {ENOUGH}. No Brier score, rating error or rank correlation "
                 "is worse than at present in a linked world or in the loose pool.",
                 f"**{Answer.AWAY}**: the {GAP.name} is better than at present in no linked world, "
+                f"and it is worse or shows no material difference in at least {ENOUGH} of them, "
                 f"or one measure is worse than at present in at least {ENOUGH} of them.",
                 f"**{Answer.UNDECIDED}**: neither holds, or both do.",
             ]
@@ -647,6 +650,7 @@ def _win_part(found: _Found) -> list[str]:
         f"The figure leaves out some values of `win_weight`, to stay readable. `{CURVES}` has all.",
         *_recovery(found, part),
         *_win_information(found, part),
+        *_held(found, part, "the league with nothing thrown"),
         *(block for world in _throw_worlds(part) for block in _win_world(found, part, world)),
     ]
 
@@ -716,8 +720,11 @@ def one_match() -> list[tuple[str, Score, float, float]]:
             continue
         for score in SCORES_OF_ONE_MATCH:
             game = Game(1, Place.INSIDE, 0, ("a", "b"), ("c", "d"), score)
-            result = PoolEngine(setting.cfg).enter(game)
-            found.append((setting.name, score, result.surprise, result.deltas["a"]))
+            live = PoolEngine(setting.cfg)
+            surprise = live.enter(game).surprise
+            # The result of the engine has the change rounded, and its state does not.
+            change = live.rating("a") - setting.cfg.default_rating
+            found.append((setting.name, score, surprise, change))
     return found
 
 
@@ -839,6 +846,28 @@ def _win_information(found: _Found, part: Part) -> list[str]:
                 [f"`{world.name}`", str(way), *scores(world, points_drop(way))]
                 for world in part.worlds
                 for way in Way
+            ],
+        ),
+    ]
+
+
+def _held(found: _Found, part: Part, league: str) -> list[str]:
+    cfg = BASE.cfg
+    shares = {(row.part, row.world, row.setting): row.share for row in found.results.clamped}
+    return [
+        "### Ratings held at the end of the range",
+        f"The engine keeps every rating from {cfg.min_rating:g} to {cfg.max_rating:g}. This is the "
+        "share of the test leagues in which that cut the change of a rating short at least once, "
+        f"in {league}. The ratings of such a league also depend on where that end is. There is no "
+        "verdict.",
+        _table(
+            ["World", *(setting_name(own.name) for own in part.settings)],
+            [
+                [
+                    f"`{world.name}`",
+                    *(f"{shares[part.name, world.name, own.name]:.1%}" for own in part.settings),
+                ]
+                for world in part.worlds
             ],
         ),
     ]
@@ -987,6 +1016,7 @@ def _bridge_part(found: _Found) -> list[str]:
         f"The figure leaves out the tournament weight {MARK}. `{CURVES}` has it. {_LEGEND}",
         *_counts_of_bridges(found, part),
         *_connectivity(found),
+        *_held(found, part, "the league itself, in `fed wins` the one with the fed wins"),
         *(block for world in part.worlds for block in _bridge_world(found, part, world)),
     ]
 
@@ -1232,6 +1262,8 @@ def _files() -> list[str]:
                 f"`{BRIDGE_COUNTS}`: how many matches the rule flags, and the extra weight that "
                 "each setting gave.",
                 f"`{CONNECTED}`: when the engine calls the group connected.",
+                f"`{CLAMPED}`: in what share of the test leagues the end of the engine's range "
+                "cut the change of a rating short.",
                 f"`{OUTCOMES}`: the outcomes of the reading rule, with what decided each.",
                 f"`{CURVES}`: the thrower's mean gap after each match from the first thrown one "
                 "on, with own stretch, and the mean gap error after each night from the first "
@@ -1433,6 +1465,10 @@ def csv_files(results: WinWeightResults) -> dict[str, str]:
                 ]
                 for r in results.links
             ],
+        ),
+        csv_text(
+            ["part", "world", *_SETTING, "share_of_leagues"],
+            [[r.part, r.world, *_tested(r.setting), _six(r.share)] for r in results.clamped],
         ),
         csv_text(
             [

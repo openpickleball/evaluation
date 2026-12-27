@@ -179,8 +179,12 @@ def _bridge(verdicts: _Verdicts, setting: str) -> Outcome:
     routes = (better, beyond)
     holds = min(better.worlds, beyond.worlds) >= ENOUGH and not _some(blocked)
     against = [count for count in worse if count.worlds >= ENOUGH]
-    if linked and not better.worlds:
-        against.insert(0, Count(f"{GAP.name}, better", 0, better.of))
+    # A verdict that is not settled is no evidence against a setting.
+    equal = verdicts.count(Verdict.NO_MATERIAL_DIFFERENCE, linked, setting, GAP).worlds
+    no_gain = equal + sum(count.worlds for count in worse if count.name == GAP.name)
+    if not better.worlds and no_gain >= ENOUGH:
+        name = f"{GAP.name}, {Verdict.WORSE} or {Verdict.NO_MATERIAL_DIFFERENCE}"
+        against.insert(0, Count(name, no_gain, better.of))
     read = [
         verdicts.of(world, setting, measure)
         for world in (*linked, *loose)
