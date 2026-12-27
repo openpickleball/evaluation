@@ -138,7 +138,13 @@ def made_up(
                     )
                     continue
                 found.extra.append(
-                    ExtraRow(world.name, setting.name, 100 * at + 1.5 * place, 0.5 * place)
+                    ExtraRow(
+                        world.name,
+                        setting.name,
+                        across=100 * at + 1.0037 * place,
+                        inside=0.0011 * (10 * at + place),
+                        owed=0.0125 * (10 * at + place),
+                    )
                 )
                 if world.meeting is Meeting.LINKED:
                     means = tuple(spread - night / 100 for night in range(20))

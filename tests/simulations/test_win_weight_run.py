@@ -80,7 +80,7 @@ class Told:
     odds: list[tuple[int, Place, float, float, float]] = field(default_factory=list)
     nights: dict[int, dict[str, float]] = field(default_factory=dict)
     first: list[float] = field(default_factory=list)  # from the first thrown night on
-    given: float = 0.0
+    given: Counter[Place] = field(default_factory=Counter)
     owed: int = 0
     flags: list[tuple[int, Place, bool]] = field(default_factory=list)
     clamped: bool = False
@@ -165,7 +165,7 @@ def tell(world: str, number: int, setting: str, way: str | None = None) -> Told:
                     elif told.owed and game.place is Place.INSIDE:
                         told.owed -= 1
                         special = True
-            told.given += (0.9 * FACTOR[setting] - 0.9) if special else 0
+            told.given[game.place] += (0.9 * FACTOR[setting] - 0.9) if special else 0
             result = engine.record(
                 Match(
                     match_id=str(at),
@@ -437,7 +437,10 @@ def test_the_flags_and_the_extra_weight() -> None:
                 assert (row.last, row.matches, row.flagged) == (last, len(own), sum(own))
         for row in (row for row in results.extra if row.world == world):
             told = [tell(world, number, row.setting, way) for number in TEST]
-            assert row.weight == pytest.approx(sum(one.given for one in told) / 2, abs=1e-9)
+            for given, place in ((row.across, Place.ACROSS), (row.inside, Place.INSIDE)):
+                total = sum(one.given[place] for one in told)
+                assert given == pytest.approx(total / 2, abs=1e-9)
+            assert row.weight == pytest.approx(row.across + row.inside)
             assert row.owed == sum(one.owed for one in told) / 2
     assert len(results.extra) == 3 * 10
 
