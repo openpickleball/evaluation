@@ -117,13 +117,16 @@ def made_up(find: Callable[[Case], WeightFit] = mixed, leagues: int = 40) -> Wei
 
 
 def only_offers(offers: Callable[[Case], bool], leagues: int = 200) -> WeightResults:
-    """A value is offered exactly where the case says so, and every fit is a little off."""
+    """A value is offered exactly where the case says so, and every fit is a little off.
+
+    The date interval would offer one everywhere, so a rate that reads it is another one.
+    """
 
     def find(case: Case) -> WeightFit:
         fit = case.truth + 0.001 * (case.league % 5 - 2)
         low = 0.505 if offers(case) else 0.4
         # An offer needs a value above 0.5, also where the true weight is 0.5.
-        found = with_fit(case, fit, (low, 0.8))
+        found = with_fit(case, fit, (low, 0.8), (0.51, 0.7))
         return replace(found, offered=max(0.51, round(fit, 2))) if offers(case) else found
 
     return made_up(find, leagues)
