@@ -1110,3 +1110,32 @@ def test_the_report_of_a_tiny_run_is_whole() -> None:
     text = markdown(small_win_weight())
     assert re.findall(r"^## (.*)$", text, re.MULTILINE) == SECTIONS
     assert text.isascii() and "None" not in text
+
+
+# What was corrected after the first run
+
+
+def test_the_report_gives_both_reasons_for_an_undecided_setting() -> None:
+    text = section(markdown(made_up()), "The outcomes")
+    assert "So a setting of which too little is settled" not in text
+    assert "A setting can be undecided because too little is settled." in text
+    assert "worse at something that closes the way to a trial" in text
+
+
+def test_the_loss_of_the_partners_is_called_what_is_left() -> None:
+    text = section(markdown(made_up()), "What is measured")
+    assert "It is what is left by then, not all that the thrown matches cost them" in text
+    assert "So a larger K does not have to raise it." in text
+
+
+def test_the_figure_of_the_thrown_matches_warns_about_the_spread() -> None:
+    text = markdown(made_up())
+    caption = text.split("(thrown-matches.png)")[1].split("### ")[0]
+    assert "a curve can be lower because the ratings spread out more" in caption
+
+
+def test_the_report_says_what_changed_after_the_first_run() -> None:
+    text = section(markdown(made_up()), SECTIONS[1])
+    assert "After the first run, three texts were corrected" in text
+    assert "No number of the study changed" in text
+    assert "commit 12edf0c" in text

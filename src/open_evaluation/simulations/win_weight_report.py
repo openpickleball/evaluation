@@ -352,6 +352,9 @@ def _run(results: WinWeightResults) -> list[str]:
                 f"Comparisons: {results.compared:,}. Each verdict is corrected for that number.",
                 "The worlds, the settings, the bridge rule, the measures, the bars and the reading "
                 "rule were fixed before the study was run.",
+                "After the first run, three texts were corrected: why a setting is undecided, what "
+                "the loss of the partners leaves out, and how to read the figure of the thrown "
+                "matches. No number of the study changed. The first output is in commit 12edf0c.",
             ]
         ),
         table(
@@ -466,8 +469,10 @@ def _outcomes(found: _Found) -> list[str]:
             f'"{Answer.TOWARD}"{listed}. With {len(outcomes)} tried, one that stands out should '
             "be read with that number in mind. The tables below have what each of them costs."
         ),
-        f"A verdict that is {Verdict.NOT_SETTLED} counts neither for nor against a setting. So a "
-        f"setting of which too little is settled comes out as {Answer.UNDECIDED}.",
+        f"A verdict that is {Verdict.NOT_SETTLED} counts neither for nor against a setting. A "
+        f"setting can be {Answer.UNDECIDED} because too little is settled. It can also be better "
+        "in enough worlds and at the same time worse at something that closes the way to a trial. "
+        "The tables below show which it is.",
         *map(_both, both),
         "### What decided each `win_weight`",
         _bullets(
@@ -708,7 +713,10 @@ def _win_part(found: _Found) -> list[str]:
                 f"the {after} matches after that. Lower is better: throwing then gains less.",
                 "**The loss of the partners** is for the players who partnered the thrower in a "
                 "thrown match: their mean rating in the twin minus the one with thrown matches, "
-                f"after night {season.last_thrown}, on the nominal scale. It has no verdict.",
+                f"after night {season.last_thrown}, on the nominal scale. It has no verdict. It is "
+                "what is left by then, not all that the thrown matches cost them: these players "
+                "also played against the thrower's team in other thrown matches and gained there, "
+                "and won back a part in other matches. So a larger K does not have to raise it.",
             ]
         ),
         *_win_gains(found, part),
@@ -717,7 +725,9 @@ def _win_part(found: _Found) -> list[str]:
         *_picks(found, part),
         f"![The thrower's gap after each match in `{FIGURE_WORLDS[THROW_FIGURE]}`]({THROW_FIGURE})",
         f"The figure leaves out some values of `win_weight`, to stay readable. `{CURVES}` has all. "
-        f"It uses own stretch. {found.fits_note(part, shown)}",
+        f"It uses own stretch, so a curve can be lower because the ratings spread out more, and "
+        "not because a thrown match costs fewer rating points. "
+        f"{found.fits_note(part, shown)}",
         *_recovery(found, part),
         *_win_information(found, part),
         *_held(found, part, "the league with nothing thrown"),
