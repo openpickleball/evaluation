@@ -12,6 +12,7 @@ from matplotlib.lines import Line2D
 from .reliability_report import ERROR_FIGURE, STATED_FIGURE
 from .reliability_study import (
     BIN_STARTS,
+    LEAST_LEAGUES,
     POOLED,
     REGULARS,
     SPECIAL,
@@ -76,18 +77,26 @@ def errors_by_label(results: ReliabilityResults) -> Figure:
     """The mean error in each bin of the present label."""
     fig, panels = _panels(
         results,
-        "Mean rating error in each bin of the present label (scenarios first, then other "
-        "assumptions)",
+        "Mean rating error in each bin of the present label\n(scenarios first, then other "
+        f"assumptions; hollow: fewer than {LEAST_LEAGUES} leagues have a reading there)",
         "Mean rating error",
     )
     for world, kind in results.cells:
-        errors = [r.error for r in results.bins if (r.world, r.kind) == (world, kind)]
+        style = _STYLES[kind]
+        rows = [row for row in results.bins if (row.world, row.kind) == (world, kind)]
+        enough, few = [math.nan] * len(rows), [math.nan] * len(rows)
+        for row in rows:
+            if row.error is not None:
+                (few if row.leagues < LEAST_LEAGUES else enough)[row.bin] = row.error
+        panels[world].plot(_BINS, enough, linewidth=2, **style, **_POINTS)
         panels[world].plot(
             _BINS,
-            [math.nan if error is None else error for error in errors],
-            linewidth=2,
-            **_STYLES[kind],
-            **_POINTS,
+            few,
+            linestyle="none",
+            markersize=5.5,
+            markerfacecolor=_SURFACE,
+            markeredgewidth=1.4,
+            **style,
         )
     next(iter(panels.values())).set_ylim(bottom=0)
     return fig

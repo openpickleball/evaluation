@@ -7,6 +7,8 @@ A sentence that is false, or that says more than the intervals show, is a defect
 import csv
 import io
 import re
+from collections import Counter
+from dataclasses import replace
 
 import pytest
 from small_reliability import (
@@ -15,16 +17,22 @@ from small_reliability import (
     FEW,
     NAMES,
     OPEN,
+    SMALL_SEED,
     WITHIN,
     made_up,
     small_reliability,
 )
 
-from open_evaluation.simulations.labels import CANDIDATES, PRESENT
+from open_evaluation.simulations import reliability_report
+from open_evaluation.simulations import reliability_study as study
+from open_evaluation.simulations.label_leagues import play_labelled, players_of
+from open_evaluation.simulations.labels import CANDIDATES, PRESENT, LabelEngine
 from open_evaluation.simulations.reliability_report import (
     CSV_NAMES,
     GAINS,
+    REACH,
     REPORT_NAME,
+    SHARES,
     STATED_ERRORS,
     STEPS,
     csv_files,
@@ -37,6 +45,7 @@ from open_evaluation.simulations.reliability_study import (
     REGULARS,
     SPECIAL,
     STATED,
+    WORLDS,
     Finding,
     GainRow,
     ReliabilityResults,
@@ -298,7 +307,125 @@ def test_the_connectivity_cap_is_shown_in_both_closed_groups() -> None:
     assert rows[3][2:] == ["+0.30000", "[-0.10000, +0.70000]", "not settled"]
 
 
+def test_the_text_does_not_call_the_candidates_table_the_only_one_with_a_gain() -> None:
+    text = section(
+        in_section(made_up(), "The candidates"),
+        "The connectivity cap and the offset of a closed group",
+    )
+    assert "price stands in the table above" in text
+    assert "falls on the players whom it holds" in in_section(made_up(), "The candidates")
+
+
+# What the text says of the leagues and the labels
+
+
+def test_the_text_says_that_special_players_can_shift_the_reference() -> None:
+    text = section(markdown(made_up()), "The rating error")
+    assert "moves the reference" not in text
+    assert "change the ratings of the regulars, and so can shift it" in text
+    assert "a match that the engine took into the ratings" in text
+
+
+def test_one_number_of_all_scenarios_is_a_mean_over_the_same_league_number() -> None:
+    text = section(markdown(made_up()), "How a verdict is made")
+    assert "the mean over the 11 leagues with the same number, one of each scenario" in text
+
+
+def test_the_text_says_what_a_label_does_in_the_details() -> None:
+    text = in_section(made_up(), SECTIONS[4])
+    rows = {row[0]: row[1] for row in rows_of(text, "Label")}
+    assert "`connected` is false" in rows["connectivity cap"]
+    assert "regulars included" in rows["connectivity cap"]
+    assert "or when all are 0" in rows["leaning misses"]
+    assert "a night on which the player had a counted match" in rows["faster inactivity"]
+    assert "rounded down to a whole number" in in_section(made_up(), SECTIONS[3])
+    assert "at most half of them got there" in section(
+        markdown(made_up()), "How many matches a label needs"
+    )
+
+
+def test_the_two_files_without_the_matches_say_so() -> None:
+    text = markdown(made_up())
+    assert text.count("every label except `matches`") == 3
+    for name in (REACH, SHARES):
+        labels = {row["label"] for row in table_of(made_up(), name)}
+        assert labels == set(NAMES) - {"matches"}
+
+
+def test_the_text_describes_the_worlds_as_they_are() -> None:
+    text = section(markdown(made_up()), "The leagues")
+    rows = {
+        row[0].strip("`"): row
+        for first in ("Scenario", "Assumption")
+        for row in rows_of(text, first)
+    }
+    assert list(rows) == [world.name for world in WORLDS]
+    for world in WORLDS:
+        _, who, what = rows[world.name]
+        regulars, special = players_of(world)
+        if not special:
+            assert who == "none"
+        else:
+            among = "of the pool" if len(regulars) < 28 else "more players"
+            assert who == f"{len(special)} {among}"
+        numbers = {
+            "drift": ["0.05"],
+            "shock": ["0.6", "14"],
+            "improvers": ["0.04", "9"],
+            "newcomers": ["10", "2.5", "3.0", "4.6", "5.1"],
+            "closed group": ["3.0"],
+            "fixed pairs": ["4"],
+            "tanking": ["0-11", "14", "18"],
+            "breaks": ["11", "20", "0.05"],
+            "self-reporters": ["1.2"],
+            "less noise": ["0.3"],
+            "more noise": ["1.2"],
+            "fast drift": ["0.1"],
+            "wider skill": ["0.8"],
+            "closed group, same level": ["3.8"],
+        }.get(world.name)
+        if numbers:
+            assert re.findall(r"\d+-\d+|\d+(?:\.\d+)?", what) == numbers, world.name
+
+
+def test_a_description_follows_its_world(monkeypatch: pytest.MonkeyPatch) -> None:
+    changed = {world.name: replace(world, form_sd=0.77, step_sd=0.88) for world in WORLDS}
+    monkeypatch.setattr(reliability_report, "_WORLDS", changed)
+    text = markdown(made_up())
+    assert "The form has an SD of 0.77." in text and "an SD of 0.88 before each" in text
+
+
+def test_the_text_says_how_many_made_up_matches_count() -> None:
+    world = next(world for world in WORLDS if world.name == "fabricated")
+    league = play_labelled(world, SMALL_SEED, 0, 26)
+    live = LabelEngine(study.BASE.cfg)
+    made_up_matches, nights = 0, Counter()
+    for night, matches in enumerate(league.nights, 1):
+        for at, match in enumerate(matches):
+            counted = live.record(match).counted
+            if at >= len(matches) - 3:
+                made_up_matches += 1
+                nights[night] += counted
+    assert (made_up_matches, nights.total()) == (78, 24)
+    assert set(+nights) == {1, 2, 3, 4, 14, 15, 16, 17}
+    said = "at most 24 of the 78 made-up matches count (nights 1 to 4 and 14 to 17)"
+    text = markdown(made_up())
+    assert said in section(text, "The leagues")
+    assert said in section(text, "Moving one's own label")
+
+
 # The information
+
+
+def test_a_bin_with_too_few_leagues_is_marked() -> None:
+    results = made_up()
+    few = [replace(row, leagues=49) if row.bin == 3 else row for row in results.bins]
+    text = section(
+        markdown(replace(results, bins=few)), "The error in each bin of the present label"
+    )
+    assert rows_of(text, "World")[0][2:] == [*["0.250"] * 3, "0.250*", *["0.250"] * 3]
+    assert "25.0%*" in text
+    assert "`*`: fewer than 50 leagues" in text
 
 
 def test_the_information_says_that_it_has_no_verdict() -> None:

@@ -235,6 +235,12 @@ def test_the_facts_are_those_of_the_engine() -> None:
                 own = replace(CFG, rd_growth_per_day=growth)
                 assert faster == reliability(state, own, day)
             away += state.last_played < day
+            if state.last_played == day:
+                # So faster inactivity can only matter while a player has no counted match.
+                assert set(facts.faster) == {facts.present}
+            if at < 2:
+                # Nobody is tied to enough others yet, so the cap holds the regulars too.
+                assert not facts.connected
             # The cap is the engine's own, and it changes nothing but what is shown.
             assert capped.state(player) == state
             if state.verified_matches_played >= 3:

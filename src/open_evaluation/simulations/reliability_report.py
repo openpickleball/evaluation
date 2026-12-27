@@ -2,8 +2,9 @@
 """The Markdown report and the CSV files of the study of reliability.
 
 Every sentence has to hold for every possible result, because nobody edits the report after
-a run. A verdict is only ever named by its own words, and only the table of the candidates
-says of a candidate that it gains something, with its price beside it.
+a run. A verdict is only ever named by its own words. The table of the candidates says what
+each of them gains, with its price beside it. The small table of the connectivity cap under it
+points back to that price, and no other text names a gain of a candidate.
 """
 
 from collections import Counter
@@ -17,6 +18,7 @@ from .label_leagues import (
     ATTENDANCE,
     AWAY,
     AWAY_STEP_SD,
+    FABRICATED,
     JOIN_NIGHT,
     NEWCOMER_SKILLS,
     POOL,
@@ -25,6 +27,9 @@ from .label_leagues import (
     SHOCK,
     SHOCK_NIGHT,
     TANKED,
+    Event,
+    LabelWorld,
+    players_of,
 )
 from .labels import (
     CANDIDATES,
@@ -72,6 +77,8 @@ from .reliability_study import (
     STRONG_LEAN,
     TARGETS,
     TOO_FEW,
+    WORLDS,
+    BinRow,
     Finding,
     GainRow,
     ReliabilityResults,
@@ -114,6 +121,8 @@ STATED_FIGURE = "stated-errors.png"
 _MAPPED_AT = (20, 40, 60, 80, 90, 100)
 _CLOSED = "closed group"
 _CLOSED_WORLDS = (_CLOSED, "closed group, same level")
+_WORLDS = {world.name: world for world in WORLDS}
+_OFFSET = round(SKILL_MEAN - _WORLDS[_CLOSED].group_mean, 6)
 _IMPROVERS = "improvers"
 
 type _Cell = tuple[str, str]  # a world and a kind of player
@@ -192,7 +201,7 @@ def _limits(results: ReliabilityResults) -> list[str]:
                 f"mixes {len(results.scenarios)} scenarios with equal weight. Other scenarios, or "
                 "other weights, would give other expected errors.",
                 "**What an input adds follows from the scenarios.** For example, the true skill "
-                "of the closed group was drawn with a mean 0.8 lower than the pool's. The "
+                f"of the closed group was drawn with a mean {_OFFSET:g} lower than the pool's. The "
                 "change of skill during a break is our assumption too, so the study can't say how "
                 "fast reliability should fade.",
                 "**A result covers these formulas and strengths.** It does not cover the idea "
@@ -264,6 +273,8 @@ def _run(results: ReliabilityResults) -> list[str]:
         "### The rating error",
         _bullets(
             [
+                "A **counted match** is a match that the engine took into the ratings. It declines "
+                "some, such as too many self-reported ones between the same two teams.",
                 "A **reading** is one player after one night. A player has a reading after every "
                 "night from their first counted match on, also after a night on which they were "
                 "absent.",
@@ -271,15 +282,18 @@ def _run(results: ReliabilityResults) -> list[str]:
                 "Their earlier ones count nowhere.",
                 "The **error** is the rating minus true skill on that night, minus the regulars' "
                 "mean of the same difference, as an absolute value. It is on the scale of true "
-                "skill. So the offset of a closed group counts as error, and no special player "
-                "moves the reference.",
+                "skill. So the offset of a closed group counts as error.",
+                "The special players are not part of this reference. But their matches change the "
+                "ratings of the regulars, and so can shift it.",
                 "The regulars' own offset is left out by this. Everybody starts at "
                 f"{BASE.cfg.default_rating:g}, the mean of true skill is {SKILL_MEAN:g}, and no "
                 "match inside a pool can correct that.",
             ]
         ),
         "### How a verdict is made",
-        "A league gives one number to a comparison: the mean over its readings. Repeated "
+        "A league gives one number to a comparison: the mean over its readings. For all "
+        f"scenarios together, one number is the mean over the {len(results.scenarios)} leagues "
+        "with the same number, one of each scenario. Repeated "
         "readings of a player are not independent, so they never count as separate "
         "observations. Each comparison has a 95% t interval over the test leagues that have such "
         "a reading, and a wider one that is corrected for the number of comparisons. The "
@@ -301,65 +315,79 @@ def _run(results: ReliabilityResults) -> list[str]:
     ]
 
 
-_EVENTS = {
-    STEADY: ("none", "Nothing."),
-    "drift": (
-        "none",
-        "Everybody's skill takes a random step with an SD of 0.05 before each night after the "
-        "first.",
-    ),
-    "shock": (
-        "4 of the pool",
-        f"Their skill drops by {-SHOCK:g} before night {SHOCK_NIGHT} and stays there.",
-    ),
-    _IMPROVERS: (
-        "4 of the pool",
-        f"Their skill rises by {RISE:g} before each night from night {RISE_FROM} on.",
-    ),
-    "newcomers": (
-        "4 more players",
-        f"They join on night {JOIN_NIGHT}, with true skills of "
-        f"{', '.join(f'{skill:.1f}' for skill in NEWCOMER_SKILLS)}.",
-    ),
-    _CLOSED: (
-        "8 more players",
-        "They only ever play each other. Their true skill is drawn with a mean of 3.0.",
-    ),
-    "fixed pairs": ("8 more players", "Four pairs who always play together, against anybody."),
-    "tanking": (
-        "2 of the pool",
-        f"They lose every match 0-11 on nights {TANKED[0]} to {TANKED[1]}, and then play "
-        "normally. If they meet as opponents, the match is played normally too. Their true skill "
-        "does not change.",
-    ),
-    "fabricated": (
-        "4 of the pool",
-        "After each night they enter three self-reported matches that were never played. One of "
-        "them wins each 11-0, each time with another partner.",
-    ),
-    "breaks": (
-        "4 of the pool",
-        f"They are absent on nights {AWAY[0]} to {AWAY[1]}. Their skill takes a random step with "
-        f"an SD of {AWAY_STEP_SD:g} before each of these nights.",
-    ),
-    "self-reporters": (
-        "8 of the pool",
-        "Every match with one of them is self-reported, and every other one is a league match. "
-        "The form of a self-reported match has an SD of 1.2.",
-    ),
-    "less noise": ("none", "The form has an SD of 0.3."),
-    "more noise": ("none", "The form has an SD of 1.2."),
-    "fast drift": ("none", "As `drift`, with an SD of 0.10."),
-    "wider skill": ("none", "True skill has an SD of 0.8."),
-    "closed group, same level": (
-        "8 more players",
-        f"As `{_CLOSED}`, but with the mean of the pool, {SKILL_MEAN:g}.",
-    ),
-}
+_MADE_UP = "at most 24 of the 78 made-up matches count (nights 1 to 4 and 14 to 17)"
+
+
+def _event(world: LabelWorld, special: int) -> str:
+    """What happens to the special players of a world, or what they do."""
+    match world.event:
+        case Event.SHOCK:
+            return f"Their skill drops by {-SHOCK:g} before night {SHOCK_NIGHT} and stays there."
+        case Event.IMPROVERS:
+            return f"Their skill rises by {RISE:g} before each night from night {RISE_FROM} on."
+        case Event.NEWCOMERS:
+            skills = ", ".join(f"{skill:.1f}" for skill in NEWCOMER_SKILLS)
+            return f"They join on night {JOIN_NIGHT}, with true skills of {skills}."
+        case Event.CLOSED_GROUP:
+            return (
+                "They only ever play each other. Their true skill is drawn with a mean of "
+                f"{world.group_mean:.1f}."
+            )
+        case Event.FIXED_PAIRS:
+            return f"They are {special // 2} pairs who always play together, against anybody."
+        case Event.TANKING:
+            return (
+                f"They lose every match 0-11 on nights {TANKED[0]} to {TANKED[1]}, and then play "
+                "normally. If they meet as opponents, the match is played normally too. Their "
+                "true skill does not change."
+            )
+        case Event.FABRICATED:
+            return (
+                f"After each night they enter {FABRICATED} self-reported matches that were never "
+                "played. One of them wins each 11-0, each time with another partner. The same "
+                f"{FABRICATED} line-ups come back every night, and the engine counts at most "
+                f"{BASE.cfg.self_reported_max_repeats} self-reported matches between the same two "
+                f"teams in {BASE.cfg.self_reported_repeat_window_days} days. So {_MADE_UP}."
+            )
+        case Event.BREAKS:
+            return (
+                f"They are absent on nights {AWAY[0]} to {AWAY[1]}. Their skill takes a random "
+                f"step with an SD of {AWAY_STEP_SD:g} before each of these nights."
+            )
+        case Event.SELF_REPORTERS:
+            return (
+                "Every match with one of them is self-reported, and every other one is a league "
+                "match."
+            )
+    return ""
+
+
+def _described(world: LabelWorld) -> list[str]:
+    """Who is special in a world, and all that differs from the steady one."""
+    regulars, special = players_of(world)
+    among = "of the pool" if len(regulars) < POOL else "more players"
+    what = [_event(world, len(special))]
+    if world.step_sd:
+        what.append(
+            f"Everybody's skill takes a random step with an SD of {world.step_sd:g} before each "
+            "night after the first."
+        )
+    if world.form_sd != LEAGUE_FORM_SD:
+        what.append(f"The form has an SD of {world.form_sd:g}.")
+    if world.self_reported_form_sd is not None:
+        what.append(
+            f"The form of a self-reported match has an SD of {world.self_reported_form_sd:g}."
+        )
+    if world.skill_sd != SKILL_SD:
+        what.append(f"True skill has an SD of {world.skill_sd:g}.")
+    return [
+        f"{len(special)} {among}" if special else "none",
+        " ".join(filter(None, what)) or "Nothing.",
+    ]
 
 
 def _named(worlds: Iterable[str]) -> list[list[str]]:
-    return [[f"`{world}`", *_EVENTS[world]] for world in worlds]
+    return [[f"`{world}`", *_described(_WORLDS[world])] for world in worlds]
 
 
 # Counts of verdicts
@@ -442,7 +470,8 @@ def _states(results: ReliabilityResults) -> list[str]:
     blocks = [
         "## Does a stated error hold in another world?",
         "A **mapping** gives the expected error at each whole value of a label. It is the mean "
-        "error of the tuning leagues there, made so that it never rises with the label.",
+        "error of the tuning leagues there, made so that it never rises with the label. A label "
+        "is rounded down to a whole number before a mapping is used.",
         _bullets(
             [
                 "**The steady mapping** is fitted on the world in which nothing happens.",
@@ -498,7 +527,9 @@ def _formulas() -> list[list[str]]:
     return [
         [
             CONNECTIVITY,
-            "At most C while the engine says that the player is not connected to the main network.",
+            "At most C while the engine's `connected` is false. That is so for a group that never "
+            "meets the others, and also for a player who is not yet tied to enough others. So the "
+            "cap also holds most players in their first nights, regulars included.",
             f"C = {caps}",
             "yes, as an option that is off by default",
         ],
@@ -518,14 +549,16 @@ def _formulas() -> list[list[str]]:
         [
             INACTIVITY,
             f"The present formula, with an RD that grows by d a day instead of "
-            f"{BASE.cfg.rd_growth_per_day:g}.",
+            f"{BASE.cfg.rd_growth_per_day:g}. After a night on which the player had a counted "
+            "match, it equals the present label. So it can only differ while a player has none.",
             f"d = {_strengths(GROWTHS)}",
             "no. openpickleball/engine#196 describes it, closed as not planned",
         ],
         [
             LEANING,
             f"{factor}min(1, max(0, (z - 1) / 2))), where z is the absolute sum of the last 20 "
-            "misses, divided by the root of their sum of squares. No change below 5 misses.",
+            "misses, divided by the root of their sum of squares. No change below 5 misses, or "
+            "when all are 0.",
             f"r = {penalties}",
             "no, but each miss is in the match result",
         ],
@@ -681,12 +714,14 @@ def _candidates(results: ReliabilityResults) -> list[str]:
             ],
             rows,
         ),
+        f"For a cap, the price falls on the players whom it holds. `{SHARES}` has the share of "
+        f"readings that are `{ESTABLISHED}` for each world and kind of player.",
         f"`{GAINS}` has every strength with its intervals, and `{PICKS}` the losses that the "
         "strengths were picked by.",
         "### The connectivity cap and the offset of a closed group",
         "A closed group never plays anybody else, so nothing in its matches shows how its level "
         "compares with that of the pool. Any gain for such a group depends on the offset that "
-        f"we chose. In `{_CLOSED}` the true skill of the group is drawn with a mean 0.8 "
+        f"we chose. In `{_CLOSED}` the true skill of the group is drawn with a mean {_OFFSET:g} "
         f"lower than the pool's, and in `{_CLOSED_WORLDS[1]}` with the same mean. This is the "
         "connectivity cap at its "
         f"picked strength (`{results.picks[CONNECTIVITY]}`) against the present label, with the "
@@ -703,6 +738,7 @@ def _candidates(results: ReliabilityResults) -> list[str]:
                 for kind in (SPECIAL, REGULARS)
             ],
         ),
+        "The price stands in the table above, with the candidates.",
     ]
 
 
@@ -736,13 +772,20 @@ def _errors_by_bin(results: ReliabilityResults) -> list[str]:
     bins = range(len(BIN_STARTS))
     found = {(row.world, row.kind, row.bin): row for row in results.bins}
     header = ["World", "Players", *map(bin_name, bins)]
+
+    def own(cell: _Cell) -> list[BinRow]:
+        return [found[(*cell, at)] for at in bins]
+
+    def few(row: BinRow) -> str:
+        return "*" if 0 < row.leagues < LEAST_LEAGUES else ""
+
     return [
         "### The error in each bin of the present label",
         "The mean error:",
         table(
             header,
             [
-                [*cell, *(_number(found[(*cell, at)].error) for at in bins)]
+                [*cell, *(_number(row.error) + few(row) for row in own(cell))]
                 for cell in results.cells
             ],
         ),
@@ -750,11 +793,12 @@ def _errors_by_bin(results: ReliabilityResults) -> list[str]:
         table(
             header,
             [
-                [*cell, *(_percent(found[(*cell, at)].close) for at in bins)]
+                [*cell, *(_percent(row.close) + few(row) for row in own(cell))]
                 for cell in results.cells
             ],
         ),
-        "A bin can hold few readings, and then its mean says little. "
+        f"`*`: fewer than {LEAST_LEAGUES} leagues have a reading in that bin, so its number says "
+        "little. "
         f"`{BINS}` has the numbers of readings and leagues, and also the mean absolute "
         "difference between rating and true skill without any reference.",
     ]
@@ -826,7 +870,7 @@ def _needed(results: ReliabilityResults) -> list[str]:
         "The counted matches of a regular on the first night with a label of that height: the "
         "median over the regulars of all test leagues, and the share of them who got there. A "
         "player who never did counts as later than everybody who did. `not reached` means that "
-        "the median falls on such a player.",
+        "at most half of them got there.",
         f"Every label in `{STEADY}`:",
         table(
             ["Label", *header],
@@ -846,7 +890,7 @@ def _needed(results: ReliabilityResults) -> list[str]:
                 for row in shares
             ],
         ),
-        f"`{REACH}` and `{SHARES}` have the other labels.",
+        f"`{REACH}` and `{SHARES}` have every label except `{MATCHES}`.",
     ]
 
 
@@ -874,7 +918,8 @@ def _moving(results: ReliabilityResults) -> list[str]:
         "The leagues with thrown matches and with made-up ones were also played honestly: the "
         "same draws, with the thrown matches played normally and nothing made up. The table has "
         "the special players' mean label minus that in the honest league, with a plain 95% "
-        "interval over the leagues. A player without a counted match has a label of 0.",
+        "interval over the leagues. A player without a counted match has a label of 0. In "
+        f"`{Event.FABRICATED}`, {_MADE_UP}.",
         table(
             ["Label", *(f"`{world}`, after night {night}" for world, night in columns)],
             [
@@ -919,8 +964,9 @@ def _files() -> list[str]:
                 f"`{MAPPED}`: every mapping at every whole label.",
                 f"`{BINS}`: the error in each bin of the present label.",
                 f"`{SHOWN}`: what the limit for few verified matches holds.",
-                f"`{REACH}`: how many matches every label needs.",
-                f"`{SHARES}`: how many readings are `{ESTABLISHED}` with every label.",
+                f"`{REACH}`: how many matches a label needs, for every label except `{MATCHES}`.",
+                f"`{SHARES}`: how many readings are `{ESTABLISHED}`, for every label except "
+                f"`{MATCHES}`.",
                 f"`{LEANS}`: which way a lean points.",
                 f"`{MOVED}`: how far players moved their own labels.",
             ]

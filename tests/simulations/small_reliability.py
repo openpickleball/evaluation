@@ -110,7 +110,7 @@ def made_up(
         gains=gains,
         losses=[LossRow(w, k, n, value) for w, k in cells for n in NAMES],
         bins=[
-            BinRow(w, k, at, 0 if value is None else 90, 0, value, value, value)
+            BinRow(w, k, at, *((0, 0) if value is None else (900, 400)), value, value, value)
             for w, k in cells
             for at in bins
         ],

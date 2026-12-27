@@ -82,7 +82,7 @@ The matches of a closed group are 75% self-reported, like all others, so that it
 
 ### Rating error
 
-- **Main:** the rating on the scale of true skill, minus true skill on that night, minus the regulars' mean of that same difference on that night. It is an absolute value wherever a mean, a mapping or a loss uses it. So the offset of a closed group counts as error, and no special player moves the reference.
+- **Main:** the rating on the scale of true skill, minus true skill on that night, minus the regulars' mean of that same difference on that night. It is an absolute value wherever a mean, a mapping or a loss uses it. So the offset of a closed group counts as error. The special players are not part of the reference, but their matches change the ratings of the regulars, and so can shift it.
 - **For information:** the absolute value of the rating minus true skill. It holds the pool's own offset, because everybody starts at 3.5 and the true mean is 3.8, and no match inside a pool can correct that.
 
 ### Labels

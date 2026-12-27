@@ -38,9 +38,25 @@ def test_every_world_has_a_panel_with_a_line_for_each_kind_of_player() -> None:
     )
     panels = errors_by_label(results).axes
     assert [ax.get_title() for ax in panels] == [*results.scenarios, *results.others]
-    lines = [line.get_ydata() for ax in panels for line in ax.lines]
+    lines = [line.get_ydata() for ax in panels for line in ax.lines if line.get_linestyle() == "-"]
     assert len(lines) == 26
     assert sum(math.isnan(line[6]) for line in lines) == 10
+
+
+def test_a_bin_with_too_few_leagues_is_hollow_and_not_connected() -> None:
+    results = made_up()
+    few = [replace(row, leagues=49) if row.bin == 2 else row for row in results.bins]
+    figure = errors_by_label(replace(results, bins=few))
+    assert "hollow" in figure.get_suptitle() and "fewer than 50" in figure.get_suptitle()
+    for ax, count in zip(figure.axes, (1, 1, 2), strict=False):
+        joined = [line for line in ax.lines if line.get_linestyle() == "-"]
+        hollow = [line for line in ax.lines if line.get_linestyle() == "None"]
+        assert len(joined) == len(hollow) == count
+        for line in joined:
+            assert [at for at, y in enumerate(line.get_ydata()) if math.isnan(y)] == [2]
+        for line in hollow:
+            assert [at for at, y in enumerate(line.get_ydata()) if not math.isnan(y)] == [2]
+            assert line.get_markerfacecolor() != line.get_color()
 
 
 def test_the_stated_errors_are_those_of_the_pooled_mapping_with_corrected_intervals() -> None:
