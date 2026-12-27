@@ -42,7 +42,7 @@ def _panels(results: ReliabilityResults, title: str, y: str) -> tuple[Figure, di
     worlds = [*results.scenarios, *results.others]
     rows = math.ceil(len(worlds) / _COLUMNS)
     height = 1.4 + 2.2 * rows
-    fig = Figure(figsize=(12, height), facecolor=_SURFACE, layout="constrained")
+    fig = Figure(figsize=(12, height), facecolor=_SURFACE)
     axes = list(fig.subplots(rows, _COLUMNS, sharex=True, sharey=True, squeeze=False).flat)
     for unused in axes[len(worlds) :]:
         unused.remove()
@@ -58,15 +58,17 @@ def _panels(results: ReliabilityResults, title: str, y: str) -> tuple[Figure, di
     fig.legend(
         [Line2D([], [], linewidth=2, **style, **_POINTS) for style in _STYLES.values()],
         list(_STYLES),
-        loc="outside lower center",
+        loc="lower center",
         ncol=len(_STYLES),
         frameon=False,
         fontsize=9,
         labelcolor=_INK,
     )
     fig.suptitle(title, fontsize=11, color=_INK)
-    fig.supxlabel("Present label (whole numbers)", fontsize=9, color=_INK)
+    fig.supxlabel("Present label (whole numbers)", fontsize=9, color=_INK, y=0.35 / height)
     fig.supylabel(y, fontsize=9, color=_INK)
+    # Room below the panels for the name of the axis, and under it for the legend.
+    fig.tight_layout(rect=(0.01, 0.35 / height, 1, 1))
     return fig, dict(zip(worlds, axes, strict=False))
 
 

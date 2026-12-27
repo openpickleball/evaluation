@@ -31,16 +31,20 @@ from .labels import (
     CAPS,
     CHANGE_POINT,
     CONNECTIVITY,
+    FLAGGED_FOR,
     GROWTHS,
     INACTIVITY,
     LABELS,
     LEANING,
+    LIMIT,
     MATCHES,
+    MISS_SCALE,
     PARTNERS,
     PENALTIES,
     PRESENT,
     RD_ALONE,
     SELF_REPORTED,
+    SLACK,
     TOGETHER,
 )
 from .league import SKILL_MEAN, SKILL_RANGE, SKILL_SD, TRUTH_SCALE
@@ -187,10 +191,10 @@ def _limits(results: ReliabilityResults) -> list[str]:
                 "**The expected errors depend on our choice of scenarios.** The pooled mapping "
                 f"mixes {len(results.scenarios)} scenarios with equal weight. Other scenarios, or "
                 "other weights, would give other expected errors.",
-                "**What an input adds follows from the scenarios.** For example, the closed group "
-                "was made 0.8 lower in mean skill than the pool. The change of skill during a "
-                "break is our assumption too, so the study can't say how fast reliability should "
-                "fade.",
+                "**What an input adds follows from the scenarios.** For example, the true skill "
+                "of the closed group was drawn with a mean 0.8 lower than the pool's. The "
+                "change of skill during a break is our assumption too, so the study can't say how "
+                "fast reliability should fade.",
                 "**A result covers these formulas and strengths.** It does not cover the idea "
                 "behind them: another formula for the same input can do better or worse.",
                 "**The connectivity measure was not attacked.** Its known weaknesses "
@@ -317,12 +321,16 @@ _EVENTS = {
         f"They join on night {JOIN_NIGHT}, with true skills of "
         f"{', '.join(f'{skill:.1f}' for skill in NEWCOMER_SKILLS)}.",
     ),
-    _CLOSED: ("8 more players", "They only ever play each other. Their mean skill is 3.0."),
+    _CLOSED: (
+        "8 more players",
+        "They only ever play each other. Their true skill is drawn with a mean of 3.0.",
+    ),
     "fixed pairs": ("8 more players", "Four pairs who always play together, against anybody."),
     "tanking": (
         "2 of the pool",
         f"They lose every match 0-11 on nights {TANKED[0]} to {TANKED[1]}, and then play "
-        "normally. Their true skill does not change.",
+        "normally. If they meet as opponents, the match is played normally too. Their true skill "
+        "does not change.",
     ),
     "fabricated": (
         "4 of the pool",
@@ -345,7 +353,7 @@ _EVENTS = {
     "wider skill": ("none", "True skill has an SD of 0.8."),
     "closed group, same level": (
         "8 more players",
-        f"As `{_CLOSED}`, but their mean skill is that of the pool, {SKILL_MEAN:g}.",
+        f"As `{_CLOSED}`, but with the mean of the pool, {SKILL_MEAN:g}.",
     ),
 }
 
@@ -486,7 +494,7 @@ def _strengths(values: Iterable[float], *, digits: int = 2) -> str:
 
 def _formulas() -> list[list[str]]:
     caps, penalties = _strengths(CAPS, digits=0), _strengths(PENALTIES)
-    lasting = "the present label x (1 - r x "
+    factor = "The present label x (1 - r x "
     return [
         [
             CONNECTIVITY,
@@ -496,14 +504,14 @@ def _formulas() -> list[list[str]]:
         ],
         [
             PARTNERS,
-            f"{lasting}max(0, (s - 0.25) / 0.75)), where s is the share of the counted matches "
+            f"{factor}max(0, (s - 0.25) / 0.75)), where s is the share of the counted matches "
             "with the most frequent partner. No change below 5 counted matches.",
             f"r = {penalties}",
             "no, it keeps no match count for each partner",
         ],
         [
             SELF_REPORTED,
-            f"{lasting}s), where s is the share of the counted matches that are self-reported.",
+            f"{factor}s), where s is the share of the counted matches that are self-reported.",
             f"r = {penalties}",
             "no, but it has the counts",
         ],
@@ -516,26 +524,35 @@ def _formulas() -> list[list[str]]:
         ],
         [
             LEANING,
-            f"{lasting}min(1, max(0, (z - 1) / 2))), where z is the absolute sum of the last 20 "
+            f"{factor}min(1, max(0, (z - 1) / 2))), where z is the absolute sum of the last 20 "
             "misses, divided by the root of their sum of squares. No change below 5 misses.",
             f"r = {penalties}",
             "no, but each miss is in the match result",
         ],
         [
             CHANGE_POINT,
-            "At most C for 10 counted matches after a running sum of the misses in one direction "
-            "went over a limit.",
+            f"At most C for {FLAGGED_FOR} counted matches after a flag. Two sums start at 0. With "
+            f"x = miss / {MISS_SCALE:g}, each counted match adds x - {SLACK:g} to one and "
+            f"-x - {SLACK:g} to the other, and neither falls below 0. When one is above "
+            f"{LIMIT:g}, both go back to 0 and the player is flagged.",
             f"C = {caps}",
             "no",
         ],
         [
             TOGETHER,
-            "All six, each at its middle strength.",
+            f"The label of `{INACTIVITY}` x the factors of `{PARTNERS}`, `{SELF_REPORTED}` and "
+            f"`{LEANING}`, and at most the lower of the caps that apply. Each at its middle "
+            "strength.",
             "one",
             "no",
         ],
-        [RD_ALONE, "The RD on that night, from 0 at its maximum to 100.", "reference", "the RD"],
-        [MATCHES, "The counted matches, at most 100.", "reference", "the count"],
+        [
+            RD_ALONE,
+            "The RD on that night, from 0 at its maximum to 100.",
+            "reference",
+            "it has the RD",
+        ],
+        [MATCHES, "The counted matches, at most 100.", "reference", "it has the count"],
     ]
 
 
@@ -641,7 +658,8 @@ def _candidates(results: ReliabilityResults) -> list[str]:
                 f"{GAIN.above} than the present label, than `{RD_ALONE}` and than `{MATCHES}`.",
                 f"The next five columns count its verdicts against the present label in all "
                 f"{total} pairs of a world and a kind of player.",
-                "The four after them are single verdicts against the present label.",
+                "The four after them are single verdicts against the present label. The first of "
+                "them is over all players of all scenarios.",
                 "**The price** is in the last two columns: how many counted matches a regular of "
                 f"`{STEADY}` needed until the label was `{ESTABLISHED}`, which means at least "
                 f"{BASE.cfg.established_reliability_threshold:g} with at least "
@@ -667,9 +685,10 @@ def _candidates(results: ReliabilityResults) -> list[str]:
         "strengths were picked by.",
         "### The connectivity cap and the offset of a closed group",
         "A closed group never plays anybody else, so nothing in its matches shows how its level "
-        "compares with that of the pool. Any gain for such a group follows from the offset that "
-        f"we chose. In `{_CLOSED}` the mean skill of the group is 0.8 lower than that of the "
-        f"pool, and in `{_CLOSED_WORLDS[1]}` it is the same. This is the connectivity cap at its "
+        "compares with that of the pool. Any gain for such a group depends on the offset that "
+        f"we chose. In `{_CLOSED}` the true skill of the group is drawn with a mean 0.8 "
+        f"lower than the pool's, and in `{_CLOSED_WORLDS[1]}` with the same mean. This is the "
+        "connectivity cap at its "
         f"picked strength (`{results.picks[CONNECTIVITY]}`) against the present label, with the "
         "corrected interval:",
         table(
@@ -735,7 +754,8 @@ def _errors_by_bin(results: ReliabilityResults) -> list[str]:
                 for cell in results.cells
             ],
         ),
-        f"`{BINS}` also has the numbers of readings and leagues, and the mean absolute "
+        "A bin can hold few readings, and then its mean says little. "
+        f"`{BINS}` has the numbers of readings and leagues, and also the mean absolute "
         "difference between rating and true skill without any reference.",
     ]
 
