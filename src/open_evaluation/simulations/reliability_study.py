@@ -78,7 +78,7 @@ WORLDS = (*SCENARIOS, *OTHER_ASSUMPTIONS)
 _NAMES = tuple(label.name for label in LABELS)
 _CANDIDATE_LABELS = tuple(label.name for label in LABELS if label.candidate is not None)
 # Each label that is compared, with the label that it is compared with.
-_CONTRASTS = (
+CONTRASTS = (
     *((name, PRESENT) for name in _NAMES if name != PRESENT),
     *((name, reference) for reference in (RD_ALONE, MATCHES) for name in _CANDIDATE_LABELS),
 )
@@ -98,7 +98,7 @@ def comparisons_in(worlds: Sequence[LabelWorld]) -> int:
     """The comparisons of the three measures. All scenarios together are one more cell of gains."""
     bins = len(BIN_STARTS)
     apart = len(cells(worlds)) * (bins - 1 + len(MAPPINGS) * bins)
-    return apart + (len(cells(worlds)) + 1) * len(_CONTRASTS)
+    return apart + (len(cells(worlds)) + 1) * len(CONTRASTS)
 
 
 # Verdicts
@@ -683,7 +683,7 @@ def gain_rows(
 ) -> list[GainRow]:
     """Every contrast of a cell, from the loss of each label in each league."""
     rows = []
-    for name, reference in _CONTRASTS:
+    for name, reference in CONTRASTS:
         differences = [a - b for a, b in zip(losses[reference], losses[name], strict=True)]
         found = finding(differences, compared)
         rows.append(GainRow(world, kind, name, reference, found, judge(found, GAIN)))
