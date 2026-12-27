@@ -55,6 +55,7 @@ class Outcome:
     held: tuple[Count, ...]  # what points toward a trial, when all its conditions hold
     against: tuple[Count, ...]  # what points away
     blocked: tuple[Count, ...]  # the measures that are worse somewhere and so close a route
+    worse: tuple[Count, ...]  # every measure that is worse somewhere
     same_by_k: tuple[Count, ...]  # routes that only fail because a K control does the same
     not_settled: int
     verdicts: int  # that the rule reads
@@ -155,6 +156,7 @@ def _win_weight(verdicts: _Verdicts, setting: str) -> Outcome:
         tuple(held),
         against=tuple(c for c in _some([*honest, *thrown]) if 2 * c.worlds >= c.of),
         blocked=_some([*honest, *thrown]),
+        worse=_some([*honest, *thrown]),
         same_by_k=tuple(same_by_k),
         not_settled=read.count(Verdict.NOT_SETTLED),
         verdicts=len(read),
@@ -197,6 +199,7 @@ def _bridge(verdicts: _Verdicts, setting: str) -> Outcome:
         routes if holds else (),
         against=tuple(against),
         blocked=_some(blocked),
+        worse=_some([*(count for count in worse if count.name == GAP.name), *blocked]),
         same_by_k=(),
         not_settled=read.count(Verdict.NOT_SETTLED),
         verdicts=len(read),

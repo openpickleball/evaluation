@@ -36,6 +36,8 @@ So a single narrow thrown loss costs more as `w` rises. The tanking route of the
 - Standard deviations over 40 leagues of paired differences. At `w` 0.10 against 0: Brier 0.0008, drop per thrown match 0.002, mean gap afterwards 0.02. At a bridge weight of x2: gap error 0.02 to 0.03, Brier across pools 0.002 to 0.005, rank correlation in the group 0.02 to 0.06. With 400 leagues and the correction below, a half-width is about 0.21 of such a number.
 - How often a bridge rule applies, by counting. A first rule compared the contacts of whole teams and stopped soon after two pools met. The rule below lasts longer, and was chosen for that. With 3 cross-pool matches a night it flags all of them for 5 nights, 52% in the next 5 and 4% after that. With 1 a night it still flags 77% in the last 5 nights. Inside a pool it flags 9% in the first 5 nights and none later. In a loose pool where 12 of 44 players come, it flags up to 6% of the matches in the first 15 nights.
 
+**Trials of the finished code.** It was run at other seeds (991, 5517 and 4242), with at most 3 test leagues a world, and the reports were read to check the text and the numbers. Nothing in the design was chosen from them. The review of the code found the points under "What the control can show" partly by looking at the present setting and the control in 3 such leagues. A trial with 3 test leagues, in which nothing was settled, also showed that the first version of the reading rule let a bridge weight point away without evidence.
+
 The published isolation scenario (`reports/behavior-2026-11/`) was known too: a gap between two pools closes slowly.
 
 ## The study
@@ -59,7 +61,7 @@ The published isolation scenario (`reports/behavior-2026-11/`) was known too: a 
 
 - **Nominal:** `to_truth_scale` of the repository, the conversion that #18 used. It moves a rating under `v1` to the scale of true skill without a fit.
 - **Fitted stretch `b` of a setting in a world:** the slope of the nominal rating on true skill at the end of night 40, over the tuning leagues. In each league and pool, take each player's nominal rating minus the pool's mean, and true skill minus the pool's mean. `b` is the sum of the products of the two, divided by the sum of the squares of the second, over all players, pools and tuning leagues together. In part 1 the league with nothing thrown is used, and the thrower counts as a player. In part 2 the difference between the pools does not enter. `fed wins` gets neither `a` nor `b`, because its measures use neither.
-- A slope that is not finite or is below 0.1 is unusable. `b` is then 1, and the tables mark it.
+- A slope that is not finite or is below 0.1 is unusable. `b` is then 1, and a line under every table that uses own stretch or own `a` names such settings, and those with an `a` at its bound.
 - **Own stretch** divides by the setting's own `b`, and **present stretch** by the `b` of the present setting in that world.
 
 **Win calibration `a`:** as in #19, the `a` on the grid 0.05 to 3.00 in steps of 0.025 with the lowest Brier score on the settled entered matches of the tuning leagues, pooled, for one world and setting (in part 1 with nothing thrown). A tie picks the smaller, and an `a` at an end is marked. **Own `a`** is the setting's, **present `a`** that of the present setting. The second asks what happens when only this setting changes.
@@ -116,7 +118,7 @@ The gap is the thrower's nominal rating in the twin minus the one in the league 
 
 **For information, without a verdict:**
 - matches to recover: the first of the 45 after which the gap (own stretch) stays within 0.1 until the end, as the median over the test leagues that get there, with the share that does not;
-- the way with the largest drop at each setting (an adapting thrower), by the mean over test leagues;
+- the way with the largest drop at each setting (an adapting thrower), by the mean over test leagues. Ways that tie are all named: at `win_weight` 1.00 a 0-11 and a 9-11 loss are the same to the engine;
 - the loss of the thrower's partners: every other player who partnered the thrower in at least one of the 15 matches, their rating in the twin minus the one with thrown matches at the end of night 25, on the nominal scale, as a mean over those players;
 - favourite-side point-share bias (`METHOD.md`, section 5) on the settled matches of the twin;
 - the drop per thrown match in the engine's own rating points;
@@ -145,9 +147,15 @@ Settings (10). A setting changes only the weight of some matches:
 | `cross-pool matches as tournament` | true cross-pool matches 1.00, what the engine gives today if they are played at tournaments |
 | `bridges x1.5`, `x2`, `x3` | bridges 0.90 times the factor |
 | `elsewhere x1.5`, `x2`, `x3` | the control for more weight in general, see below |
-| `true cross-pool x2`, `x3` | true cross-pool matches 0.90 times the factor. A ceiling that no engine could know |
+| `true cross-pool x2`, `x3` | true cross-pool matches 0.90 times the factor. No engine could know them, so this is a yardstick and no proposal. It is no upper bound: the rule can do better |
 
-**The control.** Every bridge adds one to a queue. A match gets the extra weight when it is no bridge, both teams come from the same pool, and the queue is not empty. It then takes one from the queue. So several bridges in a row are paid back one by one, over the next such matches. A cross-pool match that the rule doesn't flag never gets it. What is left in the queue at the end of the season is never given. The control uses the true pools, because it is a yardstick and no proposal. The report has the total extra weight, the sum of (weight minus 0.90), that each rule and its control gave in each world, and what was left over.
+**The control.** Every bridge adds one to a queue. A match gets the extra weight when it is no bridge, both teams come from the same pool, and the queue is not empty. It then takes one from the queue. So several bridges in a row are paid back one by one, over the next such matches. A cross-pool match that the rule doesn't flag never gets it. What is left in the queue at the end of the season is never given. The control uses the true pools, because it is a yardstick and no proposal. The report has the extra weight, the sum of (weight minus 0.90), that each rule and its control gave in each world, across the pools and inside a pool apart, and what was left over.
+
+**What the control can show.** The report says this beside the comparison:
+
+- Matches inside a pool hardly move that pool's mean rating. So the control can hardly change the gap, and "better than the control" adds little to "better than at present". What the comparison does show is what the extra weight costs inside the main pool.
+- Once the pools meet, the cross-pool matches come first in a round and those of the main pool next. So the control pays in the main pool, and the comparison says little about the group.
+- Part of the extra weight of `bridges` falls on early matches inside a pool, in the first nights. That is why the table keeps the two places apart.
 
 The code enters a match with extra weight under another verified match type whose weight the setting defines, because the engine takes a weight only by type. All verified types are treated alike otherwise. With a factor of 1 every setting gives exactly the present ratings, and a test checks it.
 
@@ -202,7 +210,7 @@ The bars are our assumptions. 0.001 in Brier is that of #19.
 
 ### The reading rule
 
-It is applied to each `win_weight` value and each `bridges` setting **alone**, never to a mix, and to nothing else. The controls, the tournament weight and the ceilings get their verdicts and no outcome. "Not settled" counts neither for nor against a setting, but the report lists how many there were. These are statements about simulated leagues, never a ship verdict.
+It is applied to each `win_weight` value and each `bridges` setting **alone**, never to a mix, and to nothing else. The controls, the tournament weight and the weights for true cross-pool matches get their verdicts and no outcome. "Not settled" counts neither for nor against a setting, but the report lists how many there were. These are statements about simulated leagues, never a ship verdict.
 
 **When both hold.** The conditions of "points toward" and of "points away" can hold together. A `win_weight` can be more accurate while a way to throw pays more, and a gap error can be better in 4 linked worlds and worse in the other 4. The outcome is then **undecided**, and the report says that both held and what decided each. So "points toward" is only given when "points away" does not hold.
 
@@ -216,7 +224,7 @@ It is applied to each `win_weight` value and each `bridges` setting **alone**, n
 - **Points away** when one honest measure, or one measure of one way to throw, is worse in at least half of the worlds where it has a verdict (4 of 8, or 4 of 7).
 - **Undecided** otherwise.
 
-If a route would hold without the clause on the K controls and fails with it, the report says that a faster or slower K does the same.
+If a route would hold without the clause on the K controls and fails with it, the report names the route, with the number of worlds where the setting is better and in how many of those a K control is better too. A K control whose verdict is not settled doesn't stop a world from counting.
 
 **Bridge weights.**
 
@@ -224,7 +232,9 @@ If a route would hold without the clause on the K controls and fails with it, th
 - **Points away** when the gap error is better than at present in none of the 8 and it is worse or shows no material difference in at least 4 of them, or when one measure is worse than at present in at least 4 of them.
 - **Undecided** otherwise.
 
-Without the second half of the first condition, a setting with 8 verdicts that are not settled would point away. But "not settled" is no evidence against a setting. It only says that the study can't tell. So a setting with too little settled is undecided.
+`no real gap` has almost no gap to close. So in practice the first condition needs 4 of the other 7 worlds.
+
+Without the second half of the condition for "points away", a setting with 8 verdicts that are not settled would point away. But "not settled" is no evidence against a setting. It only says that the study can't tell. So a setting with too little settled is undecided.
 
 The result of `fed wins` stands in the same table as every gain. The verdicts that the rule reads, among which the report counts those that are not settled, are 149 for a `win_weight` and 84 for a bridge weight (76 against the present setting in the linked worlds and the loose pool, and 8 for the gap error against the control). The report gives the outcome of all 9 settings together, and names the number tried beside any that stands out.
 
@@ -236,9 +246,11 @@ The result of `fed wins` stands in the same table as every gain. The verdicts th
 2. what was run: engine, fingerprint, seed, leagues, settings, comparisons, and that the reading rule and the bars were fixed before;
 3. the outcomes of the reading rule for all 9 settings, with what decided each.
 
-Then for each part: a table with each gain and its price side by side, for the players who pay it (the honest players, the thrower's partners, the group, the main pool, the fed player), the tables for each world, the way that an adapting thrower would pick, and the information above. Beside the pick stands the plain consequence of the formula, shown by the table of one match: from the same ratings a 0-11 loss costs the same at every `win_weight`, so a higher value can't deter that way. It is worded as following from the engine's formula and not as a finding of the simulation.
+Then for each part: a table with each gain and its price side by side, for the players who pay it (the honest players, the thrower's partners, the group, the main pool, the fed player), the tables for each world, the way that an adapting thrower would pick, and the information above. Beside the pick stands the plain consequence of the formula, shown by the table of one match: from the same ratings a 0-11 loss costs the same at every `win_weight`, so a higher value can't deter that way. It is worded as following from the engine's formula and not as a finding of the simulation. A second small table has, for `lose 0-11` in `as league`, the drop in rating points, the stretch, and the drop with own and with present stretch, because a drop with own stretch can shrink only because the ratings spread out more.
 
-Text files: the report, `comparisons.csv` (every contrast with both intervals and the verdict), `scores.csv` (every measure for every setting, information included), `fits.csv` (`a` and `b`), `throwing.csv`, `one-match.csv`, `bridges.csv` (flags and extra weight), `connected.csv`, `clamped.csv`, `outcomes.csv`, and `curves.csv` (the thrower's mean gap after each match from the first thrown one on, with own stretch, and the gap error after each night from 21 on). Figures: the thrower's gap by match, for the three ways, and the gap error by night, in `as league` and `three a night`. To stay readable, the first shows the present setting, `win_weight` 0.10, 0.30 and 1.00 and both K controls, and the second one panel a factor with the present setting, the rule, its control and the ceiling. `curves.csv` has the rest, and the report says so.
+A count of worlds always has four numbers: better, worse, no material difference, not settled.
+
+Text files: the report, `comparisons.csv` (every contrast with both intervals and the verdict), `scores.csv` (every measure for every setting, information included), `fits.csv` (`a` and `b`), `throwing.csv`, `one-match.csv`, `bridges.csv` (flags and extra weight), `connected.csv`, `clamped.csv`, `outcomes.csv`, and `curves.csv` (the thrower's mean gap after each match from the first thrown one on, with own stretch, and the gap error after each night from 21 on). Figures: the thrower's gap by match, for the three ways, and the gap error by night, in `as league` and `three a night`. To stay readable, the first shows the present setting, `win_weight` 0.10, 0.30 and 1.00 and both K controls, and the second one panel a factor with the present setting, the rule, its control and the true cross-pool matches. `curves.csv` has the rest, and the report says so.
 
 A setting that needs an approved exception has the mark (E) behind its name in every table, paragraph and figure, each with a legend, and a column `needs_exception` in the CSV files.
 

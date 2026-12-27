@@ -51,15 +51,15 @@ _THROW_LINES = {
 
 
 def _gap_lines(rule: str) -> dict[str, _Line]:
-    """The rule, its control and the ceiling with the same factor. The colour is by kind."""
+    """The rule, its control and the true matches with the same factor. The colour is by kind."""
     lines = {
         PRESENT: _Line(_INK),
         rule: _Line(_BLUE),
         BRIDGE_CONTROLS[rule]: _Line(_ORANGE, "--"),
     }
-    ceiling = rule.replace("bridges", "true cross-pool")
-    if ceiling in {own.name for own in BRIDGE_SETTINGS}:
-        lines[ceiling] = _Line(_GREEN, "-.")
+    true = rule.replace("bridges", "true cross-pool")
+    if true in {own.name for own in BRIDGE_SETTINGS}:
+        lines[true] = _Line(_GREEN, "-.")
     return lines
 
 

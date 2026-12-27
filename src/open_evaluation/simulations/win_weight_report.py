@@ -6,8 +6,9 @@ run. A gain never stands without its price: the tables that name one have the ot
 A setting that no cycle could test without an approved exception is marked wherever it stands.
 """
 
+import math
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import cached_property
 
@@ -75,6 +76,7 @@ from .win_weight_study import (
     WIN_WEIGHT,
     WIN_WEIGHTS,
     ContrastRow,
+    ExtraRow,
     Fit,
     FlagRow,
     Measure,
@@ -124,6 +126,15 @@ SCORES_OF_ONE_MATCH: tuple[Score, ...] = ((0, 11), (9, 11), (11, 9), (11, 0))
 # Words and numbers
 
 
+_ORDER = (
+    Verdict.BETTER,
+    Verdict.WORSE,
+    Verdict.NO_MATERIAL_DIFFERENCE,
+    Verdict.NOT_SETTLED,
+)
+_FOUR = f"Each count has four numbers of worlds: {' / '.join(_ORDER)}."
+
+
 def setting_name(name: str) -> str:
     """The name of a setting, with the mark when it needs an approved exception."""
     return f"`{name}` {MARK}" if name in _EXCEPTIONS else f"`{name}`"
@@ -166,6 +177,10 @@ def _names(names: Iterable[str]) -> str:
 
 def _count(count: Count) -> str:
     return f"{count.name} in {count.worlds} of {count.of}"
+
+
+def _four(verdicts: Counter[Verdict]) -> str:
+    return " / ".join(str(verdicts[kind]) for kind in _ORDER)
 
 
 def _counts(counts: Sequence[Count]) -> str:
@@ -226,14 +241,39 @@ class _Found:
         measure: Measure,
         against: str = PRESENT,
     ) -> str:
-        """In how many worlds the setting is better and worse."""
+        """In how many worlds the setting has each verdict, in the order of the legend."""
         verdicts = Counter(
             self.contrasts[part.name, world.name, setting, against, measure.name].verdict
             for world in worlds
             if measure in measures_of(world)
         )
-        better, worse = verdicts[Verdict.BETTER], verdicts[Verdict.WORSE]
-        return f"{better} better, {worse} worse of {verdicts.total()}"
+        return _four(verdicts)
+
+    def fits_note(self, part: Part, worlds: Iterable[World]) -> str:
+        """Which fits behind the numbers above are at a bound or unusable, or that none is."""
+        fits = [
+            (world, self.fits[part.name, world.name, own.name])
+            for world in worlds
+            for own in part.settings
+            if (part.name, world.name, own.name) in self.fits
+        ]
+
+        def names(wanted: Callable[[Fit], bool]) -> str:
+            return _names(
+                f"{setting_name(own.setting)} in `{world.name}`"
+                for world, own in fits
+                if wanted(own)
+            )
+
+        bound, unusable = names(lambda own: own.a_at_bound), names(lambda own: not own.usable)
+        found = []
+        if bound:
+            found.append(f"an `a` at its bound for {bound}")
+        if unusable:
+            found.append(f"a stretch that is unusable, and taken as 1, for {unusable}")
+        if not found:
+            return "Fits: here no `a` is at its bound and no stretch is unusable."
+        return _marked(f"Fits: {'; '.join(found)}.")
 
 
 def markdown(results: WinWeightResults) -> str:
@@ -335,9 +375,10 @@ def _run(results: WinWeightResults) -> list[str]:
                 f"of {LEAGUE_FORM_SD:g} unless a world says otherwise, is added to the difference "
                 "of the teams' mean skills. The sum gives the chance of each point through "
                 f"`expected_point_share` on the scale {TRUTH_SCALE:g}.",
-                "Every match is entered as a league match, with a weight of "
-                f"{USUAL_WEIGHT:.2f} unless a setting changes it. Matches are rated live, in the "
-                "order of play.",
+                f"A match is entered as a league match, with a weight of {USUAL_WEIGHT:.2f}. Two "
+                "kinds are not, and both are in the second part only: a match that a setting "
+                "gives another weight is entered as a tournament match, and an exhibition match "
+                "is never entered. Matches are rated live, in the order of play.",
                 f"A match is **settled** when each of its players has at least {SETTLED_MATCHES} "
                 "earlier entered matches. Only settled matches are scored.",
             ]
@@ -347,10 +388,12 @@ def _run(results: WinWeightResults) -> list[str]:
             [
                 f"**Nominal:** a rating of `{BASE.name}`, moved to the scale of true skill by its "
                 "known factor, without a fit.",
-                "**Stretch:** some settings spread the ratings more than others. The stretch of a "
-                "setting is the slope of its nominal ratings on true skill at the end of the "
+                "**Stretch:** some settings can spread the ratings more than others. The stretch "
+                "of a setting is the slope of its nominal ratings on true skill at the end of the "
                 "season, in the tuning leagues. **Own stretch** divides by that of the setting, "
-                f"and **present stretch** by that of `{PRESENT}`.",
+                f"and **present stretch** by that of `{PRESENT}`. Either divides by 1 when that "
+                f"stretch is unusable, so below {LEAST_SLOPE:g} or none at all. A line under each "
+                "table that uses these fits names such settings.",
                 "**The calibration `a`** turns the engine's chance to win into the one that is "
                 "scored. **Own a** is the best one for the setting in the tuning leagues, and "
                 f"**present a** the best one for `{PRESENT}`. The second asks what happens when "
@@ -430,7 +473,8 @@ def _outcomes(found: _Found) -> list[str]:
             [
                 "A world **counts** for a measure when the setting is better there and neither K "
                 "control is. The K controls only make ratings move slower or faster, which one "
-                "retune may do.",
+                f"retune may do. A K control whose verdict is {Verdict.NOT_SETTLED} does not stop "
+                "a world from counting.",
                 f"**{Answer.TOWARD}**: no honest measure is worse in any world, and one of two "
                 f"routes holds. The accuracy route: the {BRIER_OWN.name}, counts in at least "
                 f"{ENOUGH} worlds. The tanking route: one measure with own stretch of one way to "
@@ -457,15 +501,17 @@ def _outcomes(found: _Found) -> list[str]:
                     str(own.answer),
                     _count(own.routes[0]),
                     _count(max(own.routes[1:], key=lambda route: route.worlds)),
-                    _counts(own.blocked),
+                    _counts(own.worse),
                     _counts(own.against),
-                    _counts(own.same_by_k),
+                    _by_k(own),
                 ]
                 for own in win
             ],
         ),
-        "In the last column stands a route that would hold if the K controls were left out. A "
-        "faster or slower K does the same there.",
+        found.fits_note(found.part(WIN_WEIGHT), found.part(WIN_WEIGHT).worlds),
+        "In the last column stands a route that would hold if the K controls were left out. It "
+        "says in how many of the worlds where the setting is better a K control, so a faster or a "
+        "slower K, is better too.",
         "### What decided each weight for bridges",
         _bullets(
             [
@@ -479,6 +525,8 @@ def _outcomes(found: _Found) -> list[str]:
                 f"**{Answer.UNDECIDED}**: neither holds, or both do.",
             ]
         ),
+        "`no real gap` has almost no gap to close, so a setting can hardly be better there. In "
+        f"practice a way toward a trial needs {ENOUGH} of the other 7 linked worlds.",
         _table(
             [
                 "Setting",
@@ -495,17 +543,33 @@ def _outcomes(found: _Found) -> list[str]:
                     setting_name(own.setting),
                     str(own.answer),
                     *map(_count, own.routes),
-                    _counts(own.blocked),
+                    _counts(own.worse),
                     _counts(own.against),
                     *_fed(found, own.setting),
                 ]
                 for own in bridge
             ],
         ),
+        found.fits_note(found.part(BRIDGES), found.part(BRIDGES).worlds),
+        f"A {GAP.name} that is worse somewhere stands in the column of what is worse, but by "
+        "itself it does not close the way to a trial.",
         "The last two columns are part of the price: what a player who is fed wins gets out of it. "
         "The rule does not read them. A difference above 0 means that such a player gains less "
         "than at present.",
     ]
+
+
+def _by_k(own: Outcome) -> str:
+    """The routes that only the K controls close, and how often one of them is better too."""
+    counted = {route.name: route.worlds for route in own.routes}
+    return (
+        "; ".join(
+            f"{route.name}: better in {route.worlds} of {route.of}, a K control better too in "
+            f"{route.worlds - counted[route.name]} of those {route.worlds}"
+            for route in own.same_by_k
+        )
+        or "nothing"
+    )
 
 
 def _fed(found: _Found, setting: str) -> list[str]:
@@ -603,6 +667,7 @@ def _win_part(found: _Found) -> list[str]:
     part = found.part(WIN_WEIGHT)
     season = found.results.sizes.season
     thrown, after = season.thrown * ROUNDS, season.nights_after * ROUNDS
+    shown = [world for world in part.worlds if world.name == FIGURE_WORLDS[THROW_FIGURE]]
     return [
         "## `win_weight`",
         "### The leagues",
@@ -645,9 +710,11 @@ def _win_part(found: _Found) -> list[str]:
         ),
         *_win_gains(found, part),
         *_one_match_blocks(),
+        *_why_a_drop_shrinks(found, part),
         *_picks(found, part),
         f"![The thrower's gap after each match in `{FIGURE_WORLDS[THROW_FIGURE]}`]({THROW_FIGURE})",
-        f"The figure leaves out some values of `win_weight`, to stay readable. `{CURVES}` has all.",
+        f"The figure leaves out some values of `win_weight`, to stay readable. `{CURVES}` has all. "
+        f"It uses own stretch. {found.fits_note(part, shown)}",
         *_recovery(found, part),
         *_win_information(found, part),
         *_held(found, part, "the league with nothing thrown"),
@@ -661,27 +728,33 @@ def _win_gains(found: _Found, part: Part) -> list[str]:
     drops = [own.drop_own for own in BY_WAY.values()]
     gaps = [own.after_own for own in BY_WAY.values()]
     one = worlds[0]
-    return [
-        "### Gains and prices together",
-        "In how many worlds each setting is better or worse than at present. The first columns "
-        "are for the honest players, and the others for what throwing matches pays. The rating "
-        "error and the rank correlation have no verdict in `closing skill`: true skill leaves the "
-        "closing edge out, so an error against it would count against `win_weight` only because "
-        "of the yardstick. The measures with present a and present stretch are in the tables of "
-        "each world.",
-        _table(
-            ["Setting", *(measure.name for measure in (*honest, *drops, *gaps))],
+
+    def counted(measures: Sequence[Measure]) -> str:
+        return _table(
+            ["Setting", *(measure.name for measure in measures)],
             [
-                [
-                    setting_name(name),
-                    *(
-                        found.tally(part, worlds, name, measure)
-                        for measure in (*honest, *drops, *gaps)
-                    ),
-                ]
+                [setting_name(name), *(found.tally(part, worlds, name, own) for own in measures)]
                 for name, _ in part.contrasts
             ],
-        ),
+        )
+
+    return [
+        "### Gains and prices together",
+        "In how many worlds each setting is better or worse than at present, first for the honest "
+        f"players and then for what throwing matches pays. {_FOUR}",
+        "The rating error and the rank correlation have no verdict in `closing skill`: true skill "
+        "leaves the closing edge out, so an error against it would count against `win_weight` only "
+        "because of the yardstick. The measures with present a and present stretch are in the "
+        "tables of each world.",
+        "The honest players:",
+        counted(honest),
+        found.fits_note(part, worlds),
+        "What throwing matches pays:",
+        counted((*drops, *gaps)),
+        found.fits_note(part, worlds),
+        "A smaller drop with own stretch can come from ratings that spread out more, and not from "
+        'a smaller loss of rating points. The second table under "What follows from the formula" '
+        "has both.",
         f"The same in `{one.name}` alone, as differences from the present setting. The last "
         "columns are the loss of the thrower's partners, as it is under each setting:",
         _table(
@@ -709,6 +782,7 @@ def _win_gains(found: _Found, part: Part) -> list[str]:
                 for setting in part.settings
             ],
         ),
+        found.fits_note(part, [one]),
     ]
 
 
@@ -758,9 +832,40 @@ def _one_match_blocks() -> list[str]:
     ]
 
 
-def picked_way(found: Mapping[Way, float]) -> Way:
-    """The way with the largest drop, and the first one in a tie."""
-    return max(found, key=found.__getitem__)
+def _why_a_drop_shrinks(found: _Found, part: Part) -> list[str]:
+    world, way = _throw_worlds(part)[0], Way.LOSE_BADLY
+    own = BY_WAY[way]
+
+    def drops(setting: str) -> list[str]:
+        names = (points_drop(way), own.drop_own.name, own.drop_present.name)
+        points, with_own, with_present = (
+            _signed(found.scores[part.name, world.name, setting, name], 4) for name in names
+        )
+        stretch = found.fits[part.name, world.name, setting].b
+        return [points, f"{stretch:.3f}", with_own, with_present]
+
+    return [
+        "The drop with own stretch is divided by the setting's own stretch. So it can shrink "
+        "because the ratings spread out more, while the rating points lost do not. This table has "
+        f"the parts of the drop per thrown match for `{way}` in `{world.name}`:",
+        _table(
+            [
+                "Setting",
+                "drop in rating points",
+                "stretch b of the setting",
+                "drop with own stretch",
+                "drop with present stretch",
+            ],
+            [[setting_name(setting.name), *drops(setting.name)] for setting in part.settings],
+        ),
+        found.fits_note(part, [world]),
+    ]
+
+
+def picked_ways(found: Mapping[Way, float]) -> list[Way]:
+    """The way with the largest drop, or all of them in a tie."""
+    largest = max(found.values())
+    return [way for way, drop in found.items() if math.isclose(drop, largest, abs_tol=1e-12)]
 
 
 def _drops(found: _Found, part: Part, world: World, setting: str) -> dict[Way, float]:
@@ -773,14 +878,14 @@ def _drops(found: _Found, part: Part, world: World, setting: str) -> dict[Way, f
 def _picks(found: _Found, part: Part) -> list[str]:
     def cell(world: World, setting: str) -> str:
         drops = _drops(found, part, world, setting)
-        way = picked_way(drops)
-        return f"{way} ({_signed(drops[way], 4)})"
+        ways = picked_ways(drops)
+        return f"{_names(ways)} ({_signed(drops[ways[0]], 4)})"
 
     return [
         "### The way that an adapting thrower would pick",
         "The way to throw with the largest mean drop per thrown match under each setting, and "
         "that drop with own stretch. A thrower who knows the setting and wants the "
-        "largest drop would pick it.",
+        "largest drop would pick it. Ways with the same drop are all named.",
         _table(
             ["World", *(setting_name(own.name) for own in part.settings)],
             [
@@ -788,6 +893,7 @@ def _picks(found: _Found, part: Part) -> list[str]:
                 for world in part.worlds
             ],
         ),
+        found.fits_note(part, part.worlds),
     ]
 
 
@@ -818,6 +924,7 @@ def _recovery(found: _Found, part: Part) -> list[str]:
                 for way in Way
             ],
         ),
+        found.fits_note(part, part.worlds),
     ]
 
 
@@ -924,9 +1031,11 @@ def _win_world(found: _Found, part: Part, world: ThrowWorld) -> list[str]:
                 ),
             ],
         ),
+        found.fits_note(part, [world]),
         "What throwing matches pays, for each way. The last column is the loss of the thrower's "
         "partners under each setting, not a difference:",
         _table(["Way to throw", "Setting", *header, "loss of the partners"], rows),
+        found.fits_note(part, [world]),
     ]
 
 
@@ -936,8 +1045,9 @@ def _win_world(found: _Found, part: Part, world: ThrowWorld) -> list[str]:
 _WHAT_EXTRA = {
     Extra.NONE: f"Every match has a weight of {USUAL_WEIGHT:.2f}.",
     Extra.RULE: "The matches that the bridge rule flags.",
-    Extra.CONTROL: "Matches inside a pool, one for each bridge. The control for the rule.",
-    Extra.TRUE: "The true cross-pool matches, a ceiling. No engine could know them.",
+    Extra.CONTROL: "The control for the rule: the next matches inside a pool that the rule does "
+    "not flag, one for each bridge.",
+    Extra.TRUE: "The true cross-pool matches, which no engine could know.",
 }
 
 
@@ -964,8 +1074,9 @@ def _bridge_part(found: _Found) -> list[str]:
         f"random doubles among itself. From night {season.event} on there are also "
         f"{LinkWorld('').cross} cross-pool matches a night, two random players of one pool "
         "against two of the other.",
-        f"On those nights {EXHIBITIONS} exhibition matches between the pools are also predicted "
-        "and played, and never entered. They show how well the ratings compare the pools.",
+        f"In the linked worlds {EXHIBITIONS} exhibition matches between the pools are also "
+        f"predicted and played on each night from {season.event} on, and never entered. They show "
+        "how well the ratings compare the pools.",
         _worlds(part),
         "All worlds but `loose pool` and `fed wins` are the **linked worlds**. In `fed wins` the "
         "twin has the same matches, played honestly.",
@@ -1027,27 +1138,29 @@ def _bridge_gains(found: _Found, part: Part) -> list[str]:
     prices = (ACROSS_OWN, INSIDE_OWN, ERROR_MAIN, RANK_MAIN, ERROR_GROUP, RANK_GROUP)
 
     def in_loose(name: str) -> str:
-        worse = [
-            measure.name
-            for measure in LOOSE_MEASURES
+        verdicts = {
+            measure.name: found.contrasts[
+                part.name, world.name, name, PRESENT, measure.name
+            ].verdict
             for world in loose
-            if found.contrasts[part.name, world.name, name, PRESENT, measure.name].verdict
-            is Verdict.WORSE
-        ]
-        return "; ".join(worse) or "nothing"
+            for measure in LOOSE_MEASURES
+        }
+        worse = "; ".join(own for own, verdict in verdicts.items() if verdict is Verdict.WORSE)
+        return _four(Counter(verdicts.values())) + (f" (worse: {worse})" if worse else "")
 
     return [
         "### Gains and prices together",
         "In how many linked worlds each setting is better or worse than at present: the gap "
-        "between the pools, then the main pool and the group by themselves. The next column is "
-        "what is worse for the players of the loose pool. The last two are for the fed player, "
+        f"between the pools, then the main pool and the group by themselves. {_FOUR} The next "
+        f"column counts the {len(LOOSE_MEASURES)} measures of the loose pool in the same way, and "
+        "names those that are worse. The last two are for the fed player, "
         f"and there {Verdict.BETTER} means that being fed wins gains less.",
         _table(
             [
                 "Setting",
                 GAP.name,
                 *(measure.name for measure in prices),
-                "Worse in the loose pool",
+                "Loose pool",
                 f"`fed wins`: {FED_GAIN.name}",
                 f"`fed wins`: {FED_AFTER.name}",
             ],
@@ -1062,9 +1175,21 @@ def _bridge_gains(found: _Found, part: Part) -> list[str]:
                 if against == PRESENT
             ],
         ),
-        "The rule against its control, which gives the same extra weight to one match inside a "
-        "pool for each bridge. A gain that the control has too can come from more weight in "
-        "general, and not from the bridges.",
+        found.fits_note(part, [*linked, *loose]),
+        "The rule against its control. For each bridge the control gives the same extra weight to "
+        "one later match inside a pool. What is left at the end of the season is never given.",
+        _bullets(
+            [
+                "Matches inside a pool hardly move that pool's mean rating. So the control can "
+                "hardly change the gap, and a gap error that is better than under the control "
+                "says little more than one that is better than at present.",
+                "What the comparison does show is what the extra weight costs inside the main "
+                "pool.",
+                "Once the pools meet, the matches between them come first in a round, and those of "
+                "the main pool next. So the control then pays in the main pool, and the "
+                "comparison says little about the group.",
+            ]
+        ),
         _table(
             [
                 "Setting",
@@ -1092,6 +1217,7 @@ def _bridge_gains(found: _Found, part: Part) -> list[str]:
                 if against != PRESENT
             ],
         ),
+        found.fits_note(part, linked),
     ]
 
 
@@ -1106,10 +1232,14 @@ def _counts_of_bridges(found: _Found, part: Part) -> list[str]:
     extra = {(row.world, row.setting): row for row in results.extra}
     settings = [own for own in part.settings if own.extra is not Extra.NONE]
 
-    def given(world: World, setting: Setting) -> str:
-        row = extra[world.name, setting.name]
-        left = f" ({row.owed:.1f} left)" if setting.extra is Extra.CONTROL else ""
-        return f"{row.weight:.1f}{left}"
+    def left(row: ExtraRow, setting: Setting) -> str:
+        return f"{row.owed:.4f}" if setting.extra is Extra.CONTROL else "-"
+
+    given: dict[str, Callable[[ExtraRow, Setting], str]] = {
+        "weight across the pools": lambda row, _: f"{row.across:.4f}",
+        "weight inside a pool": lambda row, _: f"{row.inside:.4f}",
+        "bridges not paid back": left,
+    }
 
     return [
         "### How often the rule applies",
@@ -1128,13 +1258,20 @@ def _counts_of_bridges(found: _Found, part: Part) -> list[str]:
             ],
         ),
         "The extra weight that each setting gave in a league: the sum of the weights minus "
-        f"{USUAL_WEIGHT:.2f} for each match, as the mean over the test leagues. For a control, "
-        "the number of bridges that it had not paid back at the end stands beside it.",
+        f"{USUAL_WEIGHT:.2f} for each match, as the mean over the test leagues. The third row of a "
+        "world is for the controls: the number of bridges that they had not paid back at the end.",
+        "The rule can also flag early matches inside a pool, in nights when few players have met. "
+        "That part of its extra weight stands in the second row.",
         _table(
-            ["World", *(setting_name(own.name) for own in settings)],
+            ["World", "What", *(setting_name(own.name) for own in settings)],
             [
-                [f"`{world.name}`", *(given(world, own) for own in settings)]
+                [
+                    f"`{world.name}`",
+                    what,
+                    *(show(extra[world.name, own.name], own) for own in settings),
+                ]
                 for world in part.worlds
+                for what, show in given.items()
             ],
         ),
     ]
@@ -1197,6 +1334,7 @@ def _bridge_world(found: _Found, part: Part, world: World) -> list[str]:
                 ),
             ],
         ),
+        *([] if _meeting(world) is Meeting.FED else [found.fits_note(part, [world])]),
     ]
 
 
@@ -1302,7 +1440,7 @@ def _comparison_rows(results: WinWeightResults) -> list[list[object]]:
             row.part,
             row.world,
             *_tested(row.setting),
-            row.against,
+            *_tested(row.against),
             row.measure,
             row.leagues,
             _six(row.interval.estimate),
@@ -1320,7 +1458,7 @@ def _throwing_rows(found: _Found) -> list[list[object]]:
     rows: list[list[object]] = []
     for row in found.results.recovered:
         own = BY_WAY[row.way]
-        picked = picked_way(_drops(found, part, worlds[row.world], row.setting))
+        picked = picked_ways(_drops(found, part, worlds[row.world], row.setting))
         names = [m.name for m in own.every]
         names += [points_drop(row.way), partners_loss(row.way)]
         rows.append(
@@ -1331,7 +1469,7 @@ def _throwing_rows(found: _Found) -> list[list[object]]:
                 *(_six(found.scores[part.name, row.world, row.setting, name]) for name in names),
                 "" if row.median is None else f"{row.median:g}",
                 _six(row.never),
-                _yes(row.way is picked),
+                _yes(row.way in picked),
             ]
         )
     return rows
@@ -1382,6 +1520,7 @@ def csv_files(results: WinWeightResults) -> dict[str, str]:
                 "world",
                 *_SETTING,
                 "compared_with",
+                "compared_with_needs_exception",
                 "measure",
                 "leagues",
                 "difference",
@@ -1490,7 +1629,8 @@ def csv_files(results: WinWeightResults) -> dict[str, str]:
                     *_tested(own.setting),
                     own.answer,
                     _yes(own.both),
-                    *map(joined, (own.routes, own.held, own.against, own.blocked, own.same_by_k)),
+                    *map(joined, (own.routes, own.held, own.against, own.worse)),
+                    _by_k(own) if own.same_by_k else "",
                     own.not_settled,
                     own.verdicts,
                 ]
