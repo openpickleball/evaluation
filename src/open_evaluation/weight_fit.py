@@ -14,6 +14,7 @@ from typing import Literal
 
 from open_engine import Config, Match, PrequentialPrediction
 
+from . import OpenEvalError
 from .eligibility import eligible
 from .intervals import Interval, date_interval, two_way_interval
 from .simulations.suite import in_processes
@@ -102,7 +103,10 @@ def fit_team_weight(ledger: Iterable[Match], cfg: Config, jobs: int) -> WeightFi
         fit=grid.fit,
         two_way=two_way,
         by_date=by_date,
-        other_k=_best_k({pair: fit_grid(rows) for pair, (_, rows) in runs.items()}),
+        other_k=_best_k(
+            # Losses over other matches cannot be compared.
+            {pair: fit_grid(rows) for pair, (at, rows) in runs.items() if _ids(at) == _ids(scored)}
+        ),
         offered=offered,
         reason=reason,
     )
@@ -125,7 +129,17 @@ def _replay(
         [one for one in predict_weighted(ledger, cfg, {"w": w}) if one.match_id in wanted]
         for w in GRID
     ]
+    if any(_ids(run) != _ids(runs[0]) for run in runs):
+        # The engine's limit on the gap of partners reads the ratings, which follow the weight.
+        raise OpenEvalError(
+            "with these parameters the engine scores other matches at another weight, so the "
+            "losses cannot be compared, and nothing was fitted"
+        )
     return runs[0], [[(one.expected - one.actual) ** 2 for one in run] for run in runs]
+
+
+def _ids(run: Sequence[PrequentialPrediction]) -> list[str]:
+    return [one.match_id for one in run]
 
 
 def _best_k(fits: dict[tuple[float, float], GridFit]) -> OtherK:

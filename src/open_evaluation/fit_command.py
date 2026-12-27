@@ -6,12 +6,15 @@ next fits count these files, and the plan tells the number.
 """
 
 import argparse
+import fcntl
 import json
 import os
-from collections.abc import Iterable
-from dataclasses import dataclass
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, is_dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from typing import Any, get_type_hints
 
 from open_engine import Config
 
@@ -26,11 +29,13 @@ from .score_sources import read_running
 from .simulations.command import whole_count
 from .source import Package
 from .team_weight import NO_CHANGE, check_known_engine
-from .typed_json import JsonError, decode, encode
+from .typed_json import JsonError, encode, load, read
 from .weight_fit import GRID, MIN_MATCHES, WeightFit, explain, fit_team_weight, shown
 
 # METHOD.md section 9: an export can be this old when the plan merges.
 OLDEST_EXPORT = timedelta(days=28)
+# Exports come weekly, so an older last match may mean that the date is of a later one.
+_USUAL_GAP = timedelta(days=7)
 _MONDAY = 0
 _FILES = "team-weight-"
 _WARNINGS = (
@@ -46,10 +51,34 @@ class FitError(OpenEvalError):
 
 @dataclass(frozen=True)
 class EarlierFits:
-    """The other exports or dates that were fitted before, and how many of them gave a value."""
+    """The other fits before this one, and how many of them found a value.
+
+    A fit is another one with another export, date, release or package.
+    """
 
     others: int
     offered: int
+
+
+@dataclass(frozen=True)
+class _Found:
+    offered: float | None
+
+
+@dataclass(frozen=True)
+class _Earlier:
+    """What the count needs of an earlier result. Its other fields can change with the code."""
+
+    fitted_at: datetime
+    export_date: date
+    data_version: str
+    release: Release
+    package: Package
+    fit: _Found
+
+    @property
+    def key(self) -> tuple[date, str, Release, Package]:
+        return self.export_date, self.data_version, self.release, self.package
 
 
 @dataclass(frozen=True)
@@ -62,6 +91,7 @@ class FitRecord:
     data_version: str
     matches_sha256: str
     left_out: int
+    last_match: date | None
     release: Release
     package: Package
     fit: WeightFit
@@ -77,8 +107,12 @@ class FitRecord:
     @property
     def name(self) -> str:
         """What its files are called, without the ending."""
-        time = f"{self.fitted_at:%Y%m%dT%H%M%SZ}"
-        return f"{_FILES}{self.export_date}-{self.data_version}-{time}"
+        return _name(self)
+
+    @property
+    def date_in_doubt(self) -> bool:
+        """The export may be older than its date says. Its files cannot show it for certain."""
+        return self.last_match is not None and self.export_date - self.last_match > _USUAL_GAP
 
 
 @dataclass(frozen=True)
@@ -88,6 +122,10 @@ class Fitted:
     record: FitRecord
     path: Path
     text: Path
+
+
+def _name(fit: FitRecord | _Earlier) -> str:
+    return f"{_FILES}{fit.export_date}-{fit.data_version}-{fit.fitted_at:%Y%m%dT%H%M%SZ}"
 
 
 def code_checkout() -> Path:
@@ -107,6 +145,31 @@ def run_fit(data: Path, export_date: date, out: Path, jobs: int, clock: Clock = 
         raise FitError(f"{data} and {out} must be separate folders")
     if not folder.is_dir():
         raise FitError(f"{out} is not a folder. Make it once, and use the same one for every fit")
+    with _alone(folder):
+        return _fit(source, export_date, folder, jobs, now)
+
+
+@contextmanager
+def _alone(folder: Path) -> Iterator[None]:
+    """Hold the folder until the result is in it, because two fits at a time miss each other.
+
+    The system lets go of it when the process ends, however it ends, and no file is left behind.
+    """
+    opened = os.open(folder, os.O_RDONLY)
+    try:
+        try:
+            fcntl.flock(opened, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise FitError(
+                f"another fit is running with {folder}, and each has to count the other. Run this "
+                "one again when it has ended"
+            ) from None
+        yield
+    finally:
+        os.close(opened)
+
+
+def _fit(source: Path, export_date: date, folder: Path, jobs: int, now: datetime) -> Fitted:
     check_known_engine()
     running = read_running(code_checkout(), "HEAD")
     release = running.engine.release
@@ -125,7 +188,10 @@ def run_fit(data: Path, export_date: date, out: Path, jobs: int, clock: Clock = 
 
     last_day = export_date + OLDEST_EXPORT
     value = fit.offered if now.date() <= last_day else None
-    earlier = _count(others, (export_date, export.data_version))
+    this = _Earlier(
+        now, export_date, export.data_version, release, running.package, _Found(fit.offered)
+    )
+    earlier = _count(others, this)
     record = FitRecord(
         fitted_at=now,
         export_date=export_date,
@@ -133,6 +199,7 @@ def run_fit(data: Path, export_date: date, out: Path, jobs: int, clock: Clock = 
         data_version=export.data_version,
         matches_sha256=export.matches_sha256,
         left_out=len(matches) - len(ledger),
+        last_match=max((match.played_on for match in ledger), default=None),
         release=release,
         package=running.package,
         fit=fit,
@@ -149,20 +216,31 @@ def run_fit(data: Path, export_date: date, out: Path, jobs: int, clock: Clock = 
     return Fitted(record, path, text)
 
 
-def _earlier(folder: Path) -> list[FitRecord]:
+def _earlier(folder: Path) -> list[_Earlier]:
     """The results that are in the folder. Raises FitError when one of them cannot be read."""
     found = []
     for path in sorted({one.with_suffix(".json") for one in folder.glob(f"{_FILES}*")}):
         try:
-            one = decode(FitRecord, path.read_bytes())
+            one = read(_Earlier, _needed(_Earlier, load(path.read_bytes())))
         except FileNotFoundError:
             raise _unreadable(path, "it is not there, and its text is") from None
         except JsonError as error:
             raise _unreadable(path, str(error)) from None
-        if one.name != path.stem:
+        if _name(one) != path.stem:
             raise _unreadable(path, "it is not named after what it holds")
         found.append(one)
     return found
+
+
+def _needed(kind: type, value: dict[str, Any]) -> dict[str, Any]:
+    """The fields of the dataclass, without those that other code has added."""
+    return {
+        name: _needed(hint, value[name])
+        if is_dataclass(hint) and isinstance(value[name], dict)
+        else value[name]
+        for name, hint in get_type_hints(kind).items()
+        if name in value
+    }
 
 
 def _unreadable(path: Path, why: str) -> FitError:
@@ -172,13 +250,15 @@ def _unreadable(path: Path, why: str) -> FitError:
     )
 
 
-def _count(found: Iterable[FitRecord], this: tuple[date, str]) -> EarlierFits:
-    """The same export with the same date is one fit, however often it was run."""
-    offered: dict[tuple[date, str], bool] = {}
+def _count(found: Iterable[_Earlier], this: _Earlier) -> EarlierFits:
+    """The same fit counts once, however often it was run, and by what it found.
+
+    A value that came too late for a plan was still seen.
+    """
+    offered: dict[tuple[date, str, Release, Package], bool] = {}
     for one in found:
-        key = one.export_date, one.data_version
-        offered[key] = offered.get(key, False) or one.value is not None
-    offered.pop(this, None)
+        offered[one.key] = offered.get(one.key, False) or one.fit.offered is not None
+    offered.pop(this.key, None)
     return EarlierFits(len(offered), sum(offered.values()))
 
 
@@ -212,8 +292,10 @@ def _plan_text(
         "The rule: w has the lowest mean squared error of the expected point share. It is offered "
         f"only when there are at least {MIN_MATCHES} matches and the whole two-way 95% interval "
         "is above 0.5.",
-        f"Other exports or dates that were fitted before: {earlier.others}. Of these, "
-        f"{earlier.offered} gave a value. This counts the results in this folder of fits.",
+        f"Other fits before this one: {earlier.others}. Of these, {earlier.offered} found a "
+        "value. A fit is another one with another export, date, release or version of this code. "
+        "A repeat with all of these the same counts once. This counts the results in one private "
+        "folder of fits.",
         f"A plan with this value has to be merged on or before {last_day}.",
         *_WARNINGS,
     )
@@ -235,12 +317,14 @@ def _markdown(record: FitRecord) -> str:
                 f"- Fitted at: {record.fitted_at:%Y-%m-%d %H:%M:%S} UTC",
                 f"- Data version: `{record.data_version}`",
                 f"- Fitted on: {fit.matches} matches on {fit.dates} dates",
+                f"- Last match on or before the date of the export: {record.last_match or 'none'}",
                 f"- Matches after the date of the export, left out: {record.left_out}",
                 f"- Engine: {release.engine_version} with the parameter set "
                 f"{release.parameter_set}, fingerprint `{release.parameter_fingerprint}`",
                 f"- Package: {package.version}, source sha256 `{package.sha256}`",
-                f"- Other exports or dates fitted before, in this folder: {record.earlier.others}",
-                f"- Of these, gave a value: {record.earlier.offered}",
+                "- Other fits before this one, in this folder (another export, date, release or "
+                f"version of this code): {record.earlier.others}",
+                f"- Of these, found a value: {record.earlier.offered}",
             )
         ),
         "## The fit",
@@ -324,6 +408,11 @@ def _run(args: argparse.Namespace) -> int:
     say(f"data_version: {record.data_version}")
     say(_outcome(record))
     say(f"last day for a plan: {record.last_day}")
+    if record.date_in_doubt:
+        say(
+            f"WARNING: the last match is of {record.last_match}, so {record.export_date} may not "
+            "be the date of this export. If it is not, the last day for a plan would be wrong"
+        )
     say(f"files: {done.path} and {done.text.name}")
     return 0
 
