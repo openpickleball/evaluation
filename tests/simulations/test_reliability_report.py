@@ -339,6 +339,9 @@ def test_the_text_says_what_a_label_does_in_the_details() -> None:
     assert "regulars included" in rows["connectivity cap"]
     assert "or when all are 0" in rows["leaning misses"]
     assert "a night on which the player had a counted match" in rows["faster inactivity"]
+    grown = "sqrt(RD^2 + d^2 x days since the player's last counted match), at most 0.8"
+    assert grown in rows["faster inactivity"]
+    assert "The engine has d = 0.012" in rows["faster inactivity"]
     assert "rounded down to a whole number" in in_section(made_up(), SECTIONS[3])
     assert "at most half of them got there" in section(
         markdown(made_up()), "How many matches a label needs"
@@ -387,6 +390,13 @@ def test_the_text_describes_the_worlds_as_they_are() -> None:
         }.get(world.name)
         if numbers:
             assert re.findall(r"\d+-\d+|\d+(?:\.\d+)?", what) == numbers, world.name
+
+
+def test_the_text_says_that_a_fixed_pair_comes_together() -> None:
+    text = section(markdown(made_up()), "The leagues")
+    pairs = {row[0]: row[2] for row in rows_of(text, "Scenario")}["`fixed pairs`"]
+    assert "A pair comes together" in pairs
+    assert "the first player's chance to come counts for both" in pairs
 
 
 def test_a_description_follows_its_world(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -334,7 +334,10 @@ def _event(world: LabelWorld, special: int) -> str:
                 f"{world.group_mean:.1f}."
             )
         case Event.FIXED_PAIRS:
-            return f"They are {special // 2} pairs who always play together, against anybody."
+            return (
+                f"They are {special // 2} pairs who always play together, against anybody. A pair "
+                "comes together, and the first player's chance to come counts for both."
+            )
         case Event.TANKING:
             return (
                 f"They lose every match 0-11 on nights {TANKED[0]} to {TANKED[1]}, and then play "
@@ -548,8 +551,9 @@ def _formulas() -> list[list[str]]:
         ],
         [
             INACTIVITY,
-            f"The present formula, with an RD that grows by d a day instead of "
-            f"{BASE.cfg.rd_growth_per_day:g}. After a night on which the player had a counted "
+            "The present formula, with the RD as of the night taken as sqrt(RD^2 + d^2 x days "
+            f"since the player's last counted match), at most {BASE.cfg.rd_max:g}. The engine has "
+            f"d = {BASE.cfg.rd_growth_per_day:g}. After a night on which the player had a counted "
             "match, it equals the present label. So it can only differ while a player has none.",
             f"d = {_strengths(GROWTHS)}",
             "no. openpickleball/engine#196 describes it, closed as not planned",
