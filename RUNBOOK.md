@@ -22,6 +22,7 @@ The commands are for Linux. Run them from the top of a checkout of this reposito
 
 - `RECORDS`: the private records folder, for example `~/open-evaluation/records`
 - `DATA`: the folder of today's export, for example `~/open-evaluation/incoming/2027-02-01`
+- `FITS`: the private folder of all fits for a plan, for example `~/open-evaluation/fits`
 - `BACKUP`: the folder on the encrypted backup disk
 
 ## Setup
@@ -33,8 +34,10 @@ Do this once, before the first count.
 They are ordinary folders on your own encrypted disk, outside every checkout. They are not links to another disk, and no cloud service syncs them.
 
 ```sh
-mkdir -m 700 ~/open-evaluation ~/open-evaluation/records ~/open-evaluation/incoming
+mkdir -m 700 ~/open-evaluation ~/open-evaluation/records ~/open-evaluation/incoming ~/open-evaluation/fits
 ```
+
+`fits` has the result of every `fit-team-weight`. It is not inside `RECORDS`, because `delete-exports` checks every name there and does not know this one.
 
 Check that the disk is encrypted. The output has to have a line with the type `crypt`. Without one, stop: the folder cannot be used.
 
@@ -154,6 +157,12 @@ Every Monday, before 10:00 UTC. Start early, so that there is time to try again.
 
    ```sh
    rsync -rcn --itemize-changes RECORDS/ BACKUP/records/
+   ```
+
+   When you made a fit since the last copy, copy the fits too:
+
+   ```sh
+   rsync -a --ignore-existing FITS/ BACKUP/fits/
    ```
 
    Disconnect the disk.
@@ -318,6 +327,26 @@ Merge the plan of the next cycle as soon as the present one has locked. Nobody k
    ```
 
 4. Open the pull request and merge it.
+
+### Fit the team weight
+
+A plan with the candidate `team-weight` needs a value that was fitted before the lock ([`METHOD.md`](METHOD.md), section 9). Decide first that the next cycle should test it, because every fit is a look at the outcomes.
+
+1. Use the export of a Monday session, after `count` or `lock` has kept it in the records. Fit it from main, here on the export of 2027-03-15:
+
+   ```sh
+   uv run open-eval fit-team-weight --data DATA --export-date 2027-03-15 --out FITS
+   ```
+
+   **Use the same `FITS` for every fit, and keep every file in it**, also those with no candidate. The command counts the earlier fits from them. A fit of the same export can be repeated, and counts once.
+
+2. Read the `.md` file that it names. It is private, and only its part "For the plan" may be made public.
+   - **No candidate** means that this export gives no value to test. Plan the cycle without `team-weight`. Do not choose a value by hand, and do not try other dates or exports until one gives a value. A later cycle can fit a newer export.
+   - **A value** means that the weaker player seems to count for more than half. It does not show why. Compressed ratings, skewed skills and fixed partners can look the same, and how often the rule offers a value by mistake has not been measured yet. The part on other K values shows whether the weight may only stand in for a K that does not fit.
+3. With a value, copy the fields into `cycle.json` and the sentences into `plan.md`. They state how many other exports or dates were fitted before. Leave that number in. Add `package_version`, `package_sha256` and `built_on` to the candidate.
+4. **Merge the plan on or before the last day that the file names**, 28 days after the date of the export. No check tests this. After that day, fit a newer export.
+5. Until the plan is merged, add `--keep DATA_VERSION` with the data version of this export to every `delete-exports`, also to the one that only lists. After the merge, the plan names the export, and the command keeps it by itself.
+6. Copy `FITS` to the backup, as in the weekly session.
 
 If the engine release changes after a plan with a candidate was merged, bring that plan up to date before the lock. Changes to `METHOD.md` and the code also merge between locks. They count from the next lock on and never for a cycle that has locked.
 
