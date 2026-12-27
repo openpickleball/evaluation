@@ -1340,12 +1340,12 @@ def _throwing_rows(found: _Found) -> list[list[object]]:
 def _bridge_rows(results: WinWeightResults) -> list[list[object]]:
     flags: list[list[object]] = [
         [row.world, "flagged", f"{row.first}-{row.last}", row.place, row.matches, row.flagged]
-        + [""] * 4
+        + [""] * 6
         for row in results.flagged
     ]
     extra = [
-        [row.world, "extra weight", *[""] * 4, *_tested(row.setting), _six(row.weight)]
-        + [_six(row.owed)]
+        [row.world, "extra weight", *[""] * 4, *_tested(row.setting)]
+        + [_six(value) for value in (row.weight, row.across, row.inside, row.owed)]
         for row in results.extra
     ]
     return flags + extra
@@ -1450,6 +1450,8 @@ def csv_files(results: WinWeightResults) -> dict[str, str]:
                 "flagged",
                 *_SETTING,
                 "extra_weight",
+                "extra_weight_across_the_pools",
+                "extra_weight_inside_a_pool",
                 "bridges_not_paid_back",
             ],
             _bridge_rows(results),

@@ -660,7 +660,7 @@ class Tested:
     scores: list[Scores] = field(default_factory=list)
     throws: list[dict[Way, tuple[float, ...]]] = field(default_factory=list)
     errors: list[tuple[float, ...]] = field(default_factory=list)
-    extra: list[tuple[float, int]] = field(default_factory=list)  # the weight, and what is owed
+    extra: list[tuple[float, float, int]] = field(default_factory=list)  # as in ExtraRow
     clamped: list[bool] = field(default_factory=list)
     flagged: list[Flagged] = field(default_factory=list)
     linking: Linking | None = None
@@ -701,7 +701,11 @@ def _test_bridges(task: _TestTask, world: LinkWorld) -> Tested:
     for at, setting in enumerate(task.settings):
         run = rate(league, setting, flags=flags, predict=not fed)
         given, owed = spread_extra(setting.extra, league.games, flags)
-        found.extra.append((sum(given) * setting.added, owed))
+        across, inside = (
+            sum(own for own, game in zip(given, league.games, strict=True) if game.place is place)
+            for place in (Place.ACROSS, Place.INSIDE)
+        )
+        found.extra.append((across * setting.added, inside * setting.added, owed))
         found.clamped.append(run.clamped)
         if fed:
             honest = rate(twin, setting, flags=flags, predict=False)
@@ -774,8 +778,13 @@ class ExtraRow:
 
     world: str
     setting: str
-    weight: float  # the sum of what matches had on top of the usual weight
+    across: float  # the sum of what matches between the pools had on top of the usual weight
+    inside: float  # the same for the matches inside a pool
     owed: float  # bridges that the control never paid back
+
+    @property
+    def weight(self) -> float:
+        return self.across + self.inside
 
 
 @dataclass(frozen=True)
@@ -896,14 +905,8 @@ def rows_of_world(
                 rows.recovered.append(RecoverRow(world.name, setting.name, way, median, never))
                 rows.curves.append(CurveRow(part.name, world.name, setting.name, way, _curve(gaps)))
             continue
-        rows.extra.append(
-            ExtraRow(
-                world.name,
-                setting.name,
-                weight=statistics.fmean(league.extra[at][0] for league in leagues),
-                owed=statistics.fmean(league.extra[at][1] for league in leagues),
-            )
-        )
+        means = map(statistics.fmean, zip(*(league.extra[at] for league in leagues), strict=True))
+        rows.extra.append(ExtraRow(world.name, setting.name, *means))
         if world.meeting is Meeting.LINKED:
             errors = _curve(league.errors[at] for league in leagues)
             rows.curves.append(CurveRow(part.name, world.name, setting.name, None, errors))
