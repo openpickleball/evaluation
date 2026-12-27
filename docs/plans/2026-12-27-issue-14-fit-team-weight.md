@@ -41,6 +41,8 @@ Added during the work: matches of a single date give no interval, so they have a
 - Added after the review: a run holds `--out` with a lock of the system from its count to its files, and a second run at the same time is refused. Otherwise neither would count the other. The lock ends with the process and leaves no file.
 - Added after the review: the result has the date of the last match on or before the export's date. When that is more than 7 days earlier, the screen warns that the date may not be that of this export and that the last day would then be wrong. The export has no time of its own, so this cannot be shown for certain, and nothing is refused.
 - **With a value**, the text for the plan has the `fitted_value`, the `setting` and the approved move as JSON, and the sentences.
+- Changed after the review: the text for the plan has the whole rule, because `METHOD.md` (section 9) wants the value fitted by a rule that is written in the plan. It names the release that the value was fitted with, and the JSON has `"rule": "parameter-set"`. The last day is that of the first merge, because after a late lock the same plan locks under the next number without a new fit (section 8).
+- Added after the review: the `.md` says when the best pair of K values is at an edge of those that were tried.
 - **Warnings that are always there:** a `w` above 0.5 can also come from something that looks like it (compressed ratings, skewed skills, fixed partners), and how often this rule offers a value by mistake has not been measured yet. The second goes when the study of pull request 5 is published.
 - **The screen** shows the data version, the offered value or why there is none, the last day for a plan, and where the files are. A reason that depends on who won what is always the same sentence, "the fit gives no value that a plan can use", so the screen never tells where the fit or its interval lies. It is private, but a terminal gets copied (section 12).
 - Added during the work: **an export that is too old is named on the screen before the fit is looked at**. In the file the exact reasons keep their order. On the screen that order would tell that the fit itself had cleared its bar.
@@ -67,7 +69,7 @@ The check does not test the 28 days or whether a fit ever ran: a plan on main ge
 7. No file and no error holds a code of a player, match or club.
 8. `check-cycles`, `lock` and `score` refuse a `team-weight` plan without a matching `fitted_value`, and change nothing. Other candidates are not affected.
 9. In existing tests only the approved line of `OPTIONS` changes, and the setup that gives the plans of `tests/test_team_weight_cycle.py` a fitted value. Each of those tests still fails on its planted fault.
-10. The runbook has the steps: one folder for all fits, keep every run, state the number in the plan, `--keep` for the export until the plan is merged, the last day, what "no candidate" means, and the look-alike causes.
+10. The runbook has the steps: one folder for all fits, keep every run, state the number in the plan, `--keep` for the export until the plan is merged, the last day and its exception after a late lock, a new fit when the export would pass 18 months before the report, a release that changes after the fit, what "no candidate" means, and the look-alike causes.
 
 ## Files that change
 

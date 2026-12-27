@@ -201,6 +201,12 @@ def test_too_few_matches_are_named_on_the_screen(
     assert command(folders) == 0
     line = "no candidate: fewer than 400 matches can be used for the fit"
     assert line in capsys.readouterr().out.splitlines()
+    [path] = folders[1].glob("*.json")
+    record = decode(FitRecord, path.read_bytes())
+    assert (record.fit.reason, record.fit.matches) == ("too_few_matches", 0)
+    exact = "There are 0 matches to fit on, and 400 are needed."
+    assert record.verdict == f"No candidate. {exact}"
+    assert exact in path.with_suffix(".md").read_text()
 
 
 def test_an_export_that_is_too_old_is_fitted_and_offers_nothing(
@@ -283,6 +289,42 @@ def test_the_text_for_the_plan_gives_only_the_value(
         assert private not in text
     # check-cycles refuses text in the form of a code.
     assert not any(looks_like_code(line) for line in text.splitlines() if "data" not in line)
+
+
+def test_the_text_for_the_plan_has_the_whole_rule(
+    folders: tuple[Path, Path], canned: Callable[..., None]
+) -> None:
+    """METHOD.md section 9: the value is fitted by a rule that is written in the plan."""
+    canned()
+    text = fit(folders).record.plan_text
+    assert text is not None
+    for part in (
+        '"rule": "parameter-set"',
+        "each w from 0 to 1 in steps of 0.1",
+        "eligible after the burn-in",
+        "lowest point of the parabola through the best w and its two neighbors, rounded to 0.01",
+        "Every other setting, K included, stays that of the release: engine 1.1.0 with the "
+        "parameter set v1",
+        "fewer than 400 eligible matches",
+        "at an end of the grid",
+        "the two-way 95% interval is not wholly above 0.5",
+        "The first merge of a plan with this value has to be on or before 2027-09-27",
+        "locks under the next number without a new fit",
+    ):
+        assert part in text
+
+
+@pytest.mark.parametrize(
+    ("pair", "at_edge"), [((0.9, 1.1), False), ((0.8, 1.0), True), ((1.0, 1.2), True)]
+)
+def test_a_best_k_at_an_edge_is_named(
+    pair: tuple[float, float],
+    at_edge: bool,
+    folders: tuple[Path, Path],
+    canned: Callable[..., None],
+) -> None:
+    canned(replace(FOUND, other_k=weight_fit.OtherK(*pair, 0.000456, 0.6, 0.6345)))
+    assert ("at an edge of the values that were tried" in fit(folders).text.read_text()) == at_edge
 
 
 def test_no_file_and_no_screen_has_a_code(

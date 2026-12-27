@@ -34,7 +34,7 @@ Reason = Literal["too_few_matches", "flat", "grid_end", "one_date", "not_above",
 class GridFit:
     """The mean loss at each weight of the grid, the best of them and the fit.
 
-    best is None when the weight changes no loss, and fit also when best is an end of the grid.
+    best is None when the losses point to no weight, and fit also when best is an end of the grid.
     values has a value for each match, whose mean is the fit. The mean over a resample is, to
     first order, the fit that the resample would have.
     """
@@ -203,7 +203,11 @@ def explain(found: WeightFit) -> str:
         case "too_few_matches":
             return f"There are {found.matches} matches to fit on, and {MIN_MATCHES} are needed."
         case "flat":
-            return "The losses point to no weight, for example because partners never change."
+            return (
+                "The losses point to no weight. Either the weight changes no loss, for example "
+                "because partners never change, or the best weight and its neighbors have the same "
+                "mean loss."
+            )
         case "grid_end":
             return f"The lowest loss is at {found.best:.2f}, an end of the grid."
         case "one_date":

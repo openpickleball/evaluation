@@ -30,7 +30,7 @@ from .simulations.command import whole_count
 from .source import Package
 from .team_weight import NO_CHANGE, check_known_engine
 from .typed_json import JsonError, encode, load, read
-from .weight_fit import GRID, MIN_MATCHES, WeightFit, explain, fit_team_weight, shown
+from .weight_fit import GRID, K_FACTORS, MIN_MATCHES, WeightFit, explain, fit_team_weight, shown
 
 # METHOD.md section 9: an export can be this old when the plan merges.
 OLDEST_EXPORT = timedelta(days=28)
@@ -208,7 +208,7 @@ def _fit(source: Path, export_date: date, folder: Path, jobs: int, now: datetime
         earlier=earlier,
         plan_text=None
         if value is None
-        else _plan_text(value, export_date, export.data_version, last_day, earlier),
+        else _plan_text(value, export_date, export.data_version, last_day, earlier, release),
     )
     path, text = (folder / f"{record.name}{ending}" for ending in (".json", ".md"))
     write_private(path, encode(record))
@@ -271,11 +271,17 @@ def _verdict(fit: WeightFit, value: float | None, last_day: date) -> str:
 
 
 def _plan_text(
-    value: float, export_date: date, data_version: str, last_day: date, earlier: EarlierFits
+    value: float,
+    export_date: date,
+    data_version: str,
+    last_day: date,
+    earlier: EarlierFits,
+    release: Release,
 ) -> str:
     """What the plan needs. It is made public, so it has the value and no other result."""
     reason = f"It was fitted before the lock, on the export of {export_date}."
     fields = {
+        "rule": "parameter-set",
         "candidate": {"kind": "in_repository", "name": "team-weight", "setting": {"w": value}},
         "fitted_value": {
             "name": "w",
@@ -289,14 +295,22 @@ def _plan_text(
         f"The weight of the weaker player, w = {value:.2f}, was fitted on the export of "
         f"{export_date} with the data version {data_version}, on every match dated on or before "
         "that day.",
-        "The rule: w has the lowest mean squared error of the expected point share. It is offered "
-        f"only when there are at least {MIN_MATCHES} matches and the whole two-way 95% interval "
-        "is above 0.5.",
+        "The rule: these matches are replayed with each w from 0 to 1 in steps of 0.1. The loss is "
+        "the mean squared error of the expected point share, over those of them that are eligible "
+        "after the burn-in. The fit is the lowest point of the parabola through the best w and "
+        "its two neighbors, rounded to 0.01.",
+        "Every other setting, K included, stays that of the release: engine "
+        f"{release.engine_version} with the parameter set {release.parameter_set}.",
+        f"The rule gives no value with fewer than {MIN_MATCHES} eligible matches, when the best w "
+        "is at an end of the grid, or when the two-way 95% interval is not wholly above 0.5. It "
+        "also gives none when the losses point to no w, when all matches are of one date, or when "
+        "the rounded value is not above 0.5 and below 1.",
         f"Other fits before this one: {earlier.others}. Of these, {earlier.offered} found a "
         "value. A fit is another one with another export, date, release or version of this code. "
         "A repeat with all of these the same counts once. This counts the results in one private "
         "folder of fits.",
-        f"A plan with this value has to be merged on or before {last_day}.",
+        f"The first merge of a plan with this value has to be on or before {last_day}. If that "
+        "plan is locked too late, the same plan locks under the next number without a new fit.",
         *_WARNINGS,
     )
     return f"```json\n{json.dumps(fields, indent=2)}\n```\n\n" + "\n\n".join(sentences) + "\n"
@@ -309,7 +323,7 @@ def _markdown(record: FitRecord) -> str:
         "This file is private. It holds results on matches of a window that can still be open.",
         "## Result",
         record.verdict,
-        f"The last day on which a plan with this export can be merged is {record.last_day}.",
+        f"The last day for the first merge of a plan with this export is {record.last_day}.",
         *_WARNINGS,
         "## What was fitted",
         "\n".join(
@@ -348,6 +362,8 @@ def _markdown(record: FitRecord) -> str:
         ),
     ]
     if (other := fit.other_k) is not None:
+        edges = K_FACTORS[0], K_FACTORS[-1]
+        at_edge = other.k_min_factor in edges or other.k_max_factor in edges
         best = "none" if other.best is None else f"{other.best:.1f}"
         parts += [
             "## With other K values",
@@ -357,7 +373,13 @@ def _markdown(record: FitRecord) -> str:
             f"loss of {other.loss:.6f}. The best weight on the grid is {best} there, and the fit "
             f"is {'none' if other.fit is None else shown(other.fit)}. When this fit is much "
             "nearer to 0.5 than the one above, the weight may only stand in for a K that does "
-            "not fit.",
+            "not fit."
+            + (
+                " This pair is at an edge of the values that were tried, so a pair beyond them "
+                "may have a lower loss still."
+                if at_edge
+                else ""
+            ),
         ]
     if record.plan_text is not None:
         parts += [
