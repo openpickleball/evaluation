@@ -148,7 +148,7 @@ The field `kind` says which kind a candidate is, and each kind has its own field
 | Field | What it holds |
 | --- | --- |
 | `name` | The name that the code registers the candidate under |
-| `setting` | The setting to test, for example `{"w": 0.4}` |
+| `setting` | The setting to test, for example `{"w": 0.6}` |
 | `package_version` | The version of the package |
 | `package_sha256` | The sha256 of its source, as below |
 
@@ -161,6 +161,16 @@ git ls-files src/open_evaluation | xargs sha256sum | LC_ALL=C sort | sha256sum
 A later change to the package changes this hash, so the plan has to be updated with it.
 
 The code registers itself in `IN_REPOSITORY` of `src/open_evaluation/candidate.py`, as an `InRepository`. Its function `ratings` gives the rating of each player for the summary of the rating shifts. It gets the matches through the day on which the window ended, the settings of the release, the candidate's setting and that day, and gives a rating per player for `doubles` and for `singles`. A category format is left out. At the setting that repeats the release, the predictions and the ratings have to be exactly those of the release, and the lock checks that on invented matches, for the ratings also on singles. Every number has to be a plain `float` or `int` of Python, because the score refuses any other, for example one of numpy. Code without `ratings` cannot have that summary, so a cycle with it gets no locked result. The report never shows it as no change.
+
+An entry can also have `check_setting`, which refuses a setting that the code cannot run or that changes nothing, and `check_engine`, which refuses an engine that the code does not know. CI and `open-eval lock` run both and show what to do, and so does `open-eval score`.
+
+One candidate is registered:
+
+| Name | What it changes | Setting | Repeats the release at |
+| --- | --- | --- | --- |
+| `team-weight` | The rating of a doubles team is `w * weaker + (1 - w) * stronger` and no longer the mean of its two players. Singles never change | Exactly `w`, a number above 0.5 and below 1 | `{"w": 0.5}` |
+
+Its setting is a parameter value that the release does not have, so its plan has the rule `parameter-set`, and it breaks the change caps without an approved move, for example `{"setting": "w", "from": 0.5, "to": 0.6, "reason": "An example."}`.
 
 ### Which rule
 
@@ -421,7 +431,7 @@ The locked code uses the last correction of a lock (the tag with the highest num
 
 When the outcome is `evidence`, a published engine release that repeats the candidate's predictions can ship without a new cycle.
 
-1. Open a pull request that moves the pin, `uv.lock` and `release.json` to the release, and that copies the change caps of the release into `src/open_evaluation/engine_caps.py` ("The caps of an engine release" above). The report of the cycle has to be on main before it, or in the same pull request.
+1. Open a pull request that moves the pin, `uv.lock` and `release.json` to the release, and that copies the change caps of the release into `src/open_evaluation/engine_caps.py` ("The caps of an engine release" above). It also does step 4 of "After a ship" in `RUNBOOK.md`, for the candidate `team-weight`. The report of the cycle has to be on main before it, or in the same pull request.
 2. In a clean checkout of it, run `uv sync --locked` and `uv run open-eval check-engine-release --repo . --records DIR --cycle N`, on the machine with the records of the locked run.
 3. If every expected share and win probability agrees within 1e-12, the command writes `cycles/NN/engine-release.json`. Commit it in the same pull request. If not, it writes nothing and exits with 1, and the release can only be the candidate of a later cycle. The check is made within 90 days of the day on which the last report of the cycle came onto main, also when a run on that export came later. After that the command refuses, and the release can only be such a candidate too.
 4. Run the `cycles` job again just before the merge. A ship that was decided since its last run stops this pull request, and a new tag does not start the job by itself.
@@ -474,6 +484,7 @@ CI runs `open-eval check-cycles` on each pull request. It fails when:
 - the plan of a cycle that has not locked has an approved move for something that is not a single setting, or with a `from` that is not where the candidate starts, unless the plan is stale. The start is the value in the locked release, `null` for a setting that only an `engine` candidate has, and the value at which the code repeats the release for a setting of an `in_repository` candidate. `lock` and `score` refuse it too. CI takes any new name for an `engine` candidate, and the lock finds one that its engine does not have
 - the plan of a cycle that has not locked has the rule `parameter-set` on a release without a copy of its change caps, unless the plan is stale. `lock` and `score` refuse it too
 - `--candidate-wheel` gives a wheel that is not the one in the plan, or whose settings cannot be read, or no plan that waits for its lock has an `engine` candidate. CI does not use this option
+- the plan of a cycle that has not locked has a candidate in this repository with a setting that its code refuses, or whose code does not know the engine in `release.json`, unless the plan is stale. `lock` and `score` refuse it too
 - the plan of a cycle that has not locked names a package source, a candidate or a fingerprint that this repository does not have, unless the plan is stale. The wheel, version and fingerprint of an `engine` candidate are checked only at the lock, because CI does not have the wheel
 - `plan.md`, `cycle.json` or `lock.md` of a locked cycle is not the file that the cycle's tag holds
 - there is a `lock.md` for a cycle with no tag
