@@ -155,16 +155,27 @@ def read(report: Report) -> Shares:
         if expected is not None or signs == dict.fromkeys(names, 1):
             assert float(line["value"]) == pytest.approx(sum(value.values()) / len(names)), line
         rows.append({name: signs[name] for name in names})
+        add_dates(rows, line, names, signs, value if expected is not None else None)
+
+    def add_dates(
+        rows: list[Factors],
+        line: Mapping[str, str],
+        names: Sequence[str],
+        signs: Mapping[str, int],
+        value: Mapping[str, float] | None,
+    ) -> None:
+        """The rows of the single dates. Without the values of the matches nothing is compared."""
         dates: defaultdict[date, list[str]] = defaultdict(list)
         for name in names:
             dates[every[name].played_on].append(name)
         if 2 <= len(dates) <= 3 and line["by_date_low"]:
-            means = [sum(value[name] for name in own) / len(own) for own in dates.values()]
-            if expected is not None:
+            if value is not None:
+                means = [sum(value[name] for name in own) / len(own) for own in dates.values()]
                 assert min(means) - 1e-9 <= float(line["by_date_low"])
                 assert float(line["by_date_high"]) <= max(means) + 1e-9
             rows += [{name: signs[name] for name in own} for own in dates.values()]
             counted["dates"] += len(dates)
+            counted[f"dates {line.get('table', '')}"] += len(dates)
 
     def favourites(side: str, names: Sequence[str]) -> dict[str, int]:
         return {name: 1 if predicted[side][name] >= 0.5 else -1 for name in names}
@@ -188,7 +199,9 @@ def read(report: Report) -> Shares:
         ]
         signs = favourites("locked", names)
         if line["table"] == "exact_share":
-            given.append(signs)  # it is against another expected share
+            # It is against another expected share, so only its factors are worked out here.
+            given.append(signs)
+            add_dates(given, line, names, signs, None)
         else:
             add(given, line, names, signs, predicted["locked"])
         counted[line["table"]] += 1
@@ -241,6 +254,7 @@ def test_no_sum_gives_the_points_of_a_few_matches(reports: list[Report]) -> None
     assert min(hidden["shown"], hidden["withheld"], hidden["fewer than 20"]) >= 10, hidden
     assert min(counted[f"bias {side}"] for side in NAMES.values()) >= 10, counted
     assert min(counted["match_type"], counted["dates"], counted["share bins"]) >= 10, counted
+    assert min(counted["dates exact_share"], counted["dates match_type"]) >= 5, counted
 
 
 def test_the_attack_finds_them_without_the_withholding(

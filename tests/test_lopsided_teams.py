@@ -470,21 +470,70 @@ def test_on_three_dates_the_date_interval_of_the_fit_is_left_out(
     assert "| [0.67, 0.79] |" in build_lopsided_teams(data).body
 
 
-def test_another_release_is_named_as_a_cause_only_when_one_runs(
+def test_every_cause_of_a_difference_is_named_whatever_release_runs(
     rated: Rated, canned: Callable
 ) -> None:
+    """Nobody here knows the release of the fit, because built_on can be of a later one."""
     canned()
     teams = mixed(60, 0.5)
-    said = "this run uses another release than the one that the plan's candidate was built on"
+    said = (
+        "The two can differ, because matches can be added, corrected or voided after the plan's "
+        "fit. They can also differ when the value was fitted with another release than the one of "
+        "this report. `plan.md` names the release of the fit."
+    )
     data = rated(teams)
-    assert said not in build_lopsided_teams(data).body
-    for release, there in ((RELEASE, False), (replace(RELEASE, engine_version="9.0.0"), True)):
-        other = replace(data, runs_instead=release)
-        with pytest.MonkeyPatch.context() as patch:
-            rate_teams(patch, [(other, teams)])
-            body = build_lopsided_teams(other).body
-        assert (said in body) == there
-        assert "This run scored another release than the one in the lock" in body
+    assert said in build_lopsided_teams(data).body
+    other = replace(data, runs_instead=replace(RELEASE, engine_version="9.0.0"))
+    with pytest.MonkeyPatch.context() as patch:
+        rate_teams(patch, [(other, teams)])
+        body = build_lopsided_teams(other).body
+    assert said in body
+    assert "This run scored another release than the one in the lock" in body
+
+
+@pytest.mark.parametrize(("days", "fitted"), [(-1, True), (0, False), (30, False)])
+def test_no_fit_is_made_on_matches_of_the_window(
+    days: int, fitted: bool, rated: Rated, canned: Callable
+) -> None:
+    """The cutoff is so many days after the first day of the window."""
+    asked = canned()
+    teams = mixed(60, 0.5)
+    data = rated(teams)
+    cutoff = data.window_start + timedelta(days=days)
+    late = replace(data, plan=replace(PLAN, fitted_value=replace(PLANNED, cutoff=cutoff)))
+    with pytest.MonkeyPatch.context() as patch:
+        rate_teams(patch, [(late, teams)])
+        section = build_lopsided_teams(late)
+    says = (
+        "There is no repeated fit, because the plan's cutoff is not before the window of this "
+        "cycle."
+    )
+    assert (says in section.body) != fitted
+    assert len(asked) == fitted
+    repeated = fit_lines(section)[1]
+    assert repeated["hidden"] == ("" if fitted else "cutoff in the window")
+    if not fitted:
+        assert f"| Repeated | none | {cutoff} | of this report | none | none | none |" in (
+            section.body
+        )
+        assert (repeated["matches"], repeated["value"], repeated["two_way_low"]) == ("", "", "")
+
+
+def test_the_text_says_whose_ratings_make_the_bins_and_what_a_date_interval_can_give(
+    rated: Rated,
+) -> None:
+    """Here no other number is needed, because each of the three dates has sixteen matches."""
+    teams = [replace(one, day=20 + n % 3) for n, one in enumerate(mixed(48, 0.5))]
+    body = build_lopsided_teams(rated(teams)).body
+    assert "| Below 0.5 | 48 | withheld |" in body
+    assert (
+        "- Withheld: alone with its date interval, or together with other numbers of this report, "
+        "the result would give those of fewer than 20 matches."
+    ) in body
+    assert (
+        "The gaps and the bins of both sides are made from the ratings of the locked release just "
+        "before the match. The candidate predicts from ratings of its own."
+    ) in body
 
 
 def test_the_fit_is_that_of_the_command_and_follows_a_correction(
@@ -506,7 +555,9 @@ def test_the_fit_is_that_of_the_command_and_follows_a_correction(
     values = []
     for ledger in (matches, changed):
         records = [replace(base.records[0], match=match) for match in ledger]
-        fit = lopsided_teams._repeat(replace(base, records=tuple(records)), planned)
+        fit = lopsided_teams._repeat(
+            replace(base, records=tuple(records), window_start=cutoff + timedelta(days=1)), planned
+        )
         kept = [match for match in ledger if match.played_on <= cutoff]
         assert fit.found == fit_weight(kept, CFG)
         assert fit.planned.value == W

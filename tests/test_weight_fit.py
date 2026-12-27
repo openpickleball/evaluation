@@ -357,3 +357,9 @@ def test_the_reason_names_the_numbers_that_decided(fitted: WeightFit) -> None:
     assert len(texts) == 3
     with pytest.raises(ValueError, match="offers a value"):
         explain(fitted)
+
+
+@pytest.mark.parametrize("value", [-0.001, -0.0049, 0.0, 0.001])
+def test_a_number_that_rounds_to_zero_has_no_sign(value: float) -> None:
+    assert shown(value) == "0.00"
+    assert shown(-0.01) == "-0.01"
