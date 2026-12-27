@@ -194,10 +194,15 @@ def test_a_miss_is_measured_from_the_prediction_before_the_match() -> None:
     # New players are expected to share the points.
     live.record(game(("A", "B"), ("C", "D"), (11, 0)))
     assert [live.history[p].misses[-1] for p in "ABCD"] == [0.5, 0.5, -0.5, -0.5]
-    expected = live._engine.predict_point_share(("A", "C"), ("B", "D"), RatingFormat.DOUBLES)
-    live.record(game(("A", "B"), ("C", "D"), (11, 5), 1))
-    assert live.history["A"].misses[-1] != 0.5
-    assert expected == pytest.approx(0.5)
+    # Two winners are now expected to win more than half, and no more than before the match.
+    teams = (("A", "B"), ("C", "D"))
+    for at, points in ((1, (11, 5)), (2, (3, 11))):
+        expected = live._engine.predict_point_share(*teams, RatingFormat.DOUBLES)
+        assert expected > 0.51
+        live.record(game(*teams, points, at))
+        miss = points[0] / sum(points) - expected
+        for player, sign in (("A", 1), ("B", 1), ("C", -1), ("D", -1)):
+            assert live.history[player].misses[-1] == pytest.approx(sign * miss, abs=1e-5)
 
 
 def test_a_match_that_the_engine_declines_leaves_no_trace() -> None:

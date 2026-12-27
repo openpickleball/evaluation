@@ -10,11 +10,14 @@ from collections import defaultdict
 from functools import cache
 
 import pytest
+from open_engine import reliability
 
 from open_evaluation.intervals import Interval
 from open_evaluation.simulations import reliability_study as study
 from open_evaluation.simulations.label_leagues import Event, LabelWorld, play_labelled
 from open_evaluation.simulations.labels import LABELS, PRESENT, RD_ALONE
+from open_evaluation.simulations.league import night_date
+from open_evaluation.simulations.rating import LiveEngine
 from open_evaluation.simulations.reliability_study import (
     FALL,
     GAIN,
@@ -142,6 +145,58 @@ def test_the_other_error_is_the_rating_minus_true_skill() -> None:
         by_night[reading.night].add(round(reading.raw_error - reading.error, 9))
     assert all(len(offsets) == 1 for offsets in by_night.values())
     assert any(abs(offset) > 0.05 for offsets in by_night.values() for offset in offsets)
+
+
+@pytest.mark.parametrize("event", [None, *Event])
+def test_every_reading_of_every_world_is_what_the_engine_and_the_league_say(
+    event: Event | None,
+) -> None:
+    # Fifteen nights, so that every event has started. Everybody's skill drifts.
+    world = LabelWorld("test", event, step_sd=0.05, group_mean=3.0)
+    league = play_labelled(world, 5, 1, 15)
+    first, starts = {
+        None: (0, 1),
+        Event.SHOCK: (4, 14),
+        Event.IMPROVERS: (4, 9),
+        Event.NEWCOMERS: (0, 10),
+        Event.CLOSED_GROUP: (0, 1),
+        Event.FIXED_PAIRS: (0, 1),
+        Event.TANKING: (2, 14),
+        Event.FABRICATED: (4, 1),
+        Event.BREAKS: (4, 11),
+        Event.SELF_REPORTERS: (8, 1),
+    }[event]
+    pool = [f"P{number:02d}" for number in range(1, 29)]
+    regulars = pool[first:]
+    live = LiveEngine(study.BASE.cfg)
+    expected = {}
+    for night, (matches, skill) in enumerate(zip(league.nights, league.skill, strict=True), 1):
+        for match in matches:
+            live.record(match)
+        raw = {player: live.truth_rating(player) - skill[player] for player in skill}
+        # Regulars who have not played yet are in the reference too.
+        reference = statistics.fmean(raw[player] for player in regulars)
+        for player in skill:
+            state = live.state(player)
+            if state is None or (player not in regulars and night < starts):
+                continue
+            shown = live.reliability(player, night_date(night - 1))
+            earned = reliability(state, study.BASE.cfg, night_date(night - 1))
+            expected[night, player] = (
+                REGULARS if player in regulars else SPECIAL,
+                pytest.approx(raw[player] - reference, abs=1e-9),
+                pytest.approx(raw[player], abs=1e-9),
+                state.matches_played,
+                state.verified_matches_played,
+                shown < earned,
+            )
+    found = {
+        (r.night, r.player): (r.kind, r.error, r.raw_error, r.matches, r.verified, r.held)
+        for r in readings(league)
+    }
+    assert found == expected
+    if event is Event.SELF_REPORTERS:
+        assert any(held for *_, held in found.values())
 
 
 # Sums and mappings
@@ -341,7 +396,7 @@ def test_the_information_about_one_kind_of_player() -> None:
         reading(70.0, -0.4, held=True, verified=2, lean=2.5),
         reading(70.0, 0.4, held=False, lean=-3.0),
         reading(100.0, 0.1, held=False, lean=1.9),
-        reading(100.0, 0.5, held=False, lean=-2.0),
+        reading(100.0, -0.5, held=False, lean=2.0),
     ]
     look = kind_look(own)
     assert look.readings == 5
@@ -355,7 +410,7 @@ def test_the_information_about_one_kind_of_player() -> None:
         2,
     ]
     assert look.bins[6].close == 0.5
-    assert look.bins[6].raw_error == pytest.approx(0.4)
+    assert look.bins[6].raw_error == pytest.approx((0.2 + 0.4) / 2)
     assert look.bins[3].raw_error == pytest.approx((0.3 + 0.5) / 2)
     assert look.held == pytest.approx(0.2)
     assert look.held_error == pytest.approx(0.4)
@@ -409,6 +464,23 @@ def test_the_honest_twin_of_a_league_has_the_same_draws() -> None:
     # Another league has another twin, and most worlds have none.
     assert study.moved_labels(own, world, 5, 1, 18) != moved
     assert study.moved_labels(own, LabelWorld("shock", Event.SHOCK), 5, 0, 18) == {}
+
+
+def test_the_honest_twin_of_a_fabricated_league_has_nothing_made_up() -> None:
+    world = LabelWorld("fabricated", Event.FABRICATED)
+    own, twin = (
+        list(readings(play_labelled(world, 5, 2, 10, honest=honest))) for honest in (False, True)
+    )
+    moved = study.moved_labels(own, world, 5, 2, 10)
+    assert moved.keys() == {5, 10}
+    for night, found in moved.items():
+        for at, difference in enumerate(found):
+            totals = [
+                math.fsum(r.labels[at] for r in side if r.kind == SPECIAL and r.night == night)
+                for side in (own, twin)
+            ]
+            assert difference == pytest.approx((totals[0] - totals[1]) / 4)
+    assert moved[5][NAMES.index("matches")] > 0
 
 
 def test_a_player_without_a_match_has_a_label_of_0() -> None:
@@ -535,18 +607,22 @@ def test_a_verdict_of_the_run_uses_the_bar_of_its_measure() -> None:
     assert verdicts["connectivity cap, 40"] == "worse"
 
 
-_PRINT_SUMS = """
+_PRINT_LEAGUES = """
 from open_evaluation.simulations import reliability_study as s
-from open_evaluation.simulations.label_leagues import Event, LabelWorld
+from open_evaluation.simulations.label_leagues import Event, LabelWorld, play_labelled
+for event in (None, *Event):
+    own = play_labelled(LabelWorld("w", event, step_sd=0.05), 5, 0, 12)
+    print([(m.team_a, m.team_b, m.games, m.match_type) for night in own.nights for m in night])
+    print(own.skill)
 own = s.read_league(LabelWorld("c", Event.CLOSED_GROUP, group_mean=3.0), 5, 0, 8)
 print([(r.player, r.error, r.labels) for r in own])
 """
 
 
-def test_a_league_does_not_depend_on_the_hash_seed() -> None:
+def test_no_league_depends_on_the_hash_seed() -> None:
     printed = {
         subprocess.run(
-            [sys.executable, "-c", _PRINT_SUMS],
+            [sys.executable, "-c", _PRINT_LEAGUES],
             env={**os.environ, "PYTHONHASHSEED": seed},
             capture_output=True,
             text=True,

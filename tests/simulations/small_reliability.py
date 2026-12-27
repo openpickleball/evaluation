@@ -75,7 +75,10 @@ def made_up(
 ) -> ReliabilityResults:
     """Results for every world, with a value of your choice for each number of a kind."""
     cells = study.cells(WORLDS)
-    flat = tuple(0.5 - knot / 250 for knot in range(101))
+
+    def line(start: float) -> tuple[float, ...]:
+        """A mapping of its own for each start."""
+        return tuple(start - knot / 250 for knot in range(101))
 
     def judged(row, choose, words):
         found = choose(row)
@@ -131,7 +134,10 @@ def made_up(
         scenarios=tuple(world.name for world in study.SCENARIOS),
         others=tuple(world.name for world in study.OTHER_ASSUMPTIONS),
         compared=study.comparisons_in(WORLDS),
-        mappings=Mappings({world.name: flat for world in WORLDS}, (flat,) * len(LABELS)),
+        mappings=Mappings(
+            {world.name: line(0.5 + at / 100) for at, world in enumerate(WORLDS)},
+            tuple(line(0.8 + at / 100) for at in range(len(LABELS))),
+        ),
         tuning_losses=(0.05,) * len(LABELS),
         picks=default | (picks or {}),
     )

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Each world of the reliability study does what it says."""
 
+import random
 import statistics
 from collections import Counter
 
@@ -14,7 +15,13 @@ from open_evaluation.simulations.label_leagues import (
     LabelWorld,
     play_labelled,
 )
-from open_evaluation.simulations.league import SKILL_RANGE, TRUTH_SCALE, night_date
+from open_evaluation.simulations.league import (
+    SKILL_RANGE,
+    TRUTH_SCALE,
+    draw_skills,
+    night_date,
+    seeded,
+)
 
 SEED = 3
 NIGHTS = 26
@@ -39,11 +46,11 @@ def players(match: Match) -> set[str]:
     return {*match.team_a, *match.team_b}
 
 
-def noise(world: LabelWorld, kind: MatchType, leagues: int = 3) -> float:
+def noise(world: LabelWorld, kind: MatchType, leagues: int = 3, *, honest: bool = False) -> float:
     """The mean squared difference between the played point share and the true one."""
     squares = []
     for number in range(leagues):
-        found = league(world, number)
+        found = league(world, number, honest=honest)
         for night, skill in zip(found.nights, found.skill, strict=True):
             for match in night:
                 if match.match_type is kind:
@@ -294,6 +301,21 @@ def test_each_world_has_its_noise_on_its_own_matches() -> None:
     own = LabelWorld("own", Event.SELF_REPORTERS, self_reported_form_sd=1.2)
     assert 0.026 < noise(own, league_match) < 0.034
     assert 0.045 < noise(own, self_reported) < 0.07
+
+
+@pytest.mark.parametrize("event", list(Event))
+@pytest.mark.parametrize("step_sd", [0.0, 0.05])
+def test_the_form_is_on_every_match_of_every_event(event: Event, step_sd: float) -> None:
+    # Without a form it would be about 0.016. The honest leagues have no thrown or made-up match.
+    world = LabelWorld(event, event, step_sd=step_sd)
+    for kind in (MatchType.LEAGUE, MatchType.SELF_REPORTED):
+        assert 0.025 < noise(world, kind, 6, honest=True) < 0.036
+
+
+def test_the_leagues_have_their_own_stream() -> None:
+    first = seeded(SEED, "reliability", 0).getrandbits(64)
+    expected = draw_skills(random.Random(first), POOL)
+    assert league(STEADY).skill[0] == expected
 
 
 def test_other_leagues_and_seeds_differ() -> None:

@@ -30,6 +30,7 @@ from open_evaluation.simulations.labels import CANDIDATES, PRESENT, LabelEngine
 from open_evaluation.simulations.reliability_report import (
     CSV_NAMES,
     GAINS,
+    MAPPED,
     REACH,
     REPORT_NAME,
     SHARES,
@@ -466,6 +467,28 @@ def test_the_files_hold_every_comparison_and_are_all_listed() -> None:
         lines = list(csv.reader(io.StringIO(text)))
         assert len(lines) > 1
         assert len({len(line) for line in lines}) == 1
+
+
+def test_every_mapping_is_written_under_its_own_name() -> None:
+    results = made_up()
+    found = {
+        (row["fitted_on"], row["label"], int(row["value"])): float(row["expected_error"])
+        for row in table_of(results, MAPPED)
+    }
+    own = {(world, PRESENT): values for world, values in results.mappings.own.items()}
+    pooled = {
+        ("pooled", name): own for name, own in zip(NAMES, results.mappings.pooled, strict=True)
+    }
+    assert found == {
+        (*key, at): pytest.approx(value, abs=1e-6)
+        for key, values in (own | pooled).items()
+        for at, value in enumerate(values)
+    }
+    text = section(markdown(results), "How far the expected error moves with our assumptions")
+    rows = {row[0]: row[1:] for row in rows_of(text, "Fitted on")}
+    assert rows["`steady`"] == ["0.420", "0.340", "0.260", "0.180", "0.140", "0.100"]
+    assert rows["`drift`"][0] == "0.430"
+    assert rows["all scenarios (pooled)"][0] == "0.720"
 
 
 def test_a_comparison_in_a_file_has_both_intervals_or_none() -> None:
