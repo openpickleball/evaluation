@@ -1,0 +1,163 @@
+part,world,setting,needs_exception,a,a_at_bound,slope,stretch,usable
+win_weight,as league,present,no,0.450,no,1.032071,1.032071,yes
+win_weight,as league,win_weight 0.05,no,0.425,no,1.095669,1.095669,yes
+win_weight,as league,win_weight 0.10,no,0.400,no,1.160308,1.160308,yes
+win_weight,as league,win_weight 0.20,yes,0.350,no,1.293032,1.293032,yes
+win_weight,as league,win_weight 0.30,yes,0.300,no,1.430907,1.430907,yes
+win_weight,as league,win_weight 0.50,yes,0.225,no,1.724994,1.724994,yes
+win_weight,as league,win_weight 1.00,yes,0.125,no,2.601990,2.601990,yes
+win_weight,as league,K x0.8,no,0.500,no,1.012325,1.012325,yes
+win_weight,as league,K x1.2,no,0.425,no,1.040527,1.040527,yes
+win_weight,average thrower,present,no,0.450,no,1.035730,1.035730,yes
+win_weight,average thrower,win_weight 0.05,no,0.425,no,1.100070,1.100070,yes
+win_weight,average thrower,win_weight 0.10,no,0.400,no,1.165470,1.165470,yes
+win_weight,average thrower,win_weight 0.20,yes,0.350,no,1.299778,1.299778,yes
+win_weight,average thrower,win_weight 0.30,yes,0.300,no,1.439344,1.439344,yes
+win_weight,average thrower,win_weight 0.50,yes,0.225,no,1.737228,1.737228,yes
+win_weight,average thrower,win_weight 1.00,yes,0.125,no,2.626355,2.626355,yes
+win_weight,average thrower,K x0.8,no,0.500,no,1.016142,1.016142,yes
+win_weight,average thrower,K x1.2,no,0.425,no,1.044194,1.044194,yes
+win_weight,changing skill,present,no,0.475,no,0.954307,0.954307,yes
+win_weight,changing skill,win_weight 0.05,no,0.450,no,1.011040,1.011040,yes
+win_weight,changing skill,win_weight 0.10,no,0.425,no,1.068712,1.068712,yes
+win_weight,changing skill,win_weight 0.20,yes,0.375,no,1.187155,1.187155,yes
+win_weight,changing skill,win_weight 0.30,yes,0.325,no,1.310214,1.310214,yes
+win_weight,changing skill,win_weight 0.50,yes,0.250,no,1.572664,1.572664,yes
+win_weight,changing skill,win_weight 1.00,yes,0.150,no,2.352038,2.352038,yes
+win_weight,changing skill,K x0.8,no,0.525,no,0.923954,0.923954,yes
+win_weight,changing skill,K x1.2,no,0.450,no,0.972110,0.972110,yes
+win_weight,less noise,present,no,0.650,no,1.088909,1.088909,yes
+win_weight,less noise,win_weight 0.05,no,0.600,no,1.174567,1.174567,yes
+win_weight,less noise,win_weight 0.10,no,0.550,no,1.261993,1.261993,yes
+win_weight,less noise,win_weight 0.20,yes,0.475,no,1.442786,1.442786,yes
+win_weight,less noise,win_weight 0.30,yes,0.400,no,1.632633,1.632633,yes
+win_weight,less noise,win_weight 0.50,yes,0.300,no,2.045321,2.045321,yes
+win_weight,less noise,win_weight 1.00,yes,0.175,no,3.322389,3.322389,yes
+win_weight,less noise,K x0.8,no,0.700,no,1.067400,1.067400,yes
+win_weight,less noise,K x1.2,no,0.600,no,1.098214,1.098214,yes
+win_weight,more noise,present,no,0.225,no,0.878719,0.878719,yes
+win_weight,more noise,win_weight 0.05,no,0.225,no,0.910775,0.910775,yes
+win_weight,more noise,win_weight 0.10,no,0.225,no,0.943184,0.943184,yes
+win_weight,more noise,win_weight 0.20,yes,0.200,no,1.009144,1.009144,yes
+win_weight,more noise,win_weight 0.30,yes,0.175,no,1.076759,1.076759,yes
+win_weight,more noise,win_weight 0.50,yes,0.150,no,1.217629,1.217629,yes
+win_weight,more noise,win_weight 1.00,yes,0.100,no,1.611438,1.611438,yes
+win_weight,more noise,K x0.8,no,0.250,no,0.862994,0.862994,yes
+win_weight,more noise,K x1.2,no,0.200,no,0.885199,0.885199,yes
+win_weight,wider skills,present,no,0.550,no,1.010768,1.010768,yes
+win_weight,wider skills,win_weight 0.05,no,0.500,no,1.066175,1.066175,yes
+win_weight,wider skills,win_weight 0.10,no,0.475,no,1.122856,1.122856,yes
+win_weight,wider skills,win_weight 0.20,yes,0.425,no,1.240387,1.240387,yes
+win_weight,wider skills,win_weight 0.30,yes,0.375,no,1.364086,1.364086,yes
+win_weight,wider skills,win_weight 0.50,yes,0.300,no,1.633058,1.633058,yes
+win_weight,wider skills,win_weight 1.00,yes,0.175,no,2.463381,2.463381,yes
+win_weight,wider skills,K x0.8,no,0.600,no,0.986640,0.986640,yes
+win_weight,wider skills,K x1.2,no,0.500,no,1.022207,1.022207,yes
+win_weight,coasting,present,no,0.625,no,0.656820,0.656820,yes
+win_weight,coasting,win_weight 0.05,no,0.550,no,0.731899,0.731899,yes
+win_weight,coasting,win_weight 0.10,no,0.500,no,0.808048,0.808048,yes
+win_weight,coasting,win_weight 0.20,yes,0.425,no,0.964065,0.964065,yes
+win_weight,coasting,win_weight 0.30,yes,0.350,no,1.125929,1.125929,yes
+win_weight,coasting,win_weight 0.50,yes,0.250,no,1.471810,1.471810,yes
+win_weight,coasting,win_weight 1.00,yes,0.125,no,2.525486,2.525486,yes
+win_weight,coasting,K x0.8,no,0.675,no,0.647382,0.647382,yes
+win_weight,coasting,K x1.2,no,0.575,no,0.660083,0.660083,yes
+win_weight,closing skill,present,no,0.475,no,1.021107,1.021107,yes
+win_weight,closing skill,win_weight 0.05,no,0.450,no,1.084701,1.084701,yes
+win_weight,closing skill,win_weight 0.10,no,0.425,no,1.149397,1.149397,yes
+win_weight,closing skill,win_weight 0.20,yes,0.375,no,1.282442,1.282442,yes
+win_weight,closing skill,win_weight 0.30,yes,0.325,no,1.420967,1.420967,yes
+win_weight,closing skill,win_weight 0.50,yes,0.250,no,1.717586,1.717586,yes
+win_weight,closing skill,win_weight 1.00,yes,0.150,no,2.609633,2.609633,yes
+win_weight,closing skill,K x0.8,no,0.525,no,1.000745,1.000745,yes
+win_weight,closing skill,K x1.2,no,0.450,no,1.030239,1.030239,yes
+bridges,three a night,present,no,0.400,no,1.017485,1.017485,yes
+bridges,three a night,cross-pool matches as tournament,yes,0.400,no,1.017116,1.017116,yes
+bridges,three a night,bridges x1.5,yes,0.400,no,1.017018,1.017018,yes
+bridges,three a night,bridges x2,yes,0.375,no,1.016850,1.016850,yes
+bridges,three a night,bridges x3,yes,0.350,no,1.017330,1.017330,yes
+bridges,three a night,elsewhere x1.5,yes,0.400,no,1.018479,1.018479,yes
+bridges,three a night,elsewhere x2,yes,0.375,no,1.019737,1.019737,yes
+bridges,three a night,elsewhere x3,yes,0.350,no,1.023004,1.023004,yes
+bridges,three a night,true cross-pool x2,yes,0.400,no,1.015845,1.015845,yes
+bridges,three a night,true cross-pool x3,yes,0.400,no,1.016942,1.016942,yes
+bridges,one a night,present,no,0.400,no,1.027201,1.027201,yes
+bridges,one a night,cross-pool matches as tournament,yes,0.400,no,1.027019,1.027019,yes
+bridges,one a night,bridges x1.5,yes,0.400,no,1.026846,1.026846,yes
+bridges,one a night,bridges x2,yes,0.375,no,1.026889,1.026889,yes
+bridges,one a night,bridges x3,yes,0.350,no,1.028061,1.028061,yes
+bridges,one a night,elsewhere x1.5,yes,0.400,no,1.027895,1.027895,yes
+bridges,one a night,elsewhere x2,yes,0.375,no,1.028830,1.028830,yes
+bridges,one a night,elsewhere x3,yes,0.350,no,1.031404,1.031404,yes
+bridges,one a night,true cross-pool x2,yes,0.400,no,1.026204,1.026204,yes
+bridges,one a night,true cross-pool x3,yes,0.400,no,1.026507,1.026507,yes
+bridges,six a night,present,no,0.425,no,1.024275,1.024275,yes
+bridges,six a night,cross-pool matches as tournament,yes,0.425,no,1.024058,1.024058,yes
+bridges,six a night,bridges x1.5,yes,0.425,no,1.024672,1.024672,yes
+bridges,six a night,bridges x2,yes,0.400,no,1.025245,1.025245,yes
+bridges,six a night,bridges x3,yes,0.375,no,1.026897,1.026897,yes
+bridges,six a night,elsewhere x1.5,yes,0.400,no,1.025750,1.025750,yes
+bridges,six a night,elsewhere x2,yes,0.400,no,1.027419,1.027419,yes
+bridges,six a night,elsewhere x3,yes,0.375,no,1.031309,1.031309,yes
+bridges,six a night,true cross-pool x2,yes,0.400,no,1.023193,1.023193,yes
+bridges,six a night,true cross-pool x3,yes,0.400,no,1.022638,1.022638,yes
+bridges,no real gap,present,no,0.400,no,1.024344,1.024344,yes
+bridges,no real gap,cross-pool matches as tournament,yes,0.400,no,1.024458,1.024458,yes
+bridges,no real gap,bridges x1.5,yes,0.400,no,1.024854,1.024854,yes
+bridges,no real gap,bridges x2,yes,0.375,no,1.025561,1.025561,yes
+bridges,no real gap,bridges x3,yes,0.350,no,1.027563,1.027563,yes
+bridges,no real gap,elsewhere x1.5,yes,0.400,no,1.024827,1.024827,yes
+bridges,no real gap,elsewhere x2,yes,0.375,no,1.025561,1.025561,yes
+bridges,no real gap,elsewhere x3,yes,0.350,no,1.027756,1.027756,yes
+bridges,no real gap,true cross-pool x2,yes,0.400,no,1.025778,1.025778,yes
+bridges,no real gap,true cross-pool x3,yes,0.375,no,1.028240,1.028240,yes
+bridges,noisier links,present,no,0.375,no,1.014260,1.014260,yes
+bridges,noisier links,cross-pool matches as tournament,yes,0.375,no,1.013282,1.013282,yes
+bridges,noisier links,bridges x1.5,yes,0.375,no,1.013503,1.013503,yes
+bridges,noisier links,bridges x2,yes,0.375,no,1.013133,1.013133,yes
+bridges,noisier links,bridges x3,yes,0.325,no,1.013479,1.013479,yes
+bridges,noisier links,elsewhere x1.5,yes,0.375,no,1.015163,1.015163,yes
+bridges,noisier links,elsewhere x2,yes,0.375,no,1.016347,1.016347,yes
+bridges,noisier links,elsewhere x3,yes,0.325,no,1.019518,1.019518,yes
+bridges,noisier links,true cross-pool x2,yes,0.375,no,1.007571,1.007571,yes
+bridges,noisier links,true cross-pool x3,yes,0.350,no,1.004696,1.004696,yes
+bridges,same travellers,present,no,0.400,no,1.035884,1.035884,yes
+bridges,same travellers,cross-pool matches as tournament,yes,0.400,no,1.036259,1.036259,yes
+bridges,same travellers,bridges x1.5,yes,0.400,no,1.037566,1.037566,yes
+bridges,same travellers,bridges x2,yes,0.375,no,1.039360,1.039360,yes
+bridges,same travellers,bridges x3,yes,0.350,no,1.043320,1.043320,yes
+bridges,same travellers,elsewhere x1.5,yes,0.400,no,1.036869,1.036869,yes
+bridges,same travellers,elsewhere x2,yes,0.400,no,1.038084,1.038084,yes
+bridges,same travellers,elsewhere x3,yes,0.350,no,1.041185,1.041185,yes
+bridges,same travellers,true cross-pool x2,yes,0.400,no,1.039256,1.039256,yes
+bridges,same travellers,true cross-pool x3,yes,0.400,no,1.042733,1.042733,yes
+bridges,larger group,present,no,0.400,no,1.037903,1.037903,yes
+bridges,larger group,cross-pool matches as tournament,yes,0.400,no,1.037702,1.037702,yes
+bridges,larger group,bridges x1.5,yes,0.400,no,1.037850,1.037850,yes
+bridges,larger group,bridges x2,yes,0.400,no,1.038350,1.038350,yes
+bridges,larger group,bridges x3,yes,0.350,no,1.040909,1.040909,yes
+bridges,larger group,elsewhere x1.5,yes,0.400,no,1.038992,1.038992,yes
+bridges,larger group,elsewhere x2,yes,0.400,no,1.040348,1.040348,yes
+bridges,larger group,elsewhere x3,yes,0.350,no,1.043828,1.043828,yes
+bridges,larger group,true cross-pool x2,yes,0.400,no,1.036853,1.036853,yes
+bridges,larger group,true cross-pool x3,yes,0.400,no,1.037417,1.037417,yes
+bridges,changing skill,present,no,0.425,no,0.911079,0.911079,yes
+bridges,changing skill,cross-pool matches as tournament,yes,0.425,no,0.911832,0.911832,yes
+bridges,changing skill,bridges x1.5,yes,0.425,no,0.911722,0.911722,yes
+bridges,changing skill,bridges x2,yes,0.400,no,0.912591,0.912591,yes
+bridges,changing skill,bridges x3,yes,0.375,no,0.915007,0.915007,yes
+bridges,changing skill,elsewhere x1.5,yes,0.425,no,0.912979,0.912979,yes
+bridges,changing skill,elsewhere x2,yes,0.400,no,0.914998,0.914998,yes
+bridges,changing skill,elsewhere x3,yes,0.375,no,0.919377,0.919377,yes
+bridges,changing skill,true cross-pool x2,yes,0.425,no,0.918938,0.918938,yes
+bridges,changing skill,true cross-pool x3,yes,0.425,no,0.928403,0.928403,yes
+bridges,loose pool,present,no,0.325,no,0.921518,0.921518,yes
+bridges,loose pool,cross-pool matches as tournament,yes,0.325,no,0.921518,0.921518,yes
+bridges,loose pool,bridges x1.5,yes,0.300,no,0.921309,0.921309,yes
+bridges,loose pool,bridges x2,yes,0.300,no,0.921484,0.921484,yes
+bridges,loose pool,bridges x3,yes,0.250,no,0.922859,0.922859,yes
+bridges,loose pool,elsewhere x1.5,yes,0.300,no,0.922805,0.922805,yes
+bridges,loose pool,elsewhere x2,yes,0.300,no,0.924741,0.924741,yes
+bridges,loose pool,elsewhere x3,yes,0.275,no,0.930586,0.930586,yes
+bridges,loose pool,true cross-pool x2,yes,0.325,no,0.921518,0.921518,yes
+bridges,loose pool,true cross-pool x3,yes,0.325,no,0.921518,0.921518,yes
