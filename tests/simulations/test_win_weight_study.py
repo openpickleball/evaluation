@@ -10,11 +10,12 @@ import pytest
 from open_engine import MatchType
 
 from open_evaluation.simulations import win_weight_study as study
-from open_evaluation.simulations.bridges import Extra
+from open_evaluation.simulations.bridges import Extra, PoolEngine
 from open_evaluation.simulations.pool_leagues import (
     SEASON,
     LinkWorld,
     Meeting,
+    PoolLeague,
     Season,
     ThrowWorld,
     Way,
@@ -297,6 +298,58 @@ def test_only_settled_matches_are_predicted_and_exhibitions_change_nothing() -> 
     assert min(own.night for own in found.predictions) == 2
     bare = replace(league, games=tuple(g for g in league.games if g.sequence is not None))
     assert rate(bare, BRIDGES.settings[0]).ratings == found.ratings
+
+
+def test_a_night_without_a_match_has_the_ratings_of_the_night_before() -> None:
+    league = LinkWorld("a").play(3, 0, SHORT)
+    present = BRIDGES.settings[0]
+    whole = rate(league, present).ratings
+    assert len(whole) == 9
+    for empty in (1, 4, 9):
+        games = tuple(game for game in league.games if game.night != empty)
+        found = rate(replace(league, games=games), present).ratings
+        assert len(found) == 9
+        before = whole[empty - 2] if empty > 1 else dict.fromkeys(whole[0], 3.5)
+        assert found[empty - 1] == before
+        assert found[: empty - 1] == whole[: empty - 1]
+
+
+def test_the_share_of_leagues_in_which_a_rating_was_held_at_the_end_of_the_range(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    floors = (2.0, 2.9, 3.0, 3.1, 3.2, 3.3)
+    settings = (
+        Setting(PRESENT, V1.cfg),
+        *(Setting(f"floor {low}", replace(V1.cfg, min_rating=low)) for low in floors[1:]),
+    )
+    worlds = (ThrowWorld("as league"), LinkWorld("fed wins", meeting=Meeting.FED))
+    parts = tuple(study.Part(world.name, (world,), settings, ()) for world in worlds)
+    monkeypatch.setattr(study, "PARTS", parts)
+    season = Season(nights=8, event=5, thrown=2)
+    results = study.run_win_weight(3, Sizes(tuning=1, test=4, season=season), 1)
+
+    def held(league: PoolLeague, setting: Setting) -> bool:
+        live = PoolEngine(setting.cfg)
+        return any([bool(live.enter(game).clamped) for game in league.games])
+
+    expected = []
+    thrown = []
+    for part, world in zip(parts, worlds, strict=True):
+        for setting in settings:
+            twins = [world.play(3, number, season) for number in (1, 2, 3, 4)]
+            if isinstance(world, LinkWorld):
+                twins = [world.thrown(twin, season) for twin in twins]
+            else:
+                lost = [world.thrown(twin, Way.LOSE_BADLY, season) for twin in twins]
+                thrown.append(sum(held(league, setting) for league in lost) / 4)
+            share = sum(held(league, setting) for league in twins) / 4
+            expected.append((part.name, world.name, setting.name, share))
+    found = [(row.part, row.world, row.setting, row.share) for row in results.clamped]
+    assert found == expected
+    shares = [share for *_, share in expected]
+    assert min(shares) == 0 and max(shares) == 1 and len(set(shares)) > 2
+    # The thrown matches of the first part do not count.
+    assert thrown != shares[: len(settings)]
 
 
 def test_the_fit_picks_the_lowest_pooled_score_and_the_first_of_a_tie() -> None:

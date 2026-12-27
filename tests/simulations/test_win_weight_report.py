@@ -27,6 +27,7 @@ from open_evaluation.simulations import win_weight_study as study
 from open_evaluation.simulations.pool_leagues import Way
 from open_evaluation.simulations.win_weight_report import (
     BRIDGE_COUNTS,
+    CLAMPED,
     COMPARISONS,
     CONNECTED,
     CSV_NAMES,
@@ -231,8 +232,20 @@ def test_every_setting_of_the_rule_has_its_outcome_in_one_table() -> None:
     assert by_name["win_weight 0.05"]["Worlds that count, accuracy route"] == f"{BRIER} in 8 of 8"
     assert by_name["win_weight 0.50"]["Points away"] == "log loss, own a in 8 of 8"
     assert by_name["bridges x3"]["Better than at present"] == f"{GAP} in 7 of 8"
-    assert by_name["bridges x1.5"]["Points away"] == f"{GAP}, better in 0 of 8"
+    assert by_name["bridges x1.5"]["Points away"] == (
+        f"{GAP}, worse or no material difference in 8 of 8"
+    )
     assert "both hold" not in text
+
+
+def test_too_little_that_is_settled_is_no_evidence_against_a_weight_for_bridges() -> None:
+    rows, text = decided(made_up(lambda row: OPEN))
+    assert {plain(row["Outcome"]) for row in rows.values()} == {"undecided"}
+    assert "counts neither for nor against a setting" in text
+    rule = [line for line in text.splitlines() if line.startswith("- **points away**")][1]
+    assert "better than at present in no linked world" in rule
+    assert "worse or shows no material difference in at least 4" in rule
+    assert "or one measure is worse than at present in at least 4" in rule
 
 
 def test_the_report_says_so_when_a_setting_is_more_accurate_and_throwing_pays_more() -> None:
@@ -414,6 +427,41 @@ def test_one_match_costs_what_the_plan_says() -> None:
         "win_weight 1.00": ["-0.5000", "-0.5000", "+0.5000", "+0.5000"],
     }
     assert "follows from the formula" in text and "no finding of the simulation" in text
+
+
+def test_the_change_of_one_match_is_the_unrounded_one() -> None:
+    # A new player has the largest K, and a league match a weight of 0.9.
+    largest = study.BASE.cfg.k_max * 0.9
+    rows = rows_of(small_win_weight(), ONE_MATCH)
+    assert len(rows) == 28
+    for row in rows:
+        own, other = map(int, row["score"].split("-"))
+        weight = study.WIN_WEIGHTS.get(row["setting"], 0.0)
+        surprise = (1 - weight) * own / (own + other) + weight * (own > other) - 0.5
+        assert float(row["result_minus_expected"]) == pytest.approx(surprise, abs=6e-7)
+        assert float(row["rating_change"]) == pytest.approx(largest * surprise, abs=6e-7)
+
+
+def test_ratings_at_the_end_of_the_range_are_shown_for_every_world_and_setting() -> None:
+    results = made_up()
+    text = markdown(results)
+    shares = {(row.part, row.world, row.setting): row.share for row in results.clamped}
+    for part, heading in ((WIN_WEIGHT, "`win_weight`"), (BRIDGES, "Bridge weights")):
+        own = section(section(text, heading), "Ratings held at the end of the range")
+        assert "from 2 to 8" in own and "also depend on where that end is" in own
+        (rows,) = tables(own)
+        assert [plain(row["World"]) for row in rows] == [world.name for world in part.worlds]
+        for row in rows:
+            world = plain(row.pop("World"))
+            assert [plain(name) for name in row] == [setting.name for setting in part.settings]
+            for name, cell in row.items():
+                assert cell == f"{shares[part.name, world, plain(name)]:.1%}"
+    rows = rows_of(results, CLAMPED)
+    assert [(r["part"], r["world"], r["setting"]) for r in rows] == list(shares)
+    assert [float(r["share_of_leagues"]) for r in rows] == pytest.approx(
+        list(shares.values()), abs=6e-7
+    )
+    assert [r["needs_exception"] == "yes" for r in rows] == [r["setting"] in MARKED for r in rows]
 
 
 def test_the_adapting_thrower_picks_the_largest_drop() -> None:

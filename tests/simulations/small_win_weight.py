@@ -13,6 +13,7 @@ from open_evaluation.simulations import win_weight_study as study
 from open_evaluation.simulations.pool_leagues import LinkWorld, Meeting, Place, Season, Way
 from open_evaluation.simulations.study import verdict
 from open_evaluation.simulations.win_weight_study import (
+    ClampRow,
     ContrastRow,
     CurveRow,
     ExtraRow,
@@ -116,6 +117,7 @@ def made_up(
                     scored(ScoreRow(*where, name, name in judged, 0.0)) for name in names
                 )
                 spread = 0.5 + 0.1 * at + 0.01 * place
+                found.clamped.append(ClampRow(*where, (100 * at + 10 * place + 1) / 1100))
                 if study.needs_fit(world):
                     a = study.A_GRID[10 * at + place + 1]
                     found.fits.append(fit(Fit(*where, a, False, spread, True)))

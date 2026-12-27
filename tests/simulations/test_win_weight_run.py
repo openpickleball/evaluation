@@ -83,6 +83,7 @@ class Told:
     given: float = 0.0
     owed: int = 0
     flags: list[tuple[int, Place, bool]] = field(default_factory=list)
+    clamped: bool = False
 
 
 def is_flagged(engine: RatingEngine, game: Game) -> bool:
@@ -179,6 +180,7 @@ def tell(world: str, number: int, setting: str, way: str | None = None) -> Told:
                 )
             )
             assert result.counted
+            told.clamped |= bool(result.clamped)
             counts.update(game.players)
             if game.night >= FIRST and league.pools[0][0] in game.players:
                 told.first.append(nominal(league.pools[0][0]))
@@ -438,6 +440,14 @@ def test_the_flags_and_the_extra_weight() -> None:
             assert row.weight == pytest.approx(sum(one.given for one in told) / 2, abs=1e-9)
             assert row.owed == sum(one.owed for one in told) / 2
     assert len(results.extra) == 3 * 10
+
+
+def test_the_share_of_leagues_with_a_rating_at_the_end_of_the_range() -> None:
+    rows = {(row.world, row.setting): row.share for row in small_win_weight().clamped}
+    assert list(rows) == [(world, setting) for world in WORLDS for setting in names(world)]
+    for (world, setting), share in rows.items():
+        way = "fed" if world == "fed wins" else None
+        assert share == sum(tell(world, number, setting, way).clamped for number in TEST) / 2
 
 
 def test_the_group_is_connected_when_the_engine_says_so_of_every_player() -> None:

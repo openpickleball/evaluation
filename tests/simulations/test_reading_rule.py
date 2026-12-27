@@ -85,12 +85,12 @@ def test_every_value_and_every_bridge_weight_gets_an_outcome_and_nothing_else() 
     ]
 
 
-@pytest.mark.parametrize("rest", [N, S])
-def test_without_a_better_measure_win_weight_is_undecided(rest: Verdict) -> None:
+@pytest.mark.parametrize(("rest", "answer"), [(N, Answer.AWAY), (S, Answer.UNDECIDED)])
+def test_without_a_better_measure_no_setting_points_toward(rest: Verdict, answer: Answer) -> None:
     found = outcomes({}, rest)
     assert found[OURS].answer is Answer.UNDECIDED
-    # A gap error that is better nowhere points away.
-    assert found[BRIDGE].answer is Answer.AWAY
+    # A gap error without a gain points away, and one that nobody can tell does not.
+    assert found[BRIDGE].answer is answer
 
 
 # win_weight
@@ -221,6 +221,23 @@ def test_the_gap_error_must_beat_the_present_and_the_control(
     present: int, control: int, answer: Answer
 ) -> None:
     assert bridge({GAP: [B] * present}, [B] * control).answer is answer
+
+
+@pytest.mark.parametrize("known", [[N, N, N, N], [W, N, W, N], [N, N, N, W]])
+def test_a_gap_error_without_a_gain_points_away_when_four_worlds_say_so(
+    known: list[Verdict],
+) -> None:
+    no_gain = f"{GAP}, worse or no material difference"
+
+    def found(gap: list[Verdict]) -> Outcome:
+        return bridge({GAP: gap + [S] * (8 - len(gap))}, [S] * 8)
+
+    assert found([]).answer is Answer.UNDECIDED and found([]).against == ()
+    assert found(known[:3]).answer is Answer.UNDECIDED and found(known[:3]).against == ()
+    assert found(known).answer is Answer.AWAY
+    assert found(known).against == (Count(no_gain, 4, 8),)
+    # One world with a gain is enough against it.
+    assert found([B, *known]).answer is Answer.UNDECIDED
 
 
 def test_the_control_of_another_factor_does_not_count() -> None:
