@@ -5,6 +5,8 @@ The engine takes the mean of the two ratings for a team. Here a team's rating is
 w * weaker + (1 - w) * stronger, so that 0.5 repeats the engine. This changes the expected point
 share of a doubles match, and with it the win probability and the surprise that moves its four
 players. Everything else stays the engine's own, and singles never change.
+
+The candidate is on hold, so no plan can use it now. candidate.py has the reason.
 """
 
 import math

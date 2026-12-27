@@ -27,6 +27,7 @@ from .candidate import (
     check_candidate_rule,
     check_caps_known,
     check_fitted_value,
+    check_not_on_hold,
     is_stale,
 )
 from .candidate_caps import names_can_be_shown, uncovered_moves
@@ -536,6 +537,7 @@ def _check_candidate(top: Path, plan: CyclePlan) -> None:
     if isinstance(candidate, EngineCandidate):
         return
     candidate_lock(candidate, engine, package_at(top, "HEAD"), None)
+    check_not_on_hold(candidate)
 
 
 def plans_that_must_wait(repo: Path) -> list[str]:

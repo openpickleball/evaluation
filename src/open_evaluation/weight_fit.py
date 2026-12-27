@@ -30,7 +30,11 @@ _SAME_LOSS = 1e-12
 WARNINGS = (
     "A weight above 0.5 can also come from something that looks like it: compressed ratings, "
     "skewed skills or fixed partners.",
-    "How often this rule offers a value by mistake has not been measured yet.",
+    "In a simulated world with compressed ratings, whose strength we chose, and equal weights, "
+    "this rule offered a value by mistake in 16.5% of the leagues for one fit and 17.0% for five "
+    "looks, at up to 6,400 matches. In six other worlds it never did, in 200 leagues each. "
+    "The rule also misses much: a true weight of 0.58 was usually missed at every size, and one "
+    "of 2/3 up to 3,200 matches (reports/team-weight-2026-12/team-weight.md).",
 )
 
 Reason = Literal["too_few_matches", "flat", "grid_end", "one_date", "not_above", "rounded"]

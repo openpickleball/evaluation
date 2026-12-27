@@ -19,6 +19,7 @@ from typing import Any, get_type_hints
 from open_engine import Config
 
 from . import OpenEvalError
+from .candidate import IN_REPOSITORY
 from .clock import Clock, utc_now
 from .dataset import CellError, InputError, parse_date, parse_matches
 from .output import say
@@ -46,7 +47,8 @@ OLDEST_EXPORT = timedelta(days=28)
 # Exports come weekly, so an older last match may mean that the date is of a later one.
 _USUAL_GAP = timedelta(days=7)
 _MONDAY = 0
-_FILES = "team-weight-"
+_CANDIDATE = "team-weight"
+_FILES = f"{_CANDIDATE}-"
 
 
 class FitError(OpenEvalError):
@@ -87,7 +89,10 @@ class _Earlier:
 
 @dataclass(frozen=True)
 class FitRecord:
-    """One run. value is what a plan can use, and verdict says why, or why there is none."""
+    """One run. value is what a plan can use, and verdict says why, or why there is none.
+
+    on_hold is why no plan may use the candidate, whatever fit has. It is None without a hold.
+    """
 
     fitted_at: datetime
     export_date: date
@@ -100,6 +105,7 @@ class FitRecord:
     package: Package
     fit: WeightFit
     value: float | None
+    on_hold: str | None
     verdict: str
     earlier: EarlierFits
     plan_text: str | None
@@ -191,7 +197,8 @@ def _fit(source: Path, export_date: date, folder: Path, jobs: int, now: datetime
     fit = fit_team_weight(ledger, Config.published(release.parameter_set), jobs)
 
     last_day = export_date + OLDEST_EXPORT
-    value = fit.offered if now.date() <= last_day else None
+    on_hold = IN_REPOSITORY[_CANDIDATE].on_hold
+    value = fit.offered if on_hold is None and now.date() <= last_day else None
     this = _Earlier(
         now, export_date, export.data_version, release, running.package, _Found(fit.offered)
     )
@@ -208,7 +215,8 @@ def _fit(source: Path, export_date: date, folder: Path, jobs: int, now: datetime
         package=running.package,
         fit=fit,
         value=value,
-        verdict=_verdict(fit, value, last_day),
+        on_hold=on_hold,
+        verdict=_verdict(fit, value, last_day, on_hold),
         earlier=earlier,
         plan_text=None
         if value is None
@@ -266,7 +274,19 @@ def _count(found: Iterable[_Earlier], this: _Earlier) -> EarlierFits:
     return EarlierFits(len(offered), sum(offered.values()))
 
 
-def _verdict(fit: WeightFit, value: float | None, last_day: date) -> str:
+def _verdict(fit: WeightFit, value: float | None, last_day: date, on_hold: str | None) -> str:
+    if on_hold is not None:
+        found = (
+            explain(fit)
+            if fit.offered is None
+            else f"The rule found w = {fit.offered:.2f}, with the whole two-way interval above "
+            f"{NO_CHANGE}. That is no offer, and no plan may use it."
+        )
+        return (
+            f"No value is given, because the candidate {_CANDIDATE} is on hold. The hold is "
+            f"the reason, whatever the data show. {on_hold}\n\n"
+            f"What the data show, apart from the hold: {found}"
+        )
     if fit.reason is not None:
         return f"No candidate. {explain(fit)}"
     if value is None:
@@ -286,7 +306,7 @@ def _plan_text(
     reason = f"It was fitted before the lock, on the export of {export_date}."
     fields = {
         "rule": "parameter-set",
-        "candidate": {"kind": "in_repository", "name": "team-weight", "setting": {"w": value}},
+        "candidate": {"kind": "in_repository", "name": _CANDIDATE, "setting": {"w": value}},
         "fitted_value": {
             "name": "w",
             "value": value,
@@ -327,7 +347,9 @@ def _markdown(record: FitRecord) -> str:
         "This file is private. It holds results on matches of a window that can still be open.",
         "## Result",
         record.verdict,
-        f"The last day for the first merge of a plan with this export is {record.last_day}.",
+        f"The last day for the first merge of a plan with this export is {record.last_day}."
+        if record.on_hold is None
+        else "No plan can be merged with this export while the hold lasts.",
         *WARNINGS,
         "## What was fitted",
         "\n".join(
@@ -410,7 +432,10 @@ def _day(text: str) -> date:
 
 def register(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     parser = commands.add_parser(
-        "fit-team-weight", help="fit the weight of the weaker partner, for the plan of a cycle"
+        "fit-team-weight",
+        help="fit the weight of the weaker partner (the candidate is on hold: no value is given)"
+        if IN_REPOSITORY[_CANDIDATE].on_hold
+        else "fit the weight of the weaker partner, for the plan of a cycle",
     )
     parser.add_argument("--data", type=Path, required=True, help="the folder with the export")
     parser.add_argument(
@@ -433,7 +458,8 @@ def _run(args: argparse.Namespace) -> int:
     record = done.record
     say(f"data_version: {record.data_version}")
     say(_outcome(record))
-    say(f"last day for a plan: {record.last_day}")
+    if record.on_hold is None:
+        say(f"last day for a plan: {record.last_day}")
     if record.date_in_doubt:
         say(
             f"WARNING: the last match is of {record.last_match}, so {record.export_date} may not "
@@ -446,8 +472,14 @@ def _run(args: argparse.Namespace) -> int:
 def _outcome(record: FitRecord) -> str:
     """The value, or why there is none, without a hint at where the fit or its interval lies.
 
-    For the same reason an export that is too old is named before the fit is looked at.
+    For the same reason a hold, and an export that is too old, are named before the fit is looked
+    at.
     """
+    if record.on_hold is not None:
+        return (
+            f"no value: the candidate {_CANDIDATE} is on hold, whatever the data show. The fit is "
+            "kept in the files. It is no offer, and no plan may use it"
+        )
     if record.value is not None:
         return f"offered value: w = {record.value:.2f}"
     if record.fit.reason == "too_few_matches":
