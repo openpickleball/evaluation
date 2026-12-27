@@ -519,9 +519,9 @@ def _outcomes(found: _Found) -> list[str]:
                 f"{ENOUGH} of the linked worlds, and better than under the control with the same "
                 f"factor in at least {ENOUGH}. No Brier score, rating error or rank correlation "
                 "is worse than at present in a linked world or in the loose pool.",
-                f"**{Answer.AWAY}**: the {GAP.name} is better than at present in no linked world, "
-                f"and it is worse or shows no material difference in at least {ENOUGH} of them, "
-                f"or one measure is worse than at present in at least {ENOUGH} of them.",
+                f"**{Answer.AWAY}**: either the {GAP.name} is better than at present in no linked "
+                f"world, and it is worse or shows no material difference in at least {ENOUGH} of "
+                f"them, or one measure is worse than at present in at least {ENOUGH} of them.",
                 f"**{Answer.UNDECIDED}**: neither holds, or both do.",
             ]
         ),
@@ -846,8 +846,8 @@ def _why_a_drop_shrinks(found: _Found, part: Part) -> list[str]:
 
     return [
         "The drop with own stretch is divided by the setting's own stretch. So it can shrink "
-        "because the ratings spread out more, while the rating points lost do not. This table has "
-        f"the parts of the drop per thrown match for `{way}` in `{world.name}`:",
+        "because the ratings spread out more, even when the rating points lost do not. This table "
+        f"has the parts of the drop per thrown match for `{way}` in `{world.name}`:",
         _table(
             [
                 "Setting",

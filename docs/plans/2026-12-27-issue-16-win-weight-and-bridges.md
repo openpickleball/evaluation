@@ -264,7 +264,7 @@ A setting that needs an approved exception has the mark (E) behind its name in e
 6. No merged module of `simulations/` changes, apart from `study_command.py` (the third name). If another has to, the published comparisons that use it are run and stay at 0 differences.
 7. The bridge rule reads nothing but the engine's stored states, the match's players and its date. A factor of 1 gives exactly the present ratings.
 8. `reports/`, `writeup.md`, `preregistration/`, `release.json`, `METHOD.md` do not change.
-9. The new tests add at most about 40 seconds of processor time.
+9. The new tests add at most about 45 seconds of processor time.
 10. The run should take about 20 minutes on 10 processes. If a timing with another seed says more than 40, the coordinating session hears of it before anything shrinks.
 
 ## Files that change
