@@ -15,6 +15,17 @@ This repository holds the methodology and results of the first evaluation of the
 
 Start with [`writeup.md`](writeup.md). Its "Limitations first" section comes before anything else.
 
+## Self-reported matches on simulated leagues
+
+[This study](reports/self-reported-2026-12/self-reported.md) compares other settings of the engine with the present ones: a weight of 0.40 for a self-reported match, and a limit on how much repeated matches between the same teams count. **Its results depend on noise that we assumed**, and on leagues that we made up. It has no real match, so it can't say which setting is right, and it recommends none.
+
+Every simulated world was rated under two sets of base settings, `v1` and the engine defaults, and a case below is one world under one of them. The cases share players and schedules, so they don't confirm each other independently. The differences are in Brier score, and we chose 0.001 as the smallest one that counts.
+
+- **The weight.** Where the entered self-reported results were as reliable as league results, also when some players left out their losses, at least one weight from 0.60 to 1.00 was better than 0.40 in 6 of 8 cases. In the other 2, the study did not settle it. The best of 13 settings, picked on other leagues, gained 0.0009 to 0.0013. Where we added noise, wrong scores or made-up matches, no setting was better in any of 20 cases, and in 1 of them a better one is not ruled out. At two and three times the noise, a weight of 1.00 was worse in all 8 cases.
+- **The limit, in small groups that mostly play each other.** Where the same four players or four fixed pairs met on most nights and every match was real, the present limit declined 60% to 69% of the matches inside the group. Without the limit, predictions were better in 47 of 48 comparisons (inside the group and against outsiders, in 24 cases), and 1 was not settled.
+- **The limit, elsewhere.** In a random pool of real matches it applied to less than 0.2% of self-reported matches, so the study says little about it there. In a group of eight with changing partners it reduced the weight of 18% of the group's matches and declined almost none, and removing it made no material difference.
+- **What the limit protects against.** Where four players entered made-up matches, removing the limit made predictions worse in all 4 cases, by 0.010 to 0.011.
+
 ## Layout
 
 | Path | What it holds |
@@ -27,6 +38,7 @@ Start with [`writeup.md`](writeup.md). Its "Limitations first" section comes bef
 | `reports/v1-gap-2026-11/` | What a rating gap means under `v1`, as point share and win probability |
 | `reports/declared-scale-2026-11/`, `reports/ridge-check-2026-11/`, `reports/side-out-unit-2026-11/` | Checks on the rating scale and K |
 | `reports/behavior-2026-11/` | System behavior, doubles and gaming on simulated leagues, with CSV and figure files |
+| `reports/self-reported-2026-12/` | A study of the self-reported weight and the repeat limit on simulated leagues, with CSV and figure files. Its results depend on noise that we assumed |
 | `preregistration/` | The plan for a pre-registered test on play after 2026-11-24, and its lock record. Withdrawn on 2026-12-05 and never scored; see its README |
 | `src/open_evaluation/`, `tests/` | The code for the next evaluation: the input validation, the privacy and wording checks, the weekly count and the lock of a cycle, the correction of a wrong lock record, the monitoring of the open window, the deletion of exports that are due, a cycle's score, report, PDF and ship decision, the scoring core (predictions, metrics, baselines, intervals), the simulations and a synthetic stand-in for the match data. A report on a candidate also has how far its ratings move, its results by match type, club and rating band, and the check of its change caps |
 | `cycles/` | The format of a cycle's plan and result, how a cycle is locked, monitored and scored, how its lock record is corrected, and how exports are deleted. Each cycle that locks gets a folder here |
@@ -62,6 +74,12 @@ uv run open-eval simulate --out ../simulations --compare reports/behavior-2026-1
 ```
 
 Engine 1.0.0 and engine 1.1.0, the one installed here, both give the published numbers again. That holds for these simulations and says nothing about live OPEN ratings, which can differ between the two releases.
+
+**The study in `reports/self-reported-2026-12/`**, compared with the published numbers. It took about 26 minutes with 10 processes, and `--jobs` sets their number:
+
+```sh
+uv run open-eval study --name self-reported --out ../self-reported --compare reports/self-reported-2026-12
+```
 
 **The tests**, on as many processors as the computer has:
 

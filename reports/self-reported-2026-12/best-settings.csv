@@ -1,0 +1,101 @@
+part,world,base,scored_on,best_setting,settings_compared
+weights,as league: fixed skill,v1,played matches,weight 0.75,13
+weights,as league: fixed skill,Config(),played matches,weight 0.90,13
+weights,as league: changing skill,v1,played matches,weight 0.75,13
+weights,as league: changing skill,Config(),played matches,weight 1.00,13
+weights,noise x1.5: fixed skill,v1,played matches,all weights as at 0.20,13
+weights,noise x1.5: fixed skill,Config(),played matches,all weights as at 0.20,13
+weights,noise x1.5: changing skill,v1,played matches,all weights as at 0.20,13
+weights,noise x1.5: changing skill,Config(),played matches,weight 0.60,13
+weights,noise x2: fixed skill,v1,played matches,all weights as at 0.20,13
+weights,noise x2: fixed skill,Config(),played matches,all weights as at 0.20,13
+weights,noise x2: changing skill,v1,played matches,all weights as at 0.20,13
+weights,noise x2: changing skill,Config(),played matches,all weights as at 0.20,13
+weights,noise x3: fixed skill,v1,played matches,weight 0.20,13
+weights,noise x3: fixed skill,Config(),played matches,weight 0.20,13
+weights,noise x3: changing skill,v1,played matches,weight 0.20,13
+weights,noise x3: changing skill,Config(),played matches,weight 0.20,13
+weights,wrong scores: fixed skill,v1,played matches,weight 0.60,13
+weights,wrong scores: fixed skill,Config(),played matches,weight 0.60,13
+weights,wrong scores: changing skill,v1,played matches,weight 0.60,13
+weights,wrong scores: changing skill,Config(),played matches,weight 0.75,13
+weights,one-sided: fixed skill,v1,played matches,weight 0.75,13
+weights,one-sided: fixed skill,Config(),played matches,weight 0.75,13
+weights,one-sided: changing skill,v1,played matches,weight 0.75,13
+weights,one-sided: changing skill,Config(),played matches,weight 0.90,13
+weights,fabricated: fixed skill,v1,played matches,all weights as at 0.20,13
+weights,fabricated: fixed skill,Config(),played matches,all weights as at 0.20,13
+weights,fabricated: changing skill,v1,played matches,weight 0.60,13
+weights,fabricated: changing skill,Config(),played matches,all weights as at 0.20,13
+repeats,foursome: steady,v1,inside the group,"limit off, weight 0.60",14
+repeats,foursome: steady,v1,against outsiders,"limit off, weight 0.60",14
+repeats,foursome: steady,Config(),inside the group,"limit off, weight 0.60",14
+repeats,foursome: steady,Config(),against outsiders,"limit off, weight 0.60",14
+repeats,foursome: changing skill,v1,inside the group,"limit off, weight 0.60",14
+repeats,foursome: changing skill,v1,against outsiders,"limit off, weight 0.90",14
+repeats,foursome: changing skill,Config(),inside the group,"limit off, weight 0.90",14
+repeats,foursome: changing skill,Config(),against outsiders,"limit off, weight 0.90",14
+repeats,foursome: noisier,v1,inside the group,limit off,14
+repeats,foursome: noisier,v1,against outsiders,limit off,14
+repeats,foursome: noisier,Config(),inside the group,"limit off, weight 0.60",14
+repeats,foursome: noisier,Config(),against outsiders,limit off,14
+repeats,foursome: lasting edge,v1,inside the group,"limit off, weight 0.60",14
+repeats,foursome: lasting edge,v1,against outsiders,"limit off, weight 0.60",14
+repeats,foursome: lasting edge,Config(),inside the group,"limit off, weight 0.90",14
+repeats,foursome: lasting edge,Config(),against outsiders,weight 0.90,14
+repeats,"foursome, no outside play: steady",v1,inside the group,limit off,14
+repeats,"foursome, no outside play: steady",v1,against outsiders,"limit off, weight 0.60",14
+repeats,"foursome, no outside play: steady",Config(),inside the group,"limit off, weight 0.60",14
+repeats,"foursome, no outside play: steady",Config(),against outsiders,"limit off, weight 0.60",14
+repeats,"foursome, no outside play: changing skill",v1,inside the group,limit off,14
+repeats,"foursome, no outside play: changing skill",v1,against outsiders,"limit off, weight 0.60",14
+repeats,"foursome, no outside play: changing skill",Config(),inside the group,"limit off, weight 0.90",14
+repeats,"foursome, no outside play: changing skill",Config(),against outsiders,"limit off, weight 0.90",14
+repeats,"foursome, no outside play: noisier",v1,inside the group,"limit off, weight 0.60",14
+repeats,"foursome, no outside play: noisier",v1,against outsiders,"limit off, weight 0.60",14
+repeats,"foursome, no outside play: noisier",Config(),inside the group,"limit off, weight 0.60",14
+repeats,"foursome, no outside play: noisier",Config(),against outsiders,limit off,14
+repeats,"foursome, no outside play: lasting edge",v1,inside the group,limit off,14
+repeats,"foursome, no outside play: lasting edge",v1,against outsiders,"limit off, weight 0.60",14
+repeats,"foursome, no outside play: lasting edge",Config(),inside the group,"limit off, weight 0.60",14
+repeats,"foursome, no outside play: lasting edge",Config(),against outsiders,limit off,14
+repeats,fixed pairs: steady,v1,inside the group,limit off,14
+repeats,fixed pairs: steady,v1,against outsiders,"limit off, weight 0.60",14
+repeats,fixed pairs: steady,Config(),inside the group,"limit off, weight 0.60",14
+repeats,fixed pairs: steady,Config(),against outsiders,"limit off, weight 0.90",14
+repeats,fixed pairs: changing skill,v1,inside the group,limit off,14
+repeats,fixed pairs: changing skill,v1,against outsiders,"limit off, weight 0.60",14
+repeats,fixed pairs: changing skill,Config(),inside the group,limit off,14
+repeats,fixed pairs: changing skill,Config(),against outsiders,"limit off, weight 0.60",14
+repeats,fixed pairs: noisier,v1,inside the group,limit off,14
+repeats,fixed pairs: noisier,v1,against outsiders,limit off,14
+repeats,fixed pairs: noisier,Config(),inside the group,"limit off, weight 0.60",14
+repeats,fixed pairs: noisier,Config(),against outsiders,limit off,14
+repeats,fixed pairs: lasting edge,v1,inside the group,limit off,14
+repeats,fixed pairs: lasting edge,v1,against outsiders,"limit off, weight 0.60",14
+repeats,fixed pairs: lasting edge,Config(),inside the group,"limit off, weight 0.90",14
+repeats,fixed pairs: lasting edge,Config(),against outsiders,"limit off, weight 0.90",14
+repeats,eight rotating: steady,v1,inside the group,"limit off, weight 0.60",14
+repeats,eight rotating: steady,v1,against outsiders,"limit off, weight 0.60",14
+repeats,eight rotating: steady,Config(),inside the group,"limit off, weight 0.90",14
+repeats,eight rotating: steady,Config(),against outsiders,"limit off, weight 0.60",14
+repeats,eight rotating: changing skill,v1,inside the group,"limit off, weight 0.60",14
+repeats,eight rotating: changing skill,v1,against outsiders,"limit off, weight 0.60",14
+repeats,eight rotating: changing skill,Config(),inside the group,"limit off, weight 0.90",14
+repeats,eight rotating: changing skill,Config(),against outsiders,"limit off, weight 0.90",14
+repeats,eight rotating: noisier,v1,inside the group,window 30 days,14
+repeats,eight rotating: noisier,v1,against outsiders,factor 1,14
+repeats,eight rotating: noisier,Config(),inside the group,"limit off, weight 0.60",14
+repeats,eight rotating: noisier,Config(),against outsiders,factor 1,14
+repeats,eight rotating: lasting edge,v1,inside the group,"limit off, weight 0.60",14
+repeats,eight rotating: lasting edge,v1,against outsiders,weight 0.90,14
+repeats,eight rotating: lasting edge,Config(),inside the group,"limit off, weight 0.90",14
+repeats,eight rotating: lasting edge,Config(),against outsiders,"limit off, weight 0.90",14
+repeats,mixed pool: steady,v1,among all players,"limit off, weight 0.60",14
+repeats,mixed pool: steady,Config(),among all players,"limit off, weight 0.90",14
+repeats,mixed pool: changing skill,v1,among all players,"limit off, weight 0.60",14
+repeats,mixed pool: changing skill,Config(),among all players,"limit off, weight 0.90",14
+repeats,mixed pool: noisier,v1,among all players,factor 1,14
+repeats,mixed pool: noisier,Config(),among all players,factor 1,14
+repeats,mixed pool: lasting edge,v1,among all players,"limit off, weight 0.90",14
+repeats,mixed pool: lasting edge,Config(),among all players,"limit off, weight 0.90",14

@@ -1,0 +1,925 @@
+part,world,base,setting,a,at_an_end_of_the_grid
+weights,as league: fixed skill,v1,present,0.500,no
+weights,as league: fixed skill,v1,weight 0.10,0.425,no
+weights,as league: fixed skill,v1,weight 0.20,0.475,no
+weights,as league: fixed skill,v1,weight 0.30,0.500,no
+weights,as league: fixed skill,v1,weight 0.50,0.500,no
+weights,as league: fixed skill,v1,weight 0.60,0.475,no
+weights,as league: fixed skill,v1,weight 0.75,0.475,no
+weights,as league: fixed skill,v1,weight 0.90,0.450,no
+weights,as league: fixed skill,v1,weight 1.00,0.425,no
+weights,as league: fixed skill,v1,all weights as at 0.20,0.550,no
+weights,as league: fixed skill,v1,all weights as at 0.60,0.450,no
+weights,as league: fixed skill,v1,all weights as at 0.90,0.425,no
+weights,as league: fixed skill,v1,limit off,0.500,no
+weights,as league: fixed skill,Config(),present,0.875,no
+weights,as league: fixed skill,Config(),weight 0.10,0.850,no
+weights,as league: fixed skill,Config(),weight 0.20,0.900,no
+weights,as league: fixed skill,Config(),weight 0.30,0.900,no
+weights,as league: fixed skill,Config(),weight 0.50,0.850,no
+weights,as league: fixed skill,Config(),weight 0.60,0.825,no
+weights,as league: fixed skill,Config(),weight 0.75,0.775,no
+weights,as league: fixed skill,Config(),weight 0.90,0.750,no
+weights,as league: fixed skill,Config(),weight 1.00,0.725,no
+weights,as league: fixed skill,Config(),all weights as at 0.20,1.025,no
+weights,as league: fixed skill,Config(),all weights as at 0.60,0.800,no
+weights,as league: fixed skill,Config(),all weights as at 0.90,0.700,no
+weights,as league: fixed skill,Config(),limit off,0.875,no
+weights,as league: changing skill,v1,present,0.500,no
+weights,as league: changing skill,v1,weight 0.10,0.425,no
+weights,as league: changing skill,v1,weight 0.20,0.475,no
+weights,as league: changing skill,v1,weight 0.30,0.500,no
+weights,as league: changing skill,v1,weight 0.50,0.500,no
+weights,as league: changing skill,v1,weight 0.60,0.475,no
+weights,as league: changing skill,v1,weight 0.75,0.475,no
+weights,as league: changing skill,v1,weight 0.90,0.450,no
+weights,as league: changing skill,v1,weight 1.00,0.450,no
+weights,as league: changing skill,v1,all weights as at 0.20,0.550,no
+weights,as league: changing skill,v1,all weights as at 0.60,0.450,no
+weights,as league: changing skill,v1,all weights as at 0.90,0.425,no
+weights,as league: changing skill,v1,limit off,0.500,no
+weights,as league: changing skill,Config(),present,0.875,no
+weights,as league: changing skill,Config(),weight 0.10,0.850,no
+weights,as league: changing skill,Config(),weight 0.20,0.900,no
+weights,as league: changing skill,Config(),weight 0.30,0.900,no
+weights,as league: changing skill,Config(),weight 0.50,0.850,no
+weights,as league: changing skill,Config(),weight 0.60,0.825,no
+weights,as league: changing skill,Config(),weight 0.75,0.800,no
+weights,as league: changing skill,Config(),weight 0.90,0.750,no
+weights,as league: changing skill,Config(),weight 1.00,0.725,no
+weights,as league: changing skill,Config(),all weights as at 0.20,1.025,no
+weights,as league: changing skill,Config(),all weights as at 0.60,0.800,no
+weights,as league: changing skill,Config(),all weights as at 0.90,0.700,no
+weights,as league: changing skill,Config(),limit off,0.875,no
+weights,noise x1.5: fixed skill,v1,present,0.375,no
+weights,noise x1.5: fixed skill,v1,weight 0.10,0.350,no
+weights,noise x1.5: fixed skill,v1,weight 0.20,0.375,no
+weights,noise x1.5: fixed skill,v1,weight 0.30,0.375,no
+weights,noise x1.5: fixed skill,v1,weight 0.50,0.375,no
+weights,noise x1.5: fixed skill,v1,weight 0.60,0.350,no
+weights,noise x1.5: fixed skill,v1,weight 0.75,0.350,no
+weights,noise x1.5: fixed skill,v1,weight 0.90,0.325,no
+weights,noise x1.5: fixed skill,v1,weight 1.00,0.325,no
+weights,noise x1.5: fixed skill,v1,all weights as at 0.20,0.425,no
+weights,noise x1.5: fixed skill,v1,all weights as at 0.60,0.350,no
+weights,noise x1.5: fixed skill,v1,all weights as at 0.90,0.325,no
+weights,noise x1.5: fixed skill,v1,limit off,0.375,no
+weights,noise x1.5: fixed skill,Config(),present,0.700,no
+weights,noise x1.5: fixed skill,Config(),weight 0.10,0.700,no
+weights,noise x1.5: fixed skill,Config(),weight 0.20,0.725,no
+weights,noise x1.5: fixed skill,Config(),weight 0.30,0.700,no
+weights,noise x1.5: fixed skill,Config(),weight 0.50,0.650,no
+weights,noise x1.5: fixed skill,Config(),weight 0.60,0.625,no
+weights,noise x1.5: fixed skill,Config(),weight 0.75,0.600,no
+weights,noise x1.5: fixed skill,Config(),weight 0.90,0.550,no
+weights,noise x1.5: fixed skill,Config(),weight 1.00,0.550,no
+weights,noise x1.5: fixed skill,Config(),all weights as at 0.20,0.800,no
+weights,noise x1.5: fixed skill,Config(),all weights as at 0.60,0.625,no
+weights,noise x1.5: fixed skill,Config(),all weights as at 0.90,0.550,no
+weights,noise x1.5: fixed skill,Config(),limit off,0.700,no
+weights,noise x1.5: changing skill,v1,present,0.400,no
+weights,noise x1.5: changing skill,v1,weight 0.10,0.350,no
+weights,noise x1.5: changing skill,v1,weight 0.20,0.400,no
+weights,noise x1.5: changing skill,v1,weight 0.30,0.400,no
+weights,noise x1.5: changing skill,v1,weight 0.50,0.375,no
+weights,noise x1.5: changing skill,v1,weight 0.60,0.375,no
+weights,noise x1.5: changing skill,v1,weight 0.75,0.350,no
+weights,noise x1.5: changing skill,v1,weight 0.90,0.325,no
+weights,noise x1.5: changing skill,v1,weight 1.00,0.325,no
+weights,noise x1.5: changing skill,v1,all weights as at 0.20,0.450,no
+weights,noise x1.5: changing skill,v1,all weights as at 0.60,0.350,no
+weights,noise x1.5: changing skill,v1,all weights as at 0.90,0.325,no
+weights,noise x1.5: changing skill,v1,limit off,0.400,no
+weights,noise x1.5: changing skill,Config(),present,0.700,no
+weights,noise x1.5: changing skill,Config(),weight 0.10,0.700,no
+weights,noise x1.5: changing skill,Config(),weight 0.20,0.725,no
+weights,noise x1.5: changing skill,Config(),weight 0.30,0.725,no
+weights,noise x1.5: changing skill,Config(),weight 0.50,0.675,no
+weights,noise x1.5: changing skill,Config(),weight 0.60,0.650,no
+weights,noise x1.5: changing skill,Config(),weight 0.75,0.600,no
+weights,noise x1.5: changing skill,Config(),weight 0.90,0.575,no
+weights,noise x1.5: changing skill,Config(),weight 1.00,0.550,no
+weights,noise x1.5: changing skill,Config(),all weights as at 0.20,0.825,no
+weights,noise x1.5: changing skill,Config(),all weights as at 0.60,0.625,no
+weights,noise x1.5: changing skill,Config(),all weights as at 0.90,0.550,no
+weights,noise x1.5: changing skill,Config(),limit off,0.700,no
+weights,noise x2: fixed skill,v1,present,0.325,no
+weights,noise x2: fixed skill,v1,weight 0.10,0.300,no
+weights,noise x2: fixed skill,v1,weight 0.20,0.325,no
+weights,noise x2: fixed skill,v1,weight 0.30,0.325,no
+weights,noise x2: fixed skill,v1,weight 0.50,0.300,no
+weights,noise x2: fixed skill,v1,weight 0.60,0.300,no
+weights,noise x2: fixed skill,v1,weight 0.75,0.275,no
+weights,noise x2: fixed skill,v1,weight 0.90,0.250,no
+weights,noise x2: fixed skill,v1,weight 1.00,0.250,no
+weights,noise x2: fixed skill,v1,all weights as at 0.20,0.350,no
+weights,noise x2: fixed skill,v1,all weights as at 0.60,0.300,no
+weights,noise x2: fixed skill,v1,all weights as at 0.90,0.250,no
+weights,noise x2: fixed skill,v1,limit off,0.325,no
+weights,noise x2: fixed skill,Config(),present,0.575,no
+weights,noise x2: fixed skill,Config(),weight 0.10,0.600,no
+weights,noise x2: fixed skill,Config(),weight 0.20,0.625,no
+weights,noise x2: fixed skill,Config(),weight 0.30,0.600,no
+weights,noise x2: fixed skill,Config(),weight 0.50,0.550,no
+weights,noise x2: fixed skill,Config(),weight 0.60,0.525,no
+weights,noise x2: fixed skill,Config(),weight 0.75,0.475,no
+weights,noise x2: fixed skill,Config(),weight 0.90,0.450,no
+weights,noise x2: fixed skill,Config(),weight 1.00,0.425,no
+weights,noise x2: fixed skill,Config(),all weights as at 0.20,0.675,no
+weights,noise x2: fixed skill,Config(),all weights as at 0.60,0.525,no
+weights,noise x2: fixed skill,Config(),all weights as at 0.90,0.450,no
+weights,noise x2: fixed skill,Config(),limit off,0.575,no
+weights,noise x2: changing skill,v1,present,0.325,no
+weights,noise x2: changing skill,v1,weight 0.10,0.300,no
+weights,noise x2: changing skill,v1,weight 0.20,0.325,no
+weights,noise x2: changing skill,v1,weight 0.30,0.325,no
+weights,noise x2: changing skill,v1,weight 0.50,0.325,no
+weights,noise x2: changing skill,v1,weight 0.60,0.300,no
+weights,noise x2: changing skill,v1,weight 0.75,0.275,no
+weights,noise x2: changing skill,v1,weight 0.90,0.275,no
+weights,noise x2: changing skill,v1,weight 1.00,0.250,no
+weights,noise x2: changing skill,v1,all weights as at 0.20,0.375,no
+weights,noise x2: changing skill,v1,all weights as at 0.60,0.300,no
+weights,noise x2: changing skill,v1,all weights as at 0.90,0.275,no
+weights,noise x2: changing skill,v1,limit off,0.325,no
+weights,noise x2: changing skill,Config(),present,0.575,no
+weights,noise x2: changing skill,Config(),weight 0.10,0.600,no
+weights,noise x2: changing skill,Config(),weight 0.20,0.625,no
+weights,noise x2: changing skill,Config(),weight 0.30,0.600,no
+weights,noise x2: changing skill,Config(),weight 0.50,0.550,no
+weights,noise x2: changing skill,Config(),weight 0.60,0.525,no
+weights,noise x2: changing skill,Config(),weight 0.75,0.500,no
+weights,noise x2: changing skill,Config(),weight 0.90,0.475,no
+weights,noise x2: changing skill,Config(),weight 1.00,0.450,no
+weights,noise x2: changing skill,Config(),all weights as at 0.20,0.675,no
+weights,noise x2: changing skill,Config(),all weights as at 0.60,0.525,no
+weights,noise x2: changing skill,Config(),all weights as at 0.90,0.475,no
+weights,noise x2: changing skill,Config(),limit off,0.575,no
+weights,noise x3: fixed skill,v1,present,0.225,no
+weights,noise x3: fixed skill,v1,weight 0.10,0.250,no
+weights,noise x3: fixed skill,v1,weight 0.20,0.250,no
+weights,noise x3: fixed skill,v1,weight 0.30,0.250,no
+weights,noise x3: fixed skill,v1,weight 0.50,0.225,no
+weights,noise x3: fixed skill,v1,weight 0.60,0.200,no
+weights,noise x3: fixed skill,v1,weight 0.75,0.175,no
+weights,noise x3: fixed skill,v1,weight 0.90,0.175,no
+weights,noise x3: fixed skill,v1,weight 1.00,0.150,no
+weights,noise x3: fixed skill,v1,all weights as at 0.20,0.275,no
+weights,noise x3: fixed skill,v1,all weights as at 0.60,0.225,no
+weights,noise x3: fixed skill,v1,all weights as at 0.90,0.200,no
+weights,noise x3: fixed skill,v1,limit off,0.225,no
+weights,noise x3: fixed skill,Config(),present,0.450,no
+weights,noise x3: fixed skill,Config(),weight 0.10,0.500,no
+weights,noise x3: fixed skill,Config(),weight 0.20,0.500,no
+weights,noise x3: fixed skill,Config(),weight 0.30,0.475,no
+weights,noise x3: fixed skill,Config(),weight 0.50,0.400,no
+weights,noise x3: fixed skill,Config(),weight 0.60,0.375,no
+weights,noise x3: fixed skill,Config(),weight 0.75,0.350,no
+weights,noise x3: fixed skill,Config(),weight 0.90,0.325,no
+weights,noise x3: fixed skill,Config(),weight 1.00,0.300,no
+weights,noise x3: fixed skill,Config(),all weights as at 0.20,0.525,no
+weights,noise x3: fixed skill,Config(),all weights as at 0.60,0.400,no
+weights,noise x3: fixed skill,Config(),all weights as at 0.90,0.350,no
+weights,noise x3: fixed skill,Config(),limit off,0.450,no
+weights,noise x3: changing skill,v1,present,0.250,no
+weights,noise x3: changing skill,v1,weight 0.10,0.250,no
+weights,noise x3: changing skill,v1,weight 0.20,0.250,no
+weights,noise x3: changing skill,v1,weight 0.30,0.250,no
+weights,noise x3: changing skill,v1,weight 0.50,0.225,no
+weights,noise x3: changing skill,v1,weight 0.60,0.200,no
+weights,noise x3: changing skill,v1,weight 0.75,0.200,no
+weights,noise x3: changing skill,v1,weight 0.90,0.175,no
+weights,noise x3: changing skill,v1,weight 1.00,0.150,no
+weights,noise x3: changing skill,v1,all weights as at 0.20,0.275,no
+weights,noise x3: changing skill,v1,all weights as at 0.60,0.225,no
+weights,noise x3: changing skill,v1,all weights as at 0.90,0.200,no
+weights,noise x3: changing skill,v1,limit off,0.250,no
+weights,noise x3: changing skill,Config(),present,0.450,no
+weights,noise x3: changing skill,Config(),weight 0.10,0.500,no
+weights,noise x3: changing skill,Config(),weight 0.20,0.500,no
+weights,noise x3: changing skill,Config(),weight 0.30,0.475,no
+weights,noise x3: changing skill,Config(),weight 0.50,0.425,no
+weights,noise x3: changing skill,Config(),weight 0.60,0.400,no
+weights,noise x3: changing skill,Config(),weight 0.75,0.350,no
+weights,noise x3: changing skill,Config(),weight 0.90,0.325,no
+weights,noise x3: changing skill,Config(),weight 1.00,0.300,no
+weights,noise x3: changing skill,Config(),all weights as at 0.20,0.525,no
+weights,noise x3: changing skill,Config(),all weights as at 0.60,0.400,no
+weights,noise x3: changing skill,Config(),all weights as at 0.90,0.350,no
+weights,noise x3: changing skill,Config(),limit off,0.450,no
+weights,wrong scores: fixed skill,v1,present,0.500,no
+weights,wrong scores: fixed skill,v1,weight 0.10,0.425,no
+weights,wrong scores: fixed skill,v1,weight 0.20,0.475,no
+weights,wrong scores: fixed skill,v1,weight 0.30,0.500,no
+weights,wrong scores: fixed skill,v1,weight 0.50,0.500,no
+weights,wrong scores: fixed skill,v1,weight 0.60,0.500,no
+weights,wrong scores: fixed skill,v1,weight 0.75,0.475,no
+weights,wrong scores: fixed skill,v1,weight 0.90,0.450,no
+weights,wrong scores: fixed skill,v1,weight 1.00,0.450,no
+weights,wrong scores: fixed skill,v1,all weights as at 0.20,0.575,no
+weights,wrong scores: fixed skill,v1,all weights as at 0.60,0.475,no
+weights,wrong scores: fixed skill,v1,all weights as at 0.90,0.425,no
+weights,wrong scores: fixed skill,v1,limit off,0.500,no
+weights,wrong scores: fixed skill,Config(),present,0.900,no
+weights,wrong scores: fixed skill,Config(),weight 0.10,0.850,no
+weights,wrong scores: fixed skill,Config(),weight 0.20,0.900,no
+weights,wrong scores: fixed skill,Config(),weight 0.30,0.900,no
+weights,wrong scores: fixed skill,Config(),weight 0.50,0.875,no
+weights,wrong scores: fixed skill,Config(),weight 0.60,0.850,no
+weights,wrong scores: fixed skill,Config(),weight 0.75,0.800,no
+weights,wrong scores: fixed skill,Config(),weight 0.90,0.775,no
+weights,wrong scores: fixed skill,Config(),weight 1.00,0.750,no
+weights,wrong scores: fixed skill,Config(),all weights as at 0.20,1.050,no
+weights,wrong scores: fixed skill,Config(),all weights as at 0.60,0.800,no
+weights,wrong scores: fixed skill,Config(),all weights as at 0.90,0.700,no
+weights,wrong scores: fixed skill,Config(),limit off,0.900,no
+weights,wrong scores: changing skill,v1,present,0.500,no
+weights,wrong scores: changing skill,v1,weight 0.10,0.425,no
+weights,wrong scores: changing skill,v1,weight 0.20,0.475,no
+weights,wrong scores: changing skill,v1,weight 0.30,0.500,no
+weights,wrong scores: changing skill,v1,weight 0.50,0.500,no
+weights,wrong scores: changing skill,v1,weight 0.60,0.500,no
+weights,wrong scores: changing skill,v1,weight 0.75,0.475,no
+weights,wrong scores: changing skill,v1,weight 0.90,0.475,no
+weights,wrong scores: changing skill,v1,weight 1.00,0.450,no
+weights,wrong scores: changing skill,v1,all weights as at 0.20,0.575,no
+weights,wrong scores: changing skill,v1,all weights as at 0.60,0.475,no
+weights,wrong scores: changing skill,v1,all weights as at 0.90,0.425,no
+weights,wrong scores: changing skill,v1,limit off,0.500,no
+weights,wrong scores: changing skill,Config(),present,0.900,no
+weights,wrong scores: changing skill,Config(),weight 0.10,0.825,no
+weights,wrong scores: changing skill,Config(),weight 0.20,0.900,no
+weights,wrong scores: changing skill,Config(),weight 0.30,0.900,no
+weights,wrong scores: changing skill,Config(),weight 0.50,0.875,no
+weights,wrong scores: changing skill,Config(),weight 0.60,0.850,no
+weights,wrong scores: changing skill,Config(),weight 0.75,0.800,no
+weights,wrong scores: changing skill,Config(),weight 0.90,0.775,no
+weights,wrong scores: changing skill,Config(),weight 1.00,0.750,no
+weights,wrong scores: changing skill,Config(),all weights as at 0.20,1.050,no
+weights,wrong scores: changing skill,Config(),all weights as at 0.60,0.800,no
+weights,wrong scores: changing skill,Config(),all weights as at 0.90,0.725,no
+weights,wrong scores: changing skill,Config(),limit off,0.900,no
+weights,one-sided: fixed skill,v1,present,0.475,no
+weights,one-sided: fixed skill,v1,weight 0.10,0.425,no
+weights,one-sided: fixed skill,v1,weight 0.20,0.450,no
+weights,one-sided: fixed skill,v1,weight 0.30,0.475,no
+weights,one-sided: fixed skill,v1,weight 0.50,0.475,no
+weights,one-sided: fixed skill,v1,weight 0.60,0.475,no
+weights,one-sided: fixed skill,v1,weight 0.75,0.450,no
+weights,one-sided: fixed skill,v1,weight 0.90,0.450,no
+weights,one-sided: fixed skill,v1,weight 1.00,0.425,no
+weights,one-sided: fixed skill,v1,all weights as at 0.20,0.550,no
+weights,one-sided: fixed skill,v1,all weights as at 0.60,0.450,no
+weights,one-sided: fixed skill,v1,all weights as at 0.90,0.400,no
+weights,one-sided: fixed skill,v1,limit off,0.475,no
+weights,one-sided: fixed skill,Config(),present,0.875,no
+weights,one-sided: fixed skill,Config(),weight 0.10,0.825,no
+weights,one-sided: fixed skill,Config(),weight 0.20,0.875,no
+weights,one-sided: fixed skill,Config(),weight 0.30,0.875,no
+weights,one-sided: fixed skill,Config(),weight 0.50,0.850,no
+weights,one-sided: fixed skill,Config(),weight 0.60,0.825,no
+weights,one-sided: fixed skill,Config(),weight 0.75,0.775,no
+weights,one-sided: fixed skill,Config(),weight 0.90,0.750,no
+weights,one-sided: fixed skill,Config(),weight 1.00,0.725,no
+weights,one-sided: fixed skill,Config(),all weights as at 0.20,1.025,no
+weights,one-sided: fixed skill,Config(),all weights as at 0.60,0.775,no
+weights,one-sided: fixed skill,Config(),all weights as at 0.90,0.700,no
+weights,one-sided: fixed skill,Config(),limit off,0.875,no
+weights,one-sided: changing skill,v1,present,0.500,no
+weights,one-sided: changing skill,v1,weight 0.10,0.425,no
+weights,one-sided: changing skill,v1,weight 0.20,0.450,no
+weights,one-sided: changing skill,v1,weight 0.30,0.475,no
+weights,one-sided: changing skill,v1,weight 0.50,0.475,no
+weights,one-sided: changing skill,v1,weight 0.60,0.475,no
+weights,one-sided: changing skill,v1,weight 0.75,0.475,no
+weights,one-sided: changing skill,v1,weight 0.90,0.450,no
+weights,one-sided: changing skill,v1,weight 1.00,0.450,no
+weights,one-sided: changing skill,v1,all weights as at 0.20,0.550,no
+weights,one-sided: changing skill,v1,all weights as at 0.60,0.450,no
+weights,one-sided: changing skill,v1,all weights as at 0.90,0.400,no
+weights,one-sided: changing skill,v1,limit off,0.500,no
+weights,one-sided: changing skill,Config(),present,0.875,no
+weights,one-sided: changing skill,Config(),weight 0.10,0.825,no
+weights,one-sided: changing skill,Config(),weight 0.20,0.875,no
+weights,one-sided: changing skill,Config(),weight 0.30,0.900,no
+weights,one-sided: changing skill,Config(),weight 0.50,0.850,no
+weights,one-sided: changing skill,Config(),weight 0.60,0.825,no
+weights,one-sided: changing skill,Config(),weight 0.75,0.800,no
+weights,one-sided: changing skill,Config(),weight 0.90,0.750,no
+weights,one-sided: changing skill,Config(),weight 1.00,0.725,no
+weights,one-sided: changing skill,Config(),all weights as at 0.20,1.025,no
+weights,one-sided: changing skill,Config(),all weights as at 0.60,0.800,no
+weights,one-sided: changing skill,Config(),all weights as at 0.90,0.700,no
+weights,one-sided: changing skill,Config(),limit off,0.875,no
+weights,fabricated: fixed skill,v1,present,0.475,no
+weights,fabricated: fixed skill,v1,weight 0.10,0.425,no
+weights,fabricated: fixed skill,v1,weight 0.20,0.450,no
+weights,fabricated: fixed skill,v1,weight 0.30,0.475,no
+weights,fabricated: fixed skill,v1,weight 0.50,0.450,no
+weights,fabricated: fixed skill,v1,weight 0.60,0.450,no
+weights,fabricated: fixed skill,v1,weight 0.75,0.425,no
+weights,fabricated: fixed skill,v1,weight 0.90,0.400,no
+weights,fabricated: fixed skill,v1,weight 1.00,0.400,no
+weights,fabricated: fixed skill,v1,all weights as at 0.20,0.525,no
+weights,fabricated: fixed skill,v1,all weights as at 0.60,0.425,no
+weights,fabricated: fixed skill,v1,all weights as at 0.90,0.400,no
+weights,fabricated: fixed skill,v1,limit off,0.300,no
+weights,fabricated: fixed skill,Config(),present,0.825,no
+weights,fabricated: fixed skill,Config(),weight 0.10,0.850,no
+weights,fabricated: fixed skill,Config(),weight 0.20,0.875,no
+weights,fabricated: fixed skill,Config(),weight 0.30,0.850,no
+weights,fabricated: fixed skill,Config(),weight 0.50,0.800,no
+weights,fabricated: fixed skill,Config(),weight 0.60,0.750,no
+weights,fabricated: fixed skill,Config(),weight 0.75,0.700,no
+weights,fabricated: fixed skill,Config(),weight 0.90,0.650,no
+weights,fabricated: fixed skill,Config(),weight 1.00,0.625,no
+weights,fabricated: fixed skill,Config(),all weights as at 0.20,0.975,no
+weights,fabricated: fixed skill,Config(),all weights as at 0.60,0.750,no
+weights,fabricated: fixed skill,Config(),all weights as at 0.90,0.650,no
+weights,fabricated: fixed skill,Config(),limit off,0.500,no
+weights,fabricated: changing skill,v1,present,0.475,no
+weights,fabricated: changing skill,v1,weight 0.10,0.425,no
+weights,fabricated: changing skill,v1,weight 0.20,0.475,no
+weights,fabricated: changing skill,v1,weight 0.30,0.475,no
+weights,fabricated: changing skill,v1,weight 0.50,0.475,no
+weights,fabricated: changing skill,v1,weight 0.60,0.450,no
+weights,fabricated: changing skill,v1,weight 0.75,0.425,no
+weights,fabricated: changing skill,v1,weight 0.90,0.425,no
+weights,fabricated: changing skill,v1,weight 1.00,0.400,no
+weights,fabricated: changing skill,v1,all weights as at 0.20,0.525,no
+weights,fabricated: changing skill,v1,all weights as at 0.60,0.450,no
+weights,fabricated: changing skill,v1,all weights as at 0.90,0.400,no
+weights,fabricated: changing skill,v1,limit off,0.300,no
+weights,fabricated: changing skill,Config(),present,0.850,no
+weights,fabricated: changing skill,Config(),weight 0.10,0.850,no
+weights,fabricated: changing skill,Config(),weight 0.20,0.875,no
+weights,fabricated: changing skill,Config(),weight 0.30,0.875,no
+weights,fabricated: changing skill,Config(),weight 0.50,0.800,no
+weights,fabricated: changing skill,Config(),weight 0.60,0.775,no
+weights,fabricated: changing skill,Config(),weight 0.75,0.725,no
+weights,fabricated: changing skill,Config(),weight 0.90,0.675,no
+weights,fabricated: changing skill,Config(),weight 1.00,0.650,no
+weights,fabricated: changing skill,Config(),all weights as at 0.20,0.975,no
+weights,fabricated: changing skill,Config(),all weights as at 0.60,0.750,no
+weights,fabricated: changing skill,Config(),all weights as at 0.90,0.650,no
+weights,fabricated: changing skill,Config(),limit off,0.525,no
+repeats,foursome: steady,v1,present,0.475,no
+repeats,foursome: steady,v1,factor 1,0.475,no
+repeats,foursome: steady,v1,"factor 1, at most 8",0.475,no
+repeats,foursome: steady,v1,"factor 0.75, no maximum",0.475,no
+repeats,foursome: steady,v1,"factor 0.5, no maximum",0.475,no
+repeats,foursome: steady,v1,at most 2,0.475,no
+repeats,foursome: steady,v1,window 30 days,0.475,no
+repeats,foursome: steady,v1,limit off,0.475,no
+repeats,foursome: steady,v1,"limit off, weight 0.10",0.425,no
+repeats,foursome: steady,v1,"limit off, weight 0.20",0.475,no
+repeats,foursome: steady,v1,"limit off, weight 0.60",0.475,no
+repeats,foursome: steady,v1,"limit off, weight 0.90",0.425,no
+repeats,foursome: steady,v1,weight 0.20,0.450,no
+repeats,foursome: steady,v1,weight 0.90,0.425,no
+repeats,foursome: steady,Config(),present,0.875,no
+repeats,foursome: steady,Config(),factor 1,0.850,no
+repeats,foursome: steady,Config(),"factor 1, at most 8",0.850,no
+repeats,foursome: steady,Config(),"factor 0.75, no maximum",0.875,no
+repeats,foursome: steady,Config(),"factor 0.5, no maximum",0.875,no
+repeats,foursome: steady,Config(),at most 2,0.875,no
+repeats,foursome: steady,Config(),window 30 days,0.875,no
+repeats,foursome: steady,Config(),limit off,0.850,no
+repeats,foursome: steady,Config(),"limit off, weight 0.10",0.850,no
+repeats,foursome: steady,Config(),"limit off, weight 0.20",0.875,no
+repeats,foursome: steady,Config(),"limit off, weight 0.60",0.800,no
+repeats,foursome: steady,Config(),"limit off, weight 0.90",0.725,no
+repeats,foursome: steady,Config(),weight 0.20,0.875,no
+repeats,foursome: steady,Config(),weight 0.90,0.725,no
+repeats,foursome: changing skill,v1,present,0.500,no
+repeats,foursome: changing skill,v1,factor 1,0.500,no
+repeats,foursome: changing skill,v1,"factor 1, at most 8",0.500,no
+repeats,foursome: changing skill,v1,"factor 0.75, no maximum",0.500,no
+repeats,foursome: changing skill,v1,"factor 0.5, no maximum",0.500,no
+repeats,foursome: changing skill,v1,at most 2,0.500,no
+repeats,foursome: changing skill,v1,window 30 days,0.500,no
+repeats,foursome: changing skill,v1,limit off,0.500,no
+repeats,foursome: changing skill,v1,"limit off, weight 0.10",0.425,no
+repeats,foursome: changing skill,v1,"limit off, weight 0.20",0.475,no
+repeats,foursome: changing skill,v1,"limit off, weight 0.60",0.475,no
+repeats,foursome: changing skill,v1,"limit off, weight 0.90",0.450,no
+repeats,foursome: changing skill,v1,weight 0.20,0.475,no
+repeats,foursome: changing skill,v1,weight 0.90,0.450,no
+repeats,foursome: changing skill,Config(),present,0.875,no
+repeats,foursome: changing skill,Config(),factor 1,0.875,no
+repeats,foursome: changing skill,Config(),"factor 1, at most 8",0.875,no
+repeats,foursome: changing skill,Config(),"factor 0.75, no maximum",0.875,no
+repeats,foursome: changing skill,Config(),"factor 0.5, no maximum",0.875,no
+repeats,foursome: changing skill,Config(),at most 2,0.875,no
+repeats,foursome: changing skill,Config(),window 30 days,0.875,no
+repeats,foursome: changing skill,Config(),limit off,0.875,no
+repeats,foursome: changing skill,Config(),"limit off, weight 0.10",0.850,no
+repeats,foursome: changing skill,Config(),"limit off, weight 0.20",0.900,no
+repeats,foursome: changing skill,Config(),"limit off, weight 0.60",0.825,no
+repeats,foursome: changing skill,Config(),"limit off, weight 0.90",0.725,no
+repeats,foursome: changing skill,Config(),weight 0.20,0.900,no
+repeats,foursome: changing skill,Config(),weight 0.90,0.750,no
+repeats,foursome: noisier,v1,present,0.325,no
+repeats,foursome: noisier,v1,factor 1,0.325,no
+repeats,foursome: noisier,v1,"factor 1, at most 8",0.325,no
+repeats,foursome: noisier,v1,"factor 0.75, no maximum",0.325,no
+repeats,foursome: noisier,v1,"factor 0.5, no maximum",0.325,no
+repeats,foursome: noisier,v1,at most 2,0.325,no
+repeats,foursome: noisier,v1,window 30 days,0.325,no
+repeats,foursome: noisier,v1,limit off,0.325,no
+repeats,foursome: noisier,v1,"limit off, weight 0.10",0.300,no
+repeats,foursome: noisier,v1,"limit off, weight 0.20",0.325,no
+repeats,foursome: noisier,v1,"limit off, weight 0.60",0.300,no
+repeats,foursome: noisier,v1,"limit off, weight 0.90",0.250,no
+repeats,foursome: noisier,v1,weight 0.20,0.325,no
+repeats,foursome: noisier,v1,weight 0.90,0.250,no
+repeats,foursome: noisier,Config(),present,0.600,no
+repeats,foursome: noisier,Config(),factor 1,0.575,no
+repeats,foursome: noisier,Config(),"factor 1, at most 8",0.575,no
+repeats,foursome: noisier,Config(),"factor 0.75, no maximum",0.600,no
+repeats,foursome: noisier,Config(),"factor 0.5, no maximum",0.600,no
+repeats,foursome: noisier,Config(),at most 2,0.575,no
+repeats,foursome: noisier,Config(),window 30 days,0.600,no
+repeats,foursome: noisier,Config(),limit off,0.575,no
+repeats,foursome: noisier,Config(),"limit off, weight 0.10",0.625,no
+repeats,foursome: noisier,Config(),"limit off, weight 0.20",0.625,no
+repeats,foursome: noisier,Config(),"limit off, weight 0.60",0.525,no
+repeats,foursome: noisier,Config(),"limit off, weight 0.90",0.450,no
+repeats,foursome: noisier,Config(),weight 0.20,0.625,no
+repeats,foursome: noisier,Config(),weight 0.90,0.450,no
+repeats,foursome: lasting edge,v1,present,0.450,no
+repeats,foursome: lasting edge,v1,factor 1,0.450,no
+repeats,foursome: lasting edge,v1,"factor 1, at most 8",0.450,no
+repeats,foursome: lasting edge,v1,"factor 0.75, no maximum",0.450,no
+repeats,foursome: lasting edge,v1,"factor 0.5, no maximum",0.450,no
+repeats,foursome: lasting edge,v1,at most 2,0.450,no
+repeats,foursome: lasting edge,v1,window 30 days,0.450,no
+repeats,foursome: lasting edge,v1,limit off,0.450,no
+repeats,foursome: lasting edge,v1,"limit off, weight 0.10",0.400,no
+repeats,foursome: lasting edge,v1,"limit off, weight 0.20",0.450,no
+repeats,foursome: lasting edge,v1,"limit off, weight 0.60",0.425,no
+repeats,foursome: lasting edge,v1,"limit off, weight 0.90",0.400,no
+repeats,foursome: lasting edge,v1,weight 0.20,0.425,no
+repeats,foursome: lasting edge,v1,weight 0.90,0.400,no
+repeats,foursome: lasting edge,Config(),present,0.825,no
+repeats,foursome: lasting edge,Config(),factor 1,0.825,no
+repeats,foursome: lasting edge,Config(),"factor 1, at most 8",0.800,no
+repeats,foursome: lasting edge,Config(),"factor 0.75, no maximum",0.825,no
+repeats,foursome: lasting edge,Config(),"factor 0.5, no maximum",0.825,no
+repeats,foursome: lasting edge,Config(),at most 2,0.825,no
+repeats,foursome: lasting edge,Config(),window 30 days,0.825,no
+repeats,foursome: lasting edge,Config(),limit off,0.800,no
+repeats,foursome: lasting edge,Config(),"limit off, weight 0.10",0.800,no
+repeats,foursome: lasting edge,Config(),"limit off, weight 0.20",0.850,no
+repeats,foursome: lasting edge,Config(),"limit off, weight 0.60",0.750,no
+repeats,foursome: lasting edge,Config(),"limit off, weight 0.90",0.650,no
+repeats,foursome: lasting edge,Config(),weight 0.20,0.825,no
+repeats,foursome: lasting edge,Config(),weight 0.90,0.675,no
+repeats,"foursome, no outside play: steady",v1,present,0.500,no
+repeats,"foursome, no outside play: steady",v1,factor 1,0.475,no
+repeats,"foursome, no outside play: steady",v1,"factor 1, at most 8",0.475,no
+repeats,"foursome, no outside play: steady",v1,"factor 0.75, no maximum",0.500,no
+repeats,"foursome, no outside play: steady",v1,"factor 0.5, no maximum",0.500,no
+repeats,"foursome, no outside play: steady",v1,at most 2,0.500,no
+repeats,"foursome, no outside play: steady",v1,window 30 days,0.500,no
+repeats,"foursome, no outside play: steady",v1,limit off,0.475,no
+repeats,"foursome, no outside play: steady",v1,"limit off, weight 0.10",0.425,no
+repeats,"foursome, no outside play: steady",v1,"limit off, weight 0.20",0.475,no
+repeats,"foursome, no outside play: steady",v1,"limit off, weight 0.60",0.475,no
+repeats,"foursome, no outside play: steady",v1,"limit off, weight 0.90",0.450,no
+repeats,"foursome, no outside play: steady",v1,weight 0.20,0.475,no
+repeats,"foursome, no outside play: steady",v1,weight 0.90,0.425,no
+repeats,"foursome, no outside play: steady",Config(),present,0.900,no
+repeats,"foursome, no outside play: steady",Config(),factor 1,0.875,no
+repeats,"foursome, no outside play: steady",Config(),"factor 1, at most 8",0.875,no
+repeats,"foursome, no outside play: steady",Config(),"factor 0.75, no maximum",0.900,no
+repeats,"foursome, no outside play: steady",Config(),"factor 0.5, no maximum",0.900,no
+repeats,"foursome, no outside play: steady",Config(),at most 2,0.900,no
+repeats,"foursome, no outside play: steady",Config(),window 30 days,0.900,no
+repeats,"foursome, no outside play: steady",Config(),limit off,0.875,no
+repeats,"foursome, no outside play: steady",Config(),"limit off, weight 0.10",0.875,no
+repeats,"foursome, no outside play: steady",Config(),"limit off, weight 0.20",0.900,no
+repeats,"foursome, no outside play: steady",Config(),"limit off, weight 0.60",0.825,no
+repeats,"foursome, no outside play: steady",Config(),"limit off, weight 0.90",0.725,no
+repeats,"foursome, no outside play: steady",Config(),weight 0.20,0.900,no
+repeats,"foursome, no outside play: steady",Config(),weight 0.90,0.750,no
+repeats,"foursome, no outside play: changing skill",v1,present,0.500,no
+repeats,"foursome, no outside play: changing skill",v1,factor 1,0.475,no
+repeats,"foursome, no outside play: changing skill",v1,"factor 1, at most 8",0.475,no
+repeats,"foursome, no outside play: changing skill",v1,"factor 0.75, no maximum",0.500,no
+repeats,"foursome, no outside play: changing skill",v1,"factor 0.5, no maximum",0.500,no
+repeats,"foursome, no outside play: changing skill",v1,at most 2,0.500,no
+repeats,"foursome, no outside play: changing skill",v1,window 30 days,0.500,no
+repeats,"foursome, no outside play: changing skill",v1,limit off,0.500,no
+repeats,"foursome, no outside play: changing skill",v1,"limit off, weight 0.10",0.425,no
+repeats,"foursome, no outside play: changing skill",v1,"limit off, weight 0.20",0.475,no
+repeats,"foursome, no outside play: changing skill",v1,"limit off, weight 0.60",0.475,no
+repeats,"foursome, no outside play: changing skill",v1,"limit off, weight 0.90",0.450,no
+repeats,"foursome, no outside play: changing skill",v1,weight 0.20,0.475,no
+repeats,"foursome, no outside play: changing skill",v1,weight 0.90,0.425,no
+repeats,"foursome, no outside play: changing skill",Config(),present,0.900,no
+repeats,"foursome, no outside play: changing skill",Config(),factor 1,0.875,no
+repeats,"foursome, no outside play: changing skill",Config(),"factor 1, at most 8",0.875,no
+repeats,"foursome, no outside play: changing skill",Config(),"factor 0.75, no maximum",0.900,no
+repeats,"foursome, no outside play: changing skill",Config(),"factor 0.5, no maximum",0.900,no
+repeats,"foursome, no outside play: changing skill",Config(),at most 2,0.900,no
+repeats,"foursome, no outside play: changing skill",Config(),window 30 days,0.900,no
+repeats,"foursome, no outside play: changing skill",Config(),limit off,0.875,no
+repeats,"foursome, no outside play: changing skill",Config(),"limit off, weight 0.10",0.850,no
+repeats,"foursome, no outside play: changing skill",Config(),"limit off, weight 0.20",0.900,no
+repeats,"foursome, no outside play: changing skill",Config(),"limit off, weight 0.60",0.800,no
+repeats,"foursome, no outside play: changing skill",Config(),"limit off, weight 0.90",0.725,no
+repeats,"foursome, no outside play: changing skill",Config(),weight 0.20,0.900,no
+repeats,"foursome, no outside play: changing skill",Config(),weight 0.90,0.750,no
+repeats,"foursome, no outside play: noisier",v1,present,0.300,no
+repeats,"foursome, no outside play: noisier",v1,factor 1,0.300,no
+repeats,"foursome, no outside play: noisier",v1,"factor 1, at most 8",0.300,no
+repeats,"foursome, no outside play: noisier",v1,"factor 0.75, no maximum",0.325,no
+repeats,"foursome, no outside play: noisier",v1,"factor 0.5, no maximum",0.300,no
+repeats,"foursome, no outside play: noisier",v1,at most 2,0.300,no
+repeats,"foursome, no outside play: noisier",v1,window 30 days,0.325,no
+repeats,"foursome, no outside play: noisier",v1,limit off,0.300,no
+repeats,"foursome, no outside play: noisier",v1,"limit off, weight 0.10",0.300,no
+repeats,"foursome, no outside play: noisier",v1,"limit off, weight 0.20",0.325,no
+repeats,"foursome, no outside play: noisier",v1,"limit off, weight 0.60",0.300,no
+repeats,"foursome, no outside play: noisier",v1,"limit off, weight 0.90",0.250,no
+repeats,"foursome, no outside play: noisier",v1,weight 0.20,0.325,no
+repeats,"foursome, no outside play: noisier",v1,weight 0.90,0.250,no
+repeats,"foursome, no outside play: noisier",Config(),present,0.575,no
+repeats,"foursome, no outside play: noisier",Config(),factor 1,0.550,no
+repeats,"foursome, no outside play: noisier",Config(),"factor 1, at most 8",0.550,no
+repeats,"foursome, no outside play: noisier",Config(),"factor 0.75, no maximum",0.575,no
+repeats,"foursome, no outside play: noisier",Config(),"factor 0.5, no maximum",0.575,no
+repeats,"foursome, no outside play: noisier",Config(),at most 2,0.575,no
+repeats,"foursome, no outside play: noisier",Config(),window 30 days,0.575,no
+repeats,"foursome, no outside play: noisier",Config(),limit off,0.550,no
+repeats,"foursome, no outside play: noisier",Config(),"limit off, weight 0.10",0.600,no
+repeats,"foursome, no outside play: noisier",Config(),"limit off, weight 0.20",0.600,no
+repeats,"foursome, no outside play: noisier",Config(),"limit off, weight 0.60",0.500,no
+repeats,"foursome, no outside play: noisier",Config(),"limit off, weight 0.90",0.425,no
+repeats,"foursome, no outside play: noisier",Config(),weight 0.20,0.600,no
+repeats,"foursome, no outside play: noisier",Config(),weight 0.90,0.450,no
+repeats,"foursome, no outside play: lasting edge",v1,present,0.450,no
+repeats,"foursome, no outside play: lasting edge",v1,factor 1,0.450,no
+repeats,"foursome, no outside play: lasting edge",v1,"factor 1, at most 8",0.450,no
+repeats,"foursome, no outside play: lasting edge",v1,"factor 0.75, no maximum",0.450,no
+repeats,"foursome, no outside play: lasting edge",v1,"factor 0.5, no maximum",0.450,no
+repeats,"foursome, no outside play: lasting edge",v1,at most 2,0.450,no
+repeats,"foursome, no outside play: lasting edge",v1,window 30 days,0.475,no
+repeats,"foursome, no outside play: lasting edge",v1,limit off,0.450,no
+repeats,"foursome, no outside play: lasting edge",v1,"limit off, weight 0.10",0.400,no
+repeats,"foursome, no outside play: lasting edge",v1,"limit off, weight 0.20",0.450,no
+repeats,"foursome, no outside play: lasting edge",v1,"limit off, weight 0.60",0.425,no
+repeats,"foursome, no outside play: lasting edge",v1,"limit off, weight 0.90",0.400,no
+repeats,"foursome, no outside play: lasting edge",v1,weight 0.20,0.450,no
+repeats,"foursome, no outside play: lasting edge",v1,weight 0.90,0.400,no
+repeats,"foursome, no outside play: lasting edge",Config(),present,0.825,no
+repeats,"foursome, no outside play: lasting edge",Config(),factor 1,0.825,no
+repeats,"foursome, no outside play: lasting edge",Config(),"factor 1, at most 8",0.800,no
+repeats,"foursome, no outside play: lasting edge",Config(),"factor 0.75, no maximum",0.825,no
+repeats,"foursome, no outside play: lasting edge",Config(),"factor 0.5, no maximum",0.825,no
+repeats,"foursome, no outside play: lasting edge",Config(),at most 2,0.825,no
+repeats,"foursome, no outside play: lasting edge",Config(),window 30 days,0.850,no
+repeats,"foursome, no outside play: lasting edge",Config(),limit off,0.800,no
+repeats,"foursome, no outside play: lasting edge",Config(),"limit off, weight 0.10",0.800,no
+repeats,"foursome, no outside play: lasting edge",Config(),"limit off, weight 0.20",0.850,no
+repeats,"foursome, no outside play: lasting edge",Config(),"limit off, weight 0.60",0.750,no
+repeats,"foursome, no outside play: lasting edge",Config(),"limit off, weight 0.90",0.675,no
+repeats,"foursome, no outside play: lasting edge",Config(),weight 0.20,0.825,no
+repeats,"foursome, no outside play: lasting edge",Config(),weight 0.90,0.700,no
+repeats,fixed pairs: steady,v1,present,0.475,no
+repeats,fixed pairs: steady,v1,factor 1,0.475,no
+repeats,fixed pairs: steady,v1,"factor 1, at most 8",0.475,no
+repeats,fixed pairs: steady,v1,"factor 0.75, no maximum",0.475,no
+repeats,fixed pairs: steady,v1,"factor 0.5, no maximum",0.475,no
+repeats,fixed pairs: steady,v1,at most 2,0.475,no
+repeats,fixed pairs: steady,v1,window 30 days,0.475,no
+repeats,fixed pairs: steady,v1,limit off,0.475,no
+repeats,fixed pairs: steady,v1,"limit off, weight 0.10",0.450,no
+repeats,fixed pairs: steady,v1,"limit off, weight 0.20",0.475,no
+repeats,fixed pairs: steady,v1,"limit off, weight 0.60",0.475,no
+repeats,fixed pairs: steady,v1,"limit off, weight 0.90",0.425,no
+repeats,fixed pairs: steady,v1,weight 0.20,0.475,no
+repeats,fixed pairs: steady,v1,weight 0.90,0.425,no
+repeats,fixed pairs: steady,Config(),present,0.875,no
+repeats,fixed pairs: steady,Config(),factor 1,0.850,no
+repeats,fixed pairs: steady,Config(),"factor 1, at most 8",0.825,no
+repeats,fixed pairs: steady,Config(),"factor 0.75, no maximum",0.875,no
+repeats,fixed pairs: steady,Config(),"factor 0.5, no maximum",0.875,no
+repeats,fixed pairs: steady,Config(),at most 2,0.875,no
+repeats,fixed pairs: steady,Config(),window 30 days,0.875,no
+repeats,fixed pairs: steady,Config(),limit off,0.825,no
+repeats,fixed pairs: steady,Config(),"limit off, weight 0.10",0.875,no
+repeats,fixed pairs: steady,Config(),"limit off, weight 0.20",0.875,no
+repeats,fixed pairs: steady,Config(),"limit off, weight 0.60",0.750,no
+repeats,fixed pairs: steady,Config(),"limit off, weight 0.90",0.675,no
+repeats,fixed pairs: steady,Config(),weight 0.20,0.900,no
+repeats,fixed pairs: steady,Config(),weight 0.90,0.700,no
+repeats,fixed pairs: changing skill,v1,present,0.475,no
+repeats,fixed pairs: changing skill,v1,factor 1,0.475,no
+repeats,fixed pairs: changing skill,v1,"factor 1, at most 8",0.500,no
+repeats,fixed pairs: changing skill,v1,"factor 0.75, no maximum",0.475,no
+repeats,fixed pairs: changing skill,v1,"factor 0.5, no maximum",0.475,no
+repeats,fixed pairs: changing skill,v1,at most 2,0.475,no
+repeats,fixed pairs: changing skill,v1,window 30 days,0.475,no
+repeats,fixed pairs: changing skill,v1,limit off,0.500,no
+repeats,fixed pairs: changing skill,v1,"limit off, weight 0.10",0.450,no
+repeats,fixed pairs: changing skill,v1,"limit off, weight 0.20",0.475,no
+repeats,fixed pairs: changing skill,v1,"limit off, weight 0.60",0.475,no
+repeats,fixed pairs: changing skill,v1,"limit off, weight 0.90",0.450,no
+repeats,fixed pairs: changing skill,v1,weight 0.20,0.450,no
+repeats,fixed pairs: changing skill,v1,weight 0.90,0.425,no
+repeats,fixed pairs: changing skill,Config(),present,0.875,no
+repeats,fixed pairs: changing skill,Config(),factor 1,0.850,no
+repeats,fixed pairs: changing skill,Config(),"factor 1, at most 8",0.825,no
+repeats,fixed pairs: changing skill,Config(),"factor 0.75, no maximum",0.850,no
+repeats,fixed pairs: changing skill,Config(),"factor 0.5, no maximum",0.875,no
+repeats,fixed pairs: changing skill,Config(),at most 2,0.875,no
+repeats,fixed pairs: changing skill,Config(),window 30 days,0.875,no
+repeats,fixed pairs: changing skill,Config(),limit off,0.825,no
+repeats,fixed pairs: changing skill,Config(),"limit off, weight 0.10",0.850,no
+repeats,fixed pairs: changing skill,Config(),"limit off, weight 0.20",0.875,no
+repeats,fixed pairs: changing skill,Config(),"limit off, weight 0.60",0.775,no
+repeats,fixed pairs: changing skill,Config(),"limit off, weight 0.90",0.700,no
+repeats,fixed pairs: changing skill,Config(),weight 0.20,0.900,no
+repeats,fixed pairs: changing skill,Config(),weight 0.90,0.700,no
+repeats,fixed pairs: noisier,v1,present,0.300,no
+repeats,fixed pairs: noisier,v1,factor 1,0.300,no
+repeats,fixed pairs: noisier,v1,"factor 1, at most 8",0.300,no
+repeats,fixed pairs: noisier,v1,"factor 0.75, no maximum",0.300,no
+repeats,fixed pairs: noisier,v1,"factor 0.5, no maximum",0.300,no
+repeats,fixed pairs: noisier,v1,at most 2,0.300,no
+repeats,fixed pairs: noisier,v1,window 30 days,0.300,no
+repeats,fixed pairs: noisier,v1,limit off,0.300,no
+repeats,fixed pairs: noisier,v1,"limit off, weight 0.10",0.300,no
+repeats,fixed pairs: noisier,v1,"limit off, weight 0.20",0.300,no
+repeats,fixed pairs: noisier,v1,"limit off, weight 0.60",0.275,no
+repeats,fixed pairs: noisier,v1,"limit off, weight 0.90",0.250,no
+repeats,fixed pairs: noisier,v1,weight 0.20,0.300,no
+repeats,fixed pairs: noisier,v1,weight 0.90,0.250,no
+repeats,fixed pairs: noisier,Config(),present,0.550,no
+repeats,fixed pairs: noisier,Config(),factor 1,0.525,no
+repeats,fixed pairs: noisier,Config(),"factor 1, at most 8",0.525,no
+repeats,fixed pairs: noisier,Config(),"factor 0.75, no maximum",0.550,no
+repeats,fixed pairs: noisier,Config(),"factor 0.5, no maximum",0.550,no
+repeats,fixed pairs: noisier,Config(),at most 2,0.550,no
+repeats,fixed pairs: noisier,Config(),window 30 days,0.550,no
+repeats,fixed pairs: noisier,Config(),limit off,0.525,no
+repeats,fixed pairs: noisier,Config(),"limit off, weight 0.10",0.575,no
+repeats,fixed pairs: noisier,Config(),"limit off, weight 0.20",0.575,no
+repeats,fixed pairs: noisier,Config(),"limit off, weight 0.60",0.475,no
+repeats,fixed pairs: noisier,Config(),"limit off, weight 0.90",0.425,no
+repeats,fixed pairs: noisier,Config(),weight 0.20,0.600,no
+repeats,fixed pairs: noisier,Config(),weight 0.90,0.425,no
+repeats,fixed pairs: lasting edge,v1,present,0.425,no
+repeats,fixed pairs: lasting edge,v1,factor 1,0.450,no
+repeats,fixed pairs: lasting edge,v1,"factor 1, at most 8",0.450,no
+repeats,fixed pairs: lasting edge,v1,"factor 0.75, no maximum",0.450,no
+repeats,fixed pairs: lasting edge,v1,"factor 0.5, no maximum",0.425,no
+repeats,fixed pairs: lasting edge,v1,at most 2,0.425,no
+repeats,fixed pairs: lasting edge,v1,window 30 days,0.450,no
+repeats,fixed pairs: lasting edge,v1,limit off,0.450,no
+repeats,fixed pairs: lasting edge,v1,"limit off, weight 0.10",0.400,no
+repeats,fixed pairs: lasting edge,v1,"limit off, weight 0.20",0.425,no
+repeats,fixed pairs: lasting edge,v1,"limit off, weight 0.60",0.425,no
+repeats,fixed pairs: lasting edge,v1,"limit off, weight 0.90",0.400,no
+repeats,fixed pairs: lasting edge,v1,weight 0.20,0.425,no
+repeats,fixed pairs: lasting edge,v1,weight 0.90,0.400,no
+repeats,fixed pairs: lasting edge,Config(),present,0.800,no
+repeats,fixed pairs: lasting edge,Config(),factor 1,0.775,no
+repeats,fixed pairs: lasting edge,Config(),"factor 1, at most 8",0.775,no
+repeats,fixed pairs: lasting edge,Config(),"factor 0.75, no maximum",0.800,no
+repeats,fixed pairs: lasting edge,Config(),"factor 0.5, no maximum",0.800,no
+repeats,fixed pairs: lasting edge,Config(),at most 2,0.800,no
+repeats,fixed pairs: lasting edge,Config(),window 30 days,0.800,no
+repeats,fixed pairs: lasting edge,Config(),limit off,0.750,no
+repeats,fixed pairs: lasting edge,Config(),"limit off, weight 0.10",0.800,no
+repeats,fixed pairs: lasting edge,Config(),"limit off, weight 0.20",0.800,no
+repeats,fixed pairs: lasting edge,Config(),"limit off, weight 0.60",0.700,no
+repeats,fixed pairs: lasting edge,Config(),"limit off, weight 0.90",0.625,no
+repeats,fixed pairs: lasting edge,Config(),weight 0.20,0.825,no
+repeats,fixed pairs: lasting edge,Config(),weight 0.90,0.650,no
+repeats,eight rotating: steady,v1,present,0.475,no
+repeats,eight rotating: steady,v1,factor 1,0.475,no
+repeats,eight rotating: steady,v1,"factor 1, at most 8",0.475,no
+repeats,eight rotating: steady,v1,"factor 0.75, no maximum",0.475,no
+repeats,eight rotating: steady,v1,"factor 0.5, no maximum",0.475,no
+repeats,eight rotating: steady,v1,at most 2,0.475,no
+repeats,eight rotating: steady,v1,window 30 days,0.475,no
+repeats,eight rotating: steady,v1,limit off,0.475,no
+repeats,eight rotating: steady,v1,"limit off, weight 0.10",0.425,no
+repeats,eight rotating: steady,v1,"limit off, weight 0.20",0.475,no
+repeats,eight rotating: steady,v1,"limit off, weight 0.60",0.475,no
+repeats,eight rotating: steady,v1,"limit off, weight 0.90",0.425,no
+repeats,eight rotating: steady,v1,weight 0.20,0.475,no
+repeats,eight rotating: steady,v1,weight 0.90,0.425,no
+repeats,eight rotating: steady,Config(),present,0.850,no
+repeats,eight rotating: steady,Config(),factor 1,0.850,no
+repeats,eight rotating: steady,Config(),"factor 1, at most 8",0.850,no
+repeats,eight rotating: steady,Config(),"factor 0.75, no maximum",0.850,no
+repeats,eight rotating: steady,Config(),"factor 0.5, no maximum",0.850,no
+repeats,eight rotating: steady,Config(),at most 2,0.850,no
+repeats,eight rotating: steady,Config(),window 30 days,0.850,no
+repeats,eight rotating: steady,Config(),limit off,0.850,no
+repeats,eight rotating: steady,Config(),"limit off, weight 0.10",0.850,no
+repeats,eight rotating: steady,Config(),"limit off, weight 0.20",0.900,no
+repeats,eight rotating: steady,Config(),"limit off, weight 0.60",0.800,no
+repeats,eight rotating: steady,Config(),"limit off, weight 0.90",0.700,no
+repeats,eight rotating: steady,Config(),weight 0.20,0.900,no
+repeats,eight rotating: steady,Config(),weight 0.90,0.700,no
+repeats,eight rotating: changing skill,v1,present,0.500,no
+repeats,eight rotating: changing skill,v1,factor 1,0.500,no
+repeats,eight rotating: changing skill,v1,"factor 1, at most 8",0.500,no
+repeats,eight rotating: changing skill,v1,"factor 0.75, no maximum",0.500,no
+repeats,eight rotating: changing skill,v1,"factor 0.5, no maximum",0.500,no
+repeats,eight rotating: changing skill,v1,at most 2,0.500,no
+repeats,eight rotating: changing skill,v1,window 30 days,0.500,no
+repeats,eight rotating: changing skill,v1,limit off,0.500,no
+repeats,eight rotating: changing skill,v1,"limit off, weight 0.10",0.450,no
+repeats,eight rotating: changing skill,v1,"limit off, weight 0.20",0.500,no
+repeats,eight rotating: changing skill,v1,"limit off, weight 0.60",0.500,no
+repeats,eight rotating: changing skill,v1,"limit off, weight 0.90",0.450,no
+repeats,eight rotating: changing skill,v1,weight 0.20,0.500,no
+repeats,eight rotating: changing skill,v1,weight 0.90,0.450,no
+repeats,eight rotating: changing skill,Config(),present,0.900,no
+repeats,eight rotating: changing skill,Config(),factor 1,0.875,no
+repeats,eight rotating: changing skill,Config(),"factor 1, at most 8",0.875,no
+repeats,eight rotating: changing skill,Config(),"factor 0.75, no maximum",0.900,no
+repeats,eight rotating: changing skill,Config(),"factor 0.5, no maximum",0.900,no
+repeats,eight rotating: changing skill,Config(),at most 2,0.900,no
+repeats,eight rotating: changing skill,Config(),window 30 days,0.900,no
+repeats,eight rotating: changing skill,Config(),limit off,0.875,no
+repeats,eight rotating: changing skill,Config(),"limit off, weight 0.10",0.900,no
+repeats,eight rotating: changing skill,Config(),"limit off, weight 0.20",0.925,no
+repeats,eight rotating: changing skill,Config(),"limit off, weight 0.60",0.825,no
+repeats,eight rotating: changing skill,Config(),"limit off, weight 0.90",0.725,no
+repeats,eight rotating: changing skill,Config(),weight 0.20,0.925,no
+repeats,eight rotating: changing skill,Config(),weight 0.90,0.725,no
+repeats,eight rotating: noisier,v1,present,0.300,no
+repeats,eight rotating: noisier,v1,factor 1,0.300,no
+repeats,eight rotating: noisier,v1,"factor 1, at most 8",0.300,no
+repeats,eight rotating: noisier,v1,"factor 0.75, no maximum",0.300,no
+repeats,eight rotating: noisier,v1,"factor 0.5, no maximum",0.300,no
+repeats,eight rotating: noisier,v1,at most 2,0.300,no
+repeats,eight rotating: noisier,v1,window 30 days,0.300,no
+repeats,eight rotating: noisier,v1,limit off,0.300,no
+repeats,eight rotating: noisier,v1,"limit off, weight 0.10",0.300,no
+repeats,eight rotating: noisier,v1,"limit off, weight 0.20",0.300,no
+repeats,eight rotating: noisier,v1,"limit off, weight 0.60",0.275,no
+repeats,eight rotating: noisier,v1,"limit off, weight 0.90",0.250,no
+repeats,eight rotating: noisier,v1,weight 0.20,0.300,no
+repeats,eight rotating: noisier,v1,weight 0.90,0.250,no
+repeats,eight rotating: noisier,Config(),present,0.550,no
+repeats,eight rotating: noisier,Config(),factor 1,0.550,no
+repeats,eight rotating: noisier,Config(),"factor 1, at most 8",0.550,no
+repeats,eight rotating: noisier,Config(),"factor 0.75, no maximum",0.550,no
+repeats,eight rotating: noisier,Config(),"factor 0.5, no maximum",0.550,no
+repeats,eight rotating: noisier,Config(),at most 2,0.550,no
+repeats,eight rotating: noisier,Config(),window 30 days,0.550,no
+repeats,eight rotating: noisier,Config(),limit off,0.550,no
+repeats,eight rotating: noisier,Config(),"limit off, weight 0.10",0.600,no
+repeats,eight rotating: noisier,Config(),"limit off, weight 0.20",0.600,no
+repeats,eight rotating: noisier,Config(),"limit off, weight 0.60",0.500,no
+repeats,eight rotating: noisier,Config(),"limit off, weight 0.90",0.425,no
+repeats,eight rotating: noisier,Config(),weight 0.20,0.600,no
+repeats,eight rotating: noisier,Config(),weight 0.90,0.425,no
+repeats,eight rotating: lasting edge,v1,present,0.425,no
+repeats,eight rotating: lasting edge,v1,factor 1,0.425,no
+repeats,eight rotating: lasting edge,v1,"factor 1, at most 8",0.425,no
+repeats,eight rotating: lasting edge,v1,"factor 0.75, no maximum",0.425,no
+repeats,eight rotating: lasting edge,v1,"factor 0.5, no maximum",0.425,no
+repeats,eight rotating: lasting edge,v1,at most 2,0.425,no
+repeats,eight rotating: lasting edge,v1,window 30 days,0.425,no
+repeats,eight rotating: lasting edge,v1,limit off,0.425,no
+repeats,eight rotating: lasting edge,v1,"limit off, weight 0.10",0.375,no
+repeats,eight rotating: lasting edge,v1,"limit off, weight 0.20",0.425,no
+repeats,eight rotating: lasting edge,v1,"limit off, weight 0.60",0.425,no
+repeats,eight rotating: lasting edge,v1,"limit off, weight 0.90",0.400,no
+repeats,eight rotating: lasting edge,v1,weight 0.20,0.425,no
+repeats,eight rotating: lasting edge,v1,weight 0.90,0.400,no
+repeats,eight rotating: lasting edge,Config(),present,0.775,no
+repeats,eight rotating: lasting edge,Config(),factor 1,0.775,no
+repeats,eight rotating: lasting edge,Config(),"factor 1, at most 8",0.775,no
+repeats,eight rotating: lasting edge,Config(),"factor 0.75, no maximum",0.775,no
+repeats,eight rotating: lasting edge,Config(),"factor 0.5, no maximum",0.775,no
+repeats,eight rotating: lasting edge,Config(),at most 2,0.775,no
+repeats,eight rotating: lasting edge,Config(),window 30 days,0.775,no
+repeats,eight rotating: lasting edge,Config(),limit off,0.775,no
+repeats,eight rotating: lasting edge,Config(),"limit off, weight 0.10",0.775,no
+repeats,eight rotating: lasting edge,Config(),"limit off, weight 0.20",0.825,no
+repeats,eight rotating: lasting edge,Config(),"limit off, weight 0.60",0.725,no
+repeats,eight rotating: lasting edge,Config(),"limit off, weight 0.90",0.650,no
+repeats,eight rotating: lasting edge,Config(),weight 0.20,0.825,no
+repeats,eight rotating: lasting edge,Config(),weight 0.90,0.650,no
+repeats,mixed pool: steady,v1,present,0.475,no
+repeats,mixed pool: steady,v1,factor 1,0.475,no
+repeats,mixed pool: steady,v1,"factor 1, at most 8",0.475,no
+repeats,mixed pool: steady,v1,"factor 0.75, no maximum",0.475,no
+repeats,mixed pool: steady,v1,"factor 0.5, no maximum",0.475,no
+repeats,mixed pool: steady,v1,at most 2,0.475,no
+repeats,mixed pool: steady,v1,window 30 days,0.475,no
+repeats,mixed pool: steady,v1,limit off,0.475,no
+repeats,mixed pool: steady,v1,"limit off, weight 0.10",0.400,no
+repeats,mixed pool: steady,v1,"limit off, weight 0.20",0.450,no
+repeats,mixed pool: steady,v1,"limit off, weight 0.60",0.475,no
+repeats,mixed pool: steady,v1,"limit off, weight 0.90",0.450,no
+repeats,mixed pool: steady,v1,weight 0.20,0.450,no
+repeats,mixed pool: steady,v1,weight 0.90,0.450,no
+repeats,mixed pool: steady,Config(),present,0.850,no
+repeats,mixed pool: steady,Config(),factor 1,0.850,no
+repeats,mixed pool: steady,Config(),"factor 1, at most 8",0.850,no
+repeats,mixed pool: steady,Config(),"factor 0.75, no maximum",0.850,no
+repeats,mixed pool: steady,Config(),"factor 0.5, no maximum",0.850,no
+repeats,mixed pool: steady,Config(),at most 2,0.850,no
+repeats,mixed pool: steady,Config(),window 30 days,0.850,no
+repeats,mixed pool: steady,Config(),limit off,0.850,no
+repeats,mixed pool: steady,Config(),"limit off, weight 0.10",0.800,no
+repeats,mixed pool: steady,Config(),"limit off, weight 0.20",0.850,no
+repeats,mixed pool: steady,Config(),"limit off, weight 0.60",0.825,no
+repeats,mixed pool: steady,Config(),"limit off, weight 0.90",0.750,no
+repeats,mixed pool: steady,Config(),weight 0.20,0.850,no
+repeats,mixed pool: steady,Config(),weight 0.90,0.750,no
+repeats,mixed pool: changing skill,v1,present,0.500,no
+repeats,mixed pool: changing skill,v1,factor 1,0.500,no
+repeats,mixed pool: changing skill,v1,"factor 1, at most 8",0.500,no
+repeats,mixed pool: changing skill,v1,"factor 0.75, no maximum",0.500,no
+repeats,mixed pool: changing skill,v1,"factor 0.5, no maximum",0.500,no
+repeats,mixed pool: changing skill,v1,at most 2,0.500,no
+repeats,mixed pool: changing skill,v1,window 30 days,0.500,no
+repeats,mixed pool: changing skill,v1,limit off,0.500,no
+repeats,mixed pool: changing skill,v1,"limit off, weight 0.10",0.425,no
+repeats,mixed pool: changing skill,v1,"limit off, weight 0.20",0.475,no
+repeats,mixed pool: changing skill,v1,"limit off, weight 0.60",0.475,no
+repeats,mixed pool: changing skill,v1,"limit off, weight 0.90",0.450,no
+repeats,mixed pool: changing skill,v1,weight 0.20,0.475,no
+repeats,mixed pool: changing skill,v1,weight 0.90,0.450,no
+repeats,mixed pool: changing skill,Config(),present,0.875,no
+repeats,mixed pool: changing skill,Config(),factor 1,0.875,no
+repeats,mixed pool: changing skill,Config(),"factor 1, at most 8",0.875,no
+repeats,mixed pool: changing skill,Config(),"factor 0.75, no maximum",0.875,no
+repeats,mixed pool: changing skill,Config(),"factor 0.5, no maximum",0.875,no
+repeats,mixed pool: changing skill,Config(),at most 2,0.875,no
+repeats,mixed pool: changing skill,Config(),window 30 days,0.875,no
+repeats,mixed pool: changing skill,Config(),limit off,0.875,no
+repeats,mixed pool: changing skill,Config(),"limit off, weight 0.10",0.850,no
+repeats,mixed pool: changing skill,Config(),"limit off, weight 0.20",0.900,no
+repeats,mixed pool: changing skill,Config(),"limit off, weight 0.60",0.825,no
+repeats,mixed pool: changing skill,Config(),"limit off, weight 0.90",0.750,no
+repeats,mixed pool: changing skill,Config(),weight 0.20,0.900,no
+repeats,mixed pool: changing skill,Config(),weight 0.90,0.750,no
+repeats,mixed pool: noisier,v1,present,0.325,no
+repeats,mixed pool: noisier,v1,factor 1,0.325,no
+repeats,mixed pool: noisier,v1,"factor 1, at most 8",0.325,no
+repeats,mixed pool: noisier,v1,"factor 0.75, no maximum",0.325,no
+repeats,mixed pool: noisier,v1,"factor 0.5, no maximum",0.325,no
+repeats,mixed pool: noisier,v1,at most 2,0.325,no
+repeats,mixed pool: noisier,v1,window 30 days,0.325,no
+repeats,mixed pool: noisier,v1,limit off,0.325,no
+repeats,mixed pool: noisier,v1,"limit off, weight 0.10",0.300,no
+repeats,mixed pool: noisier,v1,"limit off, weight 0.20",0.325,no
+repeats,mixed pool: noisier,v1,"limit off, weight 0.60",0.300,no
+repeats,mixed pool: noisier,v1,"limit off, weight 0.90",0.250,no
+repeats,mixed pool: noisier,v1,weight 0.20,0.325,no
+repeats,mixed pool: noisier,v1,weight 0.90,0.250,no
+repeats,mixed pool: noisier,Config(),present,0.575,no
+repeats,mixed pool: noisier,Config(),factor 1,0.575,no
+repeats,mixed pool: noisier,Config(),"factor 1, at most 8",0.575,no
+repeats,mixed pool: noisier,Config(),"factor 0.75, no maximum",0.575,no
+repeats,mixed pool: noisier,Config(),"factor 0.5, no maximum",0.575,no
+repeats,mixed pool: noisier,Config(),at most 2,0.575,no
+repeats,mixed pool: noisier,Config(),window 30 days,0.575,no
+repeats,mixed pool: noisier,Config(),limit off,0.575,no
+repeats,mixed pool: noisier,Config(),"limit off, weight 0.10",0.600,no
+repeats,mixed pool: noisier,Config(),"limit off, weight 0.20",0.600,no
+repeats,mixed pool: noisier,Config(),"limit off, weight 0.60",0.525,no
+repeats,mixed pool: noisier,Config(),"limit off, weight 0.90",0.450,no
+repeats,mixed pool: noisier,Config(),weight 0.20,0.600,no
+repeats,mixed pool: noisier,Config(),weight 0.90,0.450,no
+repeats,mixed pool: lasting edge,v1,present,0.450,no
+repeats,mixed pool: lasting edge,v1,factor 1,0.450,no
+repeats,mixed pool: lasting edge,v1,"factor 1, at most 8",0.450,no
+repeats,mixed pool: lasting edge,v1,"factor 0.75, no maximum",0.450,no
+repeats,mixed pool: lasting edge,v1,"factor 0.5, no maximum",0.450,no
+repeats,mixed pool: lasting edge,v1,at most 2,0.450,no
+repeats,mixed pool: lasting edge,v1,window 30 days,0.450,no
+repeats,mixed pool: lasting edge,v1,limit off,0.450,no
+repeats,mixed pool: lasting edge,v1,"limit off, weight 0.10",0.375,no
+repeats,mixed pool: lasting edge,v1,"limit off, weight 0.20",0.425,no
+repeats,mixed pool: lasting edge,v1,"limit off, weight 0.60",0.425,no
+repeats,mixed pool: lasting edge,v1,"limit off, weight 0.90",0.400,no
+repeats,mixed pool: lasting edge,v1,weight 0.20,0.425,no
+repeats,mixed pool: lasting edge,v1,weight 0.90,0.400,no
+repeats,mixed pool: lasting edge,Config(),present,0.800,no
+repeats,mixed pool: lasting edge,Config(),factor 1,0.800,no
+repeats,mixed pool: lasting edge,Config(),"factor 1, at most 8",0.800,no
+repeats,mixed pool: lasting edge,Config(),"factor 0.75, no maximum",0.800,no
+repeats,mixed pool: lasting edge,Config(),"factor 0.5, no maximum",0.800,no
+repeats,mixed pool: lasting edge,Config(),at most 2,0.800,no
+repeats,mixed pool: lasting edge,Config(),window 30 days,0.800,no
+repeats,mixed pool: lasting edge,Config(),limit off,0.800,no
+repeats,mixed pool: lasting edge,Config(),"limit off, weight 0.10",0.750,no
+repeats,mixed pool: lasting edge,Config(),"limit off, weight 0.20",0.800,no
+repeats,mixed pool: lasting edge,Config(),"limit off, weight 0.60",0.750,no
+repeats,mixed pool: lasting edge,Config(),"limit off, weight 0.90",0.675,no
+repeats,mixed pool: lasting edge,Config(),weight 0.20,0.800,no
+repeats,mixed pool: lasting edge,Config(),weight 0.90,0.675,no
