@@ -431,7 +431,7 @@ The locked code uses the last correction of a lock (the tag with the highest num
 
 When the outcome is `evidence`, a published engine release that repeats the candidate's predictions can ship without a new cycle.
 
-1. Open a pull request that moves the pin, `uv.lock` and `release.json` to the release, and that copies the change caps of the release into `src/open_evaluation/engine_caps.py` ("The caps of an engine release" above). The report of the cycle has to be on main before it, or in the same pull request.
+1. Open a pull request that moves the pin, `uv.lock` and `release.json` to the release, and that copies the change caps of the release into `src/open_evaluation/engine_caps.py` ("The caps of an engine release" above). It also does step 4 of "After a ship" in `RUNBOOK.md`, for the candidate `team-weight`. The report of the cycle has to be on main before it, or in the same pull request.
 2. In a clean checkout of it, run `uv sync --locked` and `uv run open-eval check-engine-release --repo . --records DIR --cycle N`, on the machine with the records of the locked run.
 3. If every expected share and win probability agrees within 1e-12, the command writes `cycles/NN/engine-release.json`. Commit it in the same pull request. If not, it writes nothing and exits with 1, and the release can only be the candidate of a later cycle. The check is made within 90 days of the day on which the last report of the cycle came onto main, also when a run on that export came later. After that the command refuses, and the release can only be such a candidate too.
 4. Run the `cycles` job again just before the merge. A ship that was decided since its last run stops this pull request, and a new tag does not start the job by itself.
