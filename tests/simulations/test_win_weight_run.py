@@ -37,13 +37,14 @@ FIRST, LAST, NIGHTS = 6, 7, 11  # the thrown nights, and the nights of the seaso
 TEST = (1, 2)
 PART_1, PART_2 = FEW_PARTS
 WORLDS = {world.name: world for part in FEW_PARTS for world in part.worlds}
-THROWING = ("as league", "closing skill")
+THROWING = ("as league", "changing skill", "closing skill")
+LINKED = ("three a night", "changing pools")
 WAYS = {
     "lose 0-11": Way.LOSE_BADLY,
     "lose 9-11": Way.LOSE_NARROWLY,
     "win only 11-9": Way.WIN_NARROWLY,
 }
-COMPARED = 8 * (19 + 16) + 12 * (9 + 4 + 2)
+COMPARED = 8 * (19 + 19 + 16) + 12 * (9 + 9 + 4 + 2)
 
 WIN = {
     "present": 0.0,
@@ -275,7 +276,7 @@ def expected(world: str, number: int, setting: str) -> dict[str, float]:
     def mean(a: float, keep: Callable, kind: str = "Brier") -> float:
         return mean_score(world, number, setting, a, keep, kind)
 
-    if world == "three a night":
+    if world in LINKED:
         league = played(world, number)
         told = tell(world, number, setting)
         errors = []
@@ -369,8 +370,9 @@ def test_every_comparison_is_paired_by_league(world: str) -> None:
     results = small_win_weight()
     assert results.compared == COMPARED == len(results.contrasts)
     rows = [row for row in results.contrasts if row.world == world]
-    judged = {"as league": 19, "closing skill": 16, "three a night": 9, "loose pool": 4}
-    assert len(rows) == judged.get(world, 2) * (8 if world in THROWING else 12)
+    judged = {"closing skill": 16, "loose pool": 4, "fed wins": 2}
+    count = judged.get(world, 9 if world in LINKED else 19)
+    assert len(rows) == count * (8 if world in THROWING else 12)
 
     def close(found: Interval, differences: list[float], tail: float) -> bool:
         own = paired_interval(differences, tail)
@@ -393,10 +395,10 @@ def test_every_comparison_is_paired_by_league(world: str) -> None:
 def test_the_curves_and_the_recoveries() -> None:
     results = small_win_weight()
     curves = {(row.world, row.setting, row.way): row.means for row in results.curves}
-    assert len(curves) == 2 * 9 * 3 + 10
+    assert len(curves) == 3 * 9 * 3 + 2 * 10
     for (world, setting, way), means in curves.items():
         if way is None:
-            assert world == "three a night" and len(means) == 6
+            assert world in LINKED and len(means) == 6
             mean = expected(world, 1, setting), expected(world, 2, setting)
             gap = "gap error between the pools"
             assert statistics.mean(means) == pytest.approx((mean[0][gap] + mean[1][gap]) / 2)
@@ -413,13 +415,13 @@ def test_the_curves_and_the_recoveries() -> None:
             found += [good[0] + 1] if good else []
         assert row.never == 1 - len(found) / 2
         assert row.median == (statistics.median(found) if found else None)
-    assert len(results.recovered) == 2 * 9 * 3
+    assert len(results.recovered) == 3 * 9 * 3
     assert len({row.median for row in results.recovered}) > 3
 
 
 def test_the_flags_and_the_extra_weight() -> None:
     results = small_win_weight()
-    for world in ("three a night", "loose pool", "fed wins"):
+    for world in (*LINKED, "loose pool", "fed wins"):
         way = "fed" if world == "fed wins" else None
         for first, last in ((1, 5), (6, 10), (11, 11)):
             for place in (Place.ACROSS, Place.INSIDE):
@@ -442,7 +444,7 @@ def test_the_flags_and_the_extra_weight() -> None:
                 assert given == pytest.approx(total / 2, abs=1e-9)
             assert row.weight == pytest.approx(row.across + row.inside)
             assert row.owed == sum(one.owed for one in told) / 2
-    assert len(results.extra) == 3 * 10
+    assert len(results.extra) == 4 * 10
 
 
 def test_the_share_of_leagues_with_a_rating_at_the_end_of_the_range() -> None:
@@ -454,7 +456,8 @@ def test_the_share_of_leagues_with_a_rating_at_the_end_of_the_range() -> None:
 
 
 def test_the_group_is_connected_when_the_engine_says_so_of_every_player() -> None:
-    (row,) = small_win_weight().links
+    row, other = small_win_weight().links
+    assert other.world == "changing pools"
     before, counts = [], []
     for number in TEST:
         league = played("three a night", number)

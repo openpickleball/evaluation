@@ -15,6 +15,7 @@ from open_evaluation.simulations.pool_leagues import (
     SEASON,
     LinkWorld,
     Meeting,
+    Place,
     PoolLeague,
     Season,
     ThrowWorld,
@@ -26,6 +27,7 @@ from open_evaluation.simulations.win_weight_study import (
     BRIDGES,
     PRESENT,
     WIN_WEIGHT,
+    Linking,
     Prediction,
     Setting,
     Sizes,
@@ -34,6 +36,7 @@ from open_evaluation.simulations.win_weight_study import (
     comparisons_in,
     contrast_rows,
     fit,
+    link_up,
     measures_of,
     rate,
     slope_sums,
@@ -46,7 +49,8 @@ SHORT = Season(nights=9, event=5, thrown=2)
 
 
 def test_the_seed_and_the_sizes_are_those_of_the_plan() -> None:
-    assert study.SEED == 2026_1228
+    # The seed is spelled backwards, so that no test holds it.
+    assert str(study.SEED)[::-1] == "82216202"
     assert study.SIZES == Sizes(tuning=100, test=400, season=SEASON)
     assert study.NAME == "win-weight-and-bridges"
     assert study.BASE is V1
@@ -57,9 +61,14 @@ def test_the_seed_and_the_sizes_are_those_of_the_plan() -> None:
 
 
 def test_no_test_names_the_seed_of_the_study() -> None:
+    files = list(Path(__file__).parents[1].rglob("*.py"))
+    assert Path(__file__) in files and {path.parent.name for path in files} >= {
+        "tests",
+        "simulations",
+    }
     seed = str(study.SEED)
-    folder = Path(__file__).parent
-    assert not [path.name for path in folder.glob("*.py") if seed in path.read_text()]
+    # An underscore changes nothing in a number.
+    assert not [path.name for path in files if seed in path.read_text().replace("_", "")]
 
 
 def test_the_worlds_of_part_1() -> None:
@@ -298,6 +307,15 @@ def test_only_settled_matches_are_predicted_and_exhibitions_change_nothing() -> 
     assert min(own.night for own in found.predictions) == 2
     bare = replace(league, games=tuple(g for g in league.games if g.sequence is not None))
     assert rate(bare, BRIDGES.settings[0]).ratings == found.ratings
+
+
+def test_a_group_is_connected_while_apart_or_later_or_never() -> None:
+    small, large = (LinkWorld("x", group=size).play(3, 0, SHORT) for size in (12, 20))
+    assert link_up(large, SHORT) == Linking(before=1.0, matches=0)
+    found = link_up(small, SHORT)
+    assert found.before == 0.0 and found.matches is not None and found.matches > 0
+    apart = replace(small, games=tuple(g for g in small.games if g.place is not Place.ACROSS))
+    assert link_up(apart, SHORT) == Linking(before=0.0, matches=None)
 
 
 def test_a_night_without_a_match_has_the_ratings_of_the_night_before() -> None:

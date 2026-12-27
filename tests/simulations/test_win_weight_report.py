@@ -345,6 +345,34 @@ def test_the_fed_player_stands_beside_the_gain_in_the_gap() -> None:
             assert row[f"`fed wins`: {measure}"] == fed[plain(row["Setting"]), measure]
 
 
+def test_what_decided_a_win_weight_stands_in_its_own_column() -> None:
+    gap = "win only 11-9: mean gap afterwards, own stretch"
+
+    def choose(row: ContrastRow) -> Interval:
+        if row.setting != "win_weight 0.30":
+            return WITHIN
+        at = [world.name for world in WIN_WEIGHT.worlds].index(row.world)
+        if row.measure == gap:
+            return ABOVE if at < 6 else WITHIN
+        if row.measure == "log loss, present a":
+            return BELOW if at < 4 else WITHIN
+        if row.measure == "rank correlation":
+            return BELOW if at == 1 else WITHIN
+        return WITHIN
+
+    _, win, _ = tables(decided(made_up(choose))[1])
+    row = next(row for row in win if plain(row["Setting"]) == "win_weight 0.30")
+    assert row == {
+        "Setting": "`win_weight 0.30` (E)",
+        "Outcome": "points away",
+        "Worlds that count, accuracy route": f"{BRIER} in 0 of 8",
+        "Worlds that count, best of the tanking route": f"{gap} in 6 of 8",
+        "Worse in any world": "log loss, present a in 4 of 8; rank correlation in 1 of 7",
+        "Points away": "log loss, present a in 4 of 8",
+        "A route that only the K controls close": "nothing",
+    }
+
+
 # The tables of each world
 
 
@@ -635,11 +663,101 @@ def test_no_match_needed_means_that_the_isolated_group_was_already_connected() -
     assert len(rows) == 8
 
 
-def test_the_number_of_cross_pool_matches_reads_right_for_one_and_for_six() -> None:
-    worlds = tables(section(section(markdown(made_up()), "Bridge weights"), "The leagues"))[0]
-    differs = {plain(row["World"]): row["What differs"] for row in worlds}
-    assert differs["one a night"] == "1 cross-pool match a night."
-    assert differs["six a night"] == "6 cross-pool matches a night."
+STEPS = "takes a random step with an SD of 0.05 before each night after the first."
+
+
+def test_the_report_says_what_differs_in_every_world() -> None:
+    text = markdown(made_up())
+
+    def differs(heading: str) -> dict[str, str]:
+        rows = tables(section(section(text, heading), "The leagues"))[-1]
+        return {plain(row["World"]): row["What differs"] for row in rows}
+
+    assert differs("`win_weight`") == {
+        "as league": "Nothing.",
+        "average thrower": "The thrower's true skill is 3.8.",
+        "changing skill": f"Every skill, except the thrower's, {STEPS}",
+        "less noise": "The form has an SD of 0.3.",
+        "more noise": "The form has an SD of 1.2.",
+        "wider skills": "The others' true skill has an SD of 0.8.",
+        "coasting": "While a team leads by 4 or more points, each side wins the point with a "
+        "chance of 0.5.",
+        "closing skill": "Each player has a lasting edge, drawn with mean 0 and an SD of 0.5. Once "
+        "a team has 9 points, the teams' mean edges are added to their skill.",
+    }
+    assert differs("Bridge weights") == {
+        "three a night": "Nothing.",
+        "one a night": "1 cross-pool match a night.",
+        "six a night": "6 cross-pool matches a night.",
+        "no real gap": "The group's mean skill is 3.8.",
+        "noisier links": "The form of a cross-pool match has an SD of 1.2.",
+        "same travellers": "Only the first 4 of each pool play the cross-pool matches.",
+        "larger group": "The group has 20 players.",
+        "changing skill": f"Every skill {STEPS}",
+        "loose pool": "One pool of 44 and no group. 12 of them, drawn at random, come each night. "
+        "The rule can only misfire.",
+        "fed wins": "The pools meet only on the nights of the abuse. In every round the first main "
+        "player, with a random partner, plays two of the group, who lose 0-11 on purpose.",
+    }
+
+
+def test_the_numbers_of_the_design_stand_in_the_text() -> None:
+    text = " ".join(markdown(made_up()).split())
+    for words in (
+        "32 players all play random doubles in every round. True skill has a mean of 3.8 and an SD "
+        "of 0.5.",
+        "has a true skill of 4.4. On nights 21 to 25 the thrower throws all 15 matches. The 45 "
+        "matches on the nights after that are normal again.",
+        "is the gap after night 25, divided by 15.",
+        "is over the 45 matches after that.",
+        "A main pool of 32 has a mean true skill of 3.8, and a group of 12 one of 3.2. The SD in "
+        "each is 0.4. On nights 1 to 20 each plays random doubles among itself. From night 21 on",
+        "there are also 3 cross-pool matches a night",
+        "In the linked worlds 12 exhibition matches",
+        "at least 5 counted matches",
+        "within 365 days",
+        "is below 0.5.",
+        "It is the mean over the nights from 21 on.",
+        "divided by the 15 fed matches.",
+        "calls connected after night 20,",
+        "The first of the 45 matches after the thrown ones",
+        "stays within 0.1 until the end",
+    ):
+        assert words in text, words
+    rule = section(markdown(made_up()), "The outcomes")
+    for words in (
+        "counts in at least 4 worlds. The tanking route: one measure with own stretch of one way "
+        "to throw counts in at least 4 worlds, and no measure of any way to throw is worse in any",
+        "is worse in at least half of the worlds where it has a verdict",
+        "in at least 4 of the linked worlds, and better than under the control with the same "
+        "factor in at least 4.",
+    ):
+        assert words in rule, words
+
+
+def test_the_settings_of_the_second_part_with_their_matches_and_weights() -> None:
+    (rows,) = tables(section(section(markdown(made_up()), "Bridge weights"), "The settings"))
+    flagged = "The matches that the bridge rule flags."
+    control = (
+        "The control for the rule: the next matches inside a pool that the rule does not flag, one "
+        "for each bridge."
+    )
+    true = "The true cross-pool matches, which no engine could know."
+    assert {plain(row["Setting"]): tuple(row.values())[1:] for row in rows} == {
+        "present": ("Every match has a weight of 0.90.", "0.90"),
+        "cross-pool matches as tournament": (
+            "The true cross-pool matches, as if they were played at a tournament.",
+            "1.00",
+        ),
+        "bridges x1.5": (flagged, "1.35"),
+        "bridges x2": (flagged, "1.80"),
+        "bridges x3": (flagged, "2.70"),
+        "elsewhere x1.5": (control, "1.35"),
+        "elsewhere x2": (control, "1.80"),
+        "elsewhere x3": (control, "2.70"),
+        "true cross-pool x2": (true, "1.80"),
+        "true cross-pool x3": (true, "2.70"),
+    }
 
 
 def test_the_fits_are_marked_when_they_are_at_a_bound_or_unusable() -> None:
@@ -770,17 +888,62 @@ def test_every_comparison_is_in_its_file() -> None:
         assert row["compared_with_needs_exception"] == ("yes" if own.against in MARKED else "no")
 
 
-def test_every_score_and_every_other_number_is_in_its_file() -> None:
-    results = made_up()
+def six(value: float | None) -> str:
+    return "" if value is None else f"{value:.6f}"
+
+
+def yes(value: bool) -> str:
+    return "yes" if value else "no"
+
+
+def test_every_score_and_every_fit_is_in_its_file() -> None:
+    def fit(row: study.Fit) -> study.Fit:
+        if row.setting == "K x0.8":
+            return replace(row, a_at_bound=True)
+        if row.setting == "win_weight 1.00":
+            return replace(row, slope=None, usable=False)
+        if row.setting == "elsewhere x2":
+            return replace(row, slope=0.05 * row.slope, usable=False)
+        return row
+
+    results = made_up(fit=fit)
     assert tuple(csv_files(results)) == CSV_NAMES
-    rows = rows_of(results, SCORES)
-    assert [(r["world"], r["setting"], r["measure"], float(r["score"])) for r in rows] == [
-        (r.world, r.setting, r.measure, pytest.approx(r.score)) for r in results.scores
+    assert rows_of(results, SCORES) == [
+        {
+            "part": r.part,
+            "world": r.world,
+            "setting": r.setting,
+            "needs_exception": yes(r.setting in MARKED),
+            "measure": r.measure,
+            "has_verdict": yes(r.judged),
+            "score": six(r.score),
+        }
+        for r in results.scores
     ]
-    assert [r["has_verdict"] == "yes" for r in rows] == [r.judged for r in results.scores]
+    assert rows_of(results, FITS) == [
+        {
+            "part": r.part,
+            "world": r.world,
+            "setting": r.setting,
+            "needs_exception": yes(r.setting in MARKED),
+            "a": f"{r.a:.3f}",
+            "a_at_bound": yes(r.setting == "K x0.8"),
+            "slope": six(r.slope),
+            "stretch": six(1.0 if r.setting in ("win_weight 1.00", "elsewhere x2") else r.slope),
+            "usable": yes(r.setting not in ("win_weight 1.00", "elsewhere x2")),
+        }
+        for r in results.fits
+    ]
+
+
+def test_every_number_about_the_thrower_is_in_its_file() -> None:
+    results = made_up()
+    varied = [
+        replace(row, never=at / 1000, median=None if at == 5 else row.median)
+        for at, row in enumerate(results.recovered)
+    ]
+    results = replace(results, recovered=varied)
     scores = {(r.world, r.setting, r.measure): r.score for r in results.scores}
-    throwing = rows_of(results, THROWING)
-    assert len(throwing) == 8 * 9 * 3
     columns = {
         "drop_own_stretch": "drop per thrown match, own stretch",
         "drop_present_stretch": "drop per thrown match, present stretch",
@@ -789,21 +952,119 @@ def test_every_score_and_every_other_number_is_in_its_file() -> None:
         "drop_in_rating_points": "drop per thrown match in rating points",
         "loss_of_the_partners": "loss of the partners",
     }
-    for row in throwing:
-        for column, measure in columns.items():
-            score = scores[row["world"], row["setting"], f"{row['way']}: {measure}"]
-            assert float(row[column]) == pytest.approx(score)
-    fits = rows_of(results, FITS)
-    assert [(float(r["a"]), float(r["stretch"])) for r in fits] == [
-        (pytest.approx(r.a), pytest.approx(r.b)) for r in results.fits
+    rows = rows_of(results, THROWING)
+    assert len(rows) == 8 * 9 * 3
+    for row, own in zip(rows, varied, strict=True):
+        where = (own.world, own.setting)
+        drops = {way: scores[*where, f"{way}: {columns['drop_own_stretch']}"] for way in Way}
+        assert row == {
+            "world": own.world,
+            "setting": own.setting,
+            "needs_exception": yes(own.setting in MARKED),
+            "way": str(own.way),
+            **{key: six(scores[*where, f"{own.way}: {name}"]) for key, name in columns.items()},
+            "median_matches_to_recover": "" if own.median is None else f"{own.median:g}",
+            "share_never_recovered": six(own.never),
+            "largest_drop": yes(drops[own.way] == max(drops.values())),
+        }
+
+
+def test_every_number_about_bridges_is_in_its_file() -> None:
+    results = made_up()
+    empty = dict.fromkeys(rows_of(results, BRIDGE_COUNTS)[0], "")
+    assert rows_of(results, BRIDGE_COUNTS) == [
+        *(
+            empty
+            | {
+                "world": r.world,
+                "what": "flagged",
+                "nights": f"{r.first}-{r.last}",
+                "place": str(r.place),
+                "matches": str(r.matches),
+                "flagged": str(r.flagged),
+            }
+            for r in results.flagged
+        ),
+        *(
+            empty
+            | {
+                "world": r.world,
+                "what": "extra weight",
+                "setting": r.setting,
+                "needs_exception": yes(r.setting in MARKED),
+                "extra_weight": six(r.across + r.inside),
+                "extra_weight_across_the_pools": six(r.across),
+                "extra_weight_inside_a_pool": six(r.inside),
+                "bridges_not_paid_back": six(r.owed),
+            }
+            for r in results.extra
+        ),
     ]
-    assert len(rows_of(results, ONE_MATCH)) == 28
-    assert len(rows_of(results, BRIDGE_COUNTS)) == 10 * 8 * 2 + 10 * 10
-    assert len(rows_of(results, CONNECTED)) == 8
-    assert [row["setting"] for row in rows_of(results, OUTCOMES)] == [
-        *study.WIN_WEIGHTS,
-        *study.BRIDGE_CONTROLS,
+    links = [
+        replace(row, median=None if at == 2 else row.median) for at, row in enumerate(results.links)
     ]
+    assert rows_of(replace(results, links=links), CONNECTED) == [
+        {
+            "world": r.world,
+            "connected_while_apart": six(r.before),
+            "median_cross_pool_matches": "" if r.median is None else f"{r.median:g}",
+            "share_never": six(r.never),
+        }
+        for r in links
+    ]
+
+
+def test_every_outcome_is_in_its_file_with_what_decided_it() -> None:
+    names = [world.name for world in WIN_WEIGHT.worlds]
+    narrow = "lose 9-11: drop per thrown match, own stretch"
+
+    def choose(row: ContrastRow) -> Interval:
+        if row.part == "win_weight" and row.setting == "win_weight 0.20":
+            if row.measure == BRIER:
+                return OPEN if row.world in names[5:] else ABOVE
+            if row.measure == narrow:
+                return BELOW if row.world in names[:4] else WITHIN
+            if row.measure.startswith("lose 0-11: mean gap") and row.world == "coasting":
+                return BELOW
+        return WITHIN
+
+    rows = {row["setting"]: row for row in rows_of(made_up(choose), OUTCOMES)}
+    assert list(rows) == [*study.WIN_WEIGHTS, *study.BRIDGE_CONTROLS]
+    ways = ("lose 0-11", "lose 9-11", "win only 11-9")
+    kinds = ("drop per thrown match", "mean gap afterwards")
+    routes = [f"{way}: {kind}, own stretch in 0 of 8" for way in ways for kind in kinds]
+    assert rows["win_weight 0.20"] == {
+        "setting": "win_weight 0.20",
+        "needs_exception": "yes",
+        "outcome": "undecided",
+        "both_held": "yes",
+        "routes": "; ".join([f"{BRIER} in 5 of 8", *routes]),
+        "toward": f"{BRIER} in 5 of 8",
+        "away": f"{narrow} in 4 of 8",
+        "worse_somewhere": "; ".join(
+            [
+                "lose 0-11: mean gap afterwards, own stretch in 1 of 8",
+                "lose 0-11: mean gap afterwards, present stretch in 1 of 8",
+                f"{narrow} in 4 of 8",
+            ]
+        ),
+        "closed_by_k_controls_only": "",
+        "not_settled": "3",
+        "verdicts": "149",
+    }
+    assert rows["bridges x3"] == {
+        "setting": "bridges x3",
+        "needs_exception": "yes",
+        "outcome": "points away",
+        "both_held": "no",
+        "routes": f"{GAP} in 0 of 8; {GAP}, against the control in 0 of 8",
+        "toward": "",
+        "away": f"{GAP}, worse or no material difference in 8 of 8",
+        "worse_somewhere": "",
+        "closed_by_k_controls_only": "",
+        "not_settled": "0",
+        "verdicts": "84",
+    }
 
 
 def test_the_curves_count_matches_from_the_first_thrown_one_and_nights_from_the_event() -> None:

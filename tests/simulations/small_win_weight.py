@@ -39,9 +39,12 @@ def only(part: Part, *names: str) -> Part:
     return replace(part, worlds=found)
 
 
+# The other part has a world of that name too, and the checks look worlds up by name.
+CHANGING_POOLS = LinkWorld("changing pools", step_sd=0.05)
+_BRIDGES = only(study.BRIDGES, "three a night", "loose pool", "fed wins")
 FEW_PARTS = (
-    only(study.WIN_WEIGHT, "as league", "closing skill"),
-    only(study.BRIDGES, "three a night", "loose pool", "fed wins"),
+    only(study.WIN_WEIGHT, "as league", "changing skill", "closing skill"),
+    replace(_BRIDGES, worlds=(*_BRIDGES.worlds, CHANGING_POOLS)),
 )
 
 

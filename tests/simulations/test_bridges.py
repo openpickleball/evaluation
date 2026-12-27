@@ -278,3 +278,24 @@ def test_a_fed_player_and_a_loose_pool_can_be_flagged() -> None:
     assert any(f for f, g in zip(flags, fed.games, strict=True) if g.place is X)
     loose = LinkWorld("loose", meeting=Meeting.NEVER).play(3, 0, Season())
     assert any(flag_bridges(loose.games, V1))
+
+
+def test_a_season_longer_than_the_window_forgets_the_oldest_contacts() -> None:
+    live = PoolEngine(V1)
+
+    def meet(night: int, others: dict[str, str]) -> None:
+        """Each of the four plays five matches with the same three others."""
+        for at, (player, (partner, one, two)) in enumerate(others.items()):
+            for number in range(5):
+                pairing = (player, partner), (one, two)
+                live.enter(Game(night, Place.INSIDE, 5 * at + number, *pairing, (11, 7)))
+
+    meet(1, dict.fromkeys((*A, *B), "xyz"))
+    meet(30, dict(zip((*A, *B), ("cde", "fgh", "ijk", "lmn"), strict=True)))
+
+    def flags(night: int) -> bool:
+        return live.flags(Game(night, Place.INSIDE, 0, A, B, (11, 7)))
+
+    # 52 weeks are 364 days, and the shared half still counts. A week later it is over.
+    assert not flags(53)
+    assert flags(54)

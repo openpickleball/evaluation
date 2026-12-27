@@ -175,6 +175,16 @@ def test_skills_change_before_every_night_after_the_first(world: ThrowWorld | Li
     assert [g.players for g in still.games] == [g.players for g in league.games]
 
 
+def test_a_changing_skill_stays_in_the_range_of_all_skills() -> None:
+    low, high = SKILL_RANGE
+    skills = [
+        value
+        for skill in replace(PLAIN, step_sd=1.0).play(SEED, 0, SHORT).skill
+        for value in skill.values()
+    ]
+    assert (min(skills), max(skills)) == (low, high)
+
+
 def test_worlds_of_a_part_share_their_draws() -> None:
     plain, noisy = PLAIN.play(SEED, 0, SHORT), replace(PLAIN, form_sd=1.2).play(SEED, 0, SHORT)
     assert [g.players for g in plain.games] == [g.players for g in noisy.games]
@@ -298,12 +308,15 @@ def test_twelve_of_a_loose_pool_come_each_night() -> None:
         max(2.5, min(5.5, own["skills of the pool"].gauss(3.8, 0.4))) for _ in range(44)
     ]
     evenings = set()
+    # Who comes has draws of its own, so that it changes nothing else.
+    presence = own["presence"]
     for night in range(1, 41):
+        drawn = set(presence.sample(league.pools[0], 12))
         games = on(league, night)
         assert len(games) == 9 and {game.place for game in games} == {Place.INSIDE}
         for start in (0, 3, 6):
             here = frozenset(p for game in games[start : start + 3] for p in game.players)
-            assert len(here) == 12
+            assert here == drawn
             evenings.add((night, here))
     assert len(evenings) == 40
     assert len({p for _, here in evenings for p in here}) == 44
@@ -328,6 +341,15 @@ def test_the_group_feeds_the_first_player_on_the_event_nights_only() -> None:
     assert all(replace(b, score=a.score) == a for a, b in differ)
     assert scores(twin) == replayed("bridges", twin)
     assert all(game.sequence is not None for game in league.games)
+
+
+def test_everybody_else_in_the_main_pool_can_partner_the_fed_player() -> None:
+    season = Season(nights=12, event=2, thrown=10)
+    partners = set()
+    for number in range(8):
+        league = FED.play(SEED, number, season)
+        partners |= {g.team_a[1] for g in league.games if g.place is Place.ACROSS}
+    assert partners == set(league.pools[0][1:])
 
 
 def test_the_chance_of_a_point_is_that_of_the_engine() -> None:
