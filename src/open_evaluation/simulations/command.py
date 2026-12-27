@@ -23,7 +23,7 @@ SIZES = Sizes()
 _SHOWN = 20  # differences
 
 
-def _count(text: str) -> int:
+def whole_count(text: str) -> int:
     try:
         count = int(text)
     except ValueError:
@@ -43,13 +43,13 @@ def register(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") ->
     )
     parser.add_argument(
         "--replicates",
-        type=_count,
+        type=whole_count,
         default=REPLICATES,
         help="how many leagues each scenario has (default: %(default)s)",
     )
     parser.add_argument(
         "--jobs",
-        type=_count,
+        type=whole_count,
         default=os.cpu_count() or 1,
         help="how many processes to use, which never changes a result (default: all CPUs)",
     )
@@ -66,26 +66,26 @@ def register(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") ->
 
 
 @contextmanager
-def _writing_to(folder: Path) -> Iterator[None]:
+def writing_to(folder: Path) -> Iterator[None]:
     try:
         yield
     except OSError as error:
         raise OpenEvalError(f"cannot write to {folder}: {error}") from error
 
 
-def _hash_list() -> Path:
+def hash_list(other_way: str = "") -> Path:
+    """The hash list of the checkout. The other way is what else the user can do without one."""
     try:
         return checkout_top(Path.cwd()) / HASH_LIST
     except GitError as error:
         raise OpenEvalError(
-            f"no hash list for the wording check: {error}. Run this in the checkout, or name "
-            "the list with --hashes."
+            f"no hash list for the wording check: {error}. Run this in the checkout{other_way}."
         ) from error
 
 
-def _claim(folder: Path) -> None:
+def claim(folder: Path) -> None:
     """Make the output folder, or take an empty one, and show that it can be written to."""
-    with _writing_to(folder):
+    with writing_to(folder):
         folder.mkdir(parents=True, exist_ok=True)
         if any(folder.iterdir()):
             raise OpenEvalError(f"{folder} is not empty. Choose a new folder.")
@@ -97,27 +97,28 @@ def _run(args: argparse.Namespace) -> int:
     # matplotlib is slow to load, and neither the other commands nor the processes need it.
     from .figures import draw_figures
 
-    hashes = load_hashes(args.hashes or _hash_list())
+    hashes = load_hashes(args.hashes or hash_list(", or name the list with --hashes"))
     published = None if args.compare is None else read_published(args.compare)
-    _claim(args.out)
+    claim(args.out)
     results = run(args.seed, args.replicates, args.jobs, SIZES)
     texts = {REPORT_NAME: markdown(results), **csv_files(results)}
-    with _writing_to(args.out):
+    with writing_to(args.out):
         # Simulated data has no codes of real players or matches.
         write_public_texts(args.out, texts, codes=frozenset(), hashes=hashes)
         figures = draw_figures(results, args.out)
     say(f"wrote {len(texts) + len(figures)} files to {args.out}")
     if published is None:
         return 0
-    return _say_comparison(compare(texts, published), args.compare)
+    return say_comparison(compare(texts, published), args.compare, NOT_COMPARED)
 
 
-def _say_comparison(found: Comparison, folder: Path) -> int:
+def say_comparison(found: Comparison, folder: Path, not_compared: str) -> int:
+    """Print what differs, and return the exit code."""
     for difference in found.differences[:_SHOWN]:
         say(f"differs: {difference}")
     if len(found.differences) > _SHOWN:
         say(f"and {len(found.differences) - _SHOWN} more differences")
     say(f"numbers compared with {folder}: {found.numbers}")
     say(f"differences: {len(found.differences)}")
-    say(f"not compared: {NOT_COMPARED}")
+    say(f"not compared: {not_compared}")
     return 1 if found.differences else 0

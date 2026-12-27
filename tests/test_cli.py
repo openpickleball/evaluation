@@ -42,6 +42,7 @@ OPTIONS = {
     },
     "simulate": {"--out", "--seed", "--replicates", "--jobs", "--compare", "--hashes"},
     "stand-in": {"--out", "--seed"},
+    "study": {"--name", "--out", "--jobs", "--compare"},
     "validate": {"--data"},
 }
 

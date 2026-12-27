@@ -29,6 +29,7 @@ from . import (
 )
 from .output import complain, one_line
 from .simulations import command as simulate
+from .simulations import study_command as study
 
 
 class _Parser(argparse.ArgumentParser):
@@ -54,6 +55,7 @@ def build_parser() -> argparse.ArgumentParser:
     score.register(commands)
     simulate.register(commands)
     standin.register(commands)
+    study.register(commands)
     terms.register(commands)
     validate.register(commands)
     return parser

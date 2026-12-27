@@ -94,7 +94,7 @@ def bin_label(index: int) -> str:
     return f"{edges[index]:g} and above"
 
 
-def _table(header: Sequence[str], rows: Iterable[Sequence[str]]) -> str:
+def table(header: Sequence[str], rows: Iterable[Sequence[str]]) -> str:
     lines = [header, ["---"] * len(header), *rows]
     return "\n".join(f"| {' | '.join(cells)} |" for cells in lines)
 
@@ -207,7 +207,7 @@ def _recovery(results: Results) -> list[str]:
         "true skill by Spearman and Kendall tau-b. Cells are the median across "
         f"{results.replicates} leagues, with the 10th and 90th percentiles in brackets.",
         "Spearman with true skill, by matches per player:",
-        _table(
+        table(
             header,
             [
                 [str(size), SYSTEMS[system], *(_band(row.spearman, 2) for row in curve)]
@@ -215,7 +215,7 @@ def _recovery(results: Results) -> list[str]:
             ],
         ),
         "Kendall tau-b with true skill, by matches per player:",
-        _table(
+        table(
             header,
             [
                 [str(size), SYSTEMS[system], *(_band(row.kendall, 2) for row in curve)]
@@ -223,7 +223,7 @@ def _recovery(results: Results) -> list[str]:
             ],
         ),
         "Matches per player at which the median Spearman first reaches each bar:",
-        _table(
+        table(
             ["Pool", "System", *(f"Spearman {bar:g}" for bar in RECOVERY_BARS)],
             [
                 [str(size), SYSTEMS[system], *(bar_cell(size, system, b) for b in RECOVERY_BARS)]
@@ -296,9 +296,9 @@ def _convergence(results: Results) -> list[str]:
         f"through match {judged} within t of it. Medians across {results.replicates} "
         "replicates, 10th and 90th percentiles in brackets; replicates that never stay within "
         "t are counted, not included in the median.",
-        _table(header, rows),
+        table(header, rows),
         "Median engine reliability (0 to 100) after match n:",
-        _table(
+        table(
             ["Newcomer", *(f"Match {match}" for match, _ in levels[0].reliability)],
             [
                 [level.level, *(f"{median:.1f}" for _, median in level.reliability)]
@@ -345,7 +345,7 @@ def _drift(results: Results) -> list[str]:
         "that night's leavers are replaced); inflation is the least-squares slope of the gap "
         f"against week, per year. Medians across {results.replicates} replicates, 10th and "
         "90th percentiles in brackets.",
-        _table(
+        table(
             ["Measure", "Median [10th, 90th]"],
             [
                 ["Gap trend (rating points per year)", _signed(drift.slope)],
@@ -402,7 +402,7 @@ def _isolation(results: Results) -> list[str]:
         f"End of phase 1: offset {_signed(isolation.offset_phase1)}, Spearman with true skill "
         f"over all {2 * ISOLATION_POOL} players {_band(isolation.spearman_phase1)}. The true B "
         f"minus A gap is {_band(isolation.true_offset)}.",
-        _table(
+        table(
             [
                 "Cross matches per night",
                 "Offset after phase 2",
@@ -482,7 +482,7 @@ def _carrying(results: Results) -> list[str]:
         "otherwise the round is a random shuffle. The carrying effect is a player's error "
         "minus their error at f = 0 in the same replicate. Errors and W's reliability are at "
         f"the end ({_tag(results)}).",
-        _table(
+        table(
             [
                 "Config",
                 "Truth model",
@@ -518,7 +518,7 @@ def _carrying(results: Results) -> list[str]:
         "matches are those of the f = 1 carrying run: P's error is W's error minus "
         f"{fixed - weak:g}, not independent evidence. The weaker-weighted row, where the two "
         "teams' true skills differ, is the informative one.",
-        _table(
+        table(
             ["Config", "Truth model", "P error", "Q error", "Pair mean error"],
             [
                 [
@@ -545,7 +545,7 @@ def _partner_gap_filter(results: Results) -> list[str]:
         "rerun on the carrying league at f = 1 under the mean truth model. The engine rejects "
         "a match (`RejectionReason.DOUBLES_PARTNER_GAP`) when either team's partners' ratings "
         f"before it differ by more than the cap ({_tag(results)}).",
-        _table(
+        table(
             ["Config", "Matches rejected", "W error with the filter", "W error without"],
             [
                 [
@@ -584,7 +584,7 @@ def _lopsided(results: Results) -> list[str]:
         "the residual is the median across replicates of each replicate's mean residual in the "
         f"bin. With the filter, `max_doubles_partner_gap` is {PARTNER_GAP_FILTER:g} truth unit "
         f"and only matches the engine counts enter ({_tag(results)}).",
-        _table(
+        table(
             ["Config", "Truth model", "Filter", "Gap difference", "Matches", "Residual for L"],
             [
                 [
@@ -599,7 +599,7 @@ def _lopsided(results: Results) -> list[str]:
             ],
         ),
         f"Share of all matches the filter rejects in this league ({_tag(results)}):",
-        _table(
+        table(
             ["Config", "Truth model", "Matches rejected"],
             [[row.config, row.model, _percent(row.rejected)] for row in lopsided.filtered],
         ),
@@ -639,7 +639,7 @@ def _sandbagging(results: Results) -> list[str]:
         "matches; the drop is before minus the lowest error reached; recovery is the number of "
         "matches after the tank until X's error is back within 0.25 (and 0.1) of before and "
         f"stays there to the end, over the replicates that recover ({_tag(results)}).",
-        _table(
+        table(
             [
                 "Config",
                 "Mode",
@@ -667,7 +667,7 @@ def _sandbagging(results: Results) -> list[str]:
         ),
         'The engine does not expose K; it follows from RD (engine `docs/model.md`, "K"). X\'s '
         f"RD (the stored value, config units) and reliability ({_tag(results)}):",
-        _table(
+        table(
             [
                 "Config",
                 "Mode",
@@ -709,7 +709,7 @@ def _farming(results: Results) -> list[str]:
         "lowest true skill (the rest fill the other courts at random). The control replays the "
         "same league with F placed at random throughout. The farming gain is F's error at the "
         f"end of farming minus the control's, per replicate ({_tag(results)}).",
-        _table(
+        table(
             ["Config", "Truth model", "F error, farming", "F error, control", "Farming gain"],
             [
                 [
@@ -753,7 +753,7 @@ def _collusion(results: Results) -> list[str]:
         "ratings' sum (truth units). Counted is the mean share of fabricated matches the "
         "engine counted. Variety is T's unique partners plus unique opponents in the diversity "
         f"window ({_tag(results)}).",
-        _table(
+        table(
             [
                 "Config",
                 "Recorded as",
@@ -803,7 +803,7 @@ def _closed_groups(results: Results) -> list[str]:
         "medians at the end; established is the share of members "
         "`player_summary(...).established` labels established, over members and replicates. "
         f"The variety factor is `min(1, count / diversity_target)` ({_tag(results)}).",
-        _table(
+        table(
             [
                 "Config",
                 "Group size",
@@ -847,7 +847,7 @@ def _cells(*bands: Band | None) -> list[str]:
     return cells
 
 
-def _csv(header: Sequence[str], rows: Iterable[Sequence[object]]) -> str:
+def csv_text(header: Sequence[str], rows: Iterable[Sequence[object]]) -> str:
     text = io.StringIO()
     writer = csv.writer(text, lineterminator="\n")
     writer.writerow(header)
@@ -871,14 +871,14 @@ def _padding_rows(results: Results) -> list[list[object]]:
 def csv_files(results: Results) -> dict[str, str]:
     """The text of every CSV file, by its name in CSV_NAMES."""
     contents = (
-        _csv(
+        csv_text(
             ["pool_size", "system", "matches_per_player", *_columns("spearman", "kendall")],
             [
                 [row.n_players, row.system, row.matches, *_cells(row.spearman, row.kendall)]
                 for row in results.recovery.rows
             ],
         ),
-        _csv(
+        csv_text(
             ["level", "true_skill", "match", *_columns("rating"), "reliability_median"],
             [
                 [
@@ -891,7 +891,7 @@ def csv_files(results: Results) -> dict[str, str]:
                 for row in results.convergence.curve
             ],
         ),
-        _csv(
+        csv_text(
             [
                 "week",
                 *_columns("mean_rating", "rating_sd", "gap", "mean_rating_10plus", "gap_10plus"),
@@ -910,7 +910,7 @@ def csv_files(results: Results) -> dict[str, str]:
                 for week in results.drift.weekly
             ],
         ),
-        _csv(
+        csv_text(
             ["cross_per_night", "night", "phase", *_columns("offset")],
             [
                 [
@@ -922,7 +922,7 @@ def csv_files(results: Results) -> dict[str, str]:
                 for row in results.isolation.curve
             ],
         ),
-        _csv(
+        csv_text(
             ["config", "model", "carry_fraction", "night", *_columns("w_error", "s_error")],
             [
                 [
@@ -935,7 +935,7 @@ def csv_files(results: Results) -> dict[str, str]:
                 for row in results.carrying.curve
             ],
         ),
-        _csv(
+        csv_text(
             [
                 "config",
                 "model",
@@ -956,21 +956,21 @@ def csv_files(results: Results) -> dict[str, str]:
                 for row in results.lopsided.rows
             ],
         ),
-        _csv(
+        csv_text(
             ["config", "mode", "x_match", *_columns("error")],
             [
                 [row.config, row.mode, row.x_match, *_cells(row.error)]
                 for row in results.sandbagging.curve
             ],
         ),
-        _csv(
+        csv_text(
             ["config", "model", "arm", "night", *_columns("f_error")],
             [
                 [row.config, row.model, row.arm, row.night, *_cells(row.error)]
                 for row in results.farming.curve
             ],
         ),
-        _csv(
+        csv_text(
             ["part", "config", "setting", "size", "measure", "median", "p10", "p90"],
             _padding_rows(results),
         ),

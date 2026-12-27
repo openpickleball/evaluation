@@ -6,13 +6,14 @@ or setting, because a line does not say which of its numbers were measured.
 """
 
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
 from .. import OpenEvalError
 from .report import CSV_NAMES, REPORT_NAME
 
+_NAMES = (REPORT_NAME, *CSV_NAMES)
 NOT_COMPARED = (
     f"the header and the introductions of {REPORT_NAME}, its two sections on real data, "
     "and the figures"
@@ -31,12 +32,12 @@ class Comparison:
     differences: tuple[str, ...]
 
 
-def read_published(folder: Path) -> dict[str, str]:
+def read_published(folder: Path, names: Iterable[str] = _NAMES) -> dict[str, str]:
     """The files of a published report that the comparison needs."""
     if not folder.is_dir():
         raise PublishedError(f"{folder} is not a folder")
     texts = {}
-    for name in (REPORT_NAME, *CSV_NAMES):
+    for name in names:
         try:
             texts[name] = (folder / name).read_text(encoding="utf-8")
         except FileNotFoundError as error:
@@ -48,7 +49,11 @@ def read_published(folder: Path) -> dict[str, str]:
 
 def compare(new: Mapping[str, str], published: Mapping[str, str]) -> Comparison:
     """Compare every published file, and in the report every simulated section."""
-    found, expected = _parts(new), _parts(published)
+    return compare_lines(_parts(new), _parts(published))
+
+
+def compare_lines(found: Mapping[str, str], expected: Mapping[str, str]) -> Comparison:
+    """Compare every line of every text under its name."""
     numbers = 0
     differences = [f"{part} is missing" for part in expected if part not in found]
     differences += [f"{part} was not published" for part in found if part not in expected]

@@ -135,7 +135,7 @@ def shuffled_night(
     ]
 
 
-def _play_game(rng: random.Random, share: float) -> tuple[int, int]:
+def play_game(rng: random.Random, share: float) -> tuple[int, int]:
     """One game in which team A wins each rally, and with it a point, with chance share."""
     score_a = score_b = 0
     while max(score_a, score_b) < GAME.points_to or abs(score_a - score_b) < GAME.win_by:
@@ -162,7 +162,7 @@ def play(
                 team_skill(skill[first], skill[second], model)
                 for first, second in (slot.team_a, slot.team_b)
             )
-            games = (_play_game(rng, expected_point_share(skill_a, skill_b, TRUTH_SCALE)),)
+            games = (play_game(rng, expected_point_share(skill_a, skill_b, TRUTH_SCALE)),)
         played.append(
             Match(
                 match_id=f"n{night:03d}-s{slot.sequence:03d}",

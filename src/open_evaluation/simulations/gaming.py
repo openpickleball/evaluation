@@ -997,7 +997,7 @@ def closed_groups(
     return found
 
 
-def _rate_collusion(
+def rate_collusion(
     league: League, group: tuple[str, ...], established: int, variant: Variant
 ) -> CollusionRun:
     live = variant.start()
@@ -1073,7 +1073,7 @@ def replicate_padding(
     return tuple(
         PaddingRuns(
             collusion={
-                arm: _rate_collusion(league, group, sizes.collusion_established, variant)
+                arm: rate_collusion(league, group, sizes.collusion_established, variant)
                 for arm, league in leagues.items()
             },
             closed={
