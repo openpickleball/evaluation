@@ -105,6 +105,8 @@ All are worked out here from what the engine reports. None is given back to the 
 
 A **miss** is the actual point share of the player's team minus the one that the engine expected before it recorded the match. Only counted matches have one. At d = 0.04 a player at the RD floor falls to a certainty of 60 after 84 days.
 
+Every value is rounded to 6 places. Without that, a value that is whole on paper can miss its own knot, bin or level by the last bit of a float: `RD alone` at the RD floor came out as 99.99999999999999.
+
 So there are 22 labels: the present one, 18 of six candidates at three strengths, `all together`, and two references.
 
 ### Mappings from a label to an expected error

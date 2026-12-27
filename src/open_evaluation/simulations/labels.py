@@ -49,6 +49,7 @@ MISS_SCALE = 0.18
 SLACK = 0.25
 LIMIT = 6.0
 FLAGGED_FOR = 10  # counted matches
+_PLACES = 6
 
 
 @dataclass(frozen=True)
@@ -89,7 +90,10 @@ class Facts:
 
 
 def label_values(facts: Facts) -> tuple[float, ...]:
-    """The value of every label, in the order of LABELS."""
+    """The value of every label, in the order of LABELS.
+
+    They are rounded, so that a value that is whole on paper falls on its own side of a cut.
+    """
     present = facts.present
     concentrated = 0.0
     if facts.matches >= LEAST_MATCHES:
@@ -104,7 +108,7 @@ def label_values(facts: Facts) -> tuple[float, ...]:
     apart = tuple(100.0 if facts.connected else cap for cap in CAPS)
     flagged = tuple(cap if facts.flagged else 100.0 for cap in CAPS)
     together = facts.faster[MIDDLE] * by_partners[MIDDLE] * by_reports[MIDDLE] * by_lean[MIDDLE]
-    return (
+    values = (
         present,
         *(min(present, cap) for cap in apart),
         *(present * factor for factor in by_partners),
@@ -116,6 +120,7 @@ def label_values(facts: Facts) -> tuple[float, ...]:
         facts.certainty,
         min(100.0, facts.matches),
     )
+    return tuple(round(value, _PLACES) for value in values)
 
 
 @dataclass
