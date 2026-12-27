@@ -322,3 +322,20 @@ def test_other_leagues_and_seeds_differ() -> None:
     assert play_labelled(STEADY, 3, 0, 2) == play_labelled(STEADY, 3, 0, 2)
     assert play_labelled(STEADY, 3, 0, 2) != play_labelled(STEADY, 3, 1, 2)
     assert play_labelled(STEADY, 3, 0, 2) != play_labelled(STEADY, 4, 0, 2)
+
+
+def test_the_first_player_of_a_fixed_pair_decides_whether_it_comes() -> None:
+    # The draws of attendance once more, in their order: a rate each, then a season each.
+    rng = seeded(SEED, "reliability", 0)
+    draws = {kind: random.Random(rng.getrandbits(64)) for kind in KINDS_OF_DRAWS}
+    rates = [draws["attendance rates"].uniform(0.4, 1) for _ in (*POOL, *OTHERS)]
+    comes = {
+        player: [draws["attendance"].random() < rate for _ in range(NIGHTS)]
+        for player, rate in zip((*POOL, *OTHERS), rates, strict=True)
+    }
+    came = [set().union(*map(players, night)) for night in of(Event.FIXED_PAIRS).nights]
+    for first, second in zip(OTHERS[::2], OTHERS[1::2], strict=True):
+        # A team can sit out a round, but in this league no pair sits out all three.
+        assert [first in night for night in came] == comes[first]
+        assert [second in night for night in came] == comes[first]
+        assert comes[second] != comes[first]
