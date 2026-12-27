@@ -703,8 +703,8 @@ def _candidates(results: ReliabilityResults) -> list[str]:
                 "The four after them are single verdicts against the present label. The first of "
                 "them is over all players of all scenarios.",
                 "**The price for a regular** is in the last two columns: how many counted "
-                f"matches a regular of `{STEADY}` needed until the label was `{ESTABLISHED}`, which means at least "
-                f"{BASE.cfg.established_reliability_threshold:g} with at least "
+                f"matches a regular of `{STEADY}` needed until the label was `{ESTABLISHED}`, "
+                f"which means at least {BASE.cfg.established_reliability_threshold:g} with at least "
                 f"{BASE.cfg.established_min_verified_matches} verified matches. It is the median "
                 "over all these players.",
             ]
