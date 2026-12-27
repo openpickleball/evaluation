@@ -55,33 +55,43 @@ For all other kinds of players, each input made no material difference, except i
 
 [This study](reports/win-weight-and-bridges-2026-12/win-weight-and-bridges.md) tries two ideas for the engine. The first is `win_weight`, which makes the plain result of a match count for more and the score for less. It is meant to make losing on purpose pay less. The second gives extra weight to a "bridge", a match between players from groups that rarely meet. It is meant to put separate groups on the same scale sooner. **Every number comes from leagues that we made up**, with noise and behavior that we assumed. So it says nothing certain about real play, it is no ship verdict, and it picks no candidate.
 
-The rule for reading the results was fixed before the run. A setting could come out as "points toward a trial", "points away" or "undecided". **None of the 9 settings tried points toward a trial.** The two parts have 8 and 10 made-up worlds, with 400 test leagues each. The worlds of a part share random draws, so they don't confirm each other independently. Settings marked (E) could only be tested in a cycle with an approved exception.
+There are 8 made-up worlds for the first idea and 10 for the second, with 400 test leagues each. The worlds of a part share random draws, so they don't confirm each other independently. Below, a world only counts as better or worse when the difference reaches a bar that we chose, and when chance is an unlikely reason for it, also after 2,128 comparisons.
+
+The rule for reading the results was fixed before the run. A setting "points toward a trial" when it is better in at least 4 worlds and makes nothing worse that the rule looks at. It "points away" when one thing is worse in at least half of the worlds. Otherwise it is "undecided". **None of the 9 settings tried points toward a trial.** Settings marked (E) could only be tested in a cycle with an approved exception.
 
 | Setting | Outcome |
 | --- | --- |
-| `win_weight` 0.05 and 0.10 | points away |
-| `win_weight` 0.20, 0.30, 0.50 and 1.00 (E) | points away |
-| Bridges count 1.5 times or 2 times (E) | undecided |
+| `win_weight` 0.05, `win_weight` 0.10 | points away |
+| `win_weight` 0.20 (E), 0.30 (E), 0.50 (E) and 1.00 (E) | points away |
+| Bridges count 1.5 times (E), bridges count 2 times (E) | undecided |
 | Bridges count 3 times (E) | points away |
 
 **`win_weight`: these leagues give no reason to try it.**
 
-- **It did not predict better.** With a win calibration fitted for each setting, no value had a better Brier score in any of 8 worlds. At 0.50 it was worse in 6 of 8, and at 1.00 in 7 of 8. This was to be expected in most of these worlds, because there the points hold nearly all the information.
-- **It does not make a 0-11 loss cost less.** From the same ratings, the engine's formula makes that loss cost the same at every `win_weight`. In the simulation a thrown 0-11 lowered the rating by 0.040 to 0.045 points per match at present and by 0.040 to 0.046 at 0.10, over the 8 worlds. After dividing by how far each setting spreads the ratings, the drop was smaller, in 8 of 8 worlds at 0.10. That comes from the wider spread.
-- **It makes a close thrown loss pay more.** Losing 9-11 on purpose lowered the rating more in 8 of 8 worlds at every value from 0.10 on, also after that division. At 0.05 it did in 8 of 8 before the division and in 2 of 8 after it. Winning by only 11-9 on purpose did pay less: after the division, in 7 of 8 worlds at 0.20.
-- **At 0.05 the outcome rests on the present scale.** There, everything that was worse in at least half of the worlds is measured with the present spread of the ratings. With its own spread, only the drop from a thrown 9-11 was worse, in 2 of 8.
+- **It did not predict better by enough to count.** With a win calibration fitted for each setting, no value had a better Brier score in any of 8 worlds. At 0.50 (E) it was worse in 6 of 8, and at 1.00 (E) in 7 of 8. In 6 of the worlds this was to be expected, because there the points hold nearly all the information. The other two were made to give `win_weight` a fair chance. The gain was at most 0.0008 in one of them and 0.0001 in the other, below our bar of 0.001.
+- **It does not make a 0-11 loss cost less.** From the same ratings, the engine's formula makes that loss cost the same at every `win_weight`. In the simulation a thrown 0-11 lowered the engine's rating by 0.040 to 0.045 per match at present and by 0.040 to 0.046 at 0.10, over the 8 worlds. After dividing by how far each setting spreads the ratings, the drop was smaller, in 8 of 8 worlds at 0.10. That comes from the wider spread.
+- **It makes a close thrown loss pay more.** Losing 9-11 on purpose lowered the rating more in 8 of 8 worlds at every value from 0.10 on, also after that division. At 0.05 it did in 8 of 8 before the division and in 2 of 8 after it.
+- **Winning by only 11-9 on purpose pays less, but hardly at small values.** After the division that was so in 0 of 8 worlds at 0.05, 1 of 8 at 0.10 and 7 of 8 at 0.20 (E). Before it, in 0, 0 and 1 of 8.
+- **At 0.05 the outcome rests on the present scale.** Everything that was worse in at least half of the worlds is measured with the present spread of the ratings, and a higher `win_weight` widens the spread. With its own spread, only the drop from a thrown 9-11 was worse, in 2 of 8.
 
-**Bridge weights: they brought the groups together sooner, at a price.** The first four columns count the 8 worlds in which two groups start to meet. "Gap" is how far the ratings are off about the difference between the groups. The last column is a world where players of the other group lose 0-11 to one player on purpose, and it has what that player gains for each such match.
+**Bridge weights: they brought the groups together sooner, at a price.** The table counts the 8 worlds in which two groups start to meet. "Gap" is how far the ratings are off about the difference between the groups. The last row comes from another world, where players of one group lose 0-11 on purpose to a player of the other. It says how much more than at present that player gains from each such match. The rule does not look at it.
 
-| Setting | Gap smaller | Rating errors worse, small group | Ranking worse, small group | Predictions inside the groups worse | Rating gained per match won on purpose |
-| --- | --- | --- | --- | --- | --- |
-| At present | | | | | 0.085 |
-| Bridges 1.5 times (E) | 6 of 8 | 0 of 8 | 1 of 8 | 0 of 8 | 0.106 |
-| Bridges 2 times (E) | 7 of 8 | 2 of 8 | 3 of 8 | 0 of 8 | 0.125 |
-| Bridges 3 times (E) | 7 of 8 | 7 of 8 | 6 of 8 | 8 of 8 | 0.156 |
+| | Bridges 1.5 times (E) | Bridges 2 times (E) | Bridges 3 times (E) |
+| --- | --- | --- | --- |
+| Better: the gap | 6 of 8 | 7 of 8 | 7 of 8 |
+| Better: predictions between the groups | 7 of 8 | 7 of 8 | 7 of 8 |
+| Worse: predictions between the groups | 0 of 8 | 0 of 8 | 1 of 8 |
+| Worse: predictions inside the groups | 0 of 8 | 0 of 8 | 8 of 8 |
+| Worse: rating errors, small group | 0 of 8 | 2 of 8 | 7 of 8 |
+| Worse: ranking, small group | 1 of 8 | 3 of 8 | 6 of 8 |
+| Worse: rating errors, large group | 0 of 8 | 0 of 8 | 4 of 8 |
+| Worse: ranking, large group | 0 of 8 | 0 of 8 | 3 of 8 |
+| Gain from each match that others lose on purpose | 24% more | 46% more | 83% more |
 
-- **How much sooner:** in the world with three matches a night between the groups, the mean gap over the 20 nights after they first met was 0.40 at present, 0.36 at 1.5 times and 0.32 at 2 times.
-- **What decided it:** a weight had to make nothing worse. At 1.5 times one thing was, the ranking inside the small group in 1 of 8 worlds, by just over our bar (0.0104 against 0.01). At 3 times, all four measures were also worse in a world with one large group, where the rule picks matches by mistake.
+- **How much sooner:** in the world with three matches a night between the groups, the true levels were 0.6 apart by design. Over the 20 nights from the first of these matches on, the ratings were off by 0.40 on average at present, by 0.36 at 1.5 times (E) and by 0.32 at 2 times (E).
+- **Why 1.5 times (E) is undecided:** one thing that the rule looks at was worse, the ranking inside the small group in 1 of 8 worlds, by just over our bar (0.0104 against 0.01).
+- **Mistakes of the rule for bridges:** it also picked 8% to 9% of the matches inside a group in the first five nights, when few players had met. In a world with one large group, where every pick is a mistake, 3 times (E) made all four measures worse.
+- **Tournament weight:** counting matches between the groups as tournament matches (E), the weight that the engine already has, made no material difference to the gap in 8 of 8 worlds.
 - **What the study can't say:** the control gave the same extra weight to matches inside a group. Those can hardly move the gap, so doing better than the control adds little. The study did not test whether larger rating changes for everybody would close the gap as well.
 
 ## Layout
