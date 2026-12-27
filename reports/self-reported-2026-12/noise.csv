@@ -1,0 +1,35 @@
+part,world,self_reported_noise_divided_by_league_noise,limit_declined,limit_reduced,group_limit_declined,group_limit_reduced
+weights,as league: fixed skill,0.999524,0.000000,0.001656,,
+weights,as league: changing skill,0.992478,0.000000,0.001656,,
+weights,noise x1.5: fixed skill,1.425003,0.000000,0.001656,,
+weights,noise x1.5: changing skill,1.423534,0.000000,0.001656,,
+weights,noise x2: fixed skill,1.879045,0.000000,0.001656,,
+weights,noise x2: changing skill,1.922404,0.000000,0.001656,,
+weights,noise x3: fixed skill,2.802312,0.000000,0.001656,,
+weights,noise x3: changing skill,2.821864,0.000000,0.001656,,
+weights,wrong scores: fixed skill,1.123449,0.000000,0.001656,,
+weights,wrong scores: changing skill,1.127654,0.000000,0.001656,,
+weights,one-sided: fixed skill,1.002061,0.000000,0.001524,,
+weights,one-sided: changing skill,0.991639,0.000000,0.001511,,
+weights,fabricated: fixed skill,2.089966,0.098924,0.039879,,
+weights,fabricated: changing skill,2.083814,0.098924,0.039879,,
+repeats,foursome: steady,1.002291,0.084895,0.052149,0.600067,0.349942
+repeats,foursome: changing skill,0.992758,0.084895,0.052149,0.600067,0.349942
+repeats,foursome: noisier,1.884326,0.084895,0.052149,0.600067,0.349942
+repeats,foursome: lasting edge,1.007419,0.084895,0.052149,0.600067,0.349942
+repeats,"foursome, no outside play: steady",1.009445,0.125958,0.052191,0.692308,0.269231
+repeats,"foursome, no outside play: changing skill",0.991948,0.125958,0.052191,0.692308,0.269231
+repeats,"foursome, no outside play: noisier",1.907509,0.125958,0.052191,0.692308,0.269231
+repeats,"foursome, no outside play: lasting edge",0.990527,0.125958,0.052191,0.692308,0.269231
+repeats,fixed pairs: steady,0.998887,0.144796,0.086958,0.598728,0.349258
+repeats,fixed pairs: changing skill,0.998998,0.144796,0.086958,0.598728,0.349258
+repeats,fixed pairs: noisier,1.898172,0.144796,0.086958,0.598728,0.349258
+repeats,fixed pairs: lasting edge,0.994573,0.144796,0.086958,0.598728,0.349258
+repeats,eight rotating: steady,0.997012,0.000030,0.046322,0.000125,0.182340
+repeats,eight rotating: changing skill,0.997480,0.000030,0.046322,0.000125,0.182340
+repeats,eight rotating: noisier,1.900852,0.000030,0.046322,0.000125,0.182340
+repeats,eight rotating: lasting edge,1.009056,0.000030,0.046322,0.000125,0.182340
+repeats,mixed pool: steady,0.999810,0.000000,0.001360,,
+repeats,mixed pool: changing skill,0.998881,0.000000,0.001360,,
+repeats,mixed pool: noisier,1.911072,0.000000,0.001360,,
+repeats,mixed pool: lasting edge,0.998415,0.000000,0.001360,,
