@@ -79,7 +79,7 @@ Every rate has a 95% Wilson interval, over all 200 leagues of its cell. A league
 
 **a. False alarms.** At a true weight of 0.50: how often a value is offered, for each world and size (30 cells). **The bar: no cell may have its interval wholly above 5%.** With 200 leagues that means at most 16 false alarms in each cell; 17 have an interval from 5.4%.
 
-- **The chance that the bar fails by bad luck.** Worked out before any run from the binomial distribution. In one cell whose true rate is exactly 5%, 17 or more come up with a chance of 2.4%. If all 30 cells had exactly 5%, the bar would fail with a chance between 13% (the sizes of a world rise and fall together) and 52% (all cells independent). The sizes are nested, so the truth lies between. With a true rate of 3% in every cell it is below 0.5%, and with 2.5% or less it is practically 0.
+- **The chance that the bar fails by bad luck.** Worked out before any run from the binomial distribution. In one cell whose true rate is exactly 5%, 17 or more come up with a chance of 2.4%. If all 30 cells had exactly 5%, the bar would fail with a chance between 13% (the sizes of a world rise and fall together) and 51% (all cells independent). The sizes are nested, so the truth lies between. With a true rate of 3% in every cell it is below 0.5%, and with 2.5% or less it is practically 0.
 - **What the bar can miss.** A cell with a true rate of 8% fails with a chance of 43%, one with 10% with 79%, one with 12% with 95%. So a bar that holds says that no cell is likely to have a rate far above 5%, and not that all are below.
 - The bar stays as it is in either case. If it fails, the maintainer is asked, and nothing is changed by itself.
 
@@ -163,6 +163,19 @@ New in `src/open_evaluation/simulations/`: `weight_leagues.py` (the worlds and l
 ## Proof
 
 Criteria 1 and 3: tests at tiny sizes with 1 and 2 jobs, and a changed file. Criterion 2: `git diff --stat origin/main -- tests/` shows only new files. Criteria 4 and 5: tests of the constants, and a search of the tests for the seed. Criterion 6: a test that puts another `verdict` in place. Criteria 7 and 8: `git diff --stat origin/main`. Live drive: the command at tiny sizes and another seed, `--compare` against itself and a changed copy, a folder that is not empty.
+
+## What the implementation settled
+
+None of these changes the seed, a world, a size, a true weight, a bar or a rule.
+
+- The chance that all cells independent fail the bar is 51%, not 52% as first written here. The 52% came from the rounded 2.4%.
+- `skewed skills` is clipped to 2.0 to 6.0 too. The plan names no other range for it, and one of its players in about 200 would be above 6.0.
+- The rounds and courts of a night are those of this plan. `gaming.ROUNDS` is 3, so `weight_leagues.py` has its own constant.
+- The names of the true weights in the seeds, tables and files are `0.50`, `0.58` and `2/3`.
+- The summary names a bias at 6,400 matches for all fits and for the offered values, each with its own row, because both get the same words.
+- The means of the compression have their t intervals in `stretch.csv`, and the table of the report has the means alone.
+- `leagues.csv` has 9 digits, so that no count of another file turns on rounding. It does not hold the mean losses of the grid, because no number of the report needs them.
+- The number of players and courts are fields of a world, so that the tests can play small leagues. The six worlds have the values of this plan, and a test pins them.
 
 ## Not done
 
