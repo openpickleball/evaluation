@@ -30,7 +30,27 @@ The rules are those of the segments (`segment_groups.py`, `few_sums.gives_a_few`
 - every bin of the point-share table, whatever its size
 - each of these for single dates, where the ends of a date interval give them
 
-The implementer lists every use of a point share in what is published and says in the code why any is left out. Match type, club, band, month and win numbers are in other quantities: errors, wins and chances. Differences of squared share errors are sums with another factor for each match, as the Brier scores are for the segments, and are treated the same way.
+The implementer lists every use of a point share in what is published and says in the code why any is left out. Added during the work, every published number of a report and whether it has an actual share of the points. `lopsided_teams._share_rows` makes the rows.
+
+| Where | Number | Made by | Row |
+| --- | --- | --- | --- |
+| `rows.csv`, the baselines and "Favourite-side bias" | Bias of the locked release and of the defaults on the matches in common, or of the locked release alone on all scored ones when the defaults get counts only | `rows.build_table` | Yes |
+| `rows.csv`, the comparison | Bias of the locked release and of the candidate on what both predicted | `rows.compare_candidate` | Yes. With counts only there is no such number, and no bin either |
+| `information.csv`, by match type | Bias of the locked release, for the types that are shown | `information._match_types` | Yes |
+| `information.csv`, the exact share | Bias against the exact share, on all scored matches | `information._exact_share` | Yes. It is also a sum of the bins below, so leaving it out would change no answer |
+| `point-share.csv` | Mean actual share of each bin, at any size | `information._reliability`, `bin_rows` | Yes |
+| All of these | The ends of the date intervals on 2 or 3 dates | `intervals.date_interval` | Yes, one for each date |
+| `rows.csv` | Mean absolute error of the share | `rows.engine_values` | No. The factor of a match is 1 or -1 by whether team A did better than expected, and only who knows the result knows it |
+| `rows.csv` | Mean squared error of the share | `rows.engine_values` | No. It has the square of each share. The difference of two sides loses that, and then each match has another factor. Where two sides predict the same for all but a few matches, that difference gives them away without the bins too |
+| `lopsided-teams.csv` | The repeated fit and its intervals | `weight_fit.fit_weight` | No. It is a quotient of sums in which each match has another factor, and on 3 dates or fewer it has no date interval |
+| `point-share.csv` | Mean expected share of each bin | `information._reliability` | No actual share. A reader is taken to know it |
+| `rows.csv`, `differences.csv`, `information.csv`, `segments.csv`, `reliability.csv`, both figures, `score.json` with its criteria | Brier score, log loss, accuracy, chances and shares of wins | `rows`, `information`, `segments`, `play_checks`, `cycle_figures`, `score_record` | No. They are made from who won. No month, experience group, club, band or comparison with no burn-in has a share of the points |
+| `rating-shifts.csv`, settling, stability, `change-caps.csv` | Ratings and settings | `rating_shifts`, `stability`, `candidate_caps` | No |
+| `chains.csv`, the plain counts, the monitoring part | Counts, dates and whether an alarm went off | `play_checks`, `monitoring_report` | No |
+
+The counts need nothing of their own. The matches that only one side predicted, those with equal gaps and those of a hidden bin are in the rows of the older numbers and not in the rows of the bins. So when they are 1 to 19 together, the search finds them as what is left. The expected shares need no rows either: each published one has the factor of the actual share of its match, so a sum that leaves those of a few leaves their actual ones too.
+
+Match type, club, band, month and win numbers are in other quantities: errors, wins and chances. Differences of squared share errors are sums with another factor for each match, as the Brier scores are for the segments, and are treated the same way.
 
 A bin is shown only when its row gives nothing away of 1 to 19 matches together with these and with the bins already shown. The largest bin comes first, and the first of equal ones. The bins are the last to be shown, so no other number of the report changes or gives way. Who won never decides it. The equal gaps are a count and nothing else. When a bin is left out, no total or mean over all bins is given.
 
@@ -65,7 +85,7 @@ The text explains the residual first: above zero, the lopsided team did better t
 
 ## Files that change
 
-New: `src/open_evaluation/lopsided_teams.py`, tests for it. Changed: `candidate_sections.py`, `segment_groups.py` (the ratings of each player before a match, from which the mean of the bands is made as before), `weight_fit.py`, `fit_command.py` (the shared warnings), `METHOD.md`, `cycles/README.md` (the files and parts of a report), `RUNBOOK.md` and `README.md` where they list the parts.
+New: `src/open_evaluation/lopsided_teams.py`, tests for it. Added during the work: `tests/lopsided_data.py` and three files of tests. Changed: `candidate_sections.py`, `segment_groups.py` (the ratings of each player before a match, from which the mean of the bands is made as before), `weight_fit.py`, `fit_command.py` (the shared warnings), `METHOD.md`, `cycles/README.md` (the files and parts of a report), `RUNBOOK.md` and `README.md` where they list the parts.
 
 ## Proof
 
