@@ -47,7 +47,7 @@ def test_each_way_to_throw_has_a_panel_with_the_curves_of_its_world() -> None:
         assert any(set(line.get_xdata()) == {15} for line in ax.lines)
 
 
-def test_each_factor_has_a_panel_with_the_rule_its_control_and_the_ceiling() -> None:
+def test_each_factor_has_a_panel_with_the_rule_its_control_and_the_true_matches() -> None:
     results = made_up()
     figure = gap_by_night(results)
     curves = {(r.world, r.setting): list(r.means) for r in results.curves}

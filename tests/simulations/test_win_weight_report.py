@@ -278,10 +278,52 @@ def test_a_route_that_only_k_closes_is_named() -> None:
 
     _, win, _ = tables(decided(made_up(choose))[1])
     column = "A route that only the K controls close"
+    both = f"{BRIER}: better in 8 of 8, a K control better too in 8 of those 8"
     assert {plain(row["Setting"]): row[column] for row in win} == {
-        name: f"{BRIER} in 8 of 8" if name == "win_weight 0.10" else "nothing"
-        for name in study.WIN_WEIGHTS
+        name: both if name == "win_weight 0.10" else "nothing" for name in study.WIN_WEIGHTS
     }
+
+
+def test_the_worlds_in_which_a_k_control_does_the_same_are_counted() -> None:
+    names = [world.name for world in WIN_WEIGHT.worlds]
+
+    def choose(row: ContrastRow) -> Interval:
+        if row.part != "win_weight" or row.measure != BRIER:
+            return WITHIN
+        better = {"win_weight 0.10": names[:6], "K x0.8": names[:1], "K x1.2": names[4:]}
+        return ABOVE if row.world in better.get(row.setting, []) else WITHIN
+
+    results = made_up(choose)
+    rows, text = decided(results)
+    assert plain(rows["win_weight 0.10"]["Outcome"]) == "undecided"
+    # One of the six by the first control, and two by the second.
+    both = f"{BRIER}: better in 6 of 8, a K control better too in 3 of those 6"
+    assert both in text
+    assert "does the same there" not in text
+    row = next(row for row in rows_of(results, OUTCOMES) if row["setting"] == "win_weight 0.10")
+    assert row["closed_by_k_controls_only"] == both
+
+
+def test_a_gap_error_that_is_worse_somewhere_is_named_without_closing_the_way() -> None:
+    linked = [world.name for world in BRIDGES.worlds]
+
+    def choose(row: ContrastRow) -> Interval:
+        if row.setting != "bridges x2":
+            return WITHIN
+        if row.measure == "rating error in the group" and row.world == "larger group":
+            return BELOW
+        if row.measure == GAP:
+            return BELOW if linked.index(row.world) < 2 else ABOVE
+        return WITHIN
+
+    results = made_up(choose)
+    _, _, bridge = tables(decided(results)[1])
+    row = next(row for row in bridge if plain(row["Setting"]) == "bridges x2")
+    both = f"{GAP} in 2 of 8; rating error in the group in 1 of 8"
+    assert row["Worse in any world"] == both
+    assert "by itself it does not close the way to a trial" in decided(results)[1]
+    row = next(row for row in rows_of(results, OUTCOMES) if row["setting"] == "bridges x2")
+    assert row["worse_somewhere"] == both
 
 
 def test_the_fed_player_stands_beside_the_gain_in_the_gap() -> None:
@@ -349,27 +391,39 @@ def test_every_comparison_stands_in_its_own_cell(part: study.Part) -> None:
             assert cell == f"{shown(difference, 4)} (no verdict)"
 
 
+def four(verdicts: list[str]) -> str:
+    """How many are better, worse, without a material difference and not settled."""
+    return " / ".join(str(verdicts.count(kind)) for kind in KINDS)
+
+
 def tally(results: WinWeightResults, setting: str, measure: str, against: str = PRESENT) -> str:
-    verdicts = [
-        str(row.verdict)
-        for row in results.contrasts
-        if (row.setting, row.measure, row.against) == (setting, measure, against)
-        and row.world != "loose pool"
-    ]
-    better, worse = verdicts.count("better"), verdicts.count("worse")
-    return f"{better} better, {worse} worse of {len(verdicts)}"
+    return four(
+        [
+            str(row.verdict)
+            for row in results.contrasts
+            if (row.setting, row.measure, row.against) == (setting, measure, against)
+            and row.world != "loose pool"
+        ]
+    )
 
 
 def test_the_gains_and_the_prices_are_counted_over_the_worlds() -> None:
     results = made_up(distinct())
     text = markdown(results)
-    win, one = tables(section(section(text, "`win_weight`"), "Gains and prices together"))
-    assert [plain(row["Setting"]) for row in win] == [name for name, _ in WIN_WEIGHT.contrasts]
-    for row in win:
-        for name, cell in row.items():
-            if name != "Setting":
-                assert cell == tally(results, plain(row["Setting"]), name)
-    assert len(win[0]) == 11
+    gains = section(section(text, "`win_weight`"), "Gains and prices together")
+    order = "better / worse / no material difference / not settled"
+    assert order in gains
+    assert "What follows from the formula" in gains  # where a smaller drop is explained
+    honest, throwing, one = tables(gains)
+    assert len(honest[0]) == 5 and len(throwing[0]) == 7
+    for rows in (honest, throwing):
+        assert [plain(row["Setting"]) for row in rows] == [name for name, _ in WIN_WEIGHT.contrasts]
+        for row in rows:
+            for name, cell in row.items():
+                if name != "Setting":
+                    assert cell == tally(results, plain(row["Setting"]), name)
+                    worlds = 7 if name.startswith("ra") else 8
+                    assert sum(map(int, cell.split(" / "))) == worlds
     contrasts = {(r.world, r.setting, r.measure): r for r in results.contrasts}
     scores = {(r.world, r.setting, r.measure): r.score for r in results.scores}
     for row in one:
@@ -383,18 +437,23 @@ def test_the_gains_and_the_prices_are_counted_over_the_worlds() -> None:
                 own = contrasts["as league", setting, name]
                 digits = 4 if "error" in name else 5
                 assert cell == f"{shown(own.corrected.estimate, digits)} {own.verdict}"
-    present, control = tables(section(section(text, "Bridge weights"), "Gains and prices together"))
+    gains = section(section(text, "Bridge weights"), "Gains and prices together")
+    assert order in gains
+    present, control = tables(gains)
     linked = [measure.name for measure in study.LINKED_MEASURES if "present" not in measure.name]
     for row in present:
         setting = plain(row["Setting"])
         for name in linked:
             assert row[name] == tally(results, setting, name)
-        worse = [
-            m.name
+        found = {
+            m.name: str(contrasts_of(results, "loose pool", setting, m.name).verdict)
             for m in study.LOOSE_MEASURES
-            if contrasts_of(results, "loose pool", setting, m.name).verdict == "worse"
-        ]
-        assert row["Worse in the loose pool"] == ("; ".join(worse) or "nothing")
+        }
+        worse = "; ".join(name for name, verdict in found.items() if verdict == "worse")
+        assert row["Loose pool"] == four(list(found.values())) + (
+            f" (worse: {worse})" if worse else ""
+        )
+    assert any("worse:" in row["Loose pool"] for row in present)
     for row in control:
         setting, against = plain(row["Setting"]), plain(row["Control"])
         assert against == setting.replace("bridges", "elsewhere")
@@ -414,8 +473,9 @@ def contrasts_of(results: WinWeightResults, world: str, setting: str, measure: s
 
 
 def test_one_match_costs_what_the_plan_says() -> None:
-    text = section(markdown(made_up()), "What follows from the formula")
-    (rows,) = tables(text)
+    results = made_up()
+    text = section(markdown(results), "What follows from the formula")
+    rows, lost = tables(text)
     found = {plain(row["Setting"]): list(row.values())[1:] for row in rows}
     assert found == {
         "present": ["-0.5000", "-0.0500", "+0.0500", "+0.5000"],
@@ -427,6 +487,20 @@ def test_one_match_costs_what_the_plan_says() -> None:
         "win_weight 1.00": ["-0.5000", "-0.5000", "+0.5000", "+0.5000"],
     }
     assert "follows from the formula" in text and "no finding of the simulation" in text
+    assert "divided by the setting's own stretch" in text
+    assert "because the ratings spread out more" in text
+    scores = {(r.world, r.setting, r.measure): r.score for r in results.scores}
+    fits = {(r.world, r.setting): r for r in results.fits if r.part == "win_weight"}
+    assert [plain(row["Setting"]) for row in lost] == [own.name for own in WIN_WEIGHT.settings]
+    for row in lost:
+        world, setting = "as league", plain(row["Setting"])
+        drop = "lose 0-11: drop per thrown match"
+        assert list(row.values())[1:] == [
+            shown(scores[world, setting, f"{drop} in rating points"], 4),
+            f"{fits[world, setting].b:.3f}",
+            shown(scores[world, setting, f"{drop}, own stretch"], 4),
+            shown(scores[world, setting, f"{drop}, present stretch"], 4),
+        ]
 
 
 def test_the_change_of_one_match_is_the_unrounded_one() -> None:
@@ -483,12 +557,13 @@ def test_the_adapting_thrower_picks_the_largest_drop() -> None:
     assert [plain(row["World"]) for row in rows] == [world.name for world in WIN_WEIGHT.worlds]
     for row in rows:
         assert row["`present`"] == "lose 9-11 (+0.0300)"
-        # The first way of a tie.
-        assert row["`win_weight 1.00` (E)"] == "lose 0-11 (+0.0400)"
+        # Every way of a tie.
+        ways = "lose 0-11, lose 9-11, win only 11-9"
+        assert row["`win_weight 1.00` (E)"] == f"{ways} (+0.0400)"
         least = row["World"] == "`coasting`"
         assert row["`K x1.2`"] == ("win only 11-9 (-0.0100)" if least else "lose 9-11 (+0.0300)")
     picked = [row for row in rows_of(results, THROWING) if row["largest_drop"] == "yes"]
-    assert len(picked) == 8 * 9
+    assert len(picked) == 8 * 8 + 8 * 3
     assert {row["way"] for row in picked if row["setting"] == "win_weight 0.10"} == {"lose 9-11"}
 
 
@@ -525,13 +600,20 @@ def test_the_counts_of_bridges_and_the_extra_weight_stand_in_their_world() -> No
             share = flagged[plain(row["World"]), row["Matches"], first] / 1000
             assert row[f"Nights {first} to {first + 4}"] == f"{share:.1%}"
     weights = {(r.world, r.setting): r for r in results.extra}
+    assert len(extra) == 30
     for row in extra:
-        world = plain(row.pop("World"))
+        world, what = plain(row.pop("World")), row.pop("What")
         assert len(row) == 9
         for name, cell in row.items():
             own = weights[world, plain(name)]
-            left = f" ({own.owed:.1f} left)" if "elsewhere" in name else ""
-            assert cell == f"{own.weight:.1f}{left}"
+            assert (
+                cell
+                == {
+                    "weight across the pools": f"{own.across:.4f}",
+                    "weight inside a pool": f"{own.inside:.4f}",
+                    "bridges not paid back": f"{own.owed:.4f}" if "elsewhere" in name else "-",
+                }[what]
+            )
     empty = [replace(row, matches=0, flagged=0) for row in results.flagged]
     text = markdown(replace(results, flagged=empty))
     assert tables(section(text, "How often the rule applies"))[0][0]["Nights 1 to 5"] == "none"
@@ -581,6 +663,84 @@ def test_the_fits_are_marked_when_they_are_at_a_bound_or_unusable() -> None:
     assert bridge[-1]["`elsewhere x2` (E)"].endswith("b 1.000 unusable")
 
 
+def test_a_fit_that_is_marked_is_named_at_every_table_that_uses_it() -> None:
+    def fit(row: study.Fit) -> study.Fit:
+        if (row.world, row.setting) == ("coasting", "K x0.8"):
+            return replace(row, a_at_bound=True)
+        if (row.world, row.setting) == ("loose pool", "elsewhere x2"):
+            return replace(row, slope=0.05, usable=False)
+        return row
+
+    text = markdown(made_up(fit=fit))
+    blocks = text.split("\n\n")
+    uses = ("own a", "own stretch", "rating error in the")
+    tested = 0
+    for at, block in enumerate(blocks):
+        if block.startswith("|") and any(name in block for name in uses):
+            if block.startswith("| Measure |"):
+                continue
+            after = [own for own in blocks[at + 1 : at + 3] if own != LEGEND]
+            assert after[0].startswith("Fits: "), block[:200]
+            tested += 1
+    # One of the outcomes, five of gains, one of the formula, two for each world of part 1 and
+    # one for each world of part 2 but `fed wins`.
+    assert tested == 1 + 5 + 1 + 2 * 8 + 9
+
+    def notes(*headings: str) -> list[str]:
+        own = text
+        for heading in headings:
+            own = section(own, heading)
+        return [block for block in own.split("\n\n") if block.startswith("Fits: ")]
+
+    bound, unusable = "`K x0.8` in `coasting`", "`elsewhere x2` (E) in `loose pool`"
+    honest, throwing, alone = notes("`win_weight`", "Gains and prices together")
+    (picks,) = notes("`win_weight`", "The way that an adapting thrower would pick")
+    (recovery,) = notes("`win_weight`", "Matches to recover")
+    for note in (honest, throwing, picks, recovery, *notes("In `coasting`")):
+        assert bound in note and "elsewhere" not in note
+    (lost,) = notes("What follows from the formula")
+    for note in (alone, lost, *notes("In `as league`")):
+        assert "K x0.8" not in note and "no `a` is at its bound and no stretch is unusable" in note
+    assert unusable in notes("Bridge weights", "In `loose pool`")[0]
+    assert "elsewhere" not in notes("Bridge weights", "In `three a night`")[0]
+    first, control = notes("Bridge weights", "Gains and prices together")
+    assert unusable in first and "elsewhere" not in control
+    win, bridge = notes("The outcomes")
+    assert bound in win and unusable in bridge
+    scales = section(text, "Scales")
+    assert "by 1 when that stretch is unusable" in scales and "below 0.1" in scales
+
+
+def test_the_report_says_what_the_control_can_show() -> None:
+    text = markdown(made_up())
+    gains = section(section(text, "Bridge weights"), "Gains and prices together")
+    for words in (
+        "hardly move that pool's mean rating",
+        "can hardly change the gap",
+        "costs inside the main pool",
+        "says little about the group",
+        "never given",
+    ):
+        assert words in gains, words
+    outcomes = section(text, "The outcomes")
+    assert "`no real gap` has almost no gap to close" in outcomes
+    assert "4 of the other 7" in outcomes
+    assert "A K control whose verdict is not settled does not stop a world" in outcomes
+    counts = section(section(text, "Bridge weights"), "How often the rule applies")
+    assert "early matches inside a pool" in counts
+
+
+def test_no_sentence_says_more_than_the_worlds_do() -> None:
+    text = markdown(made_up())
+    assert "ceiling" not in text.lower()
+    assert "which no engine could know" in text
+    assert "some settings can spread the ratings more" in text
+    assert "Every match is entered" not in text
+    leagues = section(section(text, "Bridge weights"), "The leagues")
+    (shows,) = [line for line in leagues.splitlines() if "exhibition matches" in line]
+    assert shows.startswith("In the linked worlds")
+
+
 # The files
 
 
@@ -607,6 +767,7 @@ def test_every_comparison_is_in_its_file() -> None:
         assert float(row["high_corrected"]) == pytest.approx(own.corrected.high, abs=1e-6)
         assert row["verdict"] == own.verdict
         assert row["needs_exception"] == ("yes" if own.setting in MARKED else "no")
+        assert row["compared_with_needs_exception"] == ("yes" if own.against in MARKED else "no")
 
 
 def test_every_score_and_every_other_number_is_in_its_file() -> None:
