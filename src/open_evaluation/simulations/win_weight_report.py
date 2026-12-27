@@ -347,7 +347,8 @@ def _run(results: WinWeightResults) -> list[str]:
                 f"Leagues in each world: {first + count}. Leagues 0 to {first - 1} are the tuning "
                 "leagues, and they fit the calibration and the stretch of each setting. Leagues "
                 f"{first} to {first + count - 1} are the test leagues, and every other number "
-                "comes from them.",
+                "from the simulation comes from them. The table of one match and "
+                f"`{ONE_MATCH}` come from the engine alone.",
                 f"Comparisons: {results.compared:,}. Each verdict is corrected for that number.",
                 "The worlds, the settings, the bridge rule, the measures, the bars and the reading "
                 "rule were fixed before the study was run.",
@@ -509,7 +510,8 @@ def _outcomes(found: _Found) -> list[str]:
             ],
         ),
         found.fits_note(found.part(WIN_WEIGHT), found.part(WIN_WEIGHT).worlds),
-        "In the last column stands a route that would hold if the K controls were left out. It "
+        "In the last column stands a route that does not hold, but would if the K controls were "
+        "left out. The tanking route holds when one of its measures does. The column "
         "says in how many of the worlds where the setting is better a K control, so a faster or a "
         "slower K, is better too.",
         "### What decided each weight for bridges",
@@ -525,8 +527,8 @@ def _outcomes(found: _Found) -> list[str]:
                 f"**{Answer.UNDECIDED}**: neither holds, or both do.",
             ]
         ),
-        "`no real gap` has almost no gap to close, so a setting can hardly be better there. In "
-        f"practice a way toward a trial needs {ENOUGH} of the other 7 linked worlds.",
+        "In `no real gap` the two pools only differ by chance, so there is less to gain there "
+        "than in the other linked worlds.",
         _table(
             [
                 "Setting",
@@ -551,8 +553,9 @@ def _outcomes(found: _Found) -> list[str]:
             ],
         ),
         found.fits_note(found.part(BRIDGES), found.part(BRIDGES).worlds),
-        f"A {GAP.name} that is worse somewhere stands in the column of what is worse, but by "
-        "itself it does not close the way to a trial.",
+        f"A {GAP.name} that is worse in up to {ENOUGH - 1} linked worlds does not by itself "
+        f"close the way to a trial. From {ENOUGH} worlds on it is a reason for "
+        f'"{Answer.AWAY}".',
         "The last two columns are part of the price: what a player who is fed wins gets out of it. "
         "The rule does not read them. A difference above 0 means that such a player gains less "
         "than at present.",

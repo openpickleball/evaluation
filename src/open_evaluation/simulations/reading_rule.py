@@ -139,7 +139,7 @@ def _win_weight(verdicts: _Verdicts, setting: str) -> Outcome:
     tanking = [m for own in BY_WAY.values() for m in (own.drop_own, own.after_own)]
     routes = []
     held = []
-    same_by_k = []
+    closed = []
     for measure in (BRIER_OWN, *tanking):
         is_open = accuracy_open if measure is BRIER_OWN else tanking_open
         own = counted(measure)
@@ -148,7 +148,9 @@ def _win_weight(verdicts: _Verdicts, setting: str) -> Outcome:
         if is_open and own.worlds >= ENOUGH:
             held.append(own)
         elif is_open and better.worlds >= ENOUGH:
-            same_by_k.append(better)
+            closed.append(better)
+    # The tanking route holds with one of its measures, so then K closes none of the others.
+    tanking_held = any(count.name != BRIER_OWN.name for count in held)
     read = [verdicts.of(w, setting, measure) for w in worlds for measure in measures_of(w)]
     return Outcome(
         setting,
@@ -157,7 +159,7 @@ def _win_weight(verdicts: _Verdicts, setting: str) -> Outcome:
         against=tuple(c for c in _some([*honest, *thrown]) if 2 * c.worlds >= c.of),
         blocked=_some([*honest, *thrown]),
         worse=_some([*honest, *thrown]),
-        same_by_k=tuple(same_by_k),
+        same_by_k=tuple(c for c in closed if c.name == BRIER_OWN.name or not tanking_held),
         not_settled=read.count(Verdict.NOT_SETTLED),
         verdicts=len(read),
     )

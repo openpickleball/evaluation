@@ -45,7 +45,7 @@ The published isolation scenario (`reports/behavior-2026-11/`) was known too: a 
 ### Seed, leagues, engine
 
 - The seed is **20261228**. It stands in the code as a constant, and no option changes it.
-- Each world has 500 leagues, numbered from 0. Leagues 0 to 99 are the **tuning leagues** and 100 to 499 the **test leagues**. The tuning leagues fit the calibration and the stretch of each setting. Every other published number comes from the test leagues.
+- Each world has 500 leagues, numbered from 0. Leagues 0 to 99 are the **tuning leagues** and 100 to 499 the **test leagues**. The tuning leagues fit the calibration and the stretch of each setting. Every other published number from the simulation comes from the test leagues. The table of one match and `one-match.csv` come from the engine alone.
 - League `n` starts from `seeded(20261228, "win weight", n)` in part 1 and `seeded(20261228, "bridges", n)` in part 2. Each kind of draw has its own generator, seeded in a fixed order from that one: skills of the pool, skills of the others, schedule, form, rallies, skill steps, closing edges, presence, exhibitions, exhibition form, exhibition rallies. A new kind goes last. So the worlds of a part share draws, and are **not independent confirmations** of each other. The report says so.
 - The nights of the season (40, with the event from night 21 and 5 thrown nights) travel with the sizes, so that a test can use a shorter season. The published ones are constants that a test pins.
 - Engine 1.1.0, base settings `v1` only, because a candidate is tested against `v1`. Matches are rated live, in order of play.
@@ -224,7 +224,7 @@ It is applied to each `win_weight` value and each `bridges` setting **alone**, n
 - **Points away** when one honest measure, or one measure of one way to throw, is worse in at least half of the worlds where it has a verdict (4 of 8, or 4 of 7).
 - **Undecided** otherwise.
 
-If a route would hold without the clause on the K controls and fails with it, the report names the route, with the number of worlds where the setting is better and in how many of those a K control is better too. A K control whose verdict is not settled doesn't stop a world from counting.
+If a route would hold without the clause on the K controls and fails with it, the report names the route, with the number of worlds where the setting is better and in how many of those a K control is better too. The tanking route is one route: it holds when one of its measures does, and then none of its other measures is named. A K control whose verdict is not settled doesn't stop a world from counting.
 
 **Bridge weights.**
 
@@ -232,7 +232,7 @@ If a route would hold without the clause on the K controls and fails with it, th
 - **Points away** when the gap error is better than at present in none of the 8 and it is worse or shows no material difference in at least 4 of them, or when one measure is worse than at present in at least 4 of them.
 - **Undecided** otherwise.
 
-`no real gap` has almost no gap to close. So in practice the first condition needs 4 of the other 7 worlds.
+In `no real gap` the two pools only differ by chance, so there is less to gain there than in the other linked worlds. A gap error that is worse in up to 3 linked worlds doesn't by itself close the way to a trial. From 4 on it is a reason for "points away".
 
 Without the second half of the condition for "points away", a setting with 8 verdicts that are not settled would point away. But "not settled" is no evidence against a setting. It only says that the study can't tell. So a setting with too little settled is undecided.
 
@@ -248,7 +248,7 @@ The result of `fed wins` stands in the same table as every gain. The verdicts th
 
 Then for each part: a table with each gain and its price side by side, for the players who pay it (the honest players, the thrower's partners, the group, the main pool, the fed player), the tables for each world, the way that an adapting thrower would pick, and the information above. Beside the pick stands the plain consequence of the formula, shown by the table of one match: from the same ratings a 0-11 loss costs the same at every `win_weight`, so a higher value can't deter that way. It is worded as following from the engine's formula and not as a finding of the simulation. A second small table has, for `lose 0-11` in `as league`, the drop in rating points, the stretch, and the drop with own and with present stretch, because a drop with own stretch can shrink only because the ratings spread out more.
 
-A count of worlds always has four numbers: better, worse, no material difference, not settled.
+In the tables of gains and prices a count of worlds has four numbers: better, worse, no material difference, not settled. The tables of what decided an outcome give the number that the rule reads, as "N of 8", or "N of 7" for a measure that has no verdict in one world.
 
 Text files: the report, `comparisons.csv` (every contrast with both intervals and the verdict), `scores.csv` (every measure for every setting, information included), `fits.csv` (`a` and `b`), `throwing.csv`, `one-match.csv`, `bridges.csv` (flags and extra weight), `connected.csv`, `clamped.csv`, `outcomes.csv`, and `curves.csv` (the thrower's mean gap after each match from the first thrown one on, with own stretch, and the gap error after each night from 21 on). Figures: the thrower's gap by match, for the three ways, and the gap error by night, in `as league` and `three a night`. To stay readable, the first shows the present setting, `win_weight` 0.10, 0.30 and 1.00 and both K controls, and the second one panel a factor with the present setting, the rule, its control and the true cross-pool matches. `curves.csv` has the rest, and the report says so.
 
