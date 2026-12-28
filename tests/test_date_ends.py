@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""With 2 or 3 dates, the ends of a date interval are the means of single dates.
+"""With 2 or 3 dates, the ends of a date interval would be the means of single dates.
 
 An interval resamples whole dates. One resample in 4 draws the same of two dates twice, and one
-in 27 the same of three dates three times. Both are more than the 2.5% beyond each end.
+in 27 the same of three dates three times. Both are more than the 2.5% beyond each end. So there
+is no date interval on so few dates (METHOD.md, section 7).
 """
 
 from collections.abc import Sequence
@@ -10,6 +11,7 @@ from collections.abc import Sequence
 import pytest
 from open_engine import MatchType
 
+from open_evaluation import intervals
 from open_evaluation.information import build_information
 from open_evaluation.play_checks import build_play_checks
 from open_evaluation.rows import build_table, by_date
@@ -38,7 +40,9 @@ def segment(monkeypatch: pytest.MonkeyPatch, played: Sequence[Played], name: str
 
 
 @pytest.mark.parametrize("sizes", [(60, 3), (40, 20, 3)])
-def test_the_ends_are_the_means_of_single_dates(sizes: Sequence[int]) -> None:
+def test_without_the_rule_the_ends_would_be_the_means_of_single_dates(
+    sizes: Sequence[int], monkeypatch: pytest.MonkeyPatch
+) -> None:
     data = cycle(on_days(sizes))
     won = [float(match.games[0][0] > match.games[0][1]) for match in data.scored]
     dates = {match.played_on for match in data.scored}
@@ -46,6 +50,8 @@ def test_the_ends_are_the_means_of_single_dates(sizes: Sequence[int]) -> None:
         [y for match, y in zip(data.scored, won, strict=True) if match.played_on == day]
         for day in dates
     ]
+    assert by_date(data.scored, won) is None
+    monkeypatch.setattr(intervals, "SINGLE_DATES", 1)
     found = by_date(data.scored, won)
     lowest, *_, highest = sorted(sum(one) / len(one) for one in means)
     assert (found.low, found.high) == pytest.approx((lowest, highest))

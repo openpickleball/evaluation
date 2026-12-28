@@ -16,6 +16,7 @@ from open_evaluation.information import (
     MIN_MATCHES,
     Information,
     WindowPlay,
+    bin_rows,
     build_information,
     frozen_chances,
 )
@@ -303,13 +304,20 @@ def test_the_reliability_tables_by_hand(uneven: CycleData) -> None:
     assert (high.bin.lower, high.bin.count) == (0.6, 3)
     assert high.bin.predicted == pytest.approx((0.62 + 0.66 + 0.68) / 3)
     assert high.bin.observed == pytest.approx(2 / 3)
-    assert high.interval == estimate(uneven.scored[:3], [1, 1, 0], FEW).by_date
-    assert high.interval is not None
+    assert high.interval is None  # three dates, so its ends would be those of single dates
 
     shares = tables["Locked release", "point_share"]
     assert [(one.bin.lower, one.bin.count) for one in shares.bins] == [(0.4, 1), (0.5, 3)]
     assert shares.bins[1].bin.predicted == pytest.approx(0.55)
     assert shares.bins[1].bin.observed == pytest.approx((0.6875 * 2 + 0.3125) / 3)
+
+
+def test_a_bin_on_four_dates_has_the_date_interval_of_its_observed_mean() -> None:
+    matches = [engine_match(number, day=number % 4) for number in range(8)]
+    won = [1.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0]
+    [found] = bin_rows(matches, [0.65] * 8, won, FEW)
+    assert found.interval is not None
+    assert found.interval == estimate(matches, won, FEW).by_date
 
 
 def test_each_tuned_baseline_has_its_calibrated_reliability_on_the_common_set(

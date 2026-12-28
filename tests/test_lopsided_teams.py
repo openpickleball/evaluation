@@ -419,8 +419,8 @@ def test_a_fit_that_would_offer_nothing_is_shown_without_a_word_on_it(
         ),
         (
             replace(FOUND, dates=1, two_way=None, by_date=None, reason="one_date"),
-            "all of its matches are of one date",
-            "one date",
+            "all of its matches are of one date, or of too few dates with the same players",
+            "too few dates",
         ),
     ],
 )

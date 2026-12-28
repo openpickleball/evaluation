@@ -214,7 +214,8 @@ def reports(publisher: Publisher) -> list[Report]:
 class Sums:
     """The factor of every match in the sums of one quantity.
 
-    given are those that every report has at any size, and new the ones that can give way.
+    given are those that every report has at any size, and new the ones that can give way. The
+    single dates of a date interval are always among the new ones.
     """
 
     given: list[Factors] = field(default_factory=list)
@@ -299,11 +300,15 @@ def read(report: Report) -> Read:
     def of_dates(
         line: Mapping[str, str], names: Sequence[str], values: Sequence[float], row: Factors
     ) -> list[Factors]:
-        """The rows of the single dates that the ends of a date interval give."""
+        """The rows of the single dates that the ends of a date interval give, if there is one."""
         dates: defaultdict[date, list[str]] = defaultdict(list)
         for name in names:
             dates[every[name].played_on].append(name)
         if not 2 <= len(dates) <= 3:
+            return []
+        if not line["by_date_low"]:
+            assert not line["by_date_high"], line
+            counted["on few dates"] += 1
             return []
         value_of = dict(zip(names, values, strict=True))
         means = [sum(value_of[n] for n in own) / len(own) for own in dates.values()]
@@ -329,12 +334,11 @@ def read(report: Report) -> Read:
         counted[f"{'new' if new else 'given'} {kind} {side}"] += 1
         if quantity == "results" and side != "locked":
             # Two systems together are the exception that section 10 names.
-            others.extend([row, *dates])
+            others.append(row)
         elif side != "default":
             (sums[quantity].new if new else sums[quantity].given).append(row)
-            # Without a candidate the months are those of the older rule, which knows no dates.
-            newer_rule = new and data.candidate is not None
-            (sums[quantity].new if newer_rule else sums[quantity].given).extend(dates)
+        # No table may give a single date, so also those of the older tables have to give way.
+        sums[quantity].new.extend(dates)
 
     for line in rows:
         if line["row"] in NAMES:
@@ -384,7 +388,8 @@ def read(report: Report) -> Read:
             check(line | {"value": line["observed"]}, names, wins)
             check(line | {"value": line["predicted"]}, names, [chance["locked"][n] for n in names])
             ones = dict.fromkeys(names, 1)
-            sums["results"].given.extend([ones, *of_dates(line, names, wins, ones)])
+            sums["results"].given.append(ones)
+            sums["results"].new.extend(of_dates(line, names, wins, ones))
             sums["chances locked"].given.append(uneven(names))
     if data.candidate is None:
         assert "segments.csv" not in report.found.files
@@ -470,7 +475,7 @@ def test_no_sum_of_one_report_gives_a_few_matches(reports: list[Report]) -> None
     for measure in ("favourite_won", "favourite_chance", "brier", "observed", "predicted"):
         assert counted[f"segments {measure}"] >= 60, counted
     assert min(counted["new brier locked"], counted["new accuracy locked"]) >= 10, counted
-    assert counted["dates"] >= 300, counted
+    assert counted["on few dates"] >= 100 and not counted["dates"], counted
     reasons = Counter(
         line["hidden"]
         for report in reports

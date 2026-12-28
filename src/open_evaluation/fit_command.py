@@ -327,8 +327,8 @@ def _plan_text(
         f"{release.engine_version} with the parameter set {release.parameter_set}.",
         f"The rule gives no value with fewer than {MIN_MATCHES} eligible matches, when the best w "
         "is at an end of the grid, or when the two-way 95% interval is not wholly above 0.5. It "
-        "also gives none when the losses point to no w, when all matches are of one date, or when "
-        "the rounded value is not above 0.5 and below 1.",
+        "also gives none when the losses point to no w, when all matches are of one date or of too "
+        "few dates with the same players, or when the rounded value is not above 0.5 and below 1.",
         f"Other fits before this one: {earlier.others}. Of these, {earlier.offered} found a "
         "value. A fit is another one with another export, date, release or version of this code. "
         "A repeat with all of these the same counts once. This counts the results in one private "

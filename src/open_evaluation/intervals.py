@@ -16,6 +16,8 @@ _TAIL = 0.025  # 95% intervals
 # With so many dates or fewer, the ends of a date interval are the means of single dates. Of d
 # dates, one resample in d to the power of d draws the lowest date only: 1 in 4 for two dates and
 # 1 in 27 for three, which is more than the tail. Of four dates it is 1 in 256, so an end is a mix.
+# A date with one match would give its result away. So no such interval is made, and this module is
+# the one place that keeps the rule: a table has nothing to guard.
 SINGLE_DATES = 3
 
 
@@ -51,6 +53,9 @@ def two_way_interval(
     A match's weight changes by the times its date was drawn, minus 1, and the same
     for each of its players. These changes add up, so every resampled mean comes
     from the sums of the dates and of the players.
+
+    When every match has the same players, their sums are 0 and only the dates are left. On
+    SINGLE_DATES dates or fewer the ends would then give single dates, so there is none.
     """
     pairs = _in_order(matches, values)
     estimate = _mean(values)
@@ -69,6 +74,11 @@ def two_way_interval(
         raise IntervalError("a two-way interval needs matches with the same number of players")
     if len(players) < 2:
         raise IntervalError("a two-way interval needs at least 2 players")
+    if len(dates) <= SINGLE_DATES and sizes == {len(players)}:
+        raise IntervalError(
+            "a two-way interval of the same players in every match on "
+            f"{SINGLE_DATES} dates or fewer would give the values of single dates"
+        )
     rng = random.Random(SEED)
     means = [
         estimate + (_change(rng, dates.values()) + _change(rng, players.values())) / len(pairs)
@@ -80,10 +90,18 @@ def two_way_interval(
 def date_interval(
     matches: Sequence[PlayedMatch], values: Sequence[float], resamples: int = RESAMPLES
 ) -> Interval:
-    """Only the dates resampled. Too narrow, because players recur across dates."""
+    """Only the dates resampled. Too narrow, because players recur across dates.
+
+    There is none on SINGLE_DATES dates or fewer, because its ends would be those of single dates.
+    """
     dates: dict[date, list[float]] = {}
     for match, value in _in_order(matches, values):
         dates.setdefault(match.played_on, []).append(value)
+    if len(dates) <= SINGLE_DATES:
+        raise IntervalError(
+            f"a date interval on {SINGLE_DATES} dates or fewer would give the values of single "
+            "dates"
+        )
     days = [(math.fsum(day), len(day)) for day in dates.values()]
     rng = random.Random(SEED)
     means = []

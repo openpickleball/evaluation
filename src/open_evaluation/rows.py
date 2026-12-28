@@ -71,6 +71,9 @@ type Values = dict[str, list[float]]  # by metric, one value for each match
 class Estimate:
     """A mean over matches. An interval that the matches cannot give is None.
 
+    So is one whose ends would give single dates: a date interval on 3 dates or fewer, and there a
+    two-way interval too when every match has the same players (intervals.SINGLE_DATES).
+
     withheld says that there is no value because its rating system gets counts only.
     """
 

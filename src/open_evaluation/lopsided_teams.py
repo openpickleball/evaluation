@@ -84,8 +84,9 @@ _NO_FIT: Mapping[Reason, tuple[str, str]] = {
         "There is no repeated fit, because the best weight is at an end of the grid.",
     ),
     "one_date": (
-        "one date",
-        "There is no repeated fit, because all of its matches are of one date.",
+        "too few dates",
+        "There is no repeated fit, because all of its matches are of one date, or of too few dates "
+        "with the same players.",
     ),
 }
 

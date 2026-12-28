@@ -126,7 +126,7 @@ PLANTED: Mapping[int, list[list[Away]]] = {
     # Two groups that wait in the same two cycles. All less the shown one are both of them.
     -4: [[*of(40, 0), *of(12, 10), *of(11, 20)], [*of(40, 0), *of(14, 10), *of(10, 20)]],
     -5: [[*of(40, 0), *of(15, 10), *of(5, 20)], [*of(40, 0), *of(5, 10), *of(15, 20)]],
-    # A group on two dates, which the ends of its date interval give, and then a few on one.
+    # A group on two dates, which the ends of a date interval would give, and then a few on one.
     -6: [
         [*of(30, 0, day=20), *of(few, 0, day=21), *of(20, 0, day=22), *of(45, 10)]
         for few in (25, 20, 5)
@@ -320,8 +320,11 @@ def _add_group(
     for one in own:
         dates[day_of[one]].append(one)
     if 2 <= len(dates) <= 3:
-        found.new += [dict.fromkeys(day, 1) for day in dates.values()]
-        found.counted["dates"] += len(dates)
+        found.counted["on few dates"] += len(dates)
+        # The ends of a date interval would give each date.
+        if any(line["by_date_low"] or line["by_date_high"] for line in of_group):
+            found.new += [dict.fromkeys(day, 1) for day in dates.values()]
+            found.counted["dates"] += len(dates)
     return True
 
 
@@ -387,8 +390,8 @@ def test_no_sum_over_several_reports_gives_a_few_matches(publisher: Publisher) -
     # The reports show and withhold enough for this to mean something.
     assert min(counted["without totals"], counted["out of order"]) >= 5, counted
     assert min(counted["shown"], counted["withheld"], counted["fewer than 20"]) >= 20, counted
-    seen = ("batches", "of several", "large and waiting", "dates")
-    assert min(counted[one] for one in seen) >= 5, counted
+    seen = ("batches", "of several", "large and waiting", "on few dates")
+    assert min(counted[one] for one in seen) >= 5 and not counted["dates"], counted
 
 
 @pytest.mark.parametrize("off", [(breaks,), (few_batches,), (breaks, few_batches)])

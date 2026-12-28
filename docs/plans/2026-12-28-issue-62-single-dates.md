@@ -38,25 +38,26 @@ Why not the other ways:
 
 - `src/open_evaluation/intervals.py`: `date_interval` raises `IntervalError` when there are `SINGLE_DATES` dates or fewer, and `two_way_interval` when there are so few and every match has the same players. The messages say why. The order of the draws does not change. The comment at `SINGLE_DATES` says that this is where the rule is kept.
 - `src/open_evaluation/rows.py`: no change in code. `_or_none` turns the error into None. The docstring of `Estimate` names the new cause.
-- `src/open_evaluation/weight_fit.py`: `_fit` calls the intervals directly, so a missing one has to become None there. A fit without a two-way interval gets no offer. The reason `one_date` covers it, with its text widened to "one date, or too few dates with the same players".
+- `src/open_evaluation/weight_fit.py`: `_fit` calls the intervals directly, so a missing one has to become None there. A fit without a two-way interval gets no offer. The reason `one_date` covers it, with its text widened to "one date, or too few dates with the same players". The report of a lopsided team says the same, and its CSV file has the short word `too few dates` for it in place of `one date`. The text that the fit command writes for a plan names the case too.
 - `src/open_evaluation/segment_groups.py`, `information.py`, `breaks.py`, `lopsided_teams.py`: `with_dates` goes, and each caller has the plain row. Docstrings that explain single dates go or say the new rule.
 - `lopsided_teams.py`: the text "alone with its date interval" goes from the reason for "withheld". The text for a repeated fit without a date interval stays.
 - `information_report.py`, `cycle_report.py`, `segments.py`: where a report explains its date intervals, one sentence says that there is none on 3 dates or fewer, because it would show the results of single dates.
 - `METHOD.md`, section 7: the rule, for both intervals, and the limit that stays (4 dates or more, where an end is a mix of several dates).
-- `cycles/README.md`: only if it describes a blank date interval.
+- `cycles/README.md`: only if it describes a blank date interval. It does, for the lopsided teams.
+- `monitor_record.py`: a comment that names one date as the only cause of a missing interval. `monitor.py` uses `rows.estimate` and `rows.by_date`, so weekly monitoring follows the rule without a change, and its records already allow a missing interval.
 - Tests: see Proof.
 
 ## Order of work
 
 1. The attack test of criterion 6, committed alone and red.
-2. `intervals.py` and `weight_fit.py`, with unit tests for 2, 3 and 4 dates and for the same four players. The attack test turns green.
-3. `with_dates` goes, with the tests that expect the old withholding.
+2. `intervals.py` and `weight_fit.py`, with unit tests for 2, 3 and 4 dates and for the same four players. The attack test turns green but for one check: a group by longest break is still withheld for its dates, and the test wants a number in every table.
+3. `with_dates` goes, with the tests that expect the old withholding. Now the attack test is green.
 4. The texts of the reports and `METHOD.md`.
 5. The full gate, then the live drive.
 
 ## Risks
 
-- **More is shown than before.** Removing `with_dates` lifts some withholding, so this is the riskiest step. It is sound only if no single-date number is left anywhere. The attack tests (`test_segments_apart`, `test_breaks_apart`, `test_lopsided_apart`) must therefore read from the published result whether there is an interval, and add the single dates when there is one. They must not just drop them.
+- **More is shown than before.** Removing `with_dates` lifts some withholding, so this is the riskiest step. It is sound only if no single-date number is left anywhere. The attack tests (`test_segments_apart`, `test_breaks_apart`, `test_lopsided_apart`) must therefore read from the published result whether there is an interval, and add the single dates when there is one. They must not just drop them. In `test_segments_apart` and `test_lopsided_apart` the single dates of the older tables used to count as known. They count as new now, so an interval that gives a small date fails the test whatever table it is in. Each of the three also runs once with the rule switched off, and has to find a leak then.
 - **An interval that reaches a public file by another way.** The implementer lists every caller of both functions and names each in the hand-over.
 - **The study `team-weight` uses the same fit.** Its smallest league has 400 matches. The implementer checks that each of its leagues is on more than 3 dates, so that its published numbers stay.
 - **A criterion without a two-way interval.** `criteria.py` already takes None as not passed. That can now happen for a cycle whose 20 or more matches are all of the same four players on 3 dates or fewer.
