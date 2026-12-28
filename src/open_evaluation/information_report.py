@@ -283,13 +283,12 @@ def _running_totals(result: CycleResult) -> list[str]:
     found, without = result.break_totals, "This report has no running totals over all cycles, "
     if found is None:
         return [paragraph(f"{without}because they could not be worked out.")]
-    if found.unread:
-        return [
-            paragraph(f"{without}because the private {_records(found.unread)} missing or damaged.")
-        ]
+    if reasons := _why_none(found):
+        return [paragraph(f"{without}because {', and because '.join(reasons)}.")]
     return [
         paragraph(
-            "The next table has the same groups over all cycles so far. Each match counts as the "
+            "The next table has the same groups over all cycles that have an official result so "
+            "far, also one with a higher number that was scored first. Each match counts as the "
             "release that its cycle locked predicted it, and nothing was predicted again. A "
             "deviation, a cycle that was declared ended and a cycle with fewer than "
             f"{MIN_MATCHES} scored matches add nothing."
@@ -303,22 +302,43 @@ def _running_totals(result: CycleResult) -> list[str]:
         ),
         paragraph(
             "When the cycles locked different releases, a total mixes them. The totals have no "
-            "interval, because that would need the matches of the earlier cycles."
+            "interval, because that would need the matches of the other cycles."
         ),
         paragraph(
-            "A group that its cycle's report shows joins the total at once. All other matches "
-            f"wait. Those of a group join together once they are at least {MIN_MATCHES} and their "
+            "A group that its cycle's report shows joins the total at once, or with the next "
+            "totals when that report has none. All other matches wait. Those of a group join "
+            f"together once they are at least {MIN_MATCHES} and their "
             "sum, together with the other numbers of the cycles' official reports, gives no "
-            f"results of fewer than {MIN_MATCHES} matches."
+            f"results of fewer than {MIN_MATCHES} matches. Matches that have joined stay in every "
+            "later total."
         ),
     ]
 
 
-def _records(cycles: Sequence[int]) -> str:
+def _why_none(found: BreakTotals) -> list[str]:
+    """The reasons why there are no totals, each with its cycles."""
+    reasons = [
+        (found.unread, "the private {record} of {cycles} {be} missing or damaged"),
+        (
+            found.disagreeing,
+            "the private {record} of {cycles} {do} not fit with the others on which matches joined",
+        ),
+        (found.unpublished, "{cycles} {have} a finished run whose result is not published yet"),
+    ]
+    one = {"record": "record", "be": "is", "do": "does", "have": "has"}
+    more = {"record": "records", "be": "are", "do": "do", "have": "have"}
+    return [
+        text.format(cycles=_named(cycles), **(one if len(cycles) == 1 else more))
+        for cycles, text in reasons
+        if cycles
+    ]
+
+
+def _named(cycles: Sequence[int]) -> str:
     if len(cycles) == 1:
-        return f"record of cycle {cycles[0]} is"
+        return f"cycle {cycles[0]}"
     *most, last = map(str, cycles)
-    return f"records of cycles {', '.join(most)} and {last} are"
+    return f"cycles {', '.join(most)} and {last}"
 
 
 def _totals_table(found: BreakTotals) -> str:

@@ -26,11 +26,13 @@ from open_engine import Config
 from . import OpenEvalError
 from .break_totals import (
     BREAKS_FILE,
+    LEAST_IN_A_RECORD,
     BreakRecord,
     BreakTotals,
     add_up,
     parse_record,
     record_of,
+    sealed,
 )
 from .candidate import release_lock
 from .candidate_sections import (
@@ -52,7 +54,7 @@ from .commits import (
 )
 from .compared_reports import SETS_FILE, compare_with_earlier, read_sets, sets_file
 from .criteria import TOO_FEW, TOO_FEW_BY_BOTH, Criterion, Decision, decide, not_tested
-from .cycle_data import MIN_MATCHES, CycleData, build_cycle_data
+from .cycle_data import CycleData, build_cycle_data
 from .cycle_report import REPORT_FILE, render
 from .cycle_result import CycleResult, SubmitterCheck
 from .dataset import InputError
@@ -1163,43 +1165,71 @@ def _own_breaks(run: _Run, data: CycleData) -> BreakRecord:
 
 
 def _break_totals(run: _Run, data: CycleData) -> BreakTotals | None:
-    """The totals through this cycle, or None when they could not be worked out."""
+    """The totals of this report, or None when they could not be worked out."""
     try:
-        records, unread = _earlier_breaks(run)
-        if unread:
-            return BreakTotals((), (), unread)
-        return add_up([*records, _own_breaks(run, data)])
+        records, unread = _published_breaks(run)
+        unpublished, unknown = _finished_elsewhere(run)
+        if unread or unknown or unpublished:
+            return BreakTotals(unread=tuple(sorted(unread | unknown)), unpublished=unpublished)
+        return add_up(records, _own_breaks(run, data))
     except Exception as error:  # noqa: BLE001  (whatever it is, the result is worth more)
         _log_no_totals(error)
         return None
 
 
-def _earlier_breaks(run: _Run) -> tuple[list[BreakRecord], tuple[int, ...]]:
-    """The records of the cycles before this one with a result, and the cycles without one."""
-    found, unread = [], []
+def _published_breaks(run: _Run) -> tuple[list[BreakRecord], set[int]]:
+    """The records of every other cycle with a result, and the cycles without a sound one."""
+    found, unread = [], set()
     for cycle, scored in sorted(run.remote.scored.items()):
         # With so few scored matches a cycle has no result, and nothing to add.
-        if cycle >= run.names.cycle or scored.record.scored_matches < MIN_MATCHES:
+        if cycle == run.names.cycle or scored.record.scored_matches < LEAST_IN_A_RECORD:
             continue
         try:
             public = find_public_run(run.top, run.store, CycleNames(cycle), scored.commit)
             if public is None:
-                unread.append(cycle)
+                unread.add(cycle)
                 continue
             data = run.store.run_file(cycle, public[0], BREAKS_FILE)
-            found.append(parse_record(data, scored.record))
+            found.append(parse_record(data, scored.record, public[0]))
         except (OpenEvalError, OSError):
-            unread.append(cycle)
-    return found, tuple(unread)
+            unread.add(cycle)
+    return found, unread
 
 
-def _breaks_file(run: _Run, data: CycleData) -> dict[str, bytes]:
-    """The private record for the later cycles. Without it their reports have no totals."""
+def _finished_elsewhere(run: _Run) -> tuple[tuple[int, ...], set[int]]:
+    """The other cycles with a finished run whose result is not public, and those it cannot tell of.
+
+    Somebody can have read the totals in such a report, and this one does not have its cycle.
+    """
+    found, unknown = [], set()
+    for cycle in run.store.cycles():
+        if cycle == run.names.cycle or cycle in run.remote.scored:
+            continue
+        try:
+            if finished_run(run.store, cycle) is not None:
+                found.append(cycle)
+        except (OpenEvalError, OSError):
+            unknown.add(cycle)
+    return tuple(found), unknown
+
+
+def _keep_breaks(
+    run: _Run, number: int, result: CycleResult
+) -> tuple[CycleResult, dict[str, bytes]]:
+    """The private record for the other cycles, and the result that can go with it.
+
+    Without a record nobody knows later what joined a total here, so the report then has none.
+    """
+    found = result.break_totals
     try:
-        return {BREAKS_FILE: encode(_own_breaks(run, data))}
+        record = sealed(
+            _own_breaks(run, result.data), number, () if found is None else found.batches
+        )
+        return result, {BREAKS_FILE: encode(record)}
     except Exception as error:  # noqa: BLE001  (as above)
         _log_no_totals(error)
-        return {}
+        has_totals = found is not None and found.groups
+        return replace(result, break_totals=None) if has_totals else result, {}
 
 
 def _log_no_totals(error: Exception) -> None:
@@ -1274,12 +1304,13 @@ def _decide(
 
 
 def _make_files(
-    run: _Run, result: CycleResult, sets: MatchSets
+    run: _Run, number: int, result: CycleResult, sets: MatchSets
 ) -> tuple[dict[str, str], dict[str, bytes]]:
     """The public files of the run and its private ones, by name. Nothing is written yet."""
     private = _private_files(result) | {SETS_FILE: sets_file(sets, result.compared)}
     if _adds_to_totals(run, result.data):
-        private |= _breaks_file(run, result.data)
+        result, breaks = _keep_breaks(run, number, result)
+        private |= breaks
     texts = render(result)
     # An engine of its own process reads this package from the disk while the run goes on.
     if running_package() != run.base.package:
@@ -1353,7 +1384,7 @@ def _score_locked(
     number, _ = _start(run, "locked", submitter_check)
     with _failure_kept(run, number):
         result, sets = _compute(run, submitter_check, ship=ship)
-        texts, private = _make_files(run, result, sets)
+        texts, private = _make_files(run, number, result, sets)
     # Outside of it, because neither a declaration nor a lost connection is a failure of the
     # locked code, which would allow a deviation.
     _check_not_ended_meanwhile(run)
@@ -1400,7 +1431,7 @@ def _score_locked(
         )
     # Written before the push, so that this machine can always tell its own result.
     store.write_run_file(names.cycle, number, f"{_REPORT}/{SCORE_FILE}", data)
-    _check_nothing_changed(run, number)
+    _check_nothing_changed(run, number, result.break_totals)
     _push(run.top, names, commit)
     scored = _finish(run.top, store, names, commit, number, run.codes, run.base.hashes)
     return replace(
@@ -1437,7 +1468,7 @@ def _check_not_ended_meanwhile(run: _Run) -> None:
         )
 
 
-def _check_nothing_changed(run: _Run, number: int) -> None:
+def _check_nothing_changed(run: _Run, number: int, totals: BreakTotals | None) -> None:
     """Refuse to push a result that was not made from what origin and the records hold now.
 
     This is the last step before the push. A mere look or a note that the report would not
@@ -1460,12 +1491,25 @@ def _check_nothing_changed(run: _Run, number: int) -> None:
         change = f"a note on cycle {cycle} was written"
     elif now.monitored != kept.monitored:
         change = f"a count of cycle {cycle} was monitored"
+    elif others := _finished_meanwhile(run, totals):
+        change = f"a run of cycle {others[0]} made its report, or its records became unreadable,"
     else:
         return
     raise ScoreError(
         f"{change} while this one was computed, and the report does not have it. Nothing was "
         f"pushed. Run score again{_too_late_to_monitor(run)}"
     )
+
+
+def _finished_meanwhile(run: _Run, totals: BreakTotals | None) -> list[int]:
+    """The other cycles with a finished run that the totals of this report do not know of.
+
+    Without any look at them this report has no totals, so it cannot disagree with another.
+    """
+    if totals is None:
+        return []
+    finished, unknown = _finished_elsewhere(run)
+    return sorted({*finished, *unknown} - {*totals.unpublished, *totals.unread})
 
 
 def _too_late_to_monitor(run: _Run) -> str:
@@ -1676,7 +1720,7 @@ def _is_public(
 def _score_deviation(run: _Run, submitter_check: SubmitterCheck) -> Scored:
     number, deviation = _start(run, "deviation", submitter_check)
     result, sets = _compute(run, submitter_check, deviation=deviation)
-    texts, private = _make_files(run, result, sets)
+    texts, private = _make_files(run, number, result, sets)
     _write_files(run, number, texts, private)
     names = run.names
     # The report says whether there is a locked result.

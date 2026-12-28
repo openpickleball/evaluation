@@ -17,10 +17,12 @@ from open_engine import Config, Match, MatchType
 
 import few_matches
 from few_matches import Publisher, team_a_won
-from open_evaluation import break_totals, breaks, few_batches, segments
+from open_evaluation import break_totals, breaks, few_batches, few_sums, segments
+from open_evaluation.break_totals import BreakRecord, BreakTotals
 from open_evaluation.candidate import without_labels
 from open_evaluation.cycle_data import CycleData
 from open_evaluation.cycle_report import render
+from open_evaluation.few_batches import Batch
 from open_evaluation.information import breaks_of
 from score_data import RELEASE
 from score_repo import FEW, ScorePlace, copy_scoring
@@ -28,7 +30,7 @@ from segment_data import Played, club, cycle, many_submitters, rate_as_chosen
 from signed_sums import light_sum
 from test_segments_apart import Factors, Report, declines, read, rows_of
 
-ROWS = 10  # of cycles
+ROWS = 16  # of cycles
 TRIES = 20
 # The first day of each group but the first, and the group's name.
 STARTS = {
@@ -132,8 +134,14 @@ PLANTED: Mapping[int, list[list[Away]]] = {
 }
 
 
+# Each of these is also attacked with its cycles in another order, and with reports without totals.
+IN_ORDER = (*PLANTED,)
+MIXED = {number - 100: row for number, row in PLANTED.items()}
+
+
 def built(played: Sequence[Away], seed: int) -> CycleData:
-    data = many_submitters(cycle(played, "none" if seed % 3 else "parameter-set"))
+    # The planted rows have no candidate, so nothing else hides their groups.
+    data = many_submitters(cycle(played, "none" if seed % 3 or seed < 0 else "parameter-set"))
     if data.candidate is None:
         return data
     ratings = {form: {} for form in ("doubles", "singles")}
@@ -155,23 +163,61 @@ def publisher(
         yield Publisher(copy_scoring(scoring_template, tmp_path_factory.mktemp("totals")))
 
 
-def published(publisher: Publisher, row: Sequence[Sequence[Away]], seed: int) -> list[Report]:
-    """The reports of these cycles one after the other, with the totals through each."""
+@dataclass(frozen=True)
+class Scored:
+    """A report, its cycle, and whether it has totals."""
+
+    cycle: int
+    report: Report
+    has_totals: bool
+
+
+def published(publisher: Publisher, row: Sequence[Sequence[Away]], seed: int) -> list[Scored]:
+    """The reports of these cycles in any order, each with the totals of the code of its day.
+
+    Before some of them a record is missing for a while, so they have no totals. Between them the
+    limit of the search and the order of equal groups change.
+    """
     made = [(built(played, seed), played) for played in row]
-    records, reports = [], []
+    rng = random.Random(f"history {seed}")
+    order = list(enumerate(made, start=1))
+    if seed not in IN_ORDER:
+        rng.shuffle(order)
+    records: list[BreakRecord] = []
+    reports = []
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(segments, "RESAMPLES", FEW)
         # The report is only written once the totals are there.
         patch.setattr(few_matches, "render", lambda result: {})
         rate_as_chosen(patch, made)
-        for number, (data, played) in enumerate(made, start=1):
+        for number, (data, played) in order:
             chosen = chosen_days(played_days(data, played))
             patch.setattr(breaks, "with_longest_break", chosen)
             found = publisher(data)
-            records.append(break_totals.record_of(data, breaks_of(data), number, RELEASE))
-            result = replace(found.result, break_totals=break_totals.add_up(records))
-            reports.append(Report(data, played, replace(found, files=render(result))))
+            own = break_totals.record_of(data, breaks_of(data), number, RELEASE)
+            totals = BreakTotals(unread=(1,))
+            if seed in IN_ORDER or rng.random() < 0.75:
+                with pytest.MonkeyPatch.context() as today:
+                    if seed not in IN_ORDER:
+                        most = few_sums._MOST_STEPS
+                        today.setattr(few_sums, "_MOST_STEPS", rng.choice((1, 30, most, most)))
+                        today.setattr(break_totals, "_most_first", any_of_equal(rng))
+                    totals = break_totals.add_up(records, own)
+            records.append(break_totals.sealed(own, 2, totals.batches))
+            result = replace(found.result, break_totals=totals)
+            report = Report(data, played, replace(found, files=render(result)))
+            reports.append(Scored(number, report, bool(totals.groups)))
     return reports
+
+
+def any_of_equal(rng: random.Random) -> Callable[[Mapping[str, Batch]], list[str]]:
+    """The groups with the most waiting first, and equal ones in any order."""
+
+    def found(waiting: Mapping[str, Batch]) -> list[str]:
+        sizes = {name: sum(map(len, batch.values())) for name, batch in waiting.items()}
+        return sorted(waiting, key=lambda name: (-sizes[name], rng.random()))
+
+    return found
 
 
 def played_days(data: CycleData, played: Sequence[Away]) -> dict[str, int]:
@@ -204,12 +250,14 @@ def group_of(days: int) -> str:
     return STARTS[max(start for start in STARTS if start <= days)]
 
 
-def read_all(reports: Sequence[Report]) -> Sums:
+def read_all(reports: Sequence[Scored]) -> Sums:
     found = Sums()
     errors: dict[str, dict[str, float]] = {"brier": {}, "share_mae": {}}
     joined: defaultdict[str, list[str]] = defaultdict(list)
     waiting: defaultdict[str, list[str]] = defaultdict(list)
-    for number, report in enumerate(reports, start=1):
+    last = 0
+    for scored in reports:
+        number, report = scored.cycle, scored.report
         data, played = report.data, report.played
 
         def named(row: Mapping[str, int], number: int = number) -> Factors:
@@ -236,7 +284,13 @@ def read_all(reports: Sequence[Report]) -> Sums:
         for group in STARTS.values():
             own = groups[group]
             shown = _add_group(found, lines, group, own, day_of, errors)
-            _add_total(found, lines, group, own, shown, joined, waiting, errors)
+            (joined if shown else waiting)[group].extend(own)
+            if scored.has_totals:
+                _add_total(found, lines, group, joined, waiting, errors)
+        assert scored.has_totals == any(table == "break_total" for table, _, _ in lines)
+        found.counted["without totals"] += not scored.has_totals
+        found.counted["out of order"] += number < last
+        last = max(last, number)
     return found
 
 
@@ -275,19 +329,16 @@ def _add_total(
     found: Sums,
     lines: Mapping[tuple[str, str, str], Mapping[str, str]],
     group: str,
-    own: Sequence[str],
-    shown: bool,
     joined: Mapping[str, list[str]],
     waiting: Mapping[str, list[str]],
     errors: Mapping[str, Mapping[str, float]],
 ) -> None:
-    """The row of what joined a total since the report before, by the counts of the two."""
-    (joined if shown else waiting)[group].extend(own)
+    """The row of what joined a total in this report, by its count. A shown group is in it."""
     many = {int(lines["break_total", group, measure]["count"]) for measure in errors}
     assert len(many) == 1
     if (grown := many.pop() - len(joined[group])) > 0:
-        # The total less that of the report before is the sum of all that waited.
-        assert grown == len(waiting[group]) >= 20 and not shown
+        # The total less all that is known of it is the sum of all that waited.
+        assert grown == len(waiting[group]) >= 20
         found.new.append(dict.fromkeys(waiting[group], 1))
         found.counted["batches"] += 1
         found.counted["of several"] += len({one.split()[0] for one in waiting[group]}) > 1
@@ -316,26 +367,25 @@ def leak(found: Sums) -> int | None:
 
 
 def row_of_cycles(seed: int) -> list[list[Away]]:
-    return PLANTED[seed] if seed in PLANTED else random_row(seed)
+    return {**PLANTED, **MIXED}.get(seed) or random_row(seed)
 
 
 def attacked(publisher: Publisher, seed: int) -> tuple[Sums, int | None]:
-    # The planted rows have no candidate, so nothing else hides their groups.
-    kind = 1 if seed in PLANTED else seed
-    found = read_all(published(publisher, row_of_cycles(seed), kind))
+    found = read_all(published(publisher, row_of_cycles(seed), seed))
     return found, leak(found)
 
 
 def test_no_sum_over_several_reports_gives_a_few_matches(publisher: Publisher) -> None:
     counted: Counter[str] = Counter()
     leaks = {}
-    for seed in (*range(ROWS), *PLANTED):
+    for seed in (*range(ROWS), *PLANTED, *MIXED):
         found, size = attacked(publisher, seed)
         counted += found.counted
         if size is not None:
             leaks[seed] = size
     assert not leaks
     # The reports show and withhold enough for this to mean something.
+    assert min(counted["without totals"], counted["out of order"]) >= 5, counted
     assert min(counted["shown"], counted["withheld"], counted["fewer than 20"]) >= 20, counted
     seen = ("batches", "of several", "large and waiting", "dates")
     assert min(counted[one] for one in seen) >= 5, counted

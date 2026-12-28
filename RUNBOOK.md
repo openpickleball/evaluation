@@ -373,7 +373,7 @@ Exports have to go when their time is over ([`METHOD.md`](METHOD.md), section 14
    uv run open-eval delete-exports --records RECORDS --repo . --delete
    ```
 
-3. The command prints the data versions of the exports that went and the files that went with them. **Delete the same ones by hand** in the folders that they came in under `incoming`, and in `BACKUP/records/`. The command cannot reach either. A data version is the start of the file's sha256, and two weeks without new matches can share one, so look at every folder: `sha256sum ~/open-evaluation/incoming/*/matches.csv`. Keep each `break-totals.json`: it holds no code, and the later reports add it up
+3. The command prints the data versions of the exports that went and the files that went with them. **Delete the same ones by hand** in the folders that they came in under `incoming`, and in `BACKUP/records/`. The command cannot reach either. A data version is the start of the file's sha256, and two weeks without new matches can share one, so look at every folder: `sha256sum ~/open-evaluation/incoming/*/matches.csv`. Keep each `break-totals.json`, in the records and in the backup: it holds no code, and without one of them no later report has running totals
 4. With the backup disk connected, list what the backup still has and the records do not. Every file in the list has to be one of those that you were told to delete. Delete these, and only these. A file or folder with `.pending-` in its name was copied while a lock or a correction was unfinished. Once `RECORDS` has the finished one, delete it from the backup too, because it can hold codes. Any other file has gone missing from the records: find out why, and put it back from the backup.
 
    ```sh
@@ -389,5 +389,6 @@ Exports have to go when their time is over ([`METHOD.md`](METHOD.md), section 14
 - **Never edit or delete a file in the records folder**, except as `cycles/README.md` says for a damaged file or a deletion.
 - **Never share a number of the monitoring while the window is open**, or the list of submitters at any time.
 - **Never publish a code, a name, or anything about one person, club or event.** Notes, reasons and plans are public too.
+- **Never delete a published result to score its cycle again.** Its running totals and the new ones could be compared, and that can give away the results of a few matches.
 - **Never change a published file** in `cycles/`. A correction is a new file.
 - **Never let a scoring export come near 18 months without its result being public.** Without the export the result can never be published, and later cycles are stuck.
