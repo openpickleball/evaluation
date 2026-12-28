@@ -50,7 +50,7 @@ Both engines run the same script in a process of their own (`-I -B`), as `engine
 
 The record has `format` (1), `number`, `release` and `replaces` (four fields each), `reason`, `made_up` (`sha256` of the matches file, `matches`, `players`, `predicted`) and `export` (`data_version`, `matches`, `players`, `predicted`, or `null`).
 
-The newest export is the held one that a count, a lock or a score run read last.
+The newest export is the held one that a count, a lock or a score run read last. The command also refuses a records folder that is not there, or that lacks a lock that origin has: a wrong folder would otherwise look like one whose exports were all deleted, and the record would say `null`. It refuses an export that this version cannot read, too, and a checkout that has a record already that main does not have.
 
 ## Order of work
 
