@@ -177,9 +177,11 @@ def _outcome(results: GapResults) -> list[str]:
             [
                 f"**The calculation finds the true share.** In {_BARRED} (mixed courts, and three "
                 "groups by level or by rating) at least half of the leagues have an interval that "
-                f"is narrow enough at {_largest(results)} usable matches, and the median error is "
-                f"within {100 * ERROR_BAR:g} percentage points. At {_smallest(results)}, none of "
-                "these cells and none of the strict ones (10 to 12) is precise and misses by more.",
+                f"is narrow enough at {_largest(results)} usable matches, and the 95% "
+                f"interval of the median error is within {100 * ERROR_BAR:g} percentage points. "
+                f"At {_smallest(results)}, none of "
+                "these cells and none of the strict ones (10 to 12) is precise "
+                "and clearly misses by more.",
                 "**The check works.** Where courts follow the players' own estimates, a verdict "
                 f"above or below the range is not clearly more frequent than {RATE_BAR:.0%}. "
                 f"Of the leagues in {_BARRED} that are otherwise ready for a verdict, the check "
@@ -211,29 +213,37 @@ def _outcome(results: GapResults) -> list[str]:
 
 
 def _calculation_missed(results: GapResults) -> list[str]:
+    short = falling_short(results)
+    # A cell that is not precise or not settled does not show that the calculation is wrong.
+    said = (
+        "**The calculation does not find the true share well enough.**"
+        if any(row.recovery is Recovery.FAILS for row in short)
+        else "**The study does not show that the calculation finds the true share.**"
+    )
     return [
-        "**The calculation does not find the true share well enough.** These cells keep the first "
+        f"{said} These cells keep the first "
         "condition from holding. The error is in percentage points, with the 95% interval of the "
         "median.",
         table(
             ["Cell", "Usable matches", "Median error", "Reading"],
             [
                 [_name(row.cell), f"{row.size:,}", _error(row.error, row.interval), row.recovery]
-                for row in falling_short(results)
+                for row in short
             ],
         ),
     ]
 
 
 def _check_failed(results: GapResults) -> list[str]:
-    blocks = ["**The check does not work well enough.**"]
     failing = [
         [f"Verdicts in {_name(row.cell)}", row] for row in verdict_rows(results) if row.fails
     ]
     sound = blocked_rows(results)
     failing += [[f"Sound leagues blocked, {_BARRED} together", row] for row in sound if row.fails]
+    blocks = ["**The study does not show that the check works.**"]
     if failing:
-        blocks += [
+        blocks = [
+            "**The check does not work well enough.**",
             f"The whole 95% interval of these rates lies above {RATE_BAR:.0%}:",
             table(
                 ["What", "Usable matches", "Leagues", "Rate"],
@@ -245,8 +255,8 @@ def _check_failed(results: GapResults) -> list[str]:
         ]
     if not sound[-1].ready:
         blocks.append(
-            f"The study cannot show that it works, because no league in {_BARRED} was ready for a "
-            f"verdict at {_largest(results)} usable matches."
+            f"The check could not be tried on sound leagues, because no league in {_BARRED} was "
+            f"ready for a verdict at {_largest(results)} usable matches."
         )
     return blocks
 
