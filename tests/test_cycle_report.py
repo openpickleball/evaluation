@@ -293,19 +293,19 @@ def test_the_table_says_how_to_read_it(result: CycleResult) -> None:
     assert re.search(r"\| [+-]0\.\d{4} \[[+-]0\.\d{4}, [+-]0\.\d{4}\] \|", row)
 
 
-NO_DATES = (
-    "There is no date interval on 3 dates or fewer, because it would show the results of single "
+FEW_DATES = (
+    "There is no interval on 3 dates or fewer, because its ends would give the results of single "
     "dates."
 )
 
 
-def test_each_part_with_a_date_interval_says_when_there_is_none(result: CycleResult) -> None:
+def test_each_part_with_intervals_says_when_there_is_none(result: CycleResult) -> None:
     text = report(result)
-    table = part(text, "The locked release against the baselines")
-    assert NO_DATES in table
-    assert "no two-way interval either when the same players are in every match" in table
-    for title in ("Calibration", "For information only"):
-        assert NO_DATES in part(text, title)
+    for title in (
+        *("The locked release against the baselines", "Calibration"),
+        *("Favourite-side bias", "For information only"),
+    ):
+        assert FEW_DATES in part(text, title)
 
 
 def test_numbers_that_cannot_be_given_are_said_in_words(result: CycleResult) -> None:

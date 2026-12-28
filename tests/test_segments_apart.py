@@ -215,7 +215,7 @@ class Sums:
     """The factor of every match in the sums of one quantity.
 
     given are those that every report has at any size, and new the ones that can give way. The
-    single dates of a date interval are always among the new ones.
+    single dates of an interval are always among the new ones.
     """
 
     given: list[Factors] = field(default_factory=list)
@@ -300,23 +300,26 @@ def read(report: Report) -> Read:
     def of_dates(
         line: Mapping[str, str], names: Sequence[str], values: Sequence[float], row: Factors
     ) -> list[Factors]:
-        """The rows of the single dates that the ends of a date interval give, if there is one."""
+        """The rows of the single dates, which the ends of either interval give if it is there."""
         dates: defaultdict[date, list[str]] = defaultdict(list)
         for name in names:
             dates[every[name].played_on].append(name)
         if not 2 <= len(dates) <= 3:
             return []
-        if not line["by_date_low"]:
-            assert not line["by_date_high"], line
+        ends = ("by_date_low", "by_date_high", "two_way_low", "two_way_high")
+        if not any(line.get(end) for end in ends):
             counted["on few dates"] += 1
             return []
+        counted["dates"] += len(dates)
+        rows = [{n: row.get(n, 0) for n in own} for own in dates.values()]
+        if not line["by_date_low"]:
+            return rows
         value_of = dict(zip(names, values, strict=True))
         means = [sum(value_of[n] for n in own) / len(own) for own in dates.values()]
         # Here only a few resamples are drawn. With all of them the ends are these means.
         low, high = float(line["by_date_low"]), float(line["by_date_high"])
         assert min(means) - 1e-9 <= low <= high <= max(means) + 1e-9, line
-        counted["dates"] += len(dates)
-        return [{n: row.get(n, 0) for n in own} for own in dates.values()]
+        return rows
 
     def metric(line: Mapping[str, str], side: str, names: Sequence[str], *, new: bool) -> None:
         """A Brier score or an accuracy of one side."""

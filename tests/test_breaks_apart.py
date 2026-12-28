@@ -323,8 +323,8 @@ def _add_group(
         dates[day_of[one]].append(one)
     if 2 <= len(dates) <= 3:
         found.counted["on few dates"] += len(dates)
-        # The ends of a date interval would give each date.
-        if any(line["by_date_low"] or line["by_date_high"] for line in of_group):
+        # The ends of either interval would give each date.
+        if any(line["by_date_low"] or line["two_way_low"] for line in of_group):
             found.new += [dict.fromkeys(day, 1) for day in dates.values()]
             found.counted["dates"] += len(dates)
     return True

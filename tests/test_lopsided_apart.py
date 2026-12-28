@@ -163,7 +163,7 @@ def read(report: Report) -> Shares:
         signs: Mapping[str, int],
         value: Mapping[str, float] | None,
     ) -> None:
-        """The rows of the single dates, if there is a date interval.
+        """The rows of the single dates, if there is either interval.
 
         No number may give them, so also those of the older numbers are among the new ones.
         Without the values of the matches nothing is compared.
@@ -175,8 +175,8 @@ def read(report: Report) -> Shares:
             return
         counted["on few dates"] += 1
         counted[f"on few dates {line.get('table', '')}"] += 1
-        if line["by_date_low"]:
-            if value is not None:
+        if line["by_date_low"] or line.get("two_way_low"):
+            if value is not None and line["by_date_low"]:
                 means = [sum(value[name] for name in own) / len(own) for own in dates.values()]
                 assert min(means) - 1e-9 <= float(line["by_date_low"])
                 assert float(line["by_date_high"]) <= max(means) + 1e-9

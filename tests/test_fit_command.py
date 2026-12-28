@@ -169,7 +169,7 @@ def test_the_stand_in_gives_no_candidate(
     [
         ("flat", {"best": None, "fit": None}, "The losses point to no weight"),
         ("grid_end", {"best": 1.0, "fit": None}, "The lowest loss is at 1.00"),
-        ("one_date", {"two_way": None}, "All matches are of one date, or of too few"),
+        ("one_date", {"two_way": None}, "The matches are on 3 dates or fewer"),
         ("not_above", {"two_way": Interval(0.7, 0.4712, 0.9234)}, "runs from 0.47 to 0.92"),
         ("rounded", {"fit": 0.5031}, "The fit is 0.503,"),
     ],

@@ -9,9 +9,9 @@ NO_INTERVAL = "no interval"
 NO_MATCHES = "no matches"
 FEW_MATCHES = f"fewer than {MIN_MATCHES} matches"
 WITHHELD = "withheld"
-# What a part with date intervals says of the ones that are not there.
-NO_DATE_INTERVAL = (
-    f"There is no date interval on {SINGLE_DATES} dates or fewer, because it would show the "
+# What a part with intervals says of the ones that are not there.
+FEW_DATES = (
+    f"There is no interval on {SINGLE_DATES} dates or fewer, because its ends would give the "
     "results of single dates."
 )
 

@@ -24,9 +24,9 @@ are no such sum:
 - the fit: it is a quotient of sums in which each match has another factor as well
 Who won, and every number that is made from it, is another quantity (segment_groups).
 
-As in every part of a report, no interval gives the mean of a single date (intervals.SINGLE_DATES).
-On 4 dates or more an end of a date interval is a mix of dates. It can rest on fewer than 20
-matches, and the search does not cover that.
+As in every part of a report, there is no interval on 3 dates or fewer (intervals.SINGLE_DATES). On
+4 dates or more an end of a date interval is a mix of dates. It can rest on fewer than 20 matches,
+and the search does not cover that.
 """
 
 import csv
@@ -46,7 +46,7 @@ from .few_sums import Factors, gives_a_few
 from .intervals import RESAMPLES, SINGLE_DATES, Interval
 from .metrics import bin_index
 from .published_sets import publishes
-from .report_numbers import NO_DATE_INTERVAL, NO_MATCHES, by_date, count, two_way
+from .report_numbers import FEW_DATES, NO_MATCHES, by_date, count, two_way
 from .report_section import Section, SectionError
 from .report_text import bullets, code, heading, paragraph, table
 from .rows import Estimate, estimate, point_share
@@ -85,8 +85,7 @@ _NO_FIT: Mapping[Reason, tuple[str, str]] = {
     ),
     "one_date": (
         "too few dates",
-        "There is no repeated fit, because all of its matches are of one date, or of too few dates "
-        "with the same players.",
+        f"There is no repeated fit, because its matches are on {SINGLE_DATES} dates or fewer.",
     ),
 }
 
@@ -118,11 +117,6 @@ class _Fit:
     found: WeightFit | None
     hidden: str | None
     says: str | None
-
-    @property
-    def date_interval_left_out(self) -> bool:
-        """On so few dates an end of it can be the value of one date."""
-        return self.hidden is None and self.found is not None and self.found.dates <= SINGLE_DATES
 
 
 def build_lopsided_teams(data: CycleData) -> Section:
@@ -275,7 +269,7 @@ def _bins_text(data: CycleData, found: Lopsided, numbers: _Numbers) -> Iterator[
         "gaps and the bins of both sides are made from the ratings of the locked release just "
         "before the match. The candidate predicts from ratings of its own. The bins "
         f"are on a side-out rating scale of {SCALE}. The date intervals are too narrow, because "
-        f"players recur across dates. {NO_DATE_INTERVAL}"
+        f"players recur across dates. {FEW_DATES}"
     )
     yield paragraph(
         "Numbers of the locked release that are below zero and fall from row to row are what a "
@@ -373,13 +367,7 @@ def _fit_text(fit: _Fit) -> Iterator[str]:
         )
         yield paragraph(
             "Neither interval is a criterion, and this fit decides nothing about whether the "
-            "candidate ships. "
-            + (
-                f"The date interval is left out, because on {SINGLE_DATES} dates or fewer it can "
-                "show the value of one date."
-                if fit.date_interval_left_out
-                else "The date interval is too narrow, because players recur across dates."
-            )
+            "candidate ships. The date interval is too narrow, because players recur across dates."
         )
     yield paragraph(*WARNINGS)
 
@@ -393,8 +381,7 @@ def _value(fit: _Fit) -> str:
 def _fit_cells(fit: _Fit) -> tuple[str, str, str]:
     if fit.found is None:
         return ("none", "none", "none")
-    dates = "left out" if fit.date_interval_left_out else _interval(_dates(fit))
-    return (str(fit.found.matches), _interval(_two_way(fit)), dates)
+    return (str(fit.found.matches), _interval(_two_way(fit)), _interval(_dates(fit)))
 
 
 def _two_way(fit: _Fit) -> Interval | None:
@@ -402,9 +389,7 @@ def _two_way(fit: _Fit) -> Interval | None:
 
 
 def _dates(fit: _Fit) -> Interval | None:
-    if fit.hidden or fit.found is None or fit.date_interval_left_out:
-        return None
-    return fit.found.by_date
+    return None if fit.hidden or fit.found is None else fit.found.by_date
 
 
 def _interval(found: Interval | None) -> str:

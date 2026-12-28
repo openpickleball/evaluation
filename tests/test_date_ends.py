@@ -3,7 +3,7 @@
 
 An interval resamples whole dates. One resample in 4 draws the same of two dates twice, and one
 in 27 the same of three dates three times. Both are more than the 2.5% beyond each end. So there
-is no date interval on so few dates (METHOD.md, section 7).
+is no interval on so few dates (METHOD.md, section 7).
 """
 
 import csv
@@ -79,7 +79,7 @@ def published(monkeypatch: pytest.MonkeyPatch, played: Sequence[Played]) -> list
         ((20, 20, 20, 3), True),
     ],
 )
-def test_a_club_on_few_dates_is_shown_without_a_date_interval(
+def test_a_club_on_few_dates_is_shown_without_an_interval(
     sizes: Sequence[int], dated: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     lines = published(monkeypatch, [*OTHERS, *on_days(sizes, club=club(1))])
@@ -89,6 +89,8 @@ def test_a_club_on_few_dates_is_shown_without_a_date_interval(
         assert (int(line["matches"]), line["hidden"]) == (sum(sizes), "")
         assert line["value"]
         assert (line["by_date_low"] != "") == dated
+        has_two_way = line["measure"] != "observed" and dated
+        assert (line["two_way_low"] != "") == has_two_way
 
 
 def test_even_calls_on_a_date_hide_no_club(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -113,7 +115,7 @@ def test_a_bin_is_not_withheld_for_a_date_of_a_few_matches(
 
 
 @pytest.mark.parametrize("sizes", [(25, 3), (25, 22)])
-def test_a_month_on_two_dates_is_shown_without_a_date_interval(
+def test_a_month_on_two_dates_is_shown_without_an_interval(
     sizes: Sequence[int], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # April begins on day 31.
@@ -130,8 +132,9 @@ def test_a_month_on_two_dates_is_shown_without_a_date_interval(
     months = [one for one in found.measures if one.table == "month"]
     assert {one.group for one in months} == {"2027-03", "2027-04"}
     for one in months:
-        assert one.estimate.value is not None and one.estimate.two_way is not None
-        assert (one.estimate.by_date is None) == (one.group == "2027-04")
+        assert one.estimate.value is not None
+        for interval in (one.estimate.two_way, one.estimate.by_date):
+            assert (interval is None) == (one.group == "2027-04")
 
 
 @pytest.mark.parametrize("submitted", [5, 25])

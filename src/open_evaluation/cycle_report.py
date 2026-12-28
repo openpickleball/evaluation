@@ -49,8 +49,8 @@ from .published_sets import Compared
 from .records import RULES
 from .report_csv import csv_files
 from .report_numbers import (
+    FEW_DATES,
     METRICS,
-    NO_DATE_INTERVAL,
     by_date,
     count,
     interval,
@@ -550,7 +550,7 @@ def _criteria(result: CycleResult) -> list[str]:
     blocks += [
         paragraph(
             "The numbers are the locked release minus the candidate, with the two-way 95% "
-            f"interval. {bar} The unrounded numbers count, not the ones shown.",
+            f"interval. {bar} The unrounded numbers count, not the ones shown. {FEW_DATES}",
             *([f"One of the first two rows {gain}"] if len(tests) > 1 else []),
         ),
         table(
@@ -636,7 +636,7 @@ def _candidate_numbers(result: CycleResult, comparison: Comparison) -> list[str]
             "locked release minus the candidate, so a positive difference favours the candidate. "
             f"The two-way interval {'is' if result.is_deviation else 'decides and is'} "
             "conservative. The date interval is too narrow, because players recur across dates. "
-            f"{NO_DATE_INTERVAL}"
+            f"{FEW_DATES}"
         ),
         table(
             ("Measure", "Locked release", "Candidate"),
@@ -741,8 +741,7 @@ def _baselines(result: CycleResult) -> list[str]:
             "There are two 95% intervals. The two-way interval resamples dates and players. It is "
             "conservative, so it is more often too wide than too narrow. The date interval "
             "resamples dates only. It is too narrow, because players recur across dates. "
-            f"{NO_DATE_INTERVAL} On so few dates there is no two-way interval either when the "
-            "same players are in every match. A coin flip scores the same on every match, so its "
+            f"{FEW_DATES} A coin flip scores the same on every match, so its "
             "own intervals have no width."
         ),
         paragraph(

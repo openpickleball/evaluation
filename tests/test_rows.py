@@ -321,16 +321,16 @@ def test_matches_on_one_date_have_a_value_and_no_interval() -> None:
     assert (found.matches, found.value, found.two_way, found.by_date) == (2, 0.5, None, None)
 
 
-def test_matches_on_three_dates_keep_their_two_way_interval_alone() -> None:
-    matches = [engine_match(number, day=number % 3, b=(3, 4 + number)) for number in range(1, 7)]
+def test_matches_on_three_dates_have_a_value_and_no_interval() -> None:
     values = [0.1, 0.5, 0.3, 0.9, 0.2, 0.4]
-    found = estimate(matches, values, FEW)
-    assert (found.value, found.by_date) == (pytest.approx(0.4), None)
-    assert found.two_way is not None
-    assert by_date(matches, values, FEW) is None
-    # The same four players leave the dates alone in the two-way interval.
-    same = [engine_match(number, day=number % 3) for number in range(1, 7)]
-    assert estimate(same, values, FEW).two_way is None
+    for other in (4, 5):  # the same four players in every match, and one who changes
+        matches = [
+            engine_match(number, day=number % 3, b=(3, other + number * (other - 4)))
+            for number in range(1, 7)
+        ]
+        found = estimate(matches, values, FEW)
+        assert (found.value, found.two_way, found.by_date) == (pytest.approx(0.4), None, None)
+        assert by_date(matches, values, FEW) is None
 
 
 def test_no_match_has_no_value() -> None:

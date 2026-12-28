@@ -278,7 +278,7 @@ def test_matches_of_one_date_give_no_interval(one_k: None, monkeypatch: pytest.M
 
 
 @pytest.mark.parametrize("nights", [2, 3, 4])
-def test_so_few_dates_give_no_date_interval(
+def test_so_few_dates_give_no_interval_and_no_offer(
     nights: int, one_k: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(weight_fit, "MIN_MATCHES", 5)
@@ -288,26 +288,23 @@ def test_so_few_dates_give_no_date_interval(
         weight_fit, "eligible", lambda matches, cfg: [m for m in matches if m.played_on in dates]
     )
     found = fit_team_weight(ledger, V1, 1)
-    assert (found.dates, found.by_date is None) == (nights, nights < 4)
-    assert found.two_way is not None and found.reason != "one_date"
+    assert found.dates == nights and found.fit is not None
+    assert (found.two_way is None, found.by_date is None) == (nights < 4, nights < 4)
+    assert (found.reason == "one_date") == (nights < 4)
+    if nights < 4:
+        assert found.offered is None
+        assert explain(found) == "The matches are on 3 dates or fewer, so there is no interval."
 
 
-def test_a_fit_without_a_two_way_interval_offers_nothing(
+def test_another_error_of_an_interval_is_not_called_too_few_dates(
     one_k: None, monkeypatch: pytest.MonkeyPatch, strong: list[Match]
 ) -> None:
-    """As for the same four players on three dates or fewer."""
+    def fails(matches: object, values: object) -> Interval:
+        raise IntervalError("another cause")
 
-    def none(matches: object, values: object) -> Interval:
-        raise IntervalError("no interval")
-
-    monkeypatch.setattr(weight_fit, "two_way_interval", none)
-    found = fit_team_weight(strong, V1, 1)
-    assert found.fit is not None and found.by_date is not None
-    assert (found.two_way, found.offered, found.reason) == (None, None, "one_date")
-    assert explain(found) == (
-        "All matches are of one date, or of too few dates with the same players, so there is no "
-        "two-way interval."
-    )
+    monkeypatch.setattr(weight_fit, "two_way_interval", fails)
+    with pytest.raises(IntervalError, match="another cause"):
+        fit_team_weight(strong, V1, 1)
 
 
 def test_fixed_partners_give_no_weight(one_k: None) -> None:

@@ -21,10 +21,10 @@ from .information import (
 from .play_checks import SubmittingTeam
 from .quartiles import MIN_MEMBERS, Quartiles
 from .report_numbers import (
+    FEW_DATES,
     FEW_MATCHES,
     MATCH_TYPES,
     METRICS,
-    NO_DATE_INTERVAL,
     NO_MATCHES,
     SIGNED_METRICS,
     by_date,
@@ -67,7 +67,7 @@ def calibration(result: CycleResult) -> list[str]:
             "compares the mean prediction with what happened. Everything is seen from team A, "
             "the team that is listed first. The intervals resample the match dates, and they are "
             "too narrow, because players recur across dates. A bin with few matches says little. "
-            f"{NO_DATE_INTERVAL}"
+            f"{FEW_DATES}"
         ),
         image(_reliability_alt(chances), RELIABILITY_SVG),
         heading(3, "Win probability of the locked release"),
@@ -152,7 +152,8 @@ def bias(result: CycleResult) -> list[str]:
         paragraph(
             "This is the share of the points that the predicted favourite won, minus the share "
             "that was predicted. Below zero, favourites did worse than predicted and the "
-            "engine was overconfident. Above zero, it was underconfident."
+            "engine was overconfident. Above zero, it was underconfident. "
+            f"{FEW_DATES}"
         ),
         _estimates("Prediction", rows),
         paragraph(
@@ -180,7 +181,7 @@ def information_only(result: CycleResult) -> list[str]:
         paragraph(
             "None of these results decides anything. The method fixed the list before the cycle, "
             "so that nothing here was chosen after the fact. The intervals are the conservative "
-            f"two-way ones. The date intervals are in `information.csv`. {NO_DATE_INTERVAL}"
+            f"two-way ones. The date intervals are in `information.csv`. {FEW_DATES}"
         ),
         paragraph(
             f"A group with 1 to {MIN_MEMBERS - 1} matches shows its count and no result, because "

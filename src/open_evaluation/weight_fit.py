@@ -7,7 +7,7 @@ is not the metric that judges a cycle (METHOD.md section 9 has the fit before th
 """
 
 import math
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from itertools import product
 from typing import Literal
@@ -16,7 +16,7 @@ from open_engine import Config, Match, PrequentialPrediction
 
 from . import OpenEvalError
 from .eligibility import eligible
-from .intervals import Interval, IntervalError, date_interval, two_way_interval
+from .intervals import SINGLE_DATES, Interval, date_interval, two_way_interval
 from .simulations.suite import in_processes
 from .team_weight import NO_CHANGE, predict_weighted
 
@@ -72,7 +72,7 @@ class WeightFit:
     """The fit on one ledger. Nothing in it is rounded but offered, the value for a plan.
 
     The two-way interval decides. The one over dates alone is too narrow, because players recur
-    across dates, and there is none on 3 dates or fewer. reason says why no value is offered.
+    across dates. Both are None on 3 dates or fewer. reason says why no value is offered.
     """
 
     matches: int
@@ -116,9 +116,9 @@ def _fit(scored: Sequence[PrequentialPrediction], losses: Sequence[Sequence[floa
     grid = fit_grid(losses)
     dates = len({match.played_on for match in scored})
     two_way = by_date = None
-    if grid.values is not None:
-        two_way = _or_none(two_way_interval, scored, grid.values)
-        by_date = _or_none(date_interval, scored, grid.values)
+    if grid.values is not None and dates > SINGLE_DATES:
+        two_way = two_way_interval(scored, grid.values)
+        by_date = date_interval(scored, grid.values)
     offered, reason = verdict(len(scored), grid, two_way)
     return WeightFit(
         matches=len(scored),
@@ -132,18 +132,6 @@ def _fit(scored: Sequence[PrequentialPrediction], losses: Sequence[Sequence[floa
         offered=offered,
         reason=reason,
     )
-
-
-def _or_none(
-    interval: Callable[[Sequence[PrequentialPrediction], Sequence[float]], Interval],
-    scored: Sequence[PrequentialPrediction],
-    values: Sequence[float],
-) -> Interval | None:
-    """The interval, or None when the matches are on too few dates for one (METHOD.md, 7)."""
-    try:
-        return interval(scored, values)
-    except IntervalError:
-        return None
 
 
 def _with_k(cfg: Config, k_min_factor: float, k_max_factor: float) -> Config:
@@ -245,10 +233,7 @@ def explain(found: WeightFit) -> str:
         case "grid_end":
             return f"The lowest loss is at {found.best:.2f}, an end of the grid."
         case "one_date":
-            return (
-                "All matches are of one date, or of too few dates with the same players, so there "
-                "is no two-way interval."
-            )
+            return f"The matches are on {SINGLE_DATES} dates or fewer, so there is no interval."
         case "not_above":
             low, high = shown(found.two_way.low), shown(found.two_way.high)
             return f"The two-way interval runs from {low} to {high}, so it is not wholly above 0.5."
