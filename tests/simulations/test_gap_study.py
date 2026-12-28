@@ -101,8 +101,10 @@ def test_the_version_that_counts_matches_the_same() -> None:
         odds = log_odds_per_point(gaps, [r.won for r in level], [1] * len(rows))
         if slope > 0 and odds > 0:
             assert look.by_match == pytest.approx(share_at(odds / slope))
-            assert look.by_match != look.reading.main.estimate
-            seen += 1
+            # The smallest leagues are on 3 dates or fewer, and have no interval to compare with.
+            if look.reading.main is not None:
+                assert look.by_match != look.reading.main.estimate
+                seen += 1
         else:
             assert look.by_match is None
     assert seen > 4

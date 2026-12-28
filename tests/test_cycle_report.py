@@ -294,7 +294,7 @@ def test_the_table_says_how_to_read_it(result: CycleResult) -> None:
 
 
 FEW_DATES = (
-    "There is no interval on 3 dates or fewer, because its ends would give the results of single "
+    "There is no interval on 3 dates or fewer, because its ends would show the results of single "
     "dates."
 )
 

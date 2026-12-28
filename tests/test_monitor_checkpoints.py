@@ -140,7 +140,10 @@ def test_a_checkpoint_is_the_first_matches_in_order_of_play(folder: Folder) -> N
 
 
 def test_each_look_has_the_two_way_interval_of_its_own_matches(folder: Folder) -> None:
-    export = [*EVEN_HISTORY, *window_rows(spread(START, MONDAYS[0], 310), CALM)]
+    # The first look has more than three dates too, because fewer give no interval.
+    fifth = START + timedelta(days=4)
+    days = [*spread(START, fifth, 100), *spread(fifth + timedelta(days=1), MONDAYS[0], 210)]
+    export = [*EVEN_HISTORY, *window_rows(days, CALM)]
     folder.lock()
     folder.count(MONDAYS[0], export)
     folder.monitor()
@@ -229,7 +232,8 @@ def test_matches_of_one_date_give_a_look_without_an_interval(folder: Folder) -> 
 
 def test_the_first_matches_of_one_date_lack_an_interval_that_all_have(folder: Folder) -> None:
     folder.lock()
-    rows = window_rows([START] * 100 + [MONDAYS[0]] * 10, UPSET)
+    later = [START + timedelta(days=1 + place % 3) for place in range(10)]
+    rows = window_rows([START] * 100 + sorted(later), UPSET)
     folder.count(MONDAYS[0], [*STRONG_HISTORY, *rows])
     folder.monitor()
     [run] = runs(folder)
