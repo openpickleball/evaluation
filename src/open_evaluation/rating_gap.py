@@ -148,18 +148,23 @@ def log_odds_per_point(
     return None
 
 
+def estimates_per_rating(usable: Sequence[Usable]) -> float | None:
+    """How far the estimates move with the ratings, or None when they do not move along."""
+    squares = math.fsum(row.rating_gap**2 for row in usable)
+    along = math.fsum(row.estimate_gap * row.rating_gap for row in usable)
+    return along / squares if along > 0 else None
+
+
 def main_share(usable: Sequence[Usable]) -> Interval | None:
     """The share of points at an estimate gap of one point, with its interval."""
     gaps = [row.rating_gap for row in usable]
-    squares = math.fsum(gap * gap for gap in gaps)
-    if squares <= 0:
-        return None
-    slope = math.fsum(row.estimate_gap * row.rating_gap for row in usable) / squares
+    slope = estimates_per_rating(usable)
     per_rating = log_odds_per_point(
         gaps, [row.won for row in usable], [row.points for row in usable]
     )
-    if per_rating is None or slope <= 0 or per_rating <= 0:
+    if slope is None or per_rating is None or per_rating <= 0:
         return None
+    squares = math.fsum(gap * gap for gap in gaps)
     theta = per_rating / slope
     chances = [share_at(per_rating * gap) for gap in gaps]
     bend = math.fsum(
