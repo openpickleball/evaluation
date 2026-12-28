@@ -71,12 +71,14 @@ The issue asks that category matches count toward overall doubles. Nothing has t
 - `src/open_evaluation/eligibility.py`: `with_longest_break`, beside `with_fewest_earlier`. It gives `None` when a player has no earlier match, which no scored match has.
 - New `src/open_evaluation/breaks.py`: the groups, and which of them are shown.
 - New `src/open_evaluation/break_totals.py`: the private record of a cycle, its reading, and the totals from the records of all cycles.
+- New `src/open_evaluation/few_batches.py`: the search for a batch. One search over all rows of ten cycles took minutes, so this one does most of the work in each cycle alone. Its answer is the same.
+- `src/open_evaluation/few_sums.py`: `is_a_sum`, beside `gives_a_few`, whose answers stay.
 - `src/open_evaluation/information.py`: the table `break` among the measures. It is worked out last. The function that joins the rows of the months to the search is here too, because the months are, and `breaks.py` cannot import this file.
 - `src/open_evaluation/cycle_result.py`, `score.py`: the totals in the result, the private file of a locked run, and the reading of those of earlier cycles.
 - `src/open_evaluation/information_report.py`, `report_csv.py`: the part "By longest break" after "By month", and the lines `break` and `break_total` of `information.csv`. Its columns stay.
 - `src/open_evaluation/records.py`: the name of the private file is not among those that a deletion takes (`_DERIVED`), and `retention.py` accepts it if it looks at names.
 - `METHOD.md`; `cycles/README.md` (what a deletion leaves, what later code must keep); `RUNBOOK.md` where it lists what stays after a deletion.
-- Tests, new files only: `tests/test_longest_break.py`, `tests/test_breaks.py`, `tests/test_break_totals.py`, `tests/test_breaks_apart.py` (the attack), `tests/test_breaks_scored.py` (score runs), `tests/test_fixed_breaks.py` (the exact text of the private file).
+- Tests, new files only: `tests/test_longest_break.py`, `tests/test_breaks.py`, `tests/test_break_totals.py`, `tests/test_few_batches.py` (the search for a batch against one search over everything), `tests/test_breaks_apart.py` (the attack), `tests/test_breaks_scored.py` (score runs), `tests/test_fixed_breaks.py` (the exact text of the private file).
 
 ## The table of one cycle
 
@@ -93,11 +95,11 @@ The two limits that every report has stay: on 4 dates or more an end of a date i
 **The rule** is a pure function of the records in the order of the cycles. For each cycle in turn:
 
 1. A group that the cycle's report shows joins its total.
-2. For every other group, the matches of this cycle wait with those that waited before. Groups are taken by the number that waits, the largest first, and the first of equal ones. A group joins with all that waits, when that is at least 20 and `gives_a_few` finds nothing. Its given rows are those of every cycle so far and those of every batch so far. The matches of the search are made up from the cells.
+2. For every other group, the matches of this cycle wait with those that waited before. Groups are taken by the number that waits, the largest first, and the first of equal ones. A group joins with all that waits, when that is at least 20 and `leaves_a_few` of `few_batches.py` finds nothing. Its given rows are those of every cycle so far and those of every batch so far. The matches of the search are made up from the cells.
 
 A later cycle repeats this from the start, so an earlier total never has to be read back, and it comes out the same. The search answers yes when it gets too long, and then the group waits.
 
-**Which records count:** the cycles before this one with a score tag, leaving out those with fewer than 20 scored matches in their `score.json`. Each is read from the run that `find_public_run` names. When one is not there, not readable or not of its cycle, there are no totals, the report names the cycle, and the score goes on. The locked run of this cycle writes its own record all the same.
+**Which records count:** the cycles before this one with a score tag, leaving out those with fewer than 20 scored matches in their `score.json`. Each is read from the run that `find_public_run` names. The release of each cycle comes from its public `score.json`. A private record that disagrees with that file, or with itself, counts as damaged. When one is not there, not readable or not of its cycle, there are no totals, the report names the cycle, and the score goes on. The locked run of this cycle writes its own record all the same.
 
 **In the report:** a table with the group, matches in the total, both means, and the matches that wait. Below it: the release of each cycle, that releases can be mixed, that there is no interval and why, and why matches wait.
 

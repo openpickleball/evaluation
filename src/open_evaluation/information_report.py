@@ -6,6 +6,7 @@ METHOD.md sections 5, 11 and 13. None of it is a criterion.
 
 from collections.abc import Iterable, Mapping, Sequence
 
+from .break_totals import BreakTotals
 from .cycle_figures import DIFFERENCES_SVG, RELIABILITY_SVG
 from .cycle_result import CycleResult
 from .information import (
@@ -23,6 +24,7 @@ from .report_numbers import (
     FEW_MATCHES,
     MATCH_TYPES,
     METRICS,
+    NO_MATCHES,
     SIGNED_METRICS,
     by_date,
     interval,
@@ -31,7 +33,7 @@ from .report_numbers import (
     percent,
     two_way,
 )
-from .report_text import bullets, heading, image, paragraph, table
+from .report_text import bullets, code, heading, image, paragraph, table
 from .rows import Estimate
 from .stability import (
     SETTLE_LAST,
@@ -266,7 +268,79 @@ def _longest_break(result: CycleResult) -> list[str]:
             "the table does not show how accurate the rating of a player who is still away is."
         )
     )
-    return blocks
+    return [*blocks, *_running_totals(result)]
+
+
+def _running_totals(result: CycleResult) -> list[str]:
+    """The same groups over all cycles, or why this report does not have them."""
+    if result.is_deviation:
+        return [
+            paragraph(
+                "The running totals of these groups over all cycles are only in the official "
+                "report of a cycle, and never in that of a deviation."
+            )
+        ]
+    found, without = result.break_totals, "This report has no running totals over all cycles, "
+    if found is None:
+        return [paragraph(f"{without}because they could not be worked out.")]
+    if found.unread:
+        return [
+            paragraph(f"{without}because the private {_records(found.unread)} missing or damaged.")
+        ]
+    return [
+        paragraph(
+            "The next table has the same groups over all cycles so far. Each match counts as the "
+            "release that its cycle locked predicted it, and nothing was predicted again. A "
+            "deviation, a cycle that ended without a result and a cycle with fewer than "
+            f"{MIN_MATCHES} scored matches add nothing."
+        ),
+        _totals_table(found),
+        paragraph("These cycles are in the totals, each with the release that it locked:"),
+        bullets(
+            f"Cycle {one.cycle}: engine {code(one.engine_version)} with the settings "
+            f"{code(one.parameter_set)}"
+            for one in found.cycles
+        ),
+        paragraph(
+            "When the cycles locked different releases, a total mixes them. The totals have no "
+            "interval, because the matches of earlier cycles are not kept."
+        ),
+        paragraph(
+            "A group that its cycle's report shows joins the total at once. All other matches "
+            f"wait. Those of a group join together once they are at least {MIN_MATCHES} and their "
+            "sum, together with the other numbers of the cycles' official reports, gives no "
+            f"results of fewer than {MIN_MATCHES} matches."
+        ),
+    ]
+
+
+def _records(cycles: Sequence[int]) -> str:
+    if len(cycles) == 1:
+        return f"record of cycle {cycles[0]} is"
+    *most, last = map(str, cycles)
+    return f"records of cycles {', '.join(most)} and {last} are"
+
+
+def _totals_table(found: BreakTotals) -> str:
+    return table(
+        (
+            *("Longest break, in days", "Matches in the total"),
+            *(METRICS[name] for name in ("share_mae", "brier")),
+            "Matches that wait",
+        ),
+        [
+            (
+                one.name,
+                str(one.matches),
+                *(
+                    NO_MATCHES if mean is None else number(mean)
+                    for mean in (one.share_mae, one.brier)
+                ),
+                str(one.waiting),
+            )
+            for one in found.groups
+        ],
+    )
 
 
 def _declined(found: Declined) -> str:

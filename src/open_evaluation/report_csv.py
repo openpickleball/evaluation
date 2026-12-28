@@ -110,6 +110,11 @@ def _information(result: CycleResult) -> Iterator[Cells]:
             hidden = WITHHELD if measure.withheld else FEW
         name = (measure.table, measure.group, measure.side, measure.measure)
         yield (*name, *_estimate(one), None, None, None, hidden)
+    if result.break_totals is not None:
+        for total in result.break_totals.groups:
+            for name, value in (("share_mae", total.share_mae), ("brier", total.brier)):
+                yield ("break_total", total.name, LOCKED, name, total.matches, value, *[None] * 8)
+            yield _count("break_total", "waiting", total.waiting, total.name)
     declined = result.information.no_burn_in_declined
     if declined is not None:
         yield _count("no_burn_in", "candidate_declined", declined.candidate)
