@@ -434,6 +434,7 @@ A cycle is scored by the code of its own lock. That code also reads files that n
   - the number 20 for the reading (`LEAST_IN_A_RECORD`): a cycle with 20 or more scored matches needs a record, and a shown group and a batch have at least 20 matches. It stays when the smallest table of a report changes. Then new code still has to write records that this rule accepts
 - the fields of the private monitoring records and notes, because newer code can write those of a cycle that is locked but not scored yet. The kinds of `--about` are fixed too: the locked code refuses a note of a kind that it does not know
 - the two fields of `ended.json` and the reason `locked late`, because the locked code reads the declarations of all cycles
+- the name and the fields of `label-changes/NN.json`, because the report of a later deviation reads the records that an old cycle locked with
 - the fields of the private deletion records and the names of their three rules, because the locked code reads them to tell a deleted export from a missing one
 
 `tests/test_fixed_forms.py` holds the exact text of `lock.md` and of the private records. `tests/test_fixed_corrections.py`, `tests/test_fixed_monitoring.py` and `tests/test_fixed_notes.py` hold those of a correction, a monitoring record and a note. `tests/test_deletions.py` holds that of a deletion, and `tests/test_fixed_breaks.py` that of the sums by longest break.
@@ -450,6 +451,32 @@ When the outcome is `evidence`, a published engine release that repeats the cand
 4. Run the `cycles` job again just before the merge. A ship that was decided since its last run stops this pull request, and a new tag does not start the job by itself.
 
 `engine-release.json` holds `format` (`1`), `cycle`, `release` (the four fields of `release.json`), `score_commit` (the commit of the tag `cycle-NN-score`), `data_version`, `matches` (how many matches both sides predicted) and `largest_difference`.
+
+## An engine release that changes only a label
+
+Reliability and `established` are labels, and no rating or prediction is made from them. A published engine release that changes nothing else can ship without a cycle (`METHOD.md`, section 9).
+
+1. Open a pull request that moves the pin, `uv.lock` and `release.json` to the release. It also does steps 2 to 4 of "After a ship" in `RUNBOOK.md`, apart from the copy of the four fields: here they are those of the new release.
+2. Get the wheel of the release that `release.json` on main names. `uv.lock` on main has its address on the package index.
+3. In a clean checkout of the pull request, run `uv sync --locked` and `uv run open-eval check-label-change --repo . --records DIR --current-wheel PATH --reason "TEXT"`, on the machine with the records. The reason is one line of plain text, and it becomes public.
+4. If both engines give exactly the same, the command writes `label-changes/NN.json`. Commit it in the same pull request. If anything differs, it writes nothing and exits with 1. It then says in how many matches, and the release can only be the candidate of a cycle.
+5. Bring the branch up to date with main and run the `cycles` job again just before the merge. A cycle that locked with a candidate, or a ship that was decided, since its last run stops this pull request, and a new tag does not start the job by itself.
+
+The command compares, without any tolerance, the rating and the RD of every player after every match, which matches count, which are predicted, and both predictions of each. It also compares the RD that is shown 0, 90 and 400 days after the last match, because nothing else shows how the RD of a player who never returns grows. It does this on made-up matches, which `src/open_evaluation/label_matches.py` gives, and on the newest export that is still held: the one that a count, a lock or a score run read last. Without one it says so, and compares the made-up matches only.
+
+It refuses, and writes nothing, while a decided ship waits for its pin, or while a locked cycle with a candidate has neither its result nor an `ended.json` on main. It also refuses when the current engine cannot run the code of this package. Then the release can only be a candidate too.
+
+**CI does not make the comparison again**, because it has neither the export nor the old wheel. It checks the form of the record, both releases, the made-up matches and what can hold the merge up. So whoever merges trusts the person who ran the command, as with `engine-release.json`.
+
+`label-changes/NN.json` holds:
+
+- `format` (`1`) and `number`, that of the file
+- `release` and `replaces`: the four fields of `release.json`, of the new release and of the one that was current
+- `reason`
+- `made_up`: `sha256` of the made-up `matches.csv`, `matches`, `players`, and `predicted`, how many matches both engines predicted
+- `export`: `data_version`, `matches`, `players` and `predicted` of the export, or `null` when none was held
+
+The report of the first cycle that locks with the change names it with its reason.
 
 ## The exports that are kept
 
@@ -508,8 +535,12 @@ CI runs `open-eval check-cycles` on each pull request. It fails when:
 - the plan of a cycle that has not locked has a candidate that moves a setting whose name a report cannot show. For an `engine` candidate this needs `--candidate-wheel`
 - a folder has files of a report without the tag `cycle-NN-score`, a `score.json` that is not the tag's, or a file that is missing, is not named in `score.json`, or has another hash than it names. The words of `report.md` can differ until it is on main, and `report.pdf` and `engine-release.json` need no name in `score.json`
 - a published file of a report changes or goes away, or the folder of a published deviation gains another file than `report.pdf`
-- `release.json` changes after the first lock, unless it moves to a decided ship that is not merged yet, or comes with a new `engine-release.json`
-- a file in `cycles/`, or `release.json`, is a symbolic link or a submodule, or has a name that differs from another one only in case
+- `release.json` changes after the first lock, unless it moves to a decided ship that is not merged yet, or comes with a new `engine-release.json` or a new record in `label-changes/`
+- a new record in `label-changes/` is not valid, is for another release than `release.json` has or replaces another one than main has, or names made-up matches that this repository does not give
+- a new record in `label-changes/` comes without a change of `release.json`, with a second one, with a new `engine-release.json` or with the pin of a ship, or does not have the next number
+- a new record in `label-changes/` comes while a locked cycle with a candidate has neither its result nor a valid `ended.json` on main
+- a record in `label-changes/` that is on main changes or goes away, or another file is in that folder
+- a file in `cycles/` or `label-changes/`, or `release.json`, is a symbolic link or a submodule, or has a name that differs from another one only in case
 
 It passes with a `WARNING` for each move past a change cap that the plan of a cycle that has not locked does not approve, and with a `NOTICE` for an `engine` candidate whose moves it could not compare ("Approved moves past a change cap" above).
 

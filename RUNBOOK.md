@@ -294,6 +294,8 @@ For the engine's `PARAMETERS.md`, `uv run open-eval changelog --repo . --cycle 1
 
 When the outcome is `evidence`, nothing ships yet. "An engine release after evidence" says what can follow within 90 days of the report.
 
+An engine release that changes only a label, such as the threshold of `established`, needs no cycle. "An engine release that changes only a label" in `cycles/README.md` has the steps. Don't merge one while a locked cycle with a candidate waits for its result.
+
 ## Plan the next cycle
 
 Merge the plan of the next cycle as soon as the present one has locked. Nobody knows in advance which Monday sets the stopping date, and a plan that is not on main by then is not used: the cycle takes the standard plan, which is a reported deviation.
@@ -390,5 +392,5 @@ Exports have to go when their time is over ([`METHOD.md`](METHOD.md), section 14
 - **Never share a number of the monitoring while the window is open**, or the list of submitters at any time.
 - **Never publish a code, a name, or anything about one person, club or event.** Notes, reasons and plans are public too.
 - **Never delete a published result to score its cycle again.** Its running totals and the new ones could be compared, and that can give away the results of a few matches.
-- **Never change a published file** in `cycles/`. A correction is a new file.
+- **Never change a published file** in `cycles/` or `label-changes/`. A correction is a new file.
 - **Never let a scoring export come near 18 months without its result being public.** Without the export the result can never be published, and later cycles are stuck.
