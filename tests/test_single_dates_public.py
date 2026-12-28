@@ -242,7 +242,7 @@ def test_no_table_has_a_date_interval_when_all_matches_are_on_three_dates(
     assert all(shown[one] for one in (*tables, *parts, "no_burn_in")), shown
 
 
-def test_the_lopsided_teams_have_no_date_interval_on_three_dates(publisher: Publisher) -> None:
+def test_the_lopsided_teams_have_no_interval_on_three_dates(publisher: Publisher) -> None:
     teams = [Teams(0.4, 0.0, day=(12, 20, 27)[n % 3], points=(11, n % 9)) for n in range(90)]
     data = lopsided_cycle(teams)
     with pytest.MonkeyPatch.context() as patch:
@@ -255,4 +255,4 @@ def test_the_lopsided_teams_have_no_date_interval_on_three_dates(publisher: Publ
     ]
     assert len(bins) == 2
     assert [(line["by_date_low"], line["by_date_high"]) for line in bins] == [("", "")] * 2
-    assert all(line["two_way_low"] for line in bins)
+    assert not any(line["two_way_low"] or line["two_way_high"] for line in bins)
