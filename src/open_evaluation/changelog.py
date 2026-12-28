@@ -344,8 +344,10 @@ def _result(public: Public) -> list[str]:
         said.append(f"The candidate was compared with {release}, match by match.")
         said.append(
             "A difference is the locked release minus the candidate, so a positive value favours "
-            "the candidate. The intervals are two-way 95% intervals."
+            "the candidate."
         )
+        if any(one.brier or one.log_loss for one in record.criteria):
+            said.append("The intervals are two-way 95% intervals.")
         blocks += [
             _numbers(record),
             paragraph("This is what the rule asks for, and what was found:"),

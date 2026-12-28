@@ -185,6 +185,7 @@ def estimate(
     On fewer than 30 dates it has them only when it is private. Nothing of a private one may reach
     a public file.
     """
+    _check_values(matches, values)
     if not matches:
         return Estimate(0, None, None, None)
     publishes(matches)
@@ -204,11 +205,18 @@ def by_date(
     private: bool = False,
 ) -> Interval | None:
     """The date interval alone, for a bin of a reliability table. private is as in estimate."""
+    _check_values(matches, values)
     publishes(matches)
     played = _played(matches)
     if not (private or can_be_shown(played)):
         return None
     return _or_none(date_interval, played, values, resamples)
+
+
+def _check_values(matches: Sequence[Match], values: Sequence[float]) -> None:
+    """The interval functions refuse this too, but on few dates they are not called."""
+    if len(values) != len(matches):
+        raise ValueError(f"there are {len(values)} values for {len(matches)} matches")
 
 
 def _played(matches: Sequence[Match]) -> list[_Played]:

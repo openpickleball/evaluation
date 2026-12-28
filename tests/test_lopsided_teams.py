@@ -547,9 +547,9 @@ def test_the_text_says_whose_ratings_make_the_bins_and_what_a_date_interval_can_
         "fewer than 20 matches."
     ) in body
     assert (
-        "The date intervals are too narrow, because players recur across dates. There is no "
-        "interval on fewer than 30 dates, because its ends could give away the results of single "
-        "matches."
+        "The date intervals are too narrow, because players recur across dates. This report "
+        "shows no interval on fewer than 30 dates, because its ends could give away the results of "
+        "single matches."
     ) in body
     assert (
         "The gaps and the bins of both sides are made from the ratings of the locked release just "

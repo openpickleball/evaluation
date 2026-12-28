@@ -297,8 +297,8 @@ def test_the_table_says_how_to_read_it(result: CycleResult) -> None:
 
 
 FEW_DATES = (
-    "There is no interval on fewer than 30 dates, because its ends could give away the results of "
-    "single matches."
+    "This report shows no interval on fewer than 30 dates, because its ends could give away the "
+    "results of single matches."
 )
 
 

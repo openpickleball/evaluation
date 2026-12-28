@@ -24,7 +24,7 @@ from open_evaluation.intervals import Interval, two_way_interval
 from open_evaluation.score_record import ScoreRecord, ScoreRecordError, parse_score_record
 from score_repo import FEW, ScorePlace, copy_scoring
 from segment_data import Played, cycle, many_submitters
-from shift_cycles import changelog, to_report
+from shift_cycles import changelog, score_command, to_report
 from test_score_candidate import parameters_template
 
 __all__ = ["parameters_template"]  # a fixture
@@ -57,6 +57,7 @@ class Scored:
     place: ScorePlace
     record: ScoreRecord
     files: Mapping[str, str]
+    printed: str  # on stdout and stderr
 
 
 type Publish = Callable[..., Scored]
@@ -68,6 +69,7 @@ def publish(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     no_flush: None,
+    capsys: pytest.CaptureFixture[str],
 ) -> Publish:
     monkeypatch.setattr(segments, "RESAMPLES", FEW)
 
@@ -76,10 +78,15 @@ def publish(
         monkeypatch.setattr(
             score, "build_cycle_data", lambda *args, **given: replace(data, plan=given["plan"])
         )
-        commit = place.score().commit
-        names = git(place.repo, "ls-tree", "--name-only", commit, "cycles/01/").splitlines()
-        files = {Path(name).name: git(place.repo, "show", f"{commit}:{name}") for name in names}
-        return Scored(place, place.public_record(), files)
+        place.look()
+        capsys.readouterr()
+        # The command itself, because what it prints is read too.
+        assert score_command(place, "--submitter-check", "nothing-found") == 0
+        out, err = capsys.readouterr()
+        folder = "score/cycle-01:cycles/01"
+        names = git(place.repo, "ls-tree", "--name-only", folder).splitlines()
+        files = {name: git(place.repo, "show", f"{folder}/{name}") for name in names}
+        return Scored(place, place.public_record(), files, out + err)
 
     return published
 
@@ -139,7 +146,8 @@ def test_the_hidden_interval_decides_and_no_public_file_has_its_ends(
     to_report(scored.place)
     assert changelog(scored.place) == 0
     out, _ = capsys.readouterr()
-    public = {**scored.files, "changelog": out}
+    assert "outcome: " in scored.printed
+    public = {**scored.files, "changelog": out, "printed": scored.printed}
     for end in (brier.low, brier.high, log_loss.low, log_loss.high):
         assert places_of(end, public) == set()
 
@@ -176,15 +184,68 @@ def test_a_record_with_a_hidden_interval_is_refused(publish: Publish) -> None:
         parse_score_record(json.dumps(fields).encode(), 1)
 
 
-def test_a_deviation_says_only_that_the_ends_are_withheld(
-    parameters_template: ScorePlace, tmp_path: Path, no_flush: None
+HIDDEN = (
+    "The matches that both sides predicted are on fewer than 30 dates. So the ends of the two-way "
+    "interval and of the date interval are withheld, because they could give away the results of "
+    "single matches."
+)
+NONE = (
+    "The matches that both sides predicted are on 3 dates or fewer, so no interval was worked out."
+)
+
+
+@pytest.mark.parametrize("deviation", [False, True])
+@pytest.mark.parametrize(
+    ("dates", "says", "follows"),
+    [
+        (3, NONE, "A criterion that needs one does not pass."),
+        (11, HIDDEN, f"{SAYS} Nobody can check them from this report."),
+        (30, "", "The two-way interval decides and is conservative."),
+    ],
+)
+def test_both_parts_on_the_candidate_say_the_same_of_its_intervals(
+    dates: int,
+    says: str,
+    follows: str,
+    deviation: bool,
+    parameters_template: ScorePlace,
+    tmp_path: Path,
+    no_flush: None,
 ) -> None:
     publisher = few_matches.Publisher(copy_scoring(parameters_template, tmp_path))
-    for dates, hidden in ((11, True), (30, False)):
-        text = publisher(candidate_cycle(dates, better=True), deviation=True).text
-        criteria = few_matches.part(text, "Criteria")
-        assert ("the ends of the two-way interval are withheld" in criteria) is hidden
-        assert ("It gives the numbers that the criteria use" in criteria) is not hidden
-        assert ("| no interval | 0 |" in criteria) is hidden
-        assert "judged" not in criteria
+    text = publisher(candidate_cycle(dates, better=True), deviation=deviation).text
+    criteria = few_matches.part(text, "Criteria")
+    numbers = few_matches.part(text, "The candidate against the locked release")
+    for one in (criteria, numbers):
+        assert says in one
+        assert (follows in one) is not deviation
+        assert ("The two-way interval is conservative." in one) is (deviation and dates == 30)
+        assert ("decides" in one) is (dates == 30 and not deviation)
+        assert ("judged" in one) is (dates == 11 and not deviation)
+        assert ("no interval |" in one) is (dates < 30)
+        assert ("withheld" in one) is (dates == 11)
+        assert ("worked out" in one) is (dates == 3)
+    assert ("The date interval is too narrow" in numbers) is (dates == 30)
+    if deviation:
+        assert ("It gives the numbers that the criteria use" in criteria) is (dates == 30)
         assert "Result of the change-cap check: within." in criteria
+
+
+@pytest.mark.parametrize("dates", [3, 11, 30])
+def test_no_text_announces_an_interval_that_is_not_there(
+    dates: int, publish: Publish, capsys: pytest.CaptureFixture[str]
+) -> None:
+    scored = publish(candidate_cycle(dates, better=True))
+    shown = dates == 30
+    glance = few_matches.part(scored.files["report.md"], "Calibration").split("### All rows")[1]
+    assert ("with their two-way intervals" in glance) is shown
+    figure = scored.files["differences.svg"]
+    assert ("Bars: 95% two-way intervals." in figure) is shown
+    assert ("No row has an interval." in figure) is not shown
+    # Each bin has fewer dates than all the matches together.
+    assert "Bars: 95%" not in scored.files["reliability.svg"]
+    assert "No bin has an interval." in scored.files["reliability.svg"]
+    to_report(scored.place)
+    capsys.readouterr()
+    assert changelog(scored.place) == 0
+    assert ("The intervals are two-way 95% intervals." in capsys.readouterr().out) is shown

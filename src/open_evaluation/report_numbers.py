@@ -11,8 +11,8 @@ FEW_MATCHES = f"fewer than {MIN_MATCHES} matches"
 WITHHELD = "withheld"
 # What a part with intervals says of the ones that are not there.
 FEW_DATES = (
-    f"There is no interval on fewer than {LEAST_SHOWN_DATES} dates, because its ends could give "
-    "away the results of single matches."
+    f"This report shows no interval on fewer than {LEAST_SHOWN_DATES} dates, because its ends "
+    "could give away the results of single matches."
 )
 
 METRICS = {

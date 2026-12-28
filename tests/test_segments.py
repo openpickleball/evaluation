@@ -117,7 +117,7 @@ def test_the_text_has_what_the_table_has(monkeypatch: pytest.MonkeyPatch) -> Non
     found = lines(section)
     text = section.body
     assert section.title == "Results by match type, club and rating band"
-    assert text.count("There is no interval on fewer than 30 dates, because its ends could") == 1
+    assert text.count("This report shows no interval on fewer than 30 dates, because its") == 1
     for heading in ("### Match types", "### Clubs", "### Rating bands"):
         assert heading in text
     won = found["match_type", "league", "", "", "favourite_won"]

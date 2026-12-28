@@ -97,7 +97,10 @@ class ScoreRecord:
 def scored_criteria(
     criteria: Iterable[Criterion], brier: Interval | None, log_loss: Interval | None
 ) -> tuple[ScoredCriterion, ...]:
-    """The criteria of a decision with the intervals it was made on, without their sentences."""
+    """The criteria of a decision without their sentences, with the intervals of the report.
+
+    brier and log_loss are what the report shows. An interval that decided and is withheld is None.
+    """
     return tuple(_scored(criterion, brier, log_loss) for criterion in criteria)
 
 

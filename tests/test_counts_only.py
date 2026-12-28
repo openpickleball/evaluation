@@ -322,7 +322,11 @@ def without_numbers(place: ScorePlace, declined: int) -> dict[str, object]:
     return json.loads(place.report(commit, "score.json"))
 
 
-def test_a_record_says_that_its_numbers_are_withheld(parameters: ScorePlace) -> None:
+def test_a_record_says_that_its_numbers_are_withheld(
+    parameters: ScorePlace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # So that only the declined matches withhold them, and not the few dates of this cycle.
+    monkeypatch.setattr(intervals, "LEAST_SHOWN_DATES", 4)
     fields = without_numbers(parameters, 2)
     assert fields["numbers_withheld"] is True
     assert [one["name"] for one in fields["criteria"]] == list(CRITERIA)
