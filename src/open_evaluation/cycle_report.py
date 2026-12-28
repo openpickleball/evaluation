@@ -424,7 +424,9 @@ def _against_elo(result: CycleResult) -> str:
     engine, elo = _row(result, LOCKED), _row(result, TUNED_ELO)
     found = elo.differences["brier"].two_way
     if found is None:
-        verdict = "There are too few matches to say which of the two predicted better."
+        verdict = (
+            "The scored matches are on too few dates to say which of the two predicted better."
+        )
     elif found.low > 0:
         verdict = "The engine was ahead of Elo, by more than chance alone would easily explain."
     elif found.high < 0:

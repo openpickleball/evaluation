@@ -238,7 +238,7 @@ def test_the_comparison_with_elo_respects_its_interval(result: CycleResult) -> N
         (Interval(0.01, -0.001, 0.02), "no clear difference"),
         (Interval(0.01, 0.0, 0.02), "no clear difference"),
         (Interval(-0.01, -0.02, 0.0), "no clear difference"),
-        (None, "too few matches to say"),
+        (None, "too few dates to say"),
     ):
         text = part(report(elo_with(result, interval)), "In plain language")
         said = [
