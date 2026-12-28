@@ -11,6 +11,7 @@ Commits are signed off (`git commit -s`). The pull request says "Closes #63".
 - 2026-12-28: a report gives no end of an interval for matches on fewer than 30 dates. The criteria of a candidate and the private alarm of monitoring still use the interval from 4 dates on. The report then gives the results of the criteria and says that the ends are withheld.
 - 2026-12-28: this plan is approved.
 - 2026-12-28: the workflow may commit on the branch of this issue, push it and open the pull request. It never merges.
+- 2026-12-28: candidates are still judged from 4 dates on, and `METHOD.md` states openly that a published pass or fail can, rarely, settle the result of a single match.
 
 ## What was measured
 
@@ -29,6 +30,7 @@ The error is 0.01 to 0.04 in the first three rows, but for 25 and 40 dates in th
 - **Rounding does not close it.** With 2 decimals, 6 dates of 20 matches still gave 0.23, and leaving out the date interval as well gave 0.83.
 - **Several systems together tell more.** The accuracies of two systems, whose favourites differ in 20% of the matches, settled the match at 12 dates (0.00, against 0.16 for one system). At 20 and 30 dates too few seasons agreed to say.
 - **Uneven dates (1 to 24 matches):** 0.00 at 10 dates. At 30 dates there were 30 pairs for one foursome per date, which showed no lean (1.25, error 0.18), and 8 pairs for changing line-ups. Those, and the pairs at 20 and 40 dates, are too few to say.
+- **The results of the criteria alone, with no end shown:** the share of invented seasons in which they settled the single match, for a reader who knows the mean, the seed, the line-ups and the chances. It was 3.4% to 4.9% at 4 dates, 0.5% to 1.1% at 6, 0.4% to 1.4% at 8, 0% to 1.0% at 12, at most 0.02% at 20, and none was found at 29. One foursome per date, 3 or 8 matches on each other date (8 only at 4 and 6 dates, 3 only at 29), the same two chances for every match (locked 0.6, candidate 0.65 or 0.7), 60,000 seasons for each case. A season counts as settled only when at least 10 seasons share its public results and all agree on the match, so these are estimates.
 
 So 30 dates is a limit chosen on measurements, and not a proof. `METHOD.md` says so.
 
@@ -53,7 +55,7 @@ Two limits, with two names, in `intervals.py`:
 - `SINGLE_DATES = 3` stays as it is, inside `_in_order`: no interval is worked out at all.
 - `LEAST_SHOWN_DATES = 30` is new: on fewer dates an interval may decide, and no public number may come from it.
 
-The safe case is the default. `rows.estimate` and `rows.by_date` give None for an interval on fewer than 30 dates, unless the caller passes the keyword `private=True`. So a table that nobody thought of hides its ends. Only two places ask for the private interval: monitoring, and the deciding intervals of the comparison.
+The safe case is the default. `rows.estimate` and `rows.by_date` give None for an interval on fewer than 30 dates, unless the caller passes the keyword `private=True`. Both refuse another number of values than of matches on any dates. So a table that nobody thought of hides its ends. Only two places ask for the private interval: monitoring, and the deciding intervals of the comparison.
 
 ## Files that change
 
@@ -64,7 +66,7 @@ The safe case is the default. `rows.estimate` and `rows.by_date` give None for a
 - `src/open_evaluation/monitor.py`, and `bin_rows` in `information.py`: the private interval for monitoring, and the shown one for a report.
 - `src/open_evaluation/lopsided_teams.py`: `_two_way` and `_dates` of the repeated fit give None on fewer than 30 dates (`WeightFit.dates`). The fitted value stays. The CSV says why the ends are missing without the word `too few dates`, which stays for "no fit". The module docstring.
 - `src/open_evaluation/report_numbers.py`: `FEW_DATES` has the new limit and reason: fewer than 30 dates, because the ends could give away the results of single matches.
-- `src/open_evaluation/cycle_report.py`: in the part on the criteria, when the ends are hidden: the criteria were judged on the two-way interval all the same, its ends are withheld, and why. A deviation run has no result sentence, so it says only that the ends are withheld. The text against Elo says that the matches are on too few dates to show an interval, and makes no statement on which predicted better, because that would tell the sign of a hidden end. Figures already take None.
+- `src/open_evaluation/cycle_report.py`: one function chooses the sentence on the candidate's intervals (shown, hidden, or none worked out on 3 dates or fewer), for the part on the criteria and the part on the candidate's numbers. When the ends are hidden: the criteria were judged on the two-way interval all the same, its ends are withheld, and why. On 3 dates or fewer: no interval was worked out, and a criterion that needs one does not pass. A deviation run has no result sentence, so it says only that the ends are withheld. The text against Elo says that the matches are on too few dates to show an interval, and makes no statement on which predicted better, because that would tell the sign of a hidden end. Figures already take None, and their captions, the text beside them and the changelog announce intervals only when there is one.
 - `src/open_evaluation/changelog.py`: the text for `numbers_withheld` has to be true for both causes. The point estimates are public in `differences.csv` when only the ends are hidden, so it must not say that all numbers are withheld in that case.
 - `src/open_evaluation/rating_gap.py`: no change in code. No report uses it yet, and it needs 2,500 matches for a verdict. A comment says that a report which shows its interval must follow the limit.
 - `METHOD.md`: section 7 (the rule, the reason, the measured numbers in short, what stays open, and that the criteria and the alarm use the hidden interval), section 9 (the sentence on withheld ends), section 12 (the alarm uses the interval from 4 dates on), and "Limitations first" (a reader cannot check a criterion from the report when its ends are hidden, and 30 dates is no proof).
@@ -82,7 +84,7 @@ The safe case is the default. `rows.estimate` and `rows.by_date` give None for a
 ## Risks
 
 - **An end that reaches a public file by another way.** This is the riskiest part, because the decision still has the numbers. The test plants a cycle on 4 to 29 dates and looks for both deciding ends, unrounded and rounded, in every public file and in the output of `score`.
-- **What a result of a criterion tells.** That a criterion passed says on which side of a bar one hidden end is. That is one bit for each test, and `METHOD.md` states it openly.
+- **What a result of a criterion tells.** That a criterion passed says on which side of a bar one hidden end is. On few dates this alone can, rarely, settle the result of a single match (the measurements above). The maintainer accepts it, and `METHOD.md` states it openly with the numbers.
 - **The decision changes by accident.** If `_decide` read the shown interval, a cycle on few dates would silently fail its candidate. The stand-in cycle is on about 11 dates, so a test has to fix its decision to that of `main`.
 - **Existing tests expect ends on few dates.** They are changed only where they are about the old rule. Tests of another matter that need intervals get data on 30 dates or the private call, and keep what they assert. The attack tests that switch the rule off (`SINGLE_DATES` set to 1) have to switch both limits off, and still have to find their leak then. The implementer lists each changed test with the reason.
 - **Fewer intervals in practice.** A month has an interval only when matches were scored on 30 of its days, so almost never. A cycle of one club that plays weekly has none in its report.
