@@ -60,9 +60,17 @@ class Proposals:
             else:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(text)
+        return self._commit_all()
+
+    def _commit_all(self) -> str:
         git(self.repo, "add", "-A")
         git(self.repo, "commit", "-q", "--allow-empty", "-m", "Change something")
         return git(self.repo, "rev-parse", "HEAD").strip()
+
+    def problems_here(self) -> list[str]:
+        """What the check finds in what the checkout holds now, as one commit more."""
+        self._commit_all()
+        return check_cycles(self.repo, "HEAD^1")
 
     def merge(self, files: Mapping[str, str | None]) -> str:
         """Put the files on main, as a merged pull request does."""
