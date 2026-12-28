@@ -146,8 +146,23 @@ def by_own_estimates(cell: GapCell) -> bool:
     return cell.courts in (Courts.OWN, Courts.HALF_OWN)
 
 
+def always_by_own_estimates(cell: GapCell) -> bool:
+    """The cell in which the check has to be tried: 13."""
+    return cell.courts is Courts.OWN
+
+
 def is_strict(cell: GapCell) -> bool:
     return cell.courts is Courts.STRICT
+
+
+def may_not_miss(cell: GapCell) -> bool:
+    """The cells that count at the smallest size: 1 to 12."""
+    return is_sound(cell) or is_strict(cell)
+
+
+def has_no_bar(cell: GapCell) -> bool:
+    """The cells that set no bar at the largest size: 10 to 12 and 15 to 20."""
+    return not is_sound(cell) and not by_own_estimates(cell)
 
 
 # The readings of a cell
@@ -256,19 +271,15 @@ def read_recovery(narrow: Rate, interval: Interval | None) -> Recovery:
 def falling_short(results: GapResults) -> list[CellRow]:
     """The cells that keep the condition of the issue from holding.
 
-    At the largest size every sound cell has to recover. At the smallest, none of these and none of
-    the strict ones may fail to.
+    At the largest size every sound cell has to recover. At the smallest, no sound and no strict
+    cell may fail to, and one that is not settled does not count against the condition.
     """
     smallest, largest = results.sizes.matches[0], results.sizes.matches[-1]
     return [
         row
         for row in cell_rows(results)
         if (row.size == largest and is_sound(row.cell) and row.recovery is not Recovery.RECOVERS)
-        or (
-            row.size == smallest
-            and (is_sound(row.cell) or is_strict(row.cell))
-            and row.recovery is Recovery.FAILS
-        )
+        or (row.size == smallest and may_not_miss(row.cell) and row.recovery is Recovery.FAILS)
     ]
 
 
@@ -282,8 +293,7 @@ def unbarred_failures(results: GapResults) -> list[CellRow]:
         row
         for row in cell_rows(results)
         if row.size == results.sizes.matches[-1]
-        and not is_sound(row.cell)
-        and not by_own_estimates(row.cell)
+        and has_no_bar(row.cell)
         and row.recovery is Recovery.FAILS
     ]
 
@@ -354,9 +364,27 @@ def _ready(looks: Iterable[Look]) -> list[Look]:
     return [one for one in looks if one.reading.outcome is not Outcome.NOT_ENOUGH]
 
 
+def tried_row(results: GapResults) -> CheckRow:
+    """The leagues with courts by own estimates in all rounds, at the largest size."""
+    (row,) = (
+        row
+        for row in verdict_rows(results)
+        if row.size == results.sizes.matches[-1] and always_by_own_estimates(row.cell)
+    )
+    return row
+
+
+def was_tried(results: GapResults) -> bool:
+    """Whether at least half of these leagues are stopped by nothing but the check."""
+    row = tried_row(results)
+    return 2 * row.ready >= row.rate.of
+
+
 def check_works(results: GapResults) -> bool:
-    """Whether both rates are low enough. A rate of no league at the largest size shows nothing."""
+    """Whether both rates are low enough, and leagues of both kinds were ready to show it."""
     blocked = blocked_rows(results)
-    return blocked[-1].ready > 0 and not any(
-        row.fails for row in (*verdict_rows(results), *blocked)
+    return (
+        was_tried(results)
+        and blocked[-1].ready > 0
+        and not any(row.fails for row in (*verdict_rows(results), *blocked))
     )

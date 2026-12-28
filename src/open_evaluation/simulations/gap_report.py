@@ -5,6 +5,7 @@ Every sentence has to hold for every possible result, because nobody edits the r
 run. What follows from the two conditions was fixed in the plan, and is printed here.
 """
 
+import math
 from collections.abc import Callable, Iterable, Sequence
 
 from open_engine import __version__ as engine_version
@@ -19,6 +20,7 @@ from ..rating_gap import (
     RANGE,
     WIDEST,
     Outcome,
+    share_at,
 )
 from ..report_text import bullets, document, heading, image, table
 from .gap_leagues import (
@@ -43,14 +45,22 @@ from .gap_study import (
     CheckRow,
     GapResults,
     Recovery,
+    always_by_own_estimates,
     blocked_by_cell,
     blocked_rows,
+    by_own_estimates,
     cell_rows,
     check_works,
     falling_short,
+    has_no_bar,
+    is_sound,
+    is_strict,
+    may_not_miss,
     method_recovers,
+    tried_row,
     unbarred_failures,
     verdict_rows,
+    was_tried,
 )
 from .league import SKILL_MEAN
 from .report import csv_text
@@ -70,10 +80,40 @@ _HABITS = {
     "changing level": "after the estimate, the true level takes a normal step with SD "
     f"{STEP_SD:g} before each night but the first",
 }
-_BARRED = "cells 1 to 9"
 
 
 # Words and numbers
+
+
+def _cells(which: Callable[[GapCell], bool]) -> str:
+    """The numbers of the cells that a predicate selects: cells 1 to 3, 5 and 7."""
+    numbers = [number for number, cell in enumerate(CELLS, 1) if which(cell)]
+    runs: list[list[int]] = []
+    for number in numbers:
+        if runs and number == runs[-1][-1] + 1:
+            runs[-1].append(number)
+        else:
+            runs.append([number])
+    parts = []
+    for run in runs:
+        parts += [f"{run[0]} to {run[-1]}"] if len(run) > 2 else [str(number) for number in run]
+    listed = " and ".join(part for part in (", ".join(parts[:-1]), parts[-1]) if part)
+    return f"{'cell' if len(numbers) == 1 else 'cells'} {listed}"
+
+
+# Every sentence on some of the cells names them by the predicate that selects them.
+_SOUND = _cells(is_sound)
+_MAY_NOT_MISS = _cells(may_not_miss)
+_STRICT = _cells(is_strict)
+_OWN = _cells(by_own_estimates)
+_TRIED = _cells(always_by_own_estimates)
+_NO_BAR = _cells(has_no_bar)
+_NOWHERE = _cells(lambda cell: has_no_bar(cell) and not may_not_miss(cell))
+_HABIT = _cells(lambda cell: cell.stretch != 1)
+_FORM = _cells(lambda cell: cell.form_sd > 0)
+_CHANGING = _cells(lambda cell: cell.step_sd > 0)
+_POINTS = f"{100 * ERROR_BAR:g} percentage points"
+_CHECK_TITLE = "Does the check work"
 
 
 def _signed(value: float) -> str:
@@ -170,22 +210,29 @@ def _outcome(results: GapResults) -> list[str]:
         "A rating gap of one point is taken to mean a side-out game of about 11-4, which is 73% of "
         "the points. Issue #47 sets what the players' own estimates would have to show before "
         "that decision is reopened. This study asks whether the calculation behind the rule finds "
-        "the share where it is known, and whether its check stops the leagues in which it cannot.",
+        "the share where it is known. It also asks whether the check stops a verdict where courts "
+        "follow the players' own estimates, because there the calculation read far too high in "
+        "the pilots before this study.",
         "**This says nothing about real players.** No real estimate was read.",
         "Two conditions were fixed before the study was run:",
         bullets(
             [
-                f"**The calculation finds the true share.** In {_BARRED} (mixed courts, and three "
-                "groups by level or by rating) at least half of the leagues have an interval that "
-                f"is narrow enough at {_largest(results)} usable matches, and the 95% "
-                f"interval of the median error is within {100 * ERROR_BAR:g} percentage points. "
-                f"At {_smallest(results)}, none of "
-                "these cells and none of the strict ones (10 to 12) is precise "
-                "and clearly misses by more.",
-                "**The check works.** Where courts follow the players' own estimates, a verdict "
-                f"above or below the range is not clearly more frequent than {RATE_BAR:.0%}. "
-                f"Of the leagues in {_BARRED} that are otherwise ready for a verdict, the check "
-                f"does not clearly block more than {RATE_BAR:.0%}.",
+                f"**The calculation finds the true share.** At {_largest(results)} usable matches, "
+                f"in each of {_SOUND} (mixed courts, and three groups by level or by rating), at "
+                f"least half of the leagues have an interval no wider than {WIDEST:g}, and the "
+                f"95% interval of the median error lies within {_POINTS}. At "
+                f"{_smallest(results)} usable matches, none of {_MAY_NOT_MISS} is precise with "
+                f"that whole interval more than {_POINTS} above or below 0. A cell that is not "
+                f"precise or not settled at {_smallest(results)} does not count against this "
+                "condition.",
+                f"**The check works.** At each size, in each of {_OWN} (courts by the players' own "
+                "estimates), the rate of a verdict above or below the range is not clearly above "
+                f"{RATE_BAR:.0%}. At each size, the check does not clearly block more than "
+                f"{RATE_BAR:.0%} of those leagues of {_SOUND} that are ready for a verdict "
+                f"without it. The check also has to have been tried: at {_largest(results)} "
+                f"usable matches at least half of the leagues of {_TRIED} and at least one "
+                f"league of {_SOUND} are ready for a verdict without it. A rate is "
+                "clearly above the bar when its whole 95% interval is.",
             ]
         ),
         heading(3, "What was found"),
@@ -200,9 +247,9 @@ def _outcome(results: GapResults) -> list[str]:
     blocks.append(heading(3, "What follows, as it was fixed before the study was run"))
     if found and works:
         blocks.append(
-            "The rule, with its check, can be added to `METHOD.md` in a change of its own. It "
-            "still needs two cycle reports in a row before the decision is reopened, and nothing "
-            "changes by itself."
+            "The rule, with its check, is added to `METHOD.md` in the pull request that publishes "
+            "this report. The decision is reopened only when two cycle reports in a row are above "
+            "the range, or two in a row are below it. Nothing changes by itself."
         )
     else:
         blocks.append(
@@ -221,9 +268,8 @@ def _calculation_missed(results: GapResults) -> list[str]:
         else "**The study does not show that the calculation finds the true share.**"
     )
     return [
-        f"{said} These cells keep the first "
-        "condition from holding. The error is in percentage points, with the 95% interval of the "
-        "median.",
+        f"{said} Each row of this table is a cell at a size that keeps the first condition from "
+        "holding. The error is in percentage points, with the 95% interval of the median.",
         table(
             ["Cell", "Usable matches", "Median error", "Reading"],
             [
@@ -239,12 +285,13 @@ def _check_failed(results: GapResults) -> list[str]:
         [f"Verdicts in {_name(row.cell)}", row] for row in verdict_rows(results) if row.fails
     ]
     sound = blocked_rows(results)
-    failing += [[f"Sound leagues blocked, {_BARRED} together", row] for row in sound if row.fails]
+    failing += [[f"Sound leagues blocked, {_SOUND} together", row] for row in sound if row.fails]
     blocks = ["**The study does not show that the check works.**"]
     if failing:
         blocks = [
             "**The check does not work well enough.**",
-            f"The whole 95% interval of these rates lies above {RATE_BAR:.0%}:",
+            f"Each rate in this table has its whole 95% interval above {RATE_BAR:.0%}. A rate of "
+            "blocked leagues is among those that were ready for a verdict without the check.",
             table(
                 ["What", "Usable matches", "Leagues", "Rate"],
                 [
@@ -253,25 +300,48 @@ def _check_failed(results: GapResults) -> list[str]:
                 ],
             ),
         ]
+    if not was_tried(results):
+        row = tried_row(results)
+        blocks.append(
+            "The check was not tried often enough on courts by own estimates: at "
+            f"{row.size:,} usable matches, {_of(row.ready, row.rate.of)} leagues of {_TRIED} were "
+            "ready for a verdict without it, and at least half have to be."
+        )
     if not sound[-1].ready:
         blocks.append(
-            f"The check could not be tried on sound leagues, because no league in {_BARRED} was "
-            f"ready for a verdict at {_largest(results)} usable matches."
+            "The study cannot say how often the check blocks a sound league at "
+            f"{_largest(results)} usable matches, because no league in {_SOUND} was ready for a "
+            f"verdict at {_largest(results)} usable matches."
         )
     return blocks
 
 
+def _unseen() -> tuple[float, float]:
+    """The shares whose widest allowed interval ends at the low and at the high end of the range.
+
+    An interval is symmetric in log-odds and not in share, so its share is not its middle.
+    """
+    low, high = RANGE
+
+    def middle(start: float, end: float) -> float:
+        odds = [math.log(share / (1 - share)) for share in (start, end)]
+        return share_at(sum(odds) / 2)
+
+    return middle(low - WIDEST, low), middle(high, high + WIDEST)
+
+
 def _limits(results: GapResults) -> list[str]:
-    low, high = (end + side * WIDEST / 2 for end, side in zip(RANGE, (-1, 1), strict=True))
+    low, high = _unseen()
+    count = len(results.sizes.matches)
     rates = len(verdict_rows(results)) + len(blocked_rows(results))
     return [
         heading(2, "What this study cannot say"),
         bullets(
             [
                 "**Every player and match is made up.** We chose the levels, the errors of the "
-                "estimates and who gives one.",
-                "**Points come from the engine's own model of points,** in which every point has "
-                "the same chance. Real play may not follow it.",
+                "estimates and how many players give one.",
+                "**Points come from the engine's own model of points,** in which every point of "
+                "a match has the same chance. Real play may not follow it.",
                 "**One format.** Every match is one side-out game to 11 in doubles.",
                 "**The leagues have courts that we chose.** A real organizer can assign them in a "
                 "way that no cell has.",
@@ -286,11 +356,12 @@ def _limits(results: GapResults) -> list[str]:
                 f"**Only `{BASE.name}` was studied,** and `v2` was not tested. The scale of the "
                 "engine cancels in the calculation, so `v2` should change little except where "
                 f"`{BASE.name}` cuts ratings off at {BASE.cfg.min_rating:g}.",
-                "**The sizes are nested.** A larger size holds the matches of the smaller one, so "
-                "they are not separate confirmations.",
+                f"**The sizes are nested.** The {_largest(results)} usable matches of a league "
+                f"hold its first {_smallest(results)}, so the {count} sizes are not separate "
+                "confirmations.",
                 f"**The intervals are not corrected** for their number. There are "
-                f"{len(results.cells)} cells at {len(results.sizes.matches)} sizes, and {rates} "
-                "rates that the second condition reads.",
+                f"{len(results.cells)} cells at {count} sizes, and {rates} rates that the second "
+                f"condition compares with {RATE_BAR:.0%}.",
                 "**The bars are our assumptions.**",
             ]
         ),
@@ -316,12 +387,15 @@ def _run(results: GapResults) -> list[str]:
                 "study was run. Unrounded numbers decide every reading.",
             ]
         ),
-        heading(3, "What all leagues have in common"),
+        heading(3, "How a league is played"),
+        "The table of the cells names the exceptions to this list: the estimates in "
+        f"{_HABIT}, the log-odds of a point in {_FORM}, and the true levels after the start in "
+        f"{_CHANGING}.",
         bullets(
             [
-                f"{cell.players} players, who all start new at {BASE.cfg.default_rating:g}. True "
-                f"level is normal with mean {SKILL_MEAN:g} and SD {LEVEL_SD:g} points, where a "
-                "point is the true gap of one point.",
+                f"{cell.players} players, who all start new at {BASE.cfg.default_rating:g}. At "
+                f"the start, true level is normal with mean {SKILL_MEAN:g} and SD {LEVEL_SD:g} "
+                "points, where a point is the true gap of one point.",
                 f"Each player gives an estimate with a chance of {GIVING:.0%}. It is the true "
                 f"level plus a normal error with SD {ESTIMATE_SD:g}, kept within {low:.2f} to "
                 f"{high:.2f} and rounded to two decimals.",
@@ -329,14 +403,14 @@ def _run(results: GapResults) -> list[str]:
                 f"{cell.present // 4} courts. A match is one game to 11, win by 2, entered as a "
                 "league match.",
                 "The log-odds of a point are the gap of the mean true levels of the two teams, "
-                "times the log-odds that belong to the true result.",
+                "times the log-odds of a point in the true result.",
             ]
         ),
         heading(3, "The calculation and the rule"),
         bullets(
             [
-                f"A usable match is side-out doubles in which every player has {BURN_IN} earlier "
-                "matches, with at least one estimate on each team.",
+                "A usable match is side-out doubles that the engine counted, in which every player "
+                f"has at least {BURN_IN} earlier matches, with at least one estimate on each team.",
                 "The calculation measures how the estimates and the points each move with the "
                 "ratings just before a match, and divides one by the other.",
                 "The check compares the estimates with strengths that come from the points alone, "
@@ -373,9 +447,10 @@ def _run(results: GapResults) -> list[str]:
                 f"normal error with SD {PLACING_SD:g} that is new in each round, by the current "
                 "rating, or by their own estimate. A player who gave none is placed by a guess "
                 "with the same error as an estimate, also new in each round.",
-                "Half of the rounds by own estimate: in each round the courts follow the "
-                "estimates with a chance of one half, and are mixed otherwise.",
-                "Strict: sorted by level, with the same error, and put on courts four by four.",
+                "Half of the rounds by own estimate: each round has three groups by own estimate "
+                "with a chance of one half, and mixed courts otherwise.",
+                "Strict: sorted by level, with the same error, and put on courts four by four. "
+                "The partners of the four are drawn at random.",
                 "With a form term, the true share is the mean chance of a point over that term.",
             ]
         ),
@@ -386,32 +461,37 @@ def _run(results: GapResults) -> list[str]:
 
 
 def _recovery(results: GapResults) -> list[str]:
-    points = f"{100 * ERROR_BAR:g} percentage points"
     missed = unbarred_failures(results)
     size = _largest(results)
     named = (
         [
-            f"At {size} usable matches these are precise and do not recover the true share:",
+            f"Of {_NO_BAR}, this list has each one that is precise and does not recover the true "
+            f"share at {size} usable matches:",
             bullets(f"{_name(row.cell)}: {_error(row.error, row.interval)}" for row in missed),
         ]
         if missed
-        else [f"None of them is precise and does not recover the true share at {size} matches."]
+        else [
+            f"None of {_NO_BAR} is precise and does not recover the true share at {size} usable "
+            "matches."
+        ]
     )
     return [
         heading(2, "Does the calculation find the true share"),
         "The error is the measured share minus the true one, in percentage points. The tables "
         "have the median over the leagues with a result, and its 95% interval by order "
-        "statistics.",
+        "statistics. With fewer than 6 such leagues there is no interval.",
         bullets(
             [
-                '"Narrow enough" counts the leagues of a cell whose interval is no wider than '
-                f"{WIDEST:g}, so that the rule could give a verdict.",
+                f'"Narrow enough" is the share of all leagues of a cell whose interval is no wider '
+                f"than {WIDEST:g}. A verdict also needs enough players and usable matches, and a "
+                "check that agrees.",
                 f'"{Recovery.NOT_PRECISE}": fewer than half of the leagues are narrow enough. This '
                 "is no success. The rule would mostly give no verdict there.",
-                f'"{Recovery.RECOVERS}": the whole interval of the median error is within '
-                f"{points}.",
-                f'"{Recovery.FAILS}": the whole interval is more than {points} above or below 0.',
-                f'"{Recovery.NOT_SETTLED}": anything else.',
+                f'"{Recovery.RECOVERS}": precise, and the whole interval of the median error is '
+                f"within {_POINTS}.",
+                f'"{Recovery.FAILS}": precise, and the whole interval is more than {_POINTS} above '
+                "or below 0.",
+                f'"{Recovery.NOT_SETTLED}": precise, and neither of the two.',
             ]
         ),
         *_by_size(
@@ -427,27 +507,33 @@ def _recovery(results: GapResults) -> list[str]:
             ],
         ),
         heading(3, "The cells without a bar"),
-        f"Cells 10 to 12 and 15 to 20 set no bar at {size} usable matches. Cells 15 and 16 were "
-        "expected to miss, because a shared habit cannot be corrected. Cells 13 and 14 are there "
-        "for the check.",
+        f"{_NO_BAR.capitalize()} set no bar at {size} usable matches. At {_smallest(results)}, "
+        f"{_STRICT} count in the first condition, and {_NOWHERE} set no bar there either. "
+        f"{_HABIT.capitalize()} were expected to miss, because a shared habit cannot be "
+        f'corrected. What the study asks of {_OWN} is in the section "{_CHECK_TITLE}".',
         *named,
         heading(3, "The figure"),
+        "The figure has the median error of each cell at each size. An empty mark stands for a "
+        "cell that is not precise at that size. Where no league of a cell has a result, the "
+        "figure says so in place of the mark.",
         image("Median error of the measured share in each cell", FIGURE),
     ]
 
 
 def _check(results: GapResults) -> list[str]:
     alone = {(row.cell, row.size): row for row in blocked_by_cell(results)}
-    sound = [cell for cell in results.cells if (cell, results.sizes.matches[0]) in alone]
+    sound = [cell for cell in results.cells if is_sound(cell)]
     leagues = results.sizes.leagues
+    size = _largest(results)
     return [
-        heading(2, "Does the check work"),
+        heading(2, _CHECK_TITLE),
         f'A rate "fails" when its whole 95% Wilson interval lies above {RATE_BAR:.0%}. "Ready '
         'without the check" counts the leagues that have enough data and a narrow interval, so '
         "that only the check can stop a verdict.",
         heading(3, "Courts by own estimates"),
-        "The rate is that of a verdict above or below the range, over all leagues of the cell. "
-        "Where few leagues are ready, a low rate says little about the check.",
+        f"The rate is that of a verdict above or below the range, over all leagues of the cell. "
+        "Where few leagues are ready, a low rate says little about the check. So at least half of "
+        f"the leagues of {_TRIED} have to be ready at {size} usable matches.",
         table(
             ["Cell", "Usable matches", "Ready without the check", "Verdicts"],
             [
@@ -456,7 +542,8 @@ def _check(results: GapResults) -> list[str]:
             ],
         ),
         heading(3, "Sound leagues that the check blocks"),
-        f"The leagues of {_BARRED} are read together, among those that are ready.",
+        f"The leagues of {_SOUND} are read together, and the rate is among those that are ready. "
+        f"At least one has to be ready at {size} usable matches.",
         table(
             ["Usable matches", "Ready without the check", "Blocked"],
             [
@@ -464,7 +551,8 @@ def _check(results: GapResults) -> list[str]:
                 for row in blocked_rows(results)
             ],
         ),
-        "Each cell alone, for information. There is no bar for these.",
+        f"The next table has each of {_SOUND} alone, for information. The bar is for {_SOUND} "
+        'together. "n/a" stands where no league is ready.',
         table(
             ["Cell", *(f"{size:,}" for size in results.sizes.matches)],
             [
@@ -541,10 +629,15 @@ def _files() -> list[str]:
         heading(2, "Files"),
         bullets(
             [
-                f"`{CELL_FILE}`: every number of the tables by cell and size. Errors are shares, "
-                "not percentage points.",
-                f"`{LEAGUES}`: one row for each league and size, from which every other number "
-                f"can be worked out again with the true shares in `{CELL_FILE}`.",
+                f"`{CELL_FILE}`: for each cell and size the true share, the median errors, and the "
+                "median width. The median error of the main calculation has its 95% interval and "
+                "its reading. The file also has the number of leagues in all, with a result, with "
+                "an interval that is narrow enough, with the true share in the interval, and "
+                "with each outcome. Errors are shares, not percentage points. The 95% intervals "
+                "of the rates and the number of leagues that are ready without the check are not "
+                "in it.",
+                f"`{LEAGUES}`: one row for each league and size, from which every number of a "
+                f"result can be worked out again with the true shares in `{CELL_FILE}`.",
             ]
         ),
     ]

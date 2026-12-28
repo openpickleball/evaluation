@@ -7,7 +7,7 @@ import statistics
 from dataclasses import replace
 
 import pytest
-from open_engine import Match, MatchType, RatingEngine, RatingFormat
+from open_engine import Config, Match, MatchType, RatingEngine, RatingFormat
 
 from open_evaluation.rating_gap import counted_matches, usable_matches
 from open_evaluation.simulations.gap_leagues import (
@@ -46,6 +46,10 @@ def test_the_cells_are_those_of_the_plan() -> None:
         "three groups by own estimate, 11-4",
         "mixed, 11-4, changing level",
     ]
+
+
+def test_the_engine_has_the_settings_of_the_plan() -> None:
+    assert (BASE.name, BASE.cfg) == ("v1", Config.published("v1"))
 
 
 def test_every_league_starts_from_a_text_of_its_own() -> None:

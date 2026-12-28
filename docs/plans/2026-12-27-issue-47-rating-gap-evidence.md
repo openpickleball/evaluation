@@ -19,6 +19,10 @@ The seed, sizes, worlds, bars and reading rules are fixed when this pull request
 - 2026-12-27: a cross-check is added. There is no verdict when a second calculation differs from the main one by more than a limit that this plan fixes. Every other value stays.
 - 2026-12-27: this plan is approved.
 - 2026-12-27: 800 players in place of 600, because 600 at 60% never reaches 400 estimates.
+- 2026-12-27: the check works only if it was tried. At least half of the leagues of cell 13 (courts by own estimates in all rounds) have to be ready for a verdict without it at 7,500 matches.
+- 2026-12-27: at 2,500 matches only the reading "does not recover" blocks the condition of the issue. "Not settled" does not.
+
+The issue says that a miss stays unseen up to a share of about 85% at the widest interval. That is corrected to about 86%: the interval is symmetric in log-odds and not in share, so the one from 0.79 to 0.91 belongs to 0.860. The 63% stays, because the one from 0.57 to 0.69 belongs to 0.632.
 
 ## What was known before the design
 
@@ -111,9 +115,9 @@ The true share is 11/14, 11/15 and 11/16. In cells 17 and 18 it is the mean chan
 
 - **Precise:** a cell at a size is precise when at least half of its leagues have an interval no wider than 0.12.
 - **Recovers:** in a precise cell, the median error of the main calculation over all its leagues has its 95% interval (by order statistics) wholly within -0.02 to 0.02. "Does not recover" when it lies wholly outside, "not settled" otherwise. A cell that is not precise gets no such word, because the rule would give no verdict there. Its median error is shown.
-- **The condition of the issue holds** when all of cells 1 to 9 are precise and recover at 7,500 matches, and none of cells 1 to 12 that is precise at 2,500 fails to recover there.
-- **The check works** when no cell of 13 and 14 has a rate of "above" or "below" whose 95% Wilson interval lies wholly above 5%, at either size, and when the check blocks no more than 5% (the same reading) of the leagues in cells 1 to 9 that are otherwise ready for a verdict.
-- How these rules are read where they left room, settled while the code was written and before any result: "above" and "below" count together as one rate. The leagues in cells 1 to 9 are read together, at each size, and each cell is also shown alone. "Otherwise ready" means that nothing but the check stopped a verdict. When no league in cells 1 to 9 is ready at 7,500 matches, the check is not shown to work. A league without a main result counts as not narrow, is left out of the median error, and is counted in the report.
+- **The condition of the issue holds** when all of cells 1 to 9 are precise and recover at 7,500 matches, and none of cells 1 to 12 that is precise at 2,500 fails to recover there. At 2,500 only "does not recover" counts against it, and "not settled" does not. At 7,500 "not settled" does, for cells 1 to 9.
+- **The check works** when no cell of 13 and 14 has a rate of "above" or "below" whose 95% Wilson interval lies wholly above 5%, at either size, and when the check blocks no more than 5% (the same reading) of the leagues in cells 1 to 9 that are otherwise ready for a verdict. It also has to have been tried: at 7,500 matches at least half of the leagues of cell 13, and at least one league in cells 1 to 9, are otherwise ready. If not, the report says that the check was not shown to work, and why, and `METHOD.md` gets no rule.
+- How these rules are read where they left room, settled while the code was written and before any result: "above" and "below" count together as one rate. The leagues in cells 1 to 9 are read together, at each size, and each cell is also shown alone. "Otherwise ready" means that nothing but the check stopped a verdict. A league without a main result counts as not narrow, is left out of the median error, and is counted in the report.
 - Cells 10 to 12 and 15 to 20 set no bar at 7,500 matches. The report names each precise one that does not recover. Cells 15 and 16 are expected to fail: the issue says that a shared habit can't be corrected.
 - For information, for each cell and size: every outcome of the rule as a rate, the coverage and median width of the interval, the direct comparison of estimates with scores, and the version in which each match counts equally.
 

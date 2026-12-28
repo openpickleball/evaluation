@@ -39,11 +39,13 @@ def errors_by_cell(results: GapResults) -> Figure:
     ax.plot([-1.5 * bar, 1.5 * bar], [0, 0], alpha=0)
     places = {cell: at for at, cell in enumerate(results.cells)}
     for row in cell_rows(results):
-        if row.error is None:
-            continue
         at = sizes.index(row.size)
         style = _STYLES[at]
         y = places[row.cell] + (2 * at - 1) * _APART
+        if row.error is None:
+            text = f"no result at {row.size:,}"
+            ax.text(0, y, text, fontsize=7, color=_INK, ha="center", va="center")
+            continue
         if row.interval is not None:
             ends = [100 * row.interval.low, 100 * row.interval.high]
             ax.plot(ends, [y, y], color=style["color"], linewidth=2, solid_capstyle="round")
