@@ -18,6 +18,7 @@ from .information import (
     Declined,
     Measure,
 )
+from .intervals import Interval
 from .play_checks import SubmittingTeam
 from .quartiles import MIN_MEMBERS, Quartiles
 from .report_numbers import (
@@ -81,8 +82,8 @@ def calibration(result: CycleResult) -> list[str]:
     blocks += [
         heading(3, "All rows at a glance"),
         paragraph(
-            "This figure shows the Brier score differences of the baseline table, with their "
-            "two-way intervals."
+            "This figure shows the Brier score differences of the baseline table"
+            f"{', with their two-way intervals' if _known_differences(result) else ''}."
         ),
         image(_differences_alt(result), DIFFERENCES_SVG),
     ]
@@ -121,10 +122,15 @@ def _reliability_alt(found: BinTable) -> str:
     )
 
 
+def _known_differences(result: CycleResult) -> list[Interval]:
+    """The intervals that the figure of the differences has."""
+    found = [row.differences["brier"] for row in result.table.rows if row.differences]
+    return [one.two_way for one in found if one.two_way is not None]
+
+
 def _differences_alt(result: CycleResult) -> str:
     start = "Paired Brier score difference of each row against the locked release"
-    found = [row.differences["brier"] for row in result.table.rows if row.differences]
-    known = [one.two_way for one in found if one.two_way is not None]
+    known = _known_differences(result)
     if not known:
         return f"{start}. There is no interval for any row."
     better = sum(one.low > 0 for one in known)

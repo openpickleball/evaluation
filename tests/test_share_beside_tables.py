@@ -101,7 +101,7 @@ def months(data: CycleData) -> dict[str, bool]:
 def test_a_month_gives_way_to_a_club(monkeypatch: pytest.MonkeyPatch) -> None:
     # April is the club and five more matches. The day of a match follows its number.
     def in_april(number: int) -> bool:
-        return 11 + number % 29 > 30
+        return 11 + number % 30 > 30
 
     places = [n for n in range(290) if in_april(n)]
     club_places = {*places[:-5]}

@@ -117,7 +117,9 @@ def test_a_group_of_fewer_than_20_matches_has_a_count_and_nothing_else() -> None
             if count == 19:
                 assert one == Estimate(19, None, None, None)
             else:
-                assert None not in (one.value, one.two_way, one.by_date)
+                assert one.value is not None
+                # So few matches are never on 30 dates.
+                assert (one.two_way, one.by_date) == (None, None)
 
 
 def test_the_matches_of_the_window_are_counted_by_kind() -> None:
@@ -312,12 +314,16 @@ def test_the_reliability_tables_by_hand(uneven: CycleData) -> None:
     assert shares.bins[1].bin.observed == pytest.approx((0.6875 * 2 + 0.3125) / 3)
 
 
-def test_a_bin_on_four_dates_has_the_date_interval_of_its_observed_mean() -> None:
-    matches = [engine_match(number, day=number % 4) for number in range(8)]
-    won = [1.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0]
-    [found] = bin_rows(matches, [0.65] * 8, won, FEW)
-    assert found.interval is not None
-    assert found.interval == estimate(matches, won, FEW).by_date
+@pytest.mark.parametrize("dates", [4, 29, 30])
+def test_a_bin_has_the_date_interval_of_its_observed_mean(dates: int) -> None:
+    matches = [engine_match(number, day=number % dates) for number in range(2 * dates)]
+    won = [float(number % 3 > 0) for number in range(2 * dates)]
+    chances = [0.65] * len(matches)
+    [private] = bin_rows(matches, chances, won, FEW, private=True)
+    assert private.interval is not None
+    assert private.interval == estimate(matches, won, FEW, private=True).by_date
+    [shown] = bin_rows(matches, chances, won, FEW)
+    assert shown == (private if dates == 30 else replace(private, interval=None))
 
 
 def test_each_tuned_baseline_has_its_calibrated_reliability_on_the_common_set(

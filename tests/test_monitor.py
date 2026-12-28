@@ -39,7 +39,7 @@ from open_evaluation.monitor import LeftAlone, Monitored, MonitorError
 from open_evaluation.monitor_record import read_monitoring
 from open_evaluation.records import ExistingRecordError, RecordsError
 from open_evaluation.release import EngineMismatchError, check_installed
-from open_evaluation.rows import build_table, by_date, estimate, point_share
+from open_evaluation.rows import build_table, by_date, engine_values, estimate, point_share
 from score_data import NO_CANDIDATE
 from score_repo import HISTORY, LATE, WINDOW, ScorePlace
 from test_lock_record import CANDIDATE
@@ -104,10 +104,19 @@ def test_a_count_is_scored_as_score_would(stop: date | None, folder: Folder) -> 
 
     table = build_table(data, FEW)
     assert table.common == data.scored
-    expected = {
-        name: (one.value, one.two_way.low, one.two_way.high)
-        for name, one in table.rows[0].metrics.items()
+    # The records of monitoring are private, so they have the intervals on these few dates.
+    private = {
+        name: estimate(data.scored, one, FEW, private=True)
+        for name, one in engine_values(data.scored, data.locked).items()
     }
+    expected = {
+        name: (one.value, one.two_way.low, one.two_way.high) for name, one in private.items()
+    }
+    metrics = table.rows[0].metrics
+    assert {name: one.value for name, one in metrics.items()} == {
+        name: value for name, (value, *_) in expected.items()
+    }
+    assert all(one.two_way is None for one in metrics.values())
     assert {one.name: (one.value, one.low, one.high) for one in run.metrics} == expected
     assert list(expected) == [
         "brier", "log_loss", "accuracy", "share_mse", "share_mae", "favourite_bias"
@@ -129,7 +138,7 @@ def test_a_count_is_scored_as_score_would(stop: date | None, folder: Folder) -> 
             members = [place for place, other in enumerate(places) if other == index]
             matches = [data.scored[place] for place in members]
             values = [observed[place] for place in members]
-            interval = by_date(matches, values, FEW)
+            interval = by_date(matches, values, FEW, private=True)
             assert one.count == len(members)
             assert one.predicted == pytest.approx(
                 sum(predicted[place] for place in members) / len(members), abs=1e-12

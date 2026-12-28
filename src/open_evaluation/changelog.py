@@ -344,8 +344,10 @@ def _result(public: Public) -> list[str]:
         said.append(f"The candidate was compared with {release}, match by match.")
         said.append(
             "A difference is the locked release minus the candidate, so a positive value favours "
-            "the candidate. The intervals are two-way 95% intervals."
+            "the candidate."
         )
+        if any(one.brier or one.log_loss for one in record.criteria):
+            said.append("The intervals are two-way 95% intervals.")
         blocks += [
             _numbers(record),
             paragraph("This is what the rule asks for, and what was found:"),
@@ -357,8 +359,8 @@ def _result(public: Public) -> list[str]:
 def _numbers(record: ScoreRecord) -> str:
     if record.numbers_withheld:
         return paragraph(
-            "The numbers are withheld, because together with the report they could tell the "
-            "results of single matches."
+            "The numbers that decided are withheld, because together with the report they could "
+            "tell the results of single matches. The report says which numbers it gives."
         )
     found = {one.name: one for one in record.criteria}
     lines = [f"Brier score: {_bound(found['non_inferiority'].brier)}."]

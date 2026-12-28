@@ -48,7 +48,7 @@ def window_match(number: int, rng: random.Random, kinds: Sequence[MatchType]) ->
     first = 4 * (number % 4)
     return engine_match(
         100 + number,
-        day=11 + number % 29,
+        day=11 + number % 30,
         a=(first + 1, first + 2),
         b=(first + 3, first + 4),
         games=rng.choice((((11, 5),), ((5, 11),), ((11, 9),))),

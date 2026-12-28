@@ -602,8 +602,13 @@ def bin_rows(
     predicted: Sequence[float],
     observed: Sequence[float],
     resamples: int,
+    *,
+    private: bool = False,
 ) -> tuple[BinRow, ...]:
-    """The bins of a reliability or point-share table, with their date intervals."""
+    """The bins of a reliability or point-share table, with their date intervals.
+
+    private is as in rows.estimate: only monitoring asks for the intervals on few dates.
+    """
     if not matches:
         return ()
     members: defaultdict[int, list[int]] = defaultdict(list)
@@ -616,6 +621,7 @@ def bin_rows(
                 [matches[position] for position in positions],
                 [observed[position] for position in positions],
                 resamples,
+                private=private,
             ),
         )
         for one, (_, positions) in zip(

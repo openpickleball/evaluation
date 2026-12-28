@@ -71,5 +71,6 @@ def test_without_the_rule_each_of_these_tables_has_one(
     publisher: Publisher, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(intervals, "SINGLE_DATES", 1)
+    monkeypatch.setattr(intervals, "LEAST_SHOWN_DATES", 1)
     _, given = two_way(on_three_dates(publisher))
     assert {table for table in TABLES if not given[table]} == set()

@@ -5,6 +5,7 @@ from dataclasses import replace
 
 import pytest
 
+from few_matches import few_cycle
 from open_evaluation.cycle_result import CycleResult
 from open_evaluation.information import Measure
 from open_evaluation.quartiles import Quartiles
@@ -32,7 +33,8 @@ def test_every_file_reads_back(result: CycleResult) -> None:
         assert all(read(text) for text in files.values())
 
 
-def test_the_rows_keep_every_digit(result: CycleResult) -> None:
+def test_the_rows_keep_every_digit() -> None:
+    result = result_of(few_cycle(60))  # on 30 dates, so that there are intervals
     rows = {
         (row["set"], row["row"], row["metric"]): row for row in read(csv_files(result)["rows.csv"])
     }

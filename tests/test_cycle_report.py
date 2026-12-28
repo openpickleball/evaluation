@@ -7,6 +7,7 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 
 from conftest import engine_match
+from few_matches import few_cycle
 from open_evaluation import criteria
 from open_evaluation.candidate_sections import Section
 from open_evaluation.cycle_report import ReportError, render
@@ -238,7 +239,7 @@ def test_the_comparison_with_elo_respects_its_interval(result: CycleResult) -> N
         (Interval(0.01, -0.001, 0.02), "no clear difference"),
         (Interval(0.01, 0.0, 0.02), "no clear difference"),
         (Interval(-0.01, -0.02, 0.0), "no clear difference"),
-        (None, "too few dates to say"),
+        (None, "too few dates to show an interval"),
     ):
         text = part(report(elo_with(result, interval)), "In plain language")
         said = [
@@ -288,14 +289,16 @@ def test_the_table_says_how_to_read_it(result: CycleResult) -> None:
         "The history holds",
     ):
         assert words in text
+    # On 30 dates there are intervals too.
+    text = part(report(result_of(few_cycle(60))), "The locked release against the baselines")
     row = next(line for line in text.splitlines() if line.startswith("| Coin flip | 0.2500"))
     assert row.count("[") == 4
     assert re.search(r"\| [+-]0\.\d{4} \[[+-]0\.\d{4}, [+-]0\.\d{4}\] \|", row)
 
 
 FEW_DATES = (
-    "There is no interval on 3 dates or fewer, because its ends would show the results of single "
-    "dates."
+    "This report shows no interval on fewer than 30 dates, because its ends could give away the "
+    "results of single matches."
 )
 
 

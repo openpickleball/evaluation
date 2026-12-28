@@ -234,7 +234,8 @@ def _monitor(
 def _metric(
     name: str, matches: Sequence[Match], values: Sequence[float], resamples: int
 ) -> MonitoredMetric:
-    found = estimate(matches, values, resamples)
+    # The records of monitoring are private, so they have the interval from 4 dates on.
+    found = estimate(matches, values, resamples, private=True)
     low, high = (None, None) if found.two_way is None else (found.two_way.low, found.two_way.high)
     return MonitoredMetric(name, found.value, low, high)
 
@@ -261,7 +262,7 @@ def _table(
             low=None if row.interval is None else row.interval.low,
             high=None if row.interval is None else row.interval.high,
         )
-        for row in bin_rows(matches, predicted, observed, resamples)
+        for row in bin_rows(matches, predicted, observed, resamples, private=True)
     )
 
 

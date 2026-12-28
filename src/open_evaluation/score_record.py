@@ -56,8 +56,9 @@ class Bound:
 class ScoredCriterion:
     """A criterion and the numbers that decided it.
 
-    A metric is None when the criterion does not use it, when the matches gave no
-    interval, which meets no bar, and when the record says that the numbers are withheld.
+    A metric is None when the criterion does not use it, when the matches are on 3 dates or
+    fewer and gave no interval, which meets no bar, and when the record says that the numbers are
+    withheld.
     """
 
     name: CriterionName
@@ -73,7 +74,8 @@ class ScoreRecord:
     candidate_predictions_sha256 names the private file that a later engine release has
     to repeat. It is None when the cycle has no candidate, or did not test it. numbers_withheld
     says that the criteria were decided on numbers that the report does not give (METHOD.md
-    section 7), so nobody can follow them from here. The file has it only when it is true.
+    section 7), so nobody can follow them from here. The candidate then gets counts only, or the
+    matches are on too few dates to show an interval. The file has it only when it is true.
     """
 
     format: int
@@ -95,7 +97,10 @@ class ScoreRecord:
 def scored_criteria(
     criteria: Iterable[Criterion], brier: Interval | None, log_loss: Interval | None
 ) -> tuple[ScoredCriterion, ...]:
-    """The criteria of a decision with the intervals it was made on, without their sentences."""
+    """The criteria of a decision without their sentences, with the intervals of the report.
+
+    brier and log_loss are what the report shows. An interval that decided and is withheld is None.
+    """
     return tuple(_scored(criterion, brier, log_loss) for criterion in criteria)
 
 

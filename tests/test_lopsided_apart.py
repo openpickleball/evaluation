@@ -278,6 +278,7 @@ def test_the_attack_finds_the_single_dates_of_an_interval_on_few_dates(
 ) -> None:
     """Without the rule of METHOD.md, section 7, the ends of the intervals give them."""
     monkeypatch.setattr(intervals, "SINGLE_DATES", 1)
+    monkeypatch.setattr(intervals, "LEAST_SHOWN_DATES", 1)
     cycles = [planted(random.Random(seed)) for seed in range(CYCLES)]
     found = {}
     for seed, report in enumerate(published(publisher, cycles)):

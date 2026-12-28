@@ -110,7 +110,12 @@ def reliability_figure(found: BinTable, status: str | None = None) -> Figure:
     _title(
         figure,
         "Did the predicted chances come true?",
-        "Dots on the dashed line are exactly right. Bars: 95% date intervals (too narrow).",
+        "Dots on the dashed line are exactly right. "
+        + (
+            "Bars: 95% date intervals (too narrow)."
+            if any(row.interval is not None for row in found.bins)
+            else "No bin has an interval."
+        ),
         status,
     )
     return figure
@@ -141,7 +146,11 @@ def differences_figure(rows: Sequence[Row], status: str | None = None) -> Figure
         figure,
         "Brier score of each row minus the locked release",
         "Right of the dashed line at zero, the locked release did better. "
-        "Bars: 95% two-way intervals.",
+        + (
+            "Bars: 95% two-way intervals."
+            if any(one.two_way is not None for _, one in shown)
+            else "No row has an interval."
+        ),
         status,
     )
     return figure

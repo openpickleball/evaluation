@@ -13,7 +13,7 @@ import pytest
 from conftest import git
 from lock_repo import Place, at
 from no_parts import without_parts
-from open_evaluation import score
+from open_evaluation import intervals, score
 from open_evaluation.candidate import IN_REPOSITORY, CandidateError, InRepository
 from open_evaluation.candidate_sections import BUILDERS, Section
 from open_evaluation.criteria import (
@@ -138,9 +138,11 @@ def test_a_published_candidate_that_passes_ships(engine: ScorePlace) -> None:
         ("non_inferiority", True),
         ("stated_reason", True),
     ]
-    # The engines predict alike, so every difference is exactly 0.
-    assert (record.criteria[0].brier.low, record.criteria[0].brier.high) == (0, 0)
+    # The matches are on too few dates to show the interval that decided.
+    assert record.numbers_withheld and record.criteria[0].brier is None
     text = engine.report(scored.commit)
+    # The engines predict alike, so every difference is exactly 0.
+    assert "| Not worse, in Brier score | 0.0000 | no interval | -0.005 |" in text
     assert SHIPS.format(rule="feature") in text
     assert NOT_WORSE in text
     assert "It is \\| faster." in text
@@ -221,10 +223,14 @@ def test_the_decision_reads_the_two_way_interval(
         seen.update(options)
         return real(**options)
 
-    found = []
+    found, shown = [], []
     real_compare = score.compare_candidate
 
     def compare(*args: object) -> object:
+        with pytest.MonkeyPatch.context() as patch:
+            # Here a report would show the intervals also on these few dates.
+            patch.setattr(intervals, "LEAST_SHOWN_DATES", 4)
+            shown.append(real_compare(*args))
         found.append(real_compare(*args))
         return found[0]
 
@@ -233,9 +239,11 @@ def test_the_decision_reads_the_two_way_interval(
     parameters.score()
     [comparison] = found
     for metric in ("brier", "log_loss"):
-        assert seen[metric] is comparison.differences[metric].two_way
+        assert seen[metric] is comparison.deciding[metric]
         assert seen[metric] is not None
-        assert seen[metric] != comparison.differences[metric].by_date
+        assert comparison.differences[metric].two_way is None
+        assert seen[metric] == shown[0].differences[metric].two_way
+        assert seen[metric] != shown[0].differences[metric].by_date
 
 
 # What is refused before any score.

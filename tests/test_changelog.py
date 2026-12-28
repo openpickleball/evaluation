@@ -149,9 +149,9 @@ def test_the_entry_has_the_form_of_the_engines_changelog(moved: ScorePlace, show
     for sentence in (NO_GAIN, NOT_WORSE, APPROVED_MOVES):
         assert sentence in result
     assert "`parameter-set`" in result
-    brier = record.criteria[0].brier
-    assert f"Brier score: {brier.estimate:+.6f}, interval [{brier.low:+.6f}," in result
-    assert "Log loss: " in result
+    # Its matches are on too few dates to show the intervals that decided.
+    assert "The numbers that decided are withheld" in result
+    assert "Brier score: " not in result
     shifts = section(text, "Shift summary")
     assert "Doubles, 40 players" in shifts
     assert "Singles: fewer than 20 players" in shifts
@@ -280,7 +280,9 @@ def with_criteria(
         ScoredCriterion("non_inferiority", passed, worse, None),
         ScoredCriterion("change_caps", caps, None, None),
     )
-    record: ScoreRecord = replace(public.record, criteria=criteria, **changes)
+    record: ScoreRecord = replace(
+        public.record, criteria=criteria, **{"numbers_withheld": False} | changes
+    )
     return replace(public, record=record)
 
 
@@ -288,6 +290,8 @@ def test_each_criterion_has_its_sentence(public: Public) -> None:
     good = entry(with_criteria(public, GOOD, True, True, outcome="evidence"))
     for sentence in (GAIN_ON_BOTH, NOT_WORSE, APPROVED_MOVES):
         assert sentence in good
+    for metric in ("Brier score", "Log loss"):
+        assert f"{metric}: +0.010000, interval [+0.002000, +0.020000]." in good
     bad = entry(with_criteria(public, BAD, False, False))
     for sentence in (NO_GAIN, NOT_SHOWN_NOT_WORSE, BROKE_CAPS):
         assert sentence in bad
@@ -301,7 +305,9 @@ def test_withheld_numbers_are_said_to_be_withheld(public: Public) -> None:
     for passed, outcome in ((True, "evidence"), (False, "does_not_ship")):
         given = with_criteria(public, None, passed, True, outcome=outcome, numbers_withheld=True)
         text = section(entry(given), "Rule and result")
-        assert "The numbers are withheld" in text
+        assert "The numbers that decided are withheld" in text
+        # It can be only the ends of the intervals that the report does not have.
+        assert "The report says which numbers it gives." in text
         assert "no interval" not in text
         # Nobody can say on which of the two metrics the gain was.
         assert ("The gain criterion was met." in text) is passed

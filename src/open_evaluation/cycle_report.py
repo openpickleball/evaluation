@@ -43,6 +43,7 @@ from .information_report import (
     self_submitted,
     self_submitted_counts,
 )
+from .intervals import LEAST_SHOWN_DATES, SINGLE_DATES
 from .lock_correction import FirstScore, correction_file, correction_tag, is_correction_file
 from .monitoring_report import ended_monitoring_blocks, monitoring_blocks
 from .published_sets import Compared
@@ -426,7 +427,10 @@ def _against_elo(result: CycleResult) -> str:
     if found is None:
         everyone = len(result.table.common) == len(result.data.scored)
         matches = "scored matches" if everyone else "matches compared here"
-        verdict = f"The {matches} are on too few dates to say which of the two predicted better."
+        verdict = (
+            f"The {matches} are on too few dates to show an interval, so this report does not say "
+            "which of the two predicted better."
+        )
     elif found.low > 0:
         verdict = "The engine was ahead of Elo, by more than chance alone would easily explain."
     elif found.high < 0:
@@ -496,6 +500,37 @@ def _why_withheld(comparison: Comparison) -> str:
     )
 
 
+def _on_intervals(result: CycleResult, comparison: Comparison) -> str:
+    """What became of the candidate's intervals, and what that means for the criteria.
+
+    Every part on the candidate's numbers takes this sentence, so that no two of them disagree.
+    """
+    locked = not result.is_deviation
+    if _shows_intervals(comparison):
+        return f"The two-way interval {'decides and is' if locked else 'is'} conservative."
+    if comparison.ends_hidden:
+        said = (
+            f"The matches that both sides predicted are on fewer than {LEAST_SHOWN_DATES} dates. "
+            "So the ends of the two-way interval and of the date interval are withheld, because "
+            "they could give away the results of single matches."
+        )
+        then = (
+            "The criteria were judged on the two-way interval all the same. Nobody can check them "
+            "from this report."
+        )
+    else:
+        said = (
+            f"The matches that both sides predicted are on {SINGLE_DATES} dates or fewer, so no "
+            "interval was worked out."
+        )
+        then = "A criterion that needs one does not pass."
+    return f"{said} {then}" if locked else said
+
+
+def _shows_intervals(comparison: Comparison) -> bool:
+    return comparison.differences["brier"].two_way is not None
+
+
 def _criteria(result: CycleResult) -> list[str]:
     plan, comparison = result.data.plan, result.comparison
     title = heading(2, "Criteria")
@@ -512,7 +547,7 @@ def _criteria(result: CycleResult) -> list[str]:
         blocks.append(
             paragraph(
                 "This is a deviation run. It gives no result sentence."
-                if comparison.withheld
+                if comparison.withheld or not _shows_intervals(comparison)
                 else "This is a deviation run. It gives the numbers that the criteria use and no "
                 "result sentence."
             )
@@ -540,17 +575,21 @@ def _criteria(result: CycleResult) -> list[str]:
         ]
     if result.is_deviation:
         bar = (
-            "In a locked run the lower end would have to be above the bar, and an end exactly at "
-            "the bar would not be enough."
+            "In a locked run the lower end of the two-way 95% interval would have to be above the "
+            "bar, and an end exactly at the bar would not be enough."
         )
         gain = "would be enough for the gain criterion, and the third row would have to pass too."
     else:
-        bar = "The lower end must be above the bar. An end exactly at the bar is not enough."
+        bar = (
+            "The lower end of the two-way 95% interval must be above the bar. An end exactly at "
+            "the bar is not enough."
+        )
         gain = "is enough for the gain criterion, and the third row must pass too."
     blocks += [
+        paragraph(_on_intervals(result, comparison)),
         paragraph(
-            "The numbers are the locked release minus the candidate, with the two-way 95% "
-            f"interval. {bar} The unrounded numbers count, not the ones shown. {FEW_DATES}",
+            "The numbers are the locked release minus the candidate. "
+            f"{bar} The unrounded numbers count, not the ones shown.",
             *([f"One of the first two rows {gain}"] if len(tests) > 1 else []),
         ),
         table(
@@ -633,10 +672,13 @@ def _candidate_numbers(result: CycleResult, comparison: Comparison) -> list[str]
     return [
         paragraph(
             "Both sides are compared on the same matches, match by match. The difference is the "
-            "locked release minus the candidate, so a positive difference favours the candidate. "
-            f"The two-way interval {'is' if result.is_deviation else 'decides and is'} "
-            "conservative. The date interval is too narrow, because players recur across dates. "
-            f"{FEW_DATES}"
+            "locked release minus the candidate, so a positive difference favours the candidate.",
+            _on_intervals(result, comparison),
+            *(
+                ["The date interval is too narrow, because players recur across dates."]
+                if _shows_intervals(comparison)
+                else []
+            ),
         ),
         table(
             ("Measure", "Locked release", "Candidate"),

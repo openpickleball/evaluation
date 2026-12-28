@@ -7,7 +7,7 @@ A value is one number for each match, so every mean has the intervals of section
 import math
 from collections.abc import Callable, Collection, Mapping, Sequence
 from contextlib import nullcontext
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import date
 
 from open_engine import Match, calibrate_win_probability
@@ -34,6 +34,7 @@ from .intervals import (
     Interval,
     IntervalError,
     PlayedMatch,
+    can_be_shown,
     date_interval,
     two_way_interval,
 )
@@ -69,10 +70,10 @@ type Values = dict[str, list[float]]  # by metric, one value for each match
 
 @dataclass(frozen=True)
 class Estimate:
-    """A mean over matches. An interval that the matches cannot give is None.
+    """A mean over matches. An interval that is not there is None.
 
-    So both are None on 3 dates or fewer, where their ends would give the results of single dates
-    (intervals.SINGLE_DATES).
+    So both are None on fewer than 30 dates, where their ends could give away the results of single
+    matches (intervals.LEAST_SHOWN_DATES). Only a private estimate has them from 4 dates on.
 
     withheld says that there is no value because its rating system gets counts only.
     """
@@ -134,6 +135,10 @@ class Comparison:
 
     withheld says that the report gives counts only. compare_candidate still gives the
     numbers then, because the criteria need them, and shown() takes them out.
+
+    deciding has the two-way intervals of the differences as the criteria need them, also on dates
+    that are too few to show one. No public file may have them, so shown() takes them out too.
+    ends_hidden says that there is such an interval and that differences does not show it.
     """
 
     common: tuple[Match, ...]
@@ -143,16 +148,20 @@ class Comparison:
     candidate_declined: int
     locked_declined: int
     withheld: bool = False
+    deciding: Mapping[str, Interval | None] = field(default_factory=dict)
+    ends_hidden: bool = False
 
     def shown(self) -> "Comparison":
         """The comparison as a report can have it."""
         if not self.withheld:
-            return self
+            return replace(self, deciding={})
         locked, candidate, differences = (
             {name: withheld_estimate(one.matches) for name, one in side.items()}
             for side in (self.locked, self.candidate, self.differences)
         )
-        return replace(self, locked=locked, candidate=candidate, differences=differences)
+        return replace(
+            self, locked=locked, candidate=candidate, differences=differences, deciding={}
+        )
 
 
 @dataclass(frozen=True)
@@ -165,27 +174,49 @@ class _Played:
 
 
 def estimate(
-    matches: Sequence[Match], values: Sequence[float], resamples: int = RESAMPLES
+    matches: Sequence[Match],
+    values: Sequence[float],
+    resamples: int = RESAMPLES,
+    *,
+    private: bool = False,
 ) -> Estimate:
-    """The mean of one value for each match, with both intervals of section 7."""
+    """The mean of one value for each match, with both intervals of section 7.
+
+    On fewer than 30 dates it has them only when it is private. Nothing of a private one may reach
+    a public file.
+    """
+    _check_values(matches, values)
     if not matches:
         return Estimate(0, None, None, None)
     publishes(matches)
     played = _played(matches)
-    return Estimate(
-        matches=len(matches),
-        value=math.fsum(values) / len(values),
-        two_way=_or_none(two_way_interval, played, values, resamples),
-        by_date=_or_none(date_interval, played, values, resamples),
-    )
+    two_way = by_date = None
+    if private or can_be_shown(played):
+        two_way = _or_none(two_way_interval, played, values, resamples)
+        by_date = _or_none(date_interval, played, values, resamples)
+    return Estimate(len(matches), math.fsum(values) / len(values), two_way, by_date)
 
 
 def by_date(
-    matches: Sequence[Match], values: Sequence[float], resamples: int = RESAMPLES
+    matches: Sequence[Match],
+    values: Sequence[float],
+    resamples: int = RESAMPLES,
+    *,
+    private: bool = False,
 ) -> Interval | None:
-    """The date interval alone, for a bin of a reliability table."""
+    """The date interval alone, for a bin of a reliability table. private is as in estimate."""
+    _check_values(matches, values)
     publishes(matches)
-    return _or_none(date_interval, _played(matches), values, resamples)
+    played = _played(matches)
+    if not (private or can_be_shown(played)):
+        return None
+    return _or_none(date_interval, played, values, resamples)
+
+
+def _check_values(matches: Sequence[Match], values: Sequence[float]) -> None:
+    """The interval functions refuse this too, but on few dates they are not called."""
+    if len(values) != len(matches):
+        raise ValueError(f"there are {len(values)} values for {len(matches)} matches")
 
 
 def _played(matches: Sequence[Match]) -> list[_Played]:
@@ -311,18 +342,26 @@ def compare_candidate(data: CycleData, resamples: int = RESAMPLES) -> Comparison
     withheld = CANDIDATE in counts_only(data)
     locked = engine_values(common, data.locked)
     candidate = engine_values(common, data.candidate)
-    decisive = {key: locked[key] for key in ("brier", "log_loss")}
+    decisive = minus({key: locked[key] for key in ("brier", "log_loss")}, candidate)
     # Numbers that no report shows name no set that is published.
     with recorded_sets() if withheld else nullcontext():
-        sides = [
-            _estimates(common, values, resamples)
-            for values in (locked, candidate, minus(decisive, candidate))
-        ]
+        sides = [_estimates(common, values, resamples) for values in (locked, candidate)]
+        private = {
+            name: estimate(common, one, resamples, private=True) for name, one in decisive.items()
+        }
+    deciding = {name: one.two_way for name, one in private.items()}
+    differences = private
+    if hidden := not can_be_shown(_played(common)):
+        differences = {
+            name: replace(one, two_way=None, by_date=None) for name, one in private.items()
+        }
     return Comparison(
         common=common,
         locked=sides[0],
         candidate=sides[1],
-        differences=sides[2],
+        differences=differences,
+        deciding=deciding,
+        ends_hidden=hidden and any(one is not None for one in deciding.values()),
         withheld=withheld,
         candidate_declined=len(data.scored) - len(common),
         locked_declined=sum(

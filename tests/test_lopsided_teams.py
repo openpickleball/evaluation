@@ -45,7 +45,7 @@ from score_repo import FEW as FEW_RESAMPLES
 
 FOUND = WeightFit(
     matches=432,
-    dates=24,
+    dates=30,
     losses=(0.004,) * 11,
     best=0.7,
     fit=0.7312,
@@ -121,7 +121,11 @@ def mixed(count: int, gap: float, start: int = 0) -> list[Teams]:
 
 
 def test_the_numbers_are_the_means_of_the_lopsided_teams(rated: Rated) -> None:
-    teams = [*mixed(48, 0.5), *mixed(40, 0.8), *mixed(32, 1.6)]
+    teams = [
+        replace(one, day=11 + n % 30)
+        for own in (mixed(48, 0.5), mixed(40, 0.8), mixed(32, 1.6))
+        for n, one in enumerate(own)
+    ]
     data = rated(teams)
     found = lines(build_lopsided_teams(data))
     ends = {0: 48, 48: 88, 88: 120}
@@ -287,12 +291,12 @@ def test_each_published_share_can_hide_a_bin(
     assert hidden({}, {}) is None
 
 
-@pytest.mark.parametrize(("dates", "dated"), [(2, False), (3, False), (4, True)])
+@pytest.mark.parametrize(("dates", "dated"), [(3, False), (4, False), (29, False), (30, True)])
 def test_a_bin_on_few_dates_is_shown_without_an_interval(
     dates: int, dated: bool, rated: Rated
 ) -> None:
-    """On three dates the ends of an interval would give single dates."""
-    teams = [replace(one, day=20 + n % dates) for n, one in enumerate(mixed(48, 0.5))]
+    """On fewer than 30 dates the ends of an interval could give single matches."""
+    teams = [replace(one, day=11 + n % dates) for n, one in enumerate(mixed(48, 0.5))]
     data = rated(teams)
     assert lopsided_of(data).bins[0].hidden is None
     section = build_lopsided_teams(data)
@@ -391,6 +395,27 @@ def test_the_plan_and_the_repeated_fit_stand_side_by_side(rated: Rated, canned: 
     assert all(warning in section.body for warning in weight_fit.WARNINGS)
     # It does not say whether the rule would offer a value.
     assert "offered" not in section.body and "candidate:" not in section.body
+
+
+def test_the_repeated_fit_on_fewer_than_30_dates_has_no_ends(
+    rated: Rated, canned: Callable
+) -> None:
+    canned(replace(FOUND, dates=29))
+    section = build_lopsided_teams(rated(mixed(60, 0.5)))
+    assert "| Repeated | 0.73 | 2027-03-05 | of this report | 432 | none | none |" in section.body
+    repeated = fit_lines(section)[1]
+    assert (repeated["value"], repeated["matches"]) == ("0.7312", "432")
+    ends = ("two_way_low", "two_way_high", "by_date_low", "by_date_high")
+    assert [repeated[end] for end in ends] == [""] * 4
+    assert repeated["hidden"] == "fewer than 30 dates"
+    assert (
+        "The matches of the repeated fit are on fewer than 30 dates, so the ends of its intervals "
+        "are withheld: they could give away the results of single matches."
+    ) in section.body
+    assert "Neither interval" not in section.body
+    assert "this fit decides nothing about whether the candidate ships." in section.body
+    for end in ("0.61", "0.85", "0.67", "0.79"):
+        assert end not in section.body.split("### The fitted weight")[1].split("The two can")[0]
 
 
 @pytest.mark.parametrize("reason", ["not_above", "rounded"])
@@ -522,8 +547,9 @@ def test_the_text_says_whose_ratings_make_the_bins_and_what_a_date_interval_can_
         "fewer than 20 matches."
     ) in body
     assert (
-        "The date intervals are too narrow, because players recur across dates. There is no "
-        "interval on 3 dates or fewer, because its ends would show the results of single dates."
+        "The date intervals are too narrow, because players recur across dates. This report "
+        "shows no interval on fewer than 30 dates, because its ends could give away the results of "
+        "single matches."
     ) in body
     assert (
         "The gaps and the bins of both sides are made from the ratings of the locked release just "

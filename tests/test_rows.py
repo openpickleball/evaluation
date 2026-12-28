@@ -305,14 +305,43 @@ def test_the_tuning_reads_the_history_through_the_lock_date(
     assert read == [[match_id(number) for number in (1, 2, 3, 4, 5, 6, 20)]] * 3
 
 
-def test_an_estimate_has_both_intervals() -> None:
-    matches = [engine_match(number, day=number, b=(3, 4 + number)) for number in range(1, 7)]
-    values = [0.1, 0.5, 0.3, 0.9, 0.2, 0.4]
+def on_dates(dates: int) -> tuple[list[Match], list[float], list[Played]]:
+    """One match on each date, each with its value, and the matches as an interval reads them."""
+    matches = [
+        engine_match(number, day=number, b=(3, 4 + number % 7)) for number in range(1, dates + 1)
+    ]
     played = [Played(m.match_id, m.played_on, m.team_a + m.team_b) for m in matches]
+    return matches, [number * 7 % 10 / 10 for number in range(1, dates + 1)], played
+
+
+@pytest.mark.parametrize("dates", [30, 31])
+def test_an_estimate_on_30_dates_has_both_intervals(dates: int) -> None:
+    matches, values, played = on_dates(dates)
     found = estimate(matches, values, FEW)
-    assert (found.matches, found.value) == (6, pytest.approx(0.4))
+    assert (found.matches, found.value) == (dates, pytest.approx(sum(values) / dates))
     assert found.two_way == two_way_interval(played, values, FEW)
     assert found.by_date == date_interval(played, values, FEW)
+    assert by_date(matches, values, FEW) == found.by_date
+    assert estimate(matches, values, FEW, private=True) == found
+
+
+@pytest.mark.parametrize("dates", [4, 29])
+def test_only_a_private_estimate_has_intervals_on_fewer_dates(dates: int) -> None:
+    matches, values, played = on_dates(dates)
+    found = estimate(matches, values, FEW)
+    assert (found.matches, found.value) == (dates, pytest.approx(sum(values) / dates))
+    assert (found.two_way, found.by_date) == (None, None)
+    assert by_date(matches, values, FEW) is None
+    private = estimate(matches, values, FEW, private=True)
+    assert (private.matches, private.value) == (found.matches, found.value)
+    assert private.two_way == two_way_interval(played, values, FEW)
+    assert private.by_date == date_interval(played, values, FEW)
+    assert by_date(matches, values, FEW, private=True) == private.by_date
+
+
+def test_the_number_of_dates_counts_and_not_that_of_the_matches() -> None:
+    matches = [engine_match(number, day=number % 29) for number in range(1, 200)]
+    assert estimate(matches, [0.5] * 199, FEW).two_way is None
 
 
 def test_matches_on_one_date_have_a_value_and_no_interval() -> None:
@@ -331,6 +360,9 @@ def test_matches_on_three_dates_have_a_value_and_no_interval() -> None:
         found = estimate(matches, values, FEW)
         assert (found.value, found.two_way, found.by_date) == (pytest.approx(0.4), None, None)
         assert by_date(matches, values, FEW) is None
+        private = estimate(matches, values, FEW, private=True)
+        assert (private.two_way, private.by_date) == (None, None)
+        assert by_date(matches, values, FEW, private=True) is None
 
 
 def test_no_match_has_no_value() -> None:
@@ -367,7 +399,21 @@ def test_a_candidate_is_compared_on_the_matches_that_both_sides_predict(data: Cy
     )
     assert set(found.differences) == {"brier", "log_loss"}
     assert found.candidate["share_mae"].value == pytest.approx((4 * 0.0125 + 0.0875) / 5)
-    assert found.differences["brier"].two_way is not None
+    # The matches are on 5 dates: enough to decide, and too few to show what decided.
+    assert found.differences["brier"].two_way is None
+    assert found.ends_hidden
+    assert found.deciding["brier"].estimate == pytest.approx(locked - other)
+    assert set(found.deciding) == {"brier", "log_loss"}
+
+
+def test_a_report_never_has_the_deciding_intervals(data: CycleData) -> None:
+    found = compare_candidate(replace(data, candidate=data.locked), FEW)
+    assert found.withheld  # these are few matches
+    for one in (found, replace(found, withheld=False)):
+        assert one.deciding["brier"] is not None
+        shown = one.shown()
+        assert (shown.deciding, shown.ends_hidden) == ({}, True)
+        assert shown.shown() == shown
 
 
 def test_a_cycle_without_a_candidate_has_no_comparison(data: CycleData) -> None:

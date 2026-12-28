@@ -10,9 +10,9 @@ those of the candidate, who won, and the chances that each of the two gave. For 
 the rows below hold the factor of every match in every published sum. A new sum is shown only
 when it gives nothing away of 1 to 19 matches together with all the rows before it.
 
-The ends of an interval are numbers too. On 3 dates or fewer they would give single dates, so
-intervals.py makes neither interval there. So a mean brings one row, whatever its dates. On 4
-dates or more an end is a mix of several, and the search does not cover that.
+The ends of an interval are numbers too. On fewer than 30 dates they could give single matches, so
+no table has them there (intervals.LEAST_SHOWN_DATES). So a mean brings one row, whatever its
+dates. On 30 dates or more an end is a mix of many, and the search does not cover that.
 
 The experience groups and the comparison with no burn-in add no row here. The group with 5 or
 more earlier matches is the common set of the baseline table. The other groups have no scored
