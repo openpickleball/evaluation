@@ -222,6 +222,7 @@ def information_only(result: CycleResult) -> list[str]:
         _by_group(_of(result, "month"), "Month", ("brier", "accuracy"), {})
         if result.data.scored
         else paragraph("There is no scored match."),
+        *_longest_break(result),
     ]
     no_burn_in = _of(result, "no_burn_in")
     if no_burn_in:
@@ -237,6 +238,35 @@ def information_only(result: CycleResult) -> list[str]:
     if no_burn_in and found.no_burn_in_declined is not None:
         blocks.append(_declined(found.no_burn_in_declined))
     return [*blocks, *_settling(found.settling), *_stability(found.stability)]
+
+
+def _longest_break(result: CycleResult) -> list[str]:
+    found = _of(result, "break")
+    blocks = [
+        heading(3, "By longest break"),
+        paragraph(
+            "The locked release on the scored matches, by the longest break among the four players "
+            "of a match. A player's break is the number of days since the player's last earlier "
+            "match in the rating format of the match. A second match on the same day has a break "
+            "of 0 days. For both numbers, lower is better."
+        ),
+        _by_group(found, "Longest break, in days", ("share_mae", "brier"), {}),
+    ]
+    if any(one.withheld for one in found):
+        blocks.append(
+            paragraph(
+                f"Withheld means that the group has {MIN_MATCHES} matches or more. Its result, "
+                "together with other numbers of this report, would give those of fewer than "
+                f"{MIN_MATCHES} matches."
+            )
+        )
+    blocks.append(
+        paragraph(
+            "Only players who came back are seen, and they may differ from those who did not. So "
+            "the table does not show how accurate the rating of a player who is still away is."
+        )
+    )
+    return blocks
 
 
 def _declined(found: Declined) -> str:

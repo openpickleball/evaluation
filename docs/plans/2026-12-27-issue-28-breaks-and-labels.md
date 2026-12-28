@@ -28,7 +28,7 @@ Everything else is a reading of the session that wrote this.
 9. A missing or damaged private file of an earlier cycle never stops a score. The report then gives no totals, and names the cycle.
 10. A deviation gives its own cycle's table and no totals, and adds nothing. Neither does a cycle that was declared ended or that had fewer than 20 scored matches.
 11. The report says that only players who came back are seen, and which release each cycle in the totals was predicted with.
-12. No existing assertion changes. If one has to, the implementer stops and returns `BLOCKED` with it.
+12. No existing assertion changes, but for two that the maintainer approved on 2026-12-28: `"break-totals.json"` joins the set in `test_the_run_folder_holds_the_private_files` (`tests/test_score.py`), and `"break"` joins the set in `test_every_result_has_its_matches_among_the_recorded_sets` (`tests/test_published_sets.py`). If another one has to, the implementer stops and returns `BLOCKED` with it.
 13. The issue names the open task for the label check.
 
 ## The words of `METHOD.md`
@@ -69,9 +69,9 @@ The issue asks that category matches count toward overall doubles. Nothing has t
 ## Files that change
 
 - `src/open_evaluation/eligibility.py`: `with_longest_break`, beside `with_fewest_earlier`. It gives `None` when a player has no earlier match, which no scored match has.
-- New `src/open_evaluation/breaks.py`: the groups, which of them are shown, and the measures of the cycle.
+- New `src/open_evaluation/breaks.py`: the groups, and which of them are shown.
 - New `src/open_evaluation/break_totals.py`: the private record of a cycle, its reading, and the totals from the records of all cycles.
-- `src/open_evaluation/information.py`: the table `break` among the measures. It is worked out last.
+- `src/open_evaluation/information.py`: the table `break` among the measures. It is worked out last. The function that joins the rows of the months to the search is here too, because the months are, and `breaks.py` cannot import this file.
 - `src/open_evaluation/cycle_result.py`, `score.py`: the totals in the result, the private file of a locked run, and the reading of those of earlier cycles.
 - `src/open_evaluation/information_report.py`, `report_csv.py`: the part "By longest break" after "By month", and the lines `break` and `break_total` of `information.csv`. Its columns stay.
 - `src/open_evaluation/records.py`: the name of the private file is not among those that a deletion takes (`_DERIVED`), and `retention.py` accepts it if it looks at names.

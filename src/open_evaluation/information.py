@@ -16,6 +16,7 @@ from typing import Literal
 from open_engine import Config, Match, MatchType, Player, RatingFormat, ScoringType, replay
 
 from .baselines import team_a_won
+from .breaks import Breaks, find_breaks
 from .cycle_data import MIN_MATCHES, CycleData
 from .eligibility import eligible, with_fewest_earlier
 from .engine_run import Prediction
@@ -129,8 +130,8 @@ class Declined:
 class Information:
     """Every result for information only, but for the play checks of section 13.
 
-    The tables of measures are match_type, experience, live_frozen, month,
-    exact_share and no_burn_in. settling is None when fewer than 20 players have enough matches.
+    The tables of measures are match_type, experience, live_frozen, month, exact_share,
+    no_burn_in and break. settling is None when fewer than 20 players have enough matches.
     no_burn_in_declined belongs to the table no_burn_in and is None without it.
     """
 
@@ -163,6 +164,7 @@ def build_information(data: CycleData, table: Table, resamples: int = RESAMPLES)
             *_months(data, resamples),
             *_exact_share(data, resamples),
             *_no_burn_in(data, table, every, fewest, resamples),
+            *_by_longest_break(data, resamples),
         ),
         tournament_days=len({match.played_on for match in tournament}),
         reliability=tuple(_reliability(data, table, resamples)),
@@ -422,6 +424,27 @@ def _by_month(data: CycleData) -> tuple[Mapping[str, Sequence[Match]], Collectio
             if not rows.add({"locked_errors": errors, "results": won}):
                 withheld.add(month)
     return months, withheld
+
+
+@kept
+def breaks_of(data: CycleData) -> Breaks:
+    """The groups by longest break, which give way to every other table of the report."""
+    rows = published_rows(data) if data.candidate is None else segments_of(data).rows
+    given = [*rows.locked_errors]
+    months, withheld = _by_month(data)
+    for month, matches in months.items():
+        if month not in withheld and len(matches) >= MIN_MATCHES:
+            given += with_dates(matches, ones(matches))
+    return find_breaks(data, given)
+
+
+def _by_longest_break(data: CycleData, resamples: int) -> Iterator[Measure]:
+    found = breaks_of(data)
+    for group, matches in found.groups.items():
+        values = _only(engine_values(matches, data.locked), "share_mae", "brier")
+        yield from _group_measures(
+            "break", group, LOCKED, matches, values, resamples, found.withheld
+        )
 
 
 def published_results(data: CycleData) -> list[Factors]:
