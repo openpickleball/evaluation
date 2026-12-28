@@ -184,6 +184,27 @@ def parse_label_change(data: bytes, number: int) -> LabelChangeRecord:
     return record
 
 
+def records_between(top: Path, before: str | None, after: str) -> tuple[LabelChangeRecord, ...]:
+    """The records that the commit after has and the one before does not, by their numbers.
+
+    Without a commit before they are all that after has.
+    """
+    old = {} if before is None else files_at(top, before, LABEL_CHANGES)
+    new = files_at(top, after, LABEL_CHANGES)
+    found = {
+        number: name
+        for name in new.keys() - old.keys()
+        if (number := record_number(name)) is not None
+    }
+    records = []
+    for _, name in sorted(found.items()):
+        try:
+            records.append(read_label_change(new[name]))
+        except LabelChangeError as error:
+            _refuse(f"{name}: {error}")
+    return tuple(records)
+
+
 def read_label_change(data: bytes) -> LabelChangeRecord:
     """The fields of a record. This is enough for one that is published, which was checked."""
     try:

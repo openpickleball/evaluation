@@ -56,7 +56,7 @@ from .compared_reports import SETS_FILE, compare_with_earlier, read_sets, sets_f
 from .criteria import TOO_FEW, TOO_FEW_BY_BOTH, Criterion, Decision, decide, not_tested
 from .cycle_data import CycleData, build_cycle_data
 from .cycle_report import REPORT_FILE, render
-from .cycle_result import CycleResult, SubmitterCheck
+from .cycle_result import CycleResult, ShownLabelChange, SubmitterCheck
 from .dataset import InputError
 from .deviations import (
     Deviations,
@@ -74,6 +74,7 @@ from .ended import LOCKED_LATE, EndedCycle, ended_file, finished_run, late_cycle
 from .engine_run import CANDIDATE_PREDICTIONS, predictions_csv
 from .information import breaks_of, build_information
 from .intervals import RESAMPLES, Interval
+from .label_change import LabelChangeRecord, records_between
 from .lock import cycle_number
 from .lock_correction import CorrectedLock, read_lock
 from .lock_times import (
@@ -235,7 +236,7 @@ class _Run:
 
     differs says what the run changes of what the lock fixed. reason is there for a
     deviation only. changes are the commits since the previous lock that touched the
-    method or the code.
+    method or the code, and label_changes the releases since then that changed only a label.
     """
 
     top: Path
@@ -253,6 +254,7 @@ class _Run:
     earlier: Earlier
     codes: frozenset[str]
     changes: tuple[str, ...]
+    label_changes: tuple[LabelChangeRecord, ...]
     kept: _Kept
     monitoring: Monitoring
     failed_attempt: FailedAttempt | None
@@ -529,6 +531,7 @@ def _prepare(
         earlier=earlier,
         codes=found.codes | earlier.codes,
         changes=changes_between(top, locks),
+        label_changes=records_between(top, locks.previous_taken_from, locks.taken_from),
         kept=kept,
         monitoring=monitoring,
         failed_attempt=attempt,
@@ -1067,6 +1070,17 @@ def _reported_end(run: _Run, one: EndedCycle) -> EndedBefore:
     return EndedBefore(one.cycle, one.reason if shown else None)
 
 
+def _shown_label_change(run: _Run, one: LabelChangeRecord) -> ShownLabelChange:
+    """A label change as the report can show it. Its text is handled as that of a correction."""
+    shown = run.can_show(one.reason, "the reason of a label change")
+    return ShownLabelChange(
+        number=one.number,
+        version=one.release.engine_version,
+        replaced_version=one.replaces.engine_version,
+        reason=one.reason if shown else None,
+    )
+
+
 def _reported_correction(run: _Run, step: CorrectedLock) -> ReportedCorrection:
     """A correction as the report can show it.
 
@@ -1149,6 +1163,7 @@ def _compute(
         monitoring=run.monitoring,
         ended_monitoring=run.ended_monitoring,
         break_totals=_break_totals(run, data) if _adds_to_totals(run, data) else None,
+        label_changes=tuple(_shown_label_change(run, one) for one in run.label_changes),
     )
     return result, sets
 

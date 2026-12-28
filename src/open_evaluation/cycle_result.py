@@ -25,14 +25,30 @@ SubmitterCheck = Literal["found", "nothing-found"]
 
 
 @dataclass(frozen=True)
+class ShownLabelChange:
+    """A release that changed only a label, as the report can show it.
+
+    number is that of its record, and the versions are those of the engine after and before it.
+    reason is None when a rule or a code that came later forbids its text, which the record
+    still has.
+    """
+
+    number: int
+    version: str
+    replaced_version: str
+    reason: str | None
+
+
+@dataclass(frozen=True)
 class CycleResult:
     """One score run of a cycle.
 
     differences says in words what differs from the lock. It is empty for a locked run,
     and for a deviation that only runs the score again. locked_result_exists is for a
     deviation. changes are the short ids of the commits between the two locks that
-    touched the method or the code. release is what the run scored, which is the
-    locked release unless a deviation changed it. previous_lock is the last correction, or
+    touched the method or the code, and label_changes the releases between them that
+    changed only a label. release is what the run scored, which is the locked release
+    unless a deviation changed it. previous_lock is the last correction, or
     the original record when this machine cannot use the corrections. previous_corrected
     then has their tags, and is empty otherwise. compared is how the matches
     behind the results compare with those of the cycle's other reports. failed_attempt is
@@ -75,6 +91,7 @@ class CycleResult:
     monitoring: Monitoring = Monitoring()
     ended_monitoring: Mapping[int, Monitoring | None] = field(default_factory=dict)
     break_totals: BreakTotals | None = None
+    label_changes: tuple[ShownLabelChange, ...] = ()
 
     def __post_init__(self) -> None:
         has_candidate = self.data.plan.candidate is not None

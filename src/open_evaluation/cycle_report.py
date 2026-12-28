@@ -44,6 +44,7 @@ from .information_report import (
     self_submitted_counts,
 )
 from .intervals import LEAST_SHOWN_DATES, SINGLE_DATES
+from .label_change import record_file
 from .lock_correction import FirstScore, correction_file, correction_tag, is_correction_file
 from .monitoring_report import ended_monitoring_blocks, monitoring_blocks
 from .published_sets import Compared
@@ -1248,6 +1249,7 @@ def _changes(result: CycleResult) -> list[str]:
                 if first
                 else "No lock before this one counts, so there is none to compare with."
             ),
+            *_label_changes(result),
         ]
     hashes = {
         f"The method ({code('METHOD.md')})": (now.method_sha256, before.method_sha256),
@@ -1303,7 +1305,24 @@ def _changes(result: CycleResult) -> list[str]:
         blocks.append(paragraph(f"Commits that touched the method or the code: {commits}."))
     else:
         blocks.append(paragraph("No commit touched the method or the code."))
-    return blocks
+    return [*blocks, *_label_changes(result)]
+
+
+def _label_changes(result: CycleResult) -> list[str]:
+    """The releases that changed only a label, each with its reason (METHOD.md section 9)."""
+    says = []
+    for one in result.label_changes:
+        file = code(record_file(one.number))
+        says.append(
+            paragraph(
+                f"The move from engine {one.replaced_version} to engine {one.version} is a change "
+                "of a label only. It changes no rating and no prediction.",
+                f"Its reason is in the file {file}."
+                if one.reason is None
+                else f"Reason, from {file}: {escape_outside(one.reason)}",
+            )
+        )
+    return says
 
 
 def _limitations(result: CycleResult) -> list[str]:

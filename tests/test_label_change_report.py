@@ -1,0 +1,132 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The report of the first cycle that locks with a change of a label names it, and no other."""
+
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+
+from conftest import git
+from lock_repo import TERM, FakeClock, Place, copy_place
+from open_evaluation.cycle_report import render
+from open_evaluation.cycle_result import CycleResult, ShownLabelChange
+from open_evaluation.label_change import (
+    LabelChangeError,
+    LabelChangeRecord,
+    MadeUp,
+    record_file,
+    records_between,
+)
+from open_evaluation.release import Release
+from open_evaluation.typed_json import encode
+from report_data import LOCK_RECORD, deviation, result_of
+from score_repo import LATER, ScorePlace, add_third_lock, build_scoring
+
+OLD = Release("1.1.0", "1" * 64, "v1", "2" * 16)
+NEW = Release("1.2.0", "3" * 64, "v2", "4" * 16)
+REASON = "The threshold of established moves to 70."
+HEADING = "\n## Changes since the previous cycle\n"
+SENTENCE = (
+    "The move from engine 1.1.0 to engine 1.2.0 is a change of a label only. It changes no rating "
+    "and no prediction."
+)
+
+
+def record(number: int = 1, reason: str = REASON) -> dict[str, str]:
+    found = LabelChangeRecord(1, number, NEW, OLD, reason, MadeUp("5" * 64, 9, 5, 9), None)
+    return {record_file(number): encode(found).decode()}
+
+
+def changes_part(text: str) -> str:
+    [_, after] = text.split(HEADING)
+    return after.split("\n## ")[0]
+
+
+# The words.
+
+
+@pytest.fixture(scope="module")
+def result() -> CycleResult:
+    return result_of()
+
+
+def test_the_report_names_the_change_with_its_reason(result: CycleResult) -> None:
+    shown = ShownLabelChange(1, "1.2.0", "1.1.0", "It is | clearer.")
+    second = replace(LOCK_RECORD, cycle=2)
+    later = replace(result, lock=second, previous_lock=LOCK_RECORD, label_changes=(shown,))
+    for one in (replace(result, label_changes=(shown,)), later, deviation(later)):
+        text = render(one)["report.md"]
+        found = " ".join(changes_part(text).split())
+        assert f"{SENTENCE} Reason, from `label-changes/01.json`: It is \\| clearer." in found
+        assert text.count("a change of a label only") == 1
+        assert "gain" not in found
+
+
+def test_a_reason_that_cannot_be_shown_is_left_out(result: CycleResult) -> None:
+    changes = tuple(ShownLabelChange(number, "1.2.0", "1.1.0", None) for number in (1, 2))
+    text = render(replace(result, label_changes=changes))["report.md"]
+    found = " ".join(changes_part(text).split())
+    for name in ("01", "02"):
+        assert f"{SENTENCE} Its reason is in the file `label-changes/{name}.json`" in found
+
+
+def test_a_report_without_a_change_says_nothing_of_labels(result: CycleResult) -> None:
+    assert "change of a label" not in render(result)["report.md"]
+
+
+# Which changes belong to a cycle.
+
+
+def test_the_records_between_two_commits(repo: Path) -> None:
+    commits = []
+    for files in ({"a.txt": "x"}, record(1), record(2) | {"label-changes/x.md": "x"}):
+        for name, text in files.items():
+            (repo / name).parent.mkdir(exist_ok=True)
+            (repo / name).write_text(text)
+        git(repo, "add", "-A")
+        git(repo, "commit", "-qm", "Change something")
+        commits.append(git(repo, "rev-parse", "HEAD").strip())
+    start, first, second = commits
+
+    def numbers(before: str | None, after: str) -> list[int]:
+        return [one.number for one in records_between(repo, before, after)]
+
+    assert numbers(None, start) == numbers(start, start) == numbers(second, second) == []
+    assert numbers(start, first) == numbers(None, first) == [1]
+    assert numbers(first, second) == [2]
+    assert numbers(start, second) == numbers(None, second) == [1, 2]
+
+
+def test_a_record_that_cannot_be_read_is_named(repo: Path) -> None:
+    (repo / "label-changes").mkdir()
+    (repo / record_file(1)).write_text("{}")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "Change something")
+    with pytest.raises(LabelChangeError, match="label-changes/01.json: "):
+        records_between(repo, None, "HEAD")
+
+
+@pytest.mark.parametrize("reason", [REASON, f"A {TERM} label."])
+def test_only_the_first_cycle_that_locks_with_the_change_names_it(
+    reason: str, lock_template: Place, tmp_path: Path, no_flush: None
+) -> None:
+    place: ScorePlace = build_scoring(lock_template, tmp_path, between=record(reason=reason))
+    first = place.report(place.score().commit)
+    assert "change of a label" not in first
+    add_third_lock(place)
+    second = place.report(place.score(2, clock=FakeClock(LATER)).commit, folder="cycles/02")
+    found = " ".join(changes_part(second).split())
+    assert SENTENCE in found
+    assert (REASON in found, TERM in second) == (reason == REASON, False)
+
+
+def test_the_first_cycle_names_a_change_before_its_lock(
+    lock_template: Place, tmp_path: Path, no_flush: None
+) -> None:
+    (tmp_path / "template").mkdir()
+    template = copy_place(lock_template, tmp_path / "template")
+    template.merge(record())
+    place = build_scoring(template, tmp_path / "place")
+    found = " ".join(changes_part(place.report(place.score().commit)).split())
+    assert "This is the first cycle" in found
+    assert f"{SENTENCE} Reason, from `label-changes/01.json`: {REASON}" in found
