@@ -516,6 +516,7 @@ def test_the_search_finds_the_single_dates_of_an_interval_on_few_dates(
 ) -> None:
     """Without the rule of METHOD.md, section 7, the ends of the intervals give them."""
     monkeypatch.setattr(intervals, "SINGLE_DATES", 1)
+    monkeypatch.setattr(intervals, "LEAST_SHOWN_DATES", 1)
     found, counted = Counter(), Counter()
     for report in published(publisher, range(CYCLES // 2)):
         numbers = read(report)

@@ -24,9 +24,9 @@ are no such sum:
 - the fit: it is a quotient of sums in which each match has another factor as well
 Who won, and every number that is made from it, is another quantity (segment_groups).
 
-As in every part of a report, there is no interval on 3 dates or fewer (intervals.SINGLE_DATES). On
-4 dates or more an end of a date interval is a mix of dates. It can rest on fewer than 20 matches,
-and the search does not cover that.
+As in every part of a report, there is no interval on fewer than 30 dates, also not for the repeated
+fit (intervals.LEAST_SHOWN_DATES). On 30 dates or more an end can still rest on fewer than 20
+matches, and the search does not cover that.
 """
 
 import csv
@@ -43,7 +43,7 @@ from .cycle_data import MIN_MATCHES, CycleData
 from .cycle_plan import FittedValue, InRepositoryCandidate
 from .engine_run import Prediction
 from .few_sums import Factors, gives_a_few
-from .intervals import RESAMPLES, SINGLE_DATES, Interval
+from .intervals import LEAST_SHOWN_DATES, RESAMPLES, SINGLE_DATES, Interval
 from .metrics import bin_index
 from .published_sets import publishes
 from .report_numbers import FEW_DATES, NO_MATCHES, by_date, count, two_way
@@ -67,6 +67,8 @@ BINS = ("Below 0.5", "0.5 to below 1.0", "1.0 and above")
 COUNTS_ONLY = "counts only"
 FIT_ERROR = "could not be repeated"
 IN_WINDOW = "cutoff in the window"
+# The fit is there, and only the ends of its intervals are not.
+NO_ENDS = f"fewer than {LEAST_SHOWN_DATES} dates"
 
 _TITLE = "Lopsided teams"
 # The same change to both partners can move the difference of their ratings in its last digit.
@@ -365,10 +367,19 @@ def _fit_text(fit: _Fit) -> Iterator[str]:
             "plan's fit. They can also differ when the value was fitted with another release than "
             f"the one of this report. {code('plan.md')} names the release of the fit."
         )
-        yield paragraph(
-            "Neither interval is a criterion, and this fit decides nothing about whether the "
-            "candidate ships. The date interval is too narrow, because players recur across dates."
-        )
+        if _without_ends(fit):
+            yield paragraph(
+                f"The matches of the repeated fit are on {NO_ENDS}, so the ends of its intervals "
+                "are withheld: they could give away the results of single matches. Neither of "
+                "them would be a criterion, and this fit decides nothing about whether the "
+                "candidate ships."
+            )
+        else:
+            yield paragraph(
+                "Neither interval is a criterion, and this fit decides nothing about whether the "
+                "candidate ships. The date interval is too narrow, because players recur across "
+                "dates."
+            )
     yield paragraph(*WARNINGS)
 
 
@@ -384,12 +395,21 @@ def _fit_cells(fit: _Fit) -> tuple[str, str, str]:
     return (str(fit.found.matches), _interval(_two_way(fit)), _interval(_dates(fit)))
 
 
+def _without_ends(fit: _Fit) -> bool:
+    """Whether there is a fit on too few dates to show its intervals."""
+    return not fit.hidden and fit.found is not None and fit.found.dates < LEAST_SHOWN_DATES
+
+
 def _two_way(fit: _Fit) -> Interval | None:
-    return None if fit.hidden or fit.found is None else fit.found.two_way
+    if fit.hidden or fit.found is None or _without_ends(fit):
+        return None
+    return fit.found.two_way
 
 
 def _dates(fit: _Fit) -> Interval | None:
-    return None if fit.hidden or fit.found is None else fit.found.by_date
+    if fit.hidden or fit.found is None or _without_ends(fit):
+        return None
+    return fit.found.by_date
 
 
 def _interval(found: Interval | None) -> str:
@@ -434,7 +454,8 @@ def _fit_lines(fit: _Fit) -> Iterator[_Cells]:
     yield (
         *("fit", None, None, "repeated", "w", None if found is None else found.matches),
         None if fit.hidden or found is None else found.fit,
-        *(*_ends(_two_way(fit)), *_ends(_dates(fit)), fit.hidden),
+        *(*_ends(_two_way(fit)), *_ends(_dates(fit))),
+        NO_ENDS if _without_ends(fit) else fit.hidden,
     )
 
 

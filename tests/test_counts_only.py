@@ -26,7 +26,7 @@ from few_matches import (
     team_a_won,
     two_way,
 )
-from open_evaluation import rows, score
+from open_evaluation import intervals, rows, score
 from open_evaluation.cycle_data import CycleData
 from open_evaluation.score_record import ScoreRecordError, parse_score_record
 from score_repo import ScorePlace, copy_scoring
@@ -347,7 +347,11 @@ def test_a_record_says_that_its_numbers_are_withheld(parameters: ScorePlace) -> 
     )
 
 
-def test_an_ordinary_record_has_no_such_field(parameters: ScorePlace) -> None:
+def test_an_ordinary_record_has_no_such_field(
+    parameters: ScorePlace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The matches of this cycle are on fewer than 30 dates, which would hide the ends.
+    monkeypatch.setattr(intervals, "LEAST_SHOWN_DATES", 4)
     fields = without_numbers(parameters, 0)
     assert "numbers_withheld" not in fields
     assert fields["criteria"][0]["brier"] is not None

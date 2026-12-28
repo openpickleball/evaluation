@@ -72,7 +72,8 @@ class WeightFit:
     """The fit on one ledger. Nothing in it is rounded but offered, the value for a plan.
 
     The two-way interval decides. The one over dates alone is too narrow, because players recur
-    across dates. Both are None on 3 dates or fewer. reason says why no value is offered.
+    across dates. Both are None on 3 dates or fewer. They are private on fewer than 30, where a
+    report leaves them out. reason says why no value is offered.
     """
 
     matches: int

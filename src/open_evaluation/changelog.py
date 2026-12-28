@@ -357,8 +357,8 @@ def _result(public: Public) -> list[str]:
 def _numbers(record: ScoreRecord) -> str:
     if record.numbers_withheld:
         return paragraph(
-            "The numbers are withheld, because together with the report they could tell the "
-            "results of single matches."
+            "The numbers that decided are withheld, because together with the report they could "
+            "tell the results of single matches. The report says which numbers it gives."
         )
     found = {one.name: one for one in record.criteria}
     lines = [f"Brier score: {_bound(found['non_inferiority'].brier)}."]

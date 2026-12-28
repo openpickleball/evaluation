@@ -413,6 +413,7 @@ def test_the_attack_finds_the_single_dates_of_an_interval_on_few_dates(
     """Without the rule of METHOD.md, section 7, the ends of the group's interval give them."""
     assert attacked(publisher, -7)[1] is None
     monkeypatch.setattr(intervals, "SINGLE_DATES", 1)
+    monkeypatch.setattr(intervals, "LEAST_SHOWN_DATES", 1)
     assert attacked(publisher, -7)[1] == 5
 
 

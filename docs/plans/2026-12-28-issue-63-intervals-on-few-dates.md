@@ -58,7 +58,7 @@ The safe case is the default. `rows.estimate` and `rows.by_date` give None for a
 ## Files that change
 
 - `src/open_evaluation/intervals.py`: the constant, its comment, and a small function that says whether the matches are on enough dates to show their interval. The two interval functions do not change, so parity stays.
-- `src/open_evaluation/rows.py`: `estimate` and `by_date` as above. `Comparison` gets `deciding`, the two-way intervals of the differences in Brier score and log loss as the criteria need them, and a property that says that the ends are hidden: a deciding interval is there and `differences` does not show it. `shown()` takes `deciding` out, because a report must never read it. Docstrings.
+- `src/open_evaluation/rows.py`: `estimate` and `by_date` as above. `Comparison` gets `deciding`, the two-way intervals of the differences in Brier score and log loss as the criteria need them, and a property that says that the ends are hidden: a deciding interval is there and `differences` does not show it. It is a plain field, because the report needs it after `shown()`. `shown()` takes `deciding` out, because a report must never read it. Docstrings.
 - `src/open_evaluation/score.py`: `_deciding_intervals` splits. `_decide` reads `comparison.deciding`. `score.json` gets the shown intervals only, and `numbers_withheld` is true when the comparison is withheld or its ends are hidden. The implementer checks where `shown()` is called, so that the decision is made on the full comparison and the report never holds `deciding`. If the report needs the property after `shown()`, it becomes a plain field.
 - `src/open_evaluation/score_record.py`: the docstrings of `ScoredCriterion` and `ScoreRecord`. The rule of `numbers_withheld` already allows both results without an interval.
 - `src/open_evaluation/monitor.py`, and `bin_rows` in `information.py`: the private interval for monitoring, and the shown one for a report.
@@ -92,9 +92,9 @@ The safe case is the default. `rows.estimate` and `rows.by_date` give None for a
 
 | Criterion | Test |
 | --- | --- |
-| 1, 7 | New `tests/test_intervals_on_few_dates_public.py`: publishes cycles with 8, 8, 8 and 1 matches, 5, 5, 5, 5 and 1, and 12 dates, each with a result of 0 and of 1 for the single match, and makes the attack on every interval of the public files. With the limit switched off it finds the real result on 4 and 5 dates. The deciding ends are looked for in every public file and in the changelog |
-| 2 | `tests/test_rows.py`: on 30 dates both intervals are those of the interval functions, and on 29 there is none. The parity tests stay as they are |
-| 3, 4 | `tests/test_score_candidate.py` or its neighbors: the same decision on 4 to 29 dates as from the interval functions, for a pass and for a fail; `numbers_withheld` in `score.json`; none of it on 30 dates. `tests/test_criteria.py` stays as it is |
+| 1, 7 | New `tests/test_intervals_on_few_dates_public.py`: publishes cycles with 8, 8, 8 and 1 matches, 5, 5, 5, 5 and 1, 7 dates and 12 dates, each with a result of 0 and of 1 for the single match, and makes the attack on every interval of the public files. With the limit switched off it finds the real result on 4 and 5 dates. `tests/test_decision_on_few_dates.py` looks for the deciding ends in every public file and in the changelog |
+| 2 | `tests/test_rows.py`: on 30 dates both intervals are those of the interval functions, and on 29 there is none. `tests/test_parity.py` stays as it is. `tests/test_rows_parity.py` switches the limit back to 4 dates, because the scored matches of the stand-in are on 11 dates; its numbers stay |
+| 3, 4 | New `tests/test_decision_on_few_dates.py`: the same decision on 4 to 29 dates as from the interval functions, for a pass and for a fail; `numbers_withheld` in `score.json`; none of it on 30 dates. `tests/test_criteria.py` stays as it is |
 | 5 | `tests/test_monitor_checkpoints.py` and `tests/test_monitor.py` keep their numbers |
 | 6 | `tests/test_weight_fit.py` keeps its numbers. `tests/test_lopsided_teams.py`: the repeated fit on 29 and on 30 dates |
 | 8 | The tests of the texts, with one for the hidden ends in a locked run, in a deviation run and in the changelog |

@@ -113,14 +113,16 @@ def shown(found: Published) -> dict[str, str]:
 
 
 def test_every_group_has_its_count_and_the_two_means(publisher: Publisher) -> None:
-    played = [Back(day, day=11 + n % 9) for day in (0, 7, 8, 200, 400) for n in range(10)]
+    # The first group is on 30 dates, so that it has intervals.
+    played = [Back(0, day=11 + n) for n in range(30)]
+    played += [Back(day, day=11 + n % 9) for day in (7, 8, 200, 400) for n in range(10)]
     data = cycle(played)
     found = publisher(data)
     assert [line["group"] for line in lines(found)] == [one for one in NAMES for _ in range(2)]
     assert {line["side"] for line in lines(found)} == {"Locked release"}
     counts = {line["group"]: int(line["count"]) for line in lines(found)}
-    assert counts == dict(zip(NAMES, (20, 10, 0, 0, 0, 0, 10, 10), strict=True))
-    own = [match for match in data.scored if int(match.match_id[-4:]) < 2020]
+    assert counts == dict(zip(NAMES, (40, 10, 0, 0, 0, 0, 10, 10), strict=True))
+    own = [match for match in data.scored if int(match.match_id[-4:]) < 2040]
     share = {match.match_id: match.games[0][0] / sum(match.games[0]) for match in own}
     by_hand = {
         "brier": [
@@ -145,7 +147,7 @@ def test_every_group_has_its_count_and_the_two_means(publisher: Publisher) -> No
         assert float(line["by_date_low"]) <= value <= float(line["by_date_high"])
     cells = rows_of(found.text)
     assert tuple(cells) == NAMES
-    assert cells["0 to 7"][0] == "20" and cells["0 to 7"][1].startswith(
+    assert cells["0 to 7"][0] == "40" and cells["0 to 7"][1].startswith(
         f"{mean(by_hand['share_mae']):.4f} ["
     )
     assert cells["0 to 7"][2].startswith(f"{mean(by_hand['brier']):.4f} [")

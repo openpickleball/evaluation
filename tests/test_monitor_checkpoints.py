@@ -254,7 +254,7 @@ def test_a_run_decides_the_alarm_on_unrounded_numbers(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     given = Estimate(100, value, Interval(value, low, high), None)
-    monkeypatch.setattr(monitor, "estimate", lambda *args: given)
+    monkeypatch.setattr(monitor, "estimate", lambda *args, **options: given)
     folder.lock()
     rows = window_rows(spread(START, MONDAYS[0], 100), CALM)
     folder.count(MONDAYS[0], [*EVEN_HISTORY, *rows])

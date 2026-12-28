@@ -309,6 +309,7 @@ def test_without_the_rule_the_attack_finds_the_real_result(
     line_up: str, dates: int, publisher: Publisher, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(intervals, "SINGLE_DATES", 1)
+    monkeypatch.setattr(intervals, "LEAST_SHOWN_DATES", 1)
     for result in (0, 1):
         case = small_case("scored set", line_up, dates, candidate=True, result=result)
         given = told("scored set", case, published(publisher, case))

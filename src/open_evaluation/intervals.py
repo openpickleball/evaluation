@@ -18,9 +18,15 @@ _TAIL = 0.025  # 95% intervals
 # d to the power of d draws the lowest date only: 1 in 4 for two dates and 1 in 27 for three, which
 # is more than the tail. Of four dates it is 1 in 256, so an end is a mix. The ends of a two-way
 # interval give single dates too: the seed and the line-ups are known, so a reader can draw the
-# resamples again and solve the few sums that are not. A date can have one match. This module is
-# the one place that keeps the rule: a table has nothing to guard.
+# resamples again and solve the few sums that are not. A date can have one match. So on
+# these dates no interval is worked out at all.
 SINGLE_DATES = 3
+# On fewer dates than these an interval can decide, and no public number may come from its ends.
+# With the seed, the dates and the line-ups a reader can find out which results of the matches lead
+# to these ends, and on few dates that can settle the result of a single match. The number comes
+# from measurements and is no proof (METHOD.md, section 7). rows.estimate and rows.by_date keep
+# this rule for every table, unless a caller asks for the private interval.
+LEAST_SHOWN_DATES = 30
 
 
 class IntervalError(OpenEvalError):
@@ -43,6 +49,11 @@ class Interval:
     estimate: float
     low: float
     high: float
+
+
+def can_be_shown(matches: Iterable[PlayedMatch]) -> bool:
+    """Whether these matches are on enough dates for a public file to have their interval."""
+    return len({match.played_on for match in matches}) >= LEAST_SHOWN_DATES
 
 
 def two_way_interval(

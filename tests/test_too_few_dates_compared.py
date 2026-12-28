@@ -17,8 +17,8 @@ def test_the_dates_that_are_too_few_are_those_of_the_matches_compared() -> None:
     assert len({match.played_on for match in result.table.common}) == 3
     text = part(render(result)["report.md"], "In plain language")
     assert "120 matches were scored. The numbers here are for the 60 that every" in text
-    assert "The scored matches are on too few dates" not in text
+    assert "The scored matches are on too few" not in text
     assert (
-        "The matches compared here are on too few dates to say which of the two predicted better."
-        in text
-    )
+        "The matches compared here are on too few dates to show an interval, so this report does "
+        "not say which of the two predicted better."
+    ) in text

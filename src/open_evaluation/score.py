@@ -1272,10 +1272,29 @@ def _is_own_deviation(run: _Run, number: int, public: Mapping[str, bytes]) -> bo
 
 
 def _deciding_intervals(comparison: Comparison | None) -> tuple[Interval | None, Interval | None]:
-    """The two-way intervals of the Brier score and log loss, which alone decide."""
+    """The two-way intervals of the Brier score and log loss, which alone decide.
+
+    They are private: the matches can be on too few dates to show them. This needs the comparison
+    as compare_candidate gives it, because the one of a report has none of them.
+    """
+    if comparison is None:
+        return None, None
+    return comparison.deciding["brier"], comparison.deciding["log_loss"]
+
+
+def _shown_intervals(comparison: Comparison | None) -> tuple[Interval | None, Interval | None]:
+    """The same two as the report has them, for the public record."""
     if comparison is None:
         return None, None
     return comparison.differences["brier"].two_way, comparison.differences["log_loss"].two_way
+
+
+def _numbers_withheld(result: CycleResult) -> bool:
+    """Whether the criteria were decided on numbers that the report does not give."""
+    comparison = result.comparison
+    if comparison is None or result.decision is None or not result.decision.criteria:
+        return False
+    return comparison.withheld or comparison.ends_hidden
 
 
 def _decide(
@@ -1287,7 +1306,7 @@ def _decide(
 ) -> Decision:
     """What the cycle decides if origin is still as it was read when the result is pushed.
 
-    comparison has the numbers also when the report withholds them.
+    comparison has the numbers also when the report withholds them, or only their intervals.
     """
     if data.too_few or data.untested:
         return not_tested(run.base.plan.rule, TOO_FEW if data.too_few else TOO_FEW_BY_BOTH)
@@ -1410,14 +1429,12 @@ def _score_locked(
         matches_sha256=run.found.export.matches_sha256,
         scored_matches=len(result.data.scored),
         candidate_predictions_sha256=None if predicted is None else _sha256(predicted),
-        criteria=scored_criteria(decision.criteria, *_deciding_intervals(result.comparison)),
+        criteria=scored_criteria(decision.criteria, *_shown_intervals(result.comparison)),
         outcome=decision.outcome,
         locked_release=run.base.engine.release,
         ship=ship if decision.outcome == "ships" else None,
         files={name: _sha256(text.encode()) for name, text in texts.items()},
-        numbers_withheld=(
-            bool(decision.criteria) and result.comparison is not None and result.comparison.withheld
-        ),
+        numbers_withheld=_numbers_withheld(result),
     )
     data = score_record_bytes(record)
     with tempfile.TemporaryDirectory() as folder:

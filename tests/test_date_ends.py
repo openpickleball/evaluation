@@ -23,6 +23,7 @@ from score_repo import FEW
 from segment_data import Played, club, cycle, many_submitters, rate_as_chosen
 
 DAYS = (12, 20, 26, 33)
+WINDOW = range(11, 41)
 OTHERS = [Played(chance=0.7, won=n % 3 > 0) for n in range(150)]
 
 
@@ -30,7 +31,7 @@ def on_days(sizes: Sequence[int], **chosen: object) -> list[Played]:
     """So many matches on each of the first days, of which about two in three were won."""
     return [
         Played(day=day, won=n % 3 > 0, **chosen)
-        for day, size in zip(DAYS, sizes, strict=False)
+        for day, size in zip(DAYS if len(sizes) <= len(DAYS) else WINDOW, sizes, strict=False)
         for n in range(size)
     ]
 
@@ -54,6 +55,7 @@ def test_without_the_rule_the_ends_would_be_the_means_of_single_dates(
     ]
     assert by_date(data.scored, won) is None
     monkeypatch.setattr(intervals, "SINGLE_DATES", 1)
+    monkeypatch.setattr(intervals, "LEAST_SHOWN_DATES", 1)
     found = by_date(data.scored, won)
     lowest, *_, highest = sorted(sum(one) / len(one) for one in means)
     assert (found.low, found.high) == pytest.approx((lowest, highest))
@@ -75,8 +77,9 @@ def published(monkeypatch: pytest.MonkeyPatch, played: Sequence[Played]) -> list
         ((40, 20, 3), False),
         ((40, 23), False),
         ((63,), False),
-        # Nobody can say which dates an end is a mix of.
-        ((20, 20, 20, 3), True),
+        ((20, 20, 20, 3), False),
+        ((2,) * 29, False),
+        ((2,) * 30, True),
     ],
 )
 def test_a_club_on_few_dates_is_shown_without_an_interval(
@@ -128,13 +131,16 @@ def test_a_month_on_two_dates_is_shown_without_an_interval(
     played = [*march, *april]
     data = cycle(played)
     rate_as_chosen(monkeypatch, [(data, played)])
-    found = build_information(data, build_table(data, FEW), FEW)
-    months = [one for one in found.measures if one.table == "month"]
-    assert {one.group for one in months} == {"2027-03", "2027-04"}
-    for one in months:
-        assert one.estimate.value is not None
-        for interval in (one.estimate.two_way, one.estimate.by_date):
-            assert (interval is None) == (one.group == "2027-04")
+    for limit, dated in ((intervals.LEAST_SHOWN_DATES, set()), (4, {"2027-03"})):
+        # March has 15 dates, so only a lower limit shows its intervals.
+        monkeypatch.setattr(intervals, "LEAST_SHOWN_DATES", limit)
+        found = build_information(data, build_table(data, FEW), FEW)
+        months = [one for one in found.measures if one.table == "month"]
+        assert {one.group for one in months} == {"2027-03", "2027-04"}
+        for one in months:
+            assert one.estimate.value is not None
+            for interval in (one.estimate.two_way, one.estimate.by_date):
+                assert (interval is not None) == (one.group in dated)
 
 
 @pytest.mark.parametrize("submitted", [5, 25])

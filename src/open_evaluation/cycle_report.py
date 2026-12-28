@@ -43,6 +43,7 @@ from .information_report import (
     self_submitted,
     self_submitted_counts,
 )
+from .intervals import LEAST_SHOWN_DATES
 from .lock_correction import FirstScore, correction_file, correction_tag, is_correction_file
 from .monitoring_report import ended_monitoring_blocks, monitoring_blocks
 from .published_sets import Compared
@@ -89,6 +90,16 @@ _CANDIDATE_METRICS = ("brier", "log_loss", "accuracy")
 _NO_REASON = "No reason is recorded"
 _JUDGED = (
     "The criteria were still judged by the rule, on all the matches that both sides predicted."
+)
+# What the report says when the criteria used an interval that it does not show.
+_ENDS_HIDDEN = (
+    f"The matches that both sides predicted are on fewer than {LEAST_SHOWN_DATES} dates. So the "
+    "ends of the two-way interval are withheld, because they could give away the results of "
+    "single matches."
+)
+_JUDGED_ON_HIDDEN = (
+    "The criteria were judged on the two-way interval all the same. Nobody can check them from "
+    "this report."
 )
 _CAN_BE_MISSING = (
     "So matches of a scored window that were voided or corrected later can be missing here."
@@ -426,7 +437,10 @@ def _against_elo(result: CycleResult) -> str:
     if found is None:
         everyone = len(result.table.common) == len(result.data.scored)
         matches = "scored matches" if everyone else "matches compared here"
-        verdict = f"The {matches} are on too few dates to say which of the two predicted better."
+        verdict = (
+            f"The {matches} are on too few dates to show an interval, so this report does not say "
+            "which of the two predicted better."
+        )
     elif found.low > 0:
         verdict = "The engine was ahead of Elo, by more than chance alone would easily explain."
     elif found.high < 0:
@@ -512,7 +526,7 @@ def _criteria(result: CycleResult) -> list[str]:
         blocks.append(
             paragraph(
                 "This is a deviation run. It gives no result sentence."
-                if comparison.withheld
+                if comparison.withheld or comparison.ends_hidden
                 else "This is a deviation run. It gives the numbers that the criteria use and no "
                 "result sentence."
             )
@@ -547,10 +561,15 @@ def _criteria(result: CycleResult) -> list[str]:
     else:
         bar = "The lower end must be above the bar. An end exactly at the bar is not enough."
         gain = "is enough for the gain criterion, and the third row must pass too."
+    if comparison.ends_hidden:
+        blocks.append(
+            paragraph(_ENDS_HIDDEN, *([] if result.is_deviation else [_JUDGED_ON_HIDDEN]))
+        )
     blocks += [
         paragraph(
             "The numbers are the locked release minus the candidate, with the two-way 95% "
-            f"interval. {bar} The unrounded numbers count, not the ones shown. {FEW_DATES}",
+            f"interval. {bar} The unrounded numbers count, not the ones shown.",
+            *([] if comparison.ends_hidden else [FEW_DATES]),
             *([f"One of the first two rows {gain}"] if len(tests) > 1 else []),
         ),
         table(

@@ -9,7 +9,7 @@ from dataclasses import replace
 import pytest
 
 from few_matches import Publisher, few_cycle, make_parts, part, plan, predictions
-from open_evaluation import score
+from open_evaluation import intervals, score
 from open_evaluation.cycle_data import CycleData
 from open_evaluation.engine_release import EngineReleaseError, check_can_follow
 from open_evaluation.score_record import ScoreRecordError, parse_score_record
@@ -161,7 +161,11 @@ def test_an_untested_candidate_neither_ships_nor_is_evidence(
         check_can_follow(current, scored, current)
 
 
-def test_a_record_that_contradicts_itself_is_refused(parameters: ScorePlace) -> None:
+def test_a_record_that_contradicts_itself_is_refused(
+    parameters: ScorePlace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The matches of this cycle are on fewer than 30 dates, which would hide the ends.
+    monkeypatch.setattr(intervals, "LEAST_SHOWN_DATES", 4)
     tested = json.loads(parameters.report(parameters.score().commit, "score.json"))
     assert tested["criteria"]
     untested = tested | {

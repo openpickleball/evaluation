@@ -7,6 +7,7 @@ from importlib.metadata import version
 import pytest
 from open_engine import Config
 
+from open_evaluation import intervals
 from open_evaluation.cycle_data import build_cycle_data
 from open_evaluation.rows import Estimate, build_table
 from open_evaluation.standin import generate
@@ -20,7 +21,9 @@ STOP = date(2026, 11, 20)  # the last date of the stand-in
     version("openpickleball-engine") not in ENGINES,
     reason=f"the goldens hold the predictions of the engines {' and '.join(ENGINES)}",
 )
-def test_the_table_matches_the_original_code() -> None:
+def test_the_table_matches_the_original_code(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The original code showed an interval on any dates, and those of the stand-in are few.
+    monkeypatch.setattr(intervals, "LEAST_SHOWN_DATES", 4)
     records = generate(1)
     assert max(record.match.played_on for record in records) == STOP
     data = build_cycle_data(
