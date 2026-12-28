@@ -2,13 +2,18 @@
 """How a report shows numbers and match types, and what it says where it has no number."""
 
 from .information import MIN_MATCHES, Measure
-from .intervals import Interval
+from .intervals import SINGLE_DATES, Interval
 from .rows import Estimate
 
 NO_INTERVAL = "no interval"
 NO_MATCHES = "no matches"
 FEW_MATCHES = f"fewer than {MIN_MATCHES} matches"
 WITHHELD = "withheld"
+# What a part with intervals says of the ones that are not there.
+FEW_DATES = (
+    f"There is no interval on {SINGLE_DATES} dates or fewer, because its ends would show the "
+    "results of single dates."
+)
 
 METRICS = {
     "brier": "Brier score",

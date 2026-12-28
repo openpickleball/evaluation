@@ -293,7 +293,8 @@ def test_each_criterion_has_its_sentence(public: Public) -> None:
         assert sentence in bad
     none = entry(with_criteria(public, None, False, None))
     assert NO_CAPS in none
-    assert "Brier score: no interval" in none
+    reason = "because the matches that both sides predicted are on 3 dates or fewer"
+    assert f"Brier score: no interval, {reason}." in none
 
 
 def test_withheld_numbers_are_said_to_be_withheld(public: Public) -> None:

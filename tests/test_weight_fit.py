@@ -14,7 +14,7 @@ from conftest import engine_match
 from made_up_leagues import league
 from open_evaluation import OpenEvalError, weight_fit
 from open_evaluation.eligibility import eligible
-from open_evaluation.intervals import Interval, date_interval, two_way_interval
+from open_evaluation.intervals import Interval, IntervalError, date_interval, two_way_interval
 from open_evaluation.predict import predict
 from open_evaluation.standin import generate
 from open_evaluation.team_weight import predict_weighted
@@ -275,6 +275,36 @@ def test_matches_of_one_date_give_no_interval(one_k: None, monkeypatch: pytest.M
     )
     found = fit_team_weight(first, V1, 1)
     assert (found.two_way, found.by_date, found.reason) == (None, None, "one_date")
+
+
+@pytest.mark.parametrize("nights", [2, 3, 4])
+def test_so_few_dates_give_no_interval_and_no_offer(
+    nights: int, one_k: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(weight_fit, "MIN_MATCHES", 5)
+    ledger = league(0.75, 8)
+    dates = sorted({match.played_on for match in ledger})[-nights:]
+    monkeypatch.setattr(
+        weight_fit, "eligible", lambda matches, cfg: [m for m in matches if m.played_on in dates]
+    )
+    found = fit_team_weight(ledger, V1, 1)
+    assert found.dates == nights and found.fit is not None
+    assert (found.two_way is None, found.by_date is None) == (nights < 4, nights < 4)
+    assert (found.reason == "one_date") == (nights < 4)
+    if nights < 4:
+        assert found.offered is None
+        assert explain(found) == "The matches are on 3 dates or fewer, so there is no interval."
+
+
+def test_another_error_of_an_interval_is_not_called_too_few_dates(
+    one_k: None, monkeypatch: pytest.MonkeyPatch, strong: list[Match]
+) -> None:
+    def fails(matches: object, values: object) -> Interval:
+        raise IntervalError("another cause")
+
+    monkeypatch.setattr(weight_fit, "two_way_interval", fails)
+    with pytest.raises(IntervalError, match="another cause"):
+        fit_team_weight(strong, V1, 1)
 
 
 def test_fixed_partners_give_no_weight(one_k: None) -> None:

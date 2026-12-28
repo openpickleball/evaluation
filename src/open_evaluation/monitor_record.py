@@ -255,7 +255,7 @@ def _check(run: MonitorRun, count: CountRun, looked: Collection[int]) -> None:
         if part.low is not None and part.high is not None and part.low > part.high:
             _refuse("an interval ends before it starts")
     # All metrics are over the same matches, so all have an interval or none has. The first
-    # matches can be of one date while later ones are not, so a look can lack one alone.
+    # matches can be on too few dates while all of them are not, so a look can lack one alone.
     if len({one.low is None for one in run.metrics}) > 1:
         _refuse("some metrics have an interval and some have none")
     if any(one.low is None for one in run.metrics) and any(

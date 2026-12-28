@@ -16,7 +16,7 @@ from open_engine import Config, Match, PrequentialPrediction
 
 from . import OpenEvalError
 from .eligibility import eligible
-from .intervals import Interval, date_interval, two_way_interval
+from .intervals import SINGLE_DATES, Interval, date_interval, two_way_interval
 from .simulations.suite import in_processes
 from .team_weight import NO_CHANGE, predict_weighted
 
@@ -72,7 +72,7 @@ class WeightFit:
     """The fit on one ledger. Nothing in it is rounded but offered, the value for a plan.
 
     The two-way interval decides. The one over dates alone is too narrow, because players recur
-    across dates. reason says why no value is offered.
+    across dates. Both are None on 3 dates or fewer. reason says why no value is offered.
     """
 
     matches: int
@@ -116,7 +116,7 @@ def _fit(scored: Sequence[PrequentialPrediction], losses: Sequence[Sequence[floa
     grid = fit_grid(losses)
     dates = len({match.played_on for match in scored})
     two_way = by_date = None
-    if grid.values is not None and dates > 1:
+    if grid.values is not None and dates > SINGLE_DATES:
         two_way = two_way_interval(scored, grid.values)
         by_date = date_interval(scored, grid.values)
     offered, reason = verdict(len(scored), grid, two_way)
@@ -233,7 +233,7 @@ def explain(found: WeightFit) -> str:
         case "grid_end":
             return f"The lowest loss is at {found.best:.2f}, an end of the grid."
         case "one_date":
-            return "All matches are of one date, so there is no interval."
+            return f"The matches are on {SINGLE_DATES} dates or fewer, so there is no interval."
         case "not_above":
             low, high = shown(found.two_way.low), shown(found.two_way.high)
             return f"The two-way interval runs from {low} to {high}, so it is not wholly above 0.5."

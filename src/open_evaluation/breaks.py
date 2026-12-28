@@ -21,7 +21,7 @@ from open_engine import Match
 from .cycle_data import MIN_MATCHES, CycleData
 from .eligibility import with_longest_break
 from .few_sums import Factors, gives_a_few
-from .segment_groups import ones, with_dates
+from .segment_groups import ones
 
 _EDGES = (7, 14, 30, 60, 90, 180, 365)  # days, and each is inside the group that it ends
 GROUPS = (
@@ -63,9 +63,9 @@ def find_breaks(data: CycleData, given: Sequence[Factors]) -> Breaks:
     rows, shown = [*given], set()
     large = [name for name in GROUPS if len(members[name]) >= MIN_MATCHES]
     for name in sorted(large, key=lambda name: -len(members[name])):
-        new = with_dates(members[name], ones(members[name]))
-        if not _give_a_few(new, rows):
-            rows += new
+        new = ones(members[name])
+        if not gives_a_few(new, rows):
+            rows.append(new)
             shown.add(name)
     return Breaks(
         groups={name: tuple(matches) for name, matches in members.items()},
@@ -73,8 +73,3 @@ def find_breaks(data: CycleData, given: Sequence[Factors]) -> Breaks:
         withheld=frozenset(large) - shown,
         rows=tuple(rows),
     )
-
-
-def _give_a_few(new: Sequence[Factors], given: Sequence[Factors]) -> bool:
-    """Whether one of these rows leaves 1 to 19 matches with those before it."""
-    return any(gives_a_few(row, [*given, *new[:place]]) for place, row in enumerate(new))

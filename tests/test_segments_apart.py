@@ -18,7 +18,7 @@ import pytest
 from open_engine import MatchType
 
 from few_matches import Published, Publisher, team_a_won
-from open_evaluation import few_sums, play_checks, segment_groups, segments
+from open_evaluation import few_sums, intervals, play_checks, segment_groups, segments
 from open_evaluation.candidate import without_labels
 from open_evaluation.cycle_data import CycleData
 from score_repo import FEW, ScorePlace, copy_scoring
@@ -214,7 +214,8 @@ def reports(publisher: Publisher) -> list[Report]:
 class Sums:
     """The factor of every match in the sums of one quantity.
 
-    given are those that every report has at any size, and new the ones that can give way.
+    given are those that every report has at any size, and new the ones that can give way. The
+    single dates of an interval are always among the new ones.
     """
 
     given: list[Factors] = field(default_factory=list)
@@ -299,19 +300,26 @@ def read(report: Report) -> Read:
     def of_dates(
         line: Mapping[str, str], names: Sequence[str], values: Sequence[float], row: Factors
     ) -> list[Factors]:
-        """The rows of the single dates that the ends of a date interval give."""
+        """The rows of the single dates, which the ends of either interval give if it is there."""
         dates: defaultdict[date, list[str]] = defaultdict(list)
         for name in names:
             dates[every[name].played_on].append(name)
         if not 2 <= len(dates) <= 3:
             return []
+        ends = ("by_date_low", "by_date_high", "two_way_low", "two_way_high")
+        if not any(line.get(end) for end in ends):
+            counted["on few dates"] += 1
+            return []
+        counted["dates"] += len(dates)
+        rows = [{n: row.get(n, 0) for n in own} for own in dates.values()]
+        if not line["by_date_low"]:
+            return rows
         value_of = dict(zip(names, values, strict=True))
         means = [sum(value_of[n] for n in own) / len(own) for own in dates.values()]
         # Here only a few resamples are drawn. With all of them the ends are these means.
         low, high = float(line["by_date_low"]), float(line["by_date_high"])
         assert min(means) - 1e-9 <= low <= high <= max(means) + 1e-9, line
-        counted["dates"] += len(dates)
-        return [{n: row.get(n, 0) for n in own} for own in dates.values()]
+        return rows
 
     def metric(line: Mapping[str, str], side: str, names: Sequence[str], *, new: bool) -> None:
         """A Brier score or an accuracy of one side."""
@@ -329,12 +337,11 @@ def read(report: Report) -> Read:
         counted[f"{'new' if new else 'given'} {kind} {side}"] += 1
         if quantity == "results" and side != "locked":
             # Two systems together are the exception that section 10 names.
-            others.extend([row, *dates])
+            others.append(row)
         elif side != "default":
             (sums[quantity].new if new else sums[quantity].given).append(row)
-            # Without a candidate the months are those of the older rule, which knows no dates.
-            newer_rule = new and data.candidate is not None
-            (sums[quantity].new if newer_rule else sums[quantity].given).extend(dates)
+        # No table may give a single date, so also those of the older tables have to give way.
+        sums[quantity].new.extend(dates)
 
     for line in rows:
         if line["row"] in NAMES:
@@ -384,7 +391,8 @@ def read(report: Report) -> Read:
             check(line | {"value": line["observed"]}, names, wins)
             check(line | {"value": line["predicted"]}, names, [chance["locked"][n] for n in names])
             ones = dict.fromkeys(names, 1)
-            sums["results"].given.extend([ones, *of_dates(line, names, wins, ones)])
+            sums["results"].given.append(ones)
+            sums["results"].new.extend(of_dates(line, names, wins, ones))
             sums["chances locked"].given.append(uneven(names))
     if data.candidate is None:
         assert "segments.csv" not in report.found.files
@@ -470,7 +478,7 @@ def test_no_sum_of_one_report_gives_a_few_matches(reports: list[Report]) -> None
     for measure in ("favourite_won", "favourite_chance", "brier", "observed", "predicted"):
         assert counted[f"segments {measure}"] >= 60, counted
     assert min(counted["new brier locked"], counted["new accuracy locked"]) >= 10, counted
-    assert counted["dates"] >= 300, counted
+    assert counted["on few dates"] >= 100 and not counted["dates"], counted
     reasons = Counter(
         line["hidden"]
         for report in reports
@@ -501,6 +509,20 @@ def test_the_search_finds_what_would_be_given_away(
         *("chances locked", "chances candidate", "share", "odd or even"),
     }, found
     assert found.total() >= 25, found
+
+
+def test_the_search_finds_the_single_dates_of_an_interval_on_few_dates(
+    publisher: Publisher, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Without the rule of METHOD.md, section 7, the ends of the intervals give them."""
+    monkeypatch.setattr(intervals, "SINGLE_DATES", 1)
+    found, counted = Counter(), Counter()
+    for report in published(publisher, range(CYCLES // 2)):
+        numbers = read(report)
+        counted += numbers.counted
+        found.update(leaks(report, numbers))
+    assert counted["dates"] >= 100 and not counted["on few dates"], counted
+    assert min(found["errors locked"], found["errors candidate"], found["results"]) >= 2, found
 
 
 def test_the_search_sees_a_result_that_is_odd_or_even(

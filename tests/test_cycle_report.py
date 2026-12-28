@@ -238,7 +238,7 @@ def test_the_comparison_with_elo_respects_its_interval(result: CycleResult) -> N
         (Interval(0.01, -0.001, 0.02), "no clear difference"),
         (Interval(0.01, 0.0, 0.02), "no clear difference"),
         (Interval(-0.01, -0.02, 0.0), "no clear difference"),
-        (None, "too few matches to say"),
+        (None, "too few dates to say"),
     ):
         text = part(report(elo_with(result, interval)), "In plain language")
         said = [
@@ -291,6 +291,21 @@ def test_the_table_says_how_to_read_it(result: CycleResult) -> None:
     row = next(line for line in text.splitlines() if line.startswith("| Coin flip | 0.2500"))
     assert row.count("[") == 4
     assert re.search(r"\| [+-]0\.\d{4} \[[+-]0\.\d{4}, [+-]0\.\d{4}\] \|", row)
+
+
+FEW_DATES = (
+    "There is no interval on 3 dates or fewer, because its ends would show the results of single "
+    "dates."
+)
+
+
+def test_each_part_with_intervals_says_when_there_is_none(result: CycleResult) -> None:
+    text = report(result)
+    for title in (
+        *("The locked release against the baselines", "Calibration"),
+        *("Favourite-side bias", "For information only"),
+    ):
+        assert FEW_DATES in part(text, title)
 
 
 def test_numbers_that_cannot_be_given_are_said_in_words(result: CycleResult) -> None:

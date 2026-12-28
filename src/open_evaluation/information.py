@@ -38,7 +38,7 @@ from .rows import (
     point_share,
     win_values,
 )
-from .segment_groups import favourites, ones, published_rows, segments_of, with_dates
+from .segment_groups import favourites, ones, published_rows, segments_of
 from .stability import (
     Settling,
     Stability,
@@ -419,9 +419,8 @@ def _by_month(data: CycleData) -> tuple[Mapping[str, Sequence[Match]], Collectio
             if month in withheld or len(months[month]) < MIN_MATCHES:
                 continue
             own = months[month]
-            errors = with_dates(own, ones(own))
-            won = with_dates(own, favourites(own, data.locked))
-            if not rows.add({"locked_errors": errors, "results": won}):
+            won = favourites(own, data.locked)
+            if not rows.add({"locked_errors": [ones(own)], "results": [won]}):
                 withheld.add(month)
     return months, withheld
 
@@ -434,7 +433,7 @@ def breaks_of(data: CycleData) -> Breaks:
     months, withheld = _by_month(data)
     for month, matches in months.items():
         if month not in withheld and len(matches) >= MIN_MATCHES:
-            given += with_dates(matches, ones(matches))
+            given.append(ones(matches))
     return find_breaks(data, given)
 
 
@@ -448,9 +447,7 @@ def _by_longest_break(data: CycleData, resamples: int) -> Iterator[Measure]:
 
 
 def published_results(data: CycleData) -> list[Factors]:
-    """The factor of each match in every published count of wins, with those of single dates.
-
-    segment_groups says when a date interval gives those.
+    """The factor of each match in every published count of wins.
 
     These are the numbers of the locked release, the candidate and the engine's defaults. Those
     of the baselines are not among them (METHOD.md, section 13).
@@ -462,7 +459,7 @@ def published_results(data: CycleData) -> list[Factors]:
     found = [*rows.results]
 
     def add(matches: Sequence[Match], predictions: Mapping[str, Prediction]) -> None:
-        found.extend(with_dates(matches, favourites(matches, predictions)))
+        found.append(favourites(matches, predictions))
 
     for month, matches in months.items():
         if month not in withheld and len(matches) >= MIN_MATCHES:

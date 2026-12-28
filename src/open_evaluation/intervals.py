@@ -13,9 +13,13 @@ from . import OpenEvalError
 RESAMPLES = 2000
 SEED = 20261114
 _TAIL = 0.025  # 95% intervals
-# With so many dates or fewer, the ends of a date interval are the means of single dates. Of d
-# dates, one resample in d to the power of d draws the lowest date only: 1 in 4 for two dates and
-# 1 in 27 for three, which is more than the tail. Of four dates it is 1 in 256, so an end is a mix.
+# With so many dates or fewer there is no interval, whoever played and however many matches a date
+# has. The ends of a date interval are then the means of single dates. Of d dates, one resample in
+# d to the power of d draws the lowest date only: 1 in 4 for two dates and 1 in 27 for three, which
+# is more than the tail. Of four dates it is 1 in 256, so an end is a mix. The ends of a two-way
+# interval give single dates too: the seed and the line-ups are known, so a reader can draw the
+# resamples again and solve the few sums that are not. A date can have one match. This module is
+# the one place that keeps the rule: a table has nothing to guard.
 SINGLE_DATES = 3
 
 
@@ -96,12 +100,18 @@ def date_interval(
 def _in_order(
     matches: Sequence[PlayedMatch], values: Sequence[float]
 ) -> list[tuple[PlayedMatch, float]]:
-    """The matches with their values by date and match id, because the draws follow the order."""
+    """The matches with their values by date and match id, because the draws follow the order.
+
+    Both intervals begin here, so here is the rule that so few dates have none.
+    """
     pairs = sorted(
         zip(matches, values, strict=True), key=lambda pair: (pair[0].played_on, pair[0].match_id)
     )
-    if len({match.played_on for match, _ in pairs}) < 2:
-        raise IntervalError("an interval needs matches on at least 2 dates")
+    if len({match.played_on for match, _ in pairs}) <= SINGLE_DATES:
+        raise IntervalError(
+            f"an interval needs matches on more than {SINGLE_DATES} dates, because on so few its "
+            "ends would give the results of single dates"
+        )
     return pairs
 
 

@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from open_evaluation import intervals
 from open_evaluation.intervals import (
     RESAMPLES,
     Interval,
@@ -61,12 +62,47 @@ def two_matches(first: float, second: float) -> tuple[list[Played], list[float]]
     ], [first, second]
 
 
-def test_two_dates_by_hand() -> None:
-    # A resample holds both dates half the time and each date twice a quarter of the
-    # time, so its mean is 0, 0.5 or 1, and the middle 95% reaches both ends.
-    assert date_interval(*two_matches(0.0, 1.0)) == Interval(0.5, 0.0, 1.0)
-    # Every player is in both matches, so the players add nothing to the weights.
-    assert two_way_interval(*two_matches(0.0, 1.0)) == Interval(0.5, 0.0, 1.0)
+def same_four(matches: list[Played]) -> list[Played]:
+    return [replace(match, players=("p1", "p2", "p3", "p4")) for match in matches]
+
+
+def test_two_dates_by_hand(monkeypatch: pytest.MonkeyPatch) -> None:
+    for interval in INTERVALS:
+        with pytest.raises(IntervalError, match="on more than 3 dates"):
+            interval(*two_matches(0.0, 1.0))
+    # Without the rule: a resample holds both dates half the time and each date twice a quarter of
+    # the time. So its mean is 0, 0.5 or 1, and the middle 95% reaches both ends, the values of
+    # single dates. Every player is in both matches, so the players add nothing to the weights.
+    monkeypatch.setattr(intervals, "SINGLE_DATES", 1)
+    for interval in INTERVALS:
+        assert interval(*two_matches(0.0, 1.0)) == Interval(0.5, 0.0, 1.0)
+
+
+def test_no_line_up_has_an_interval_on_so_few_dates() -> None:
+    """Whoever played, the ends would give a small date (test_two_way_single_dates.py)."""
+    for days in (1, 2, 3):
+        matches, values = season(days=days)
+        one_substitute = [replace(matches[0], players=("p1", "p2", "p3", "p5"))]
+        one_substitute += same_four(matches[1:])
+        for line_up in (matches, same_four(matches), one_substitute):
+            for interval in INTERVALS:
+                with pytest.raises(IntervalError, match="on more than 3 dates"):
+                    interval(line_up, values)
+
+
+def test_the_other_intervals_keep_their_numbers() -> None:
+    """These are the numbers from before the rule on single dates, to the last digit."""
+    matches, values = season(days=4)
+    mean = 0.024002749252191296
+    assert date_interval(matches, values) == Interval(
+        mean, -0.1461393174158067, 0.16063167126000127
+    )
+    assert two_way_interval(matches, values) == Interval(
+        mean, -0.40122849423623014, 0.41549771637593047
+    )
+    assert two_way_interval(same_four(matches), values) == Interval(
+        mean, -0.14613931741580674, 0.16063167126000127
+    )
 
 
 @pytest.mark.parametrize("interval", INTERVALS)
@@ -137,14 +173,14 @@ def test_the_number_of_resamples_is_the_methods_unless_it_is_given(
 @pytest.mark.parametrize("interval", INTERVALS)
 def test_one_date_cannot_be_resampled(interval: IntervalFunction) -> None:
     matches, values = season(days=1)
-    with pytest.raises(IntervalError, match="2 dates"):
+    with pytest.raises(IntervalError, match="on more than 3 dates"):
         interval(matches, values)
-    with pytest.raises(IntervalError, match="2 dates"):
+    with pytest.raises(IntervalError, match="on more than 3 dates"):
         interval([], [])
 
 
 def test_one_player_cannot_be_resampled() -> None:
-    matches, values = two_matches(0.0, 1.0)
+    matches, values = season(days=4)
     alone = [replace(match, players=("p1",)) for match in matches]
     with pytest.raises(IntervalError, match="2 players"):
         two_way_interval(alone, values)
@@ -152,9 +188,9 @@ def test_one_player_cannot_be_resampled() -> None:
 
 @pytest.mark.parametrize("players", [("p1", "p2"), ("p1", "p2", "p3", "p3"), ()])
 def test_matches_need_the_same_number_of_players(players: tuple[str, ...]) -> None:
-    (first, second), values = two_matches(0.0, 1.0)
+    (first, *others), values = season(days=4)
     with pytest.raises(IntervalError, match="same number of players"):
-        two_way_interval([first, replace(second, players=players)], values)
+        two_way_interval([replace(first, players=players), *others], values)
 
 
 @pytest.mark.parametrize("interval", INTERVALS)

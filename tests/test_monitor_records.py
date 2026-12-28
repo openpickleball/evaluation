@@ -231,25 +231,24 @@ def test_a_record_at_the_edge_of_what_can_be_is_read(
 def test_an_interval_can_reach_beyond_the_range_of_its_metric(tmp_path: Path) -> None:
     """The weights of a resample are additive, so its mean can leave the range.
 
-    Two matches, one an upset and one as predicted, do so in the first week of a window.
+    Four matches on four dates, two of them upsets and two as predicted, do so in the first week
+    of a window. On fewer dates there is no interval.
     """
     folder = Folder(tmp_path / "small")
     folder.lock()
-    rows = [
-        *window_rows([START], ["0-11"]),
-        *window_rows([START, START + timedelta(days=1)], ["11-0"], start=2001)[1:],
-    ]
+    days = [START + timedelta(days=place) for place in range(4)]
+    rows = window_rows(days, ["0-11", "11-0"])
     folder.count(MONDAYS[0], [*STRONG_HISTORY, *rows])
     folder.monitor(resamples=200)
     [run] = read_monitoring(folder.store, 1)
     found = {one.name: one for one in run.metrics}
-    assert run.scored_matches == 2
+    assert run.scored_matches == 4
     assert found["accuracy"].high is not None and found["accuracy"].high > 1
     assert found["favourite_bias"].low is not None and found["favourite_bias"].low < -1
 
 
 def test_the_interval_of_a_look_can_reach_beyond_the_range_too(tmp_path: Path) -> None:
-    """100 matches on two dates: 60 upsets on one, and 40 expected results on the other."""
+    """100 matches on four dates: 80 upsets on one, and 20 expected results on the others."""
     folder = Folder(tmp_path / "small")
     folder.lock()
     history = [
@@ -259,8 +258,8 @@ def test_the_interval_of_a_look_can_reach_beyond_the_range_too(tmp_path: Path) -
     ]
     rows = [
         league_row(1001 + place, place % 50, START, "0-11")
-        if place % 50 < 30
-        else league_row(1001 + place, place % 50, START + timedelta(days=1), "11-0")
+        if place % 50 < 40
+        else league_row(1001 + place, place % 50, START + timedelta(days=1 + place % 3), "11-0")
         for place in range(100)
     ]
     folder.count(MONDAYS[0], [*history, *rows])

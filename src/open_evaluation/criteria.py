@@ -115,9 +115,9 @@ def decide(
 ) -> Decision:
     """The decision of a rule. brier and log_loss are locked release minus candidate.
 
-    They are the two-way intervals. None means that the matches gave no interval,
-    which meets no bar. caps counts for the rule parameter-set only, and reason for
-    the rule feature only. Each must be there for its rule: ValueError otherwise.
+    They are the two-way intervals. None means that the matches are on too few
+    dates for an interval, which meets no bar. caps counts for the rule parameter-set only,
+    and reason for the rule feature only. Each must be there for its rule: ValueError otherwise.
     """
     criteria = _criteria(rule, brier, log_loss, caps, reason)
     if not criteria:

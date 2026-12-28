@@ -48,7 +48,16 @@ from .monitoring_report import ended_monitoring_blocks, monitoring_blocks
 from .published_sets import Compared
 from .records import RULES
 from .report_csv import csv_files
-from .report_numbers import METRICS, by_date, count, interval, percent, two_way, value
+from .report_numbers import (
+    FEW_DATES,
+    METRICS,
+    by_date,
+    count,
+    interval,
+    percent,
+    two_way,
+    value,
+)
 from .report_text import (
     bold,
     bullets,
@@ -415,7 +424,9 @@ def _against_elo(result: CycleResult) -> str:
     engine, elo = _row(result, LOCKED), _row(result, TUNED_ELO)
     found = elo.differences["brier"].two_way
     if found is None:
-        verdict = "There are too few matches to say which of the two predicted better."
+        everyone = len(result.table.common) == len(result.data.scored)
+        matches = "scored matches" if everyone else "matches compared here"
+        verdict = f"The {matches} are on too few dates to say which of the two predicted better."
     elif found.low > 0:
         verdict = "The engine was ahead of Elo, by more than chance alone would easily explain."
     elif found.high < 0:
@@ -539,7 +550,7 @@ def _criteria(result: CycleResult) -> list[str]:
     blocks += [
         paragraph(
             "The numbers are the locked release minus the candidate, with the two-way 95% "
-            f"interval. {bar} The unrounded numbers count, not the ones shown.",
+            f"interval. {bar} The unrounded numbers count, not the ones shown. {FEW_DATES}",
             *([f"One of the first two rows {gain}"] if len(tests) > 1 else []),
         ),
         table(
@@ -624,7 +635,8 @@ def _candidate_numbers(result: CycleResult, comparison: Comparison) -> list[str]
             "Both sides are compared on the same matches, match by match. The difference is the "
             "locked release minus the candidate, so a positive difference favours the candidate. "
             f"The two-way interval {'is' if result.is_deviation else 'decides and is'} "
-            "conservative. The date interval is too narrow, because players recur across dates."
+            "conservative. The date interval is too narrow, because players recur across dates. "
+            f"{FEW_DATES}"
         ),
         table(
             ("Measure", "Locked release", "Candidate"),
@@ -728,8 +740,9 @@ def _baselines(result: CycleResult) -> list[str]:
         paragraph(
             "There are two 95% intervals. The two-way interval resamples dates and players. It is "
             "conservative, so it is more often too wide than too narrow. The date interval "
-            "resamples dates only. It is too narrow, because players recur across dates. A coin "
-            "flip scores the same on every match, so its own intervals have no width."
+            "resamples dates only. It is too narrow, because players recur across dates. "
+            f"{FEW_DATES} A coin flip scores the same on every match, so its "
+            "own intervals have no width."
         ),
         paragraph(
             "The numbers in the tables are rounded. Where this report says ahead, behind or no "

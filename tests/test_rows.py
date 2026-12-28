@@ -15,7 +15,7 @@ from open_evaluation.cycle_data import CycleData
 from open_evaluation.engine_run import Prediction
 from open_evaluation.glicko2 import DEFAULT_GLICKO2
 from open_evaluation.intervals import date_interval, two_way_interval
-from open_evaluation.rows import Row, build_table, compare_candidate, estimate
+from open_evaluation.rows import Row, build_table, by_date, compare_candidate, estimate
 from open_evaluation.trueskill import DEFAULT_TRUESKILL
 from score_data import LOCK, cycle_of, small_ledger, wide_ledger
 
@@ -319,6 +319,18 @@ def test_matches_on_one_date_have_a_value_and_no_interval() -> None:
     matches = [engine_match(1), engine_match(2)]
     found = estimate(matches, [0.25, 0.75], FEW)
     assert (found.matches, found.value, found.two_way, found.by_date) == (2, 0.5, None, None)
+
+
+def test_matches_on_three_dates_have_a_value_and_no_interval() -> None:
+    values = [0.1, 0.5, 0.3, 0.9, 0.2, 0.4]
+    for other in (4, 5):  # the same four players in every match, and one who changes
+        matches = [
+            engine_match(number, day=number % 3, b=(3, other + number * (other - 4)))
+            for number in range(1, 7)
+        ]
+        found = estimate(matches, values, FEW)
+        assert (found.value, found.two_way, found.by_date) == (pytest.approx(0.4), None, None)
+        assert by_date(matches, values, FEW) is None
 
 
 def test_no_match_has_no_value() -> None:

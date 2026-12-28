@@ -202,14 +202,24 @@ def test_a_month_that_cuts_a_group(few: int, publisher: Publisher) -> None:
 
 
 @pytest.mark.parametrize("few", [5, 20])
-def test_a_group_on_three_dates_brings_its_single_dates(few: int, publisher: Publisher) -> None:
-    """The ends of its date interval are the means of single dates, and one has few matches."""
+def test_a_group_on_three_dates_is_shown_without_an_interval(
+    few: int, publisher: Publisher
+) -> None:
+    """The ends of one would give single dates, and one of them has few matches."""
     played = [
         *[Back(1, day=20 + n % 2) for n in range(50)],
         *[Back(1, day=22)] * few,
         *[Back(10, day=11 + n % 9) for n in range(40)],
     ]
-    assert shown(publisher(cycle(played)))["0 to 7"] == ("withheld" if few < 20 else "shown")
+    found = publisher(cycle(played))
+    assert shown(found)["0 to 7"] == "shown"
+    lines = [
+        line
+        for line in csv.DictReader(io.StringIO(found.files["information.csv"]))
+        if (line["table"], line["group"]) == ("break", "0 to 7")
+    ]
+    assert len(lines) == 2
+    assert not any(line["two_way_low"] or line["by_date_low"] for line in lines)
 
 
 def test_a_candidate_that_declined_a_part_of_a_group(publisher: Publisher) -> None:
