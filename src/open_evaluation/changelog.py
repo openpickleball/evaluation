@@ -369,7 +369,10 @@ def _numbers(record: ScoreRecord) -> str:
 
 def _bound(found: Bound | None) -> str:
     if found is None:
-        return f"{NO_INTERVAL}, because the matches are on {SINGLE_DATES} dates or fewer"
+        return (
+            f"{NO_INTERVAL}, because the matches that both sides predicted are on {SINGLE_DATES} "
+            "dates or fewer"
+        )
     return f"{found.estimate:+.6f}, interval [{found.low:+.6f}, {found.high:+.6f}]"
 
 
