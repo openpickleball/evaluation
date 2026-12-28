@@ -26,6 +26,7 @@ Why not the other ways:
 - 2026-12-28: this plan is approved, with the rule for the date interval and the one for the two-way interval.
 - 2026-12-28, after the first review round: matches on 3 dates or fewer get neither interval, whoever played. This replaces the special case for the same four players.
 - 2026-12-28: one assertion of the frozen test `tests/test_single_dates_public.py` may be rewritten, and its test renamed to `test_the_lopsided_teams_have_no_interval_on_three_dates`. The last line of that test wanted a two-way interval on 3 dates, as the first version of the rule did. It now says that no bin has one. The rest of the file stays, and it is frozen again from there on.
+- 2026-12-28, after the review of the fixes: the limit on 4 dates or more is stated openly in `METHOD.md`, section 7, and decided in [issue #63](https://github.com/openpickleball/evaluation/issues/63). Small invented sets of 4 to 6 dates nearly always gave the result of a date with one match.
 
 ## Acceptance criteria
 
@@ -48,7 +49,7 @@ Why not the other ways:
 - `information_report.py`, `cycle_report.py`, `segments.py`: where a report explains its intervals, one sentence says that there is none on 3 dates or fewer, because its ends would show the results of single dates. The parts on the criteria and on the favourite-side bias have it too. The sentence is a constant in `report_numbers.py`, and `lopsided_teams.py` has it too.
 - `METHOD.md`, section 7: the rule, for both intervals, and the limit that stays (4 dates or more, where an end is a mix of several dates).
 - `cycles/README.md`: only if it describes a blank date interval. It does, for the lopsided teams.
-- `cycle_report.py`, the comparison with Elo in plain language: too few dates, and not too few matches.
+- `cycle_report.py`, the comparison with Elo in plain language: too few dates, and not too few matches. When some scored matches were declined, it speaks of the matches compared and not of the scored ones.
 - `changelog.py`: the reason beside a criterion without an interval. `criteria.py`: a docstring.
 - `rating_gap.py`: no change. It calls `two_way_interval` too, and already takes an `IntervalError` as no interval.
 - `monitor_record.py`: a comment that names one date as the only cause of a missing interval. `monitor.py` uses `rows.estimate` and `rows.by_date`, so weekly monitoring follows the rule without a change, and its records already allow a missing interval.
@@ -69,7 +70,7 @@ Why not the other ways:
 - **An interval that reaches a public file by another way.** The implementer lists every caller of both functions and names each in the hand-over.
 - **The study `team-weight` uses the same fit.** Its smallest league has 400 matches. The implementer checks that each of its leagues is on more than 3 dates, so that its published numbers stay.
 - **A criterion without a two-way interval.** `criteria.py` already takes None as not passed. That now happens for every cycle whose matches are on 3 dates or fewer, and its candidate does not ship. The alarm of monitoring does not go off on such matches either. `METHOD.md` says both.
-- Not done: an interval on 4 dates or more (out of scope in the issue), and the observed value of small reliability bins, which `METHOD.md` section 10 accepts openly.
+- Not done: an interval on 4 dates or more, which can still give the result of a date with one match (out of scope in the issue, and left to [issue #63](https://github.com/openpickleball/evaluation/issues/63)), and the observed value of small reliability bins, which `METHOD.md` section 10 accepts openly.
 
 ## Proof
 
@@ -78,9 +79,9 @@ Why not the other ways:
 | 1, 6 | New `tests/test_single_dates_public.py`: builds the cycles, writes the public files with the code of the report, and looks in every numeric cell for the mean of a date with 1 to 19 matches. The chances differ from match to match, so that no such mean turns up by chance. The example of the issue is one case |
 | 2, 4 | `tests/test_intervals.py`: 1, 2 and 3 dates give none, whoever played, and 4 dates give the present numbers |
 | 4 | New `tests/test_two_way_single_dates.py`: takes each result that the matches of the small date can have, works out the ends that fit the public mean, and compares them with every interval in the CSV files, `report.md` and the criteria of `score.json`. It does so for months, match types, rating bands and the scored set, on 2 and 3 dates. With the rule switched off it finds the real result |
-| 3 | A case in the new test for each table, and a check that every estimate and bin on 3 dates or fewer has no date interval |
+| 3 | With all matches on 3 dates and a candidate: `tests/test_single_dates_public.py` checks that no line of any table has a date interval, and that the bins of the lopsided teams have neither kind. New `tests/test_no_interval_in_any_table.py` checks that no line of any table has a two-way interval, and that with the rule switched off each table with such a column has one. The repeated fit is in `tests/test_weight_fit.py` and `tests/test_lopsided_teams.py`, for both kinds |
 | 5 | `tests/test_date_ends.py`, `tests/test_breaks.py`, `tests/test_lopsided_teams.py`: the cases that were withheld only for their dates are shown now, without an interval |
-| 7 | The report texts, in the existing tests of each part, and `tests/test_too_few_dates_said.py` |
+| 7 | The report texts, in the existing tests of each part, `tests/test_too_few_dates_said.py`, and `tests/test_too_few_dates_compared.py` for a cycle with declined matches |
 | 8 | `git diff --stat origin/main -- reports` is empty |
 
 The live drive: the whole stand-in cycle of the README, and one cycle without a candidate as in the issue's example, reading `information.csv` and the report.
