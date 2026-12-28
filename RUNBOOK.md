@@ -373,7 +373,7 @@ Exports have to go when their time is over ([`METHOD.md`](METHOD.md), section 14
    uv run open-eval delete-exports --records RECORDS --repo . --delete
    ```
 
-3. The command prints the data versions of the exports that went and the files that went with them. **Delete the same ones by hand** in the folders that they came in under `incoming`, and in `BACKUP/records/`. The command cannot reach either. A data version is the start of the file's sha256, and two weeks without new matches can share one, so look at every folder: `sha256sum ~/open-evaluation/incoming/*/matches.csv`
+3. The command prints the data versions of the exports that went and the files that went with them. **Delete the same ones by hand** in the folders that they came in under `incoming`, and in `BACKUP/records/`. The command cannot reach either. A data version is the start of the file's sha256, and two weeks without new matches can share one, so look at every folder: `sha256sum ~/open-evaluation/incoming/*/matches.csv`. Keep each `break-totals.json`: it holds no code, and the later reports add it up
 4. With the backup disk connected, list what the backup still has and the records do not. Every file in the list has to be one of those that you were told to delete. Delete these, and only these. A file or folder with `.pending-` in its name was copied while a lock or a correction was unfinished. Once `RECORDS` has the finished one, delete it from the backup too, because it can hold codes. Any other file has gone missing from the records: find out why, and put it back from the backup.
 
    ```sh
