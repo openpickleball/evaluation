@@ -3,6 +3,7 @@
 
 from collections import Counter
 from collections.abc import Iterable, Iterator
+from datetime import date
 
 from open_engine import Config, Match, RatingFormat, ScoringType, ledger_order
 
@@ -45,6 +46,26 @@ def with_fewest_earlier(ledger: Iterable[Match], cfg: Config) -> Iterator[tuple[
             played[player, kind] += 1
             if kind.parent is not None and cfg.category_feeds_parent:
                 played[player, kind.parent] += 1
+
+
+def with_longest_break(ledger: Iterable[Match], cfg: Config) -> Iterator[tuple[Match, int | None]]:
+    """Every match in order of play, with the longest break of any of its players in days.
+
+    A break runs from the date of the player's last earlier match, counted as in
+    with_fewest_earlier. It is None when a player has none, which no scored match has.
+    """
+    last: dict[tuple[str, RatingFormat], date] = {}
+    for match in sorted(ledger, key=ledger_order):
+        players = match.team_a + match.team_b
+        kind = match.rating_format
+        before = [last.get((player, kind)) for player in players]
+        # In order of play the earliest of these dates is that of the longest break.
+        dates = [day for day in before if day is not None]
+        yield match, (match.played_on - min(dates)).days if len(dates) == len(players) else None
+        for player in players:
+            last[player, kind] = match.played_on
+            if kind.parent is not None and cfg.category_feeds_parent:
+                last[player, kind.parent] = match.played_on
 
 
 def _is_scorable(match: Match, cfg: Config) -> bool:

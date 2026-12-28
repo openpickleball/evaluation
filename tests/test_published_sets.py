@@ -86,6 +86,7 @@ def test_every_result_has_its_matches_among_the_recorded_sets() -> None:
         "month",
         "exact_share",
         "no_burn_in",
+        "break",
     }
 
 

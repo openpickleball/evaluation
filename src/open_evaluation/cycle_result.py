@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Literal
 
+from .break_totals import BreakTotals
 from .candidate_sections import Section
 from .criteria import Decision
 from .cycle_data import CycleData
@@ -41,7 +42,9 @@ class CycleResult:
     be read.
 
     With too few scored matches there is no table, comparison, section or information. A
-    comparison whose numbers are withheld is the one that its shown() gives.
+    comparison whose numbers are withheld is the one that its shown() gives. break_totals are the
+    running totals by longest break, or None in a locked run when an error kept them from being
+    worked out. A deviation never has them.
     """
 
     kind: Literal["locked", "deviation"]
@@ -71,11 +74,13 @@ class CycleResult:
     failed_attempt: FailedAttempt | None = None
     monitoring: Monitoring = Monitoring()
     ended_monitoring: Mapping[int, Monitoring | None] = field(default_factory=dict)
+    break_totals: BreakTotals | None = None
 
     def __post_init__(self) -> None:
         has_candidate = self.data.plan.candidate is not None
         if self.data.too_few:
-            if self.table or self.comparison or self.sections or self.information:
+            results = (self.table, self.comparison, self.sections, self.information)
+            if any(results) or self.break_totals is not None:
                 raise ValueError("a cycle with too few scored matches has no results")
             if self.decision is not None and self.decision.criteria:
                 raise ValueError("a cycle with too few scored matches has no criterion")
@@ -88,6 +93,8 @@ class CycleResult:
         if self.kind == "deviation":
             if self.deviation_number is None or self.deviation_reason is None:
                 raise ValueError("a deviation needs its number and its reason")
+            if self.break_totals is not None:
+                raise ValueError("only the locked run of a cycle has the running totals")
         elif self.differences:
             raise ValueError("nothing differs from the lock in a locked run")
         elif has_candidate and (

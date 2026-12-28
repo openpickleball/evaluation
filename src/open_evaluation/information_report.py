@@ -6,6 +6,7 @@ METHOD.md sections 5, 11 and 13. None of it is a criterion.
 
 from collections.abc import Iterable, Mapping, Sequence
 
+from .break_totals import BreakTotals
 from .cycle_figures import DIFFERENCES_SVG, RELIABILITY_SVG
 from .cycle_result import CycleResult
 from .information import (
@@ -23,6 +24,7 @@ from .report_numbers import (
     FEW_MATCHES,
     MATCH_TYPES,
     METRICS,
+    NO_MATCHES,
     SIGNED_METRICS,
     by_date,
     interval,
@@ -31,7 +33,7 @@ from .report_numbers import (
     percent,
     two_way,
 )
-from .report_text import bullets, heading, image, paragraph, table
+from .report_text import bullets, code, heading, image, paragraph, table
 from .rows import Estimate
 from .stability import (
     SETTLE_LAST,
@@ -222,6 +224,7 @@ def information_only(result: CycleResult) -> list[str]:
         _by_group(_of(result, "month"), "Month", ("brier", "accuracy"), {})
         if result.data.scored
         else paragraph("There is no scored match."),
+        *_longest_break(result),
     ]
     no_burn_in = _of(result, "no_burn_in")
     if no_burn_in:
@@ -237,6 +240,127 @@ def information_only(result: CycleResult) -> list[str]:
     if no_burn_in and found.no_burn_in_declined is not None:
         blocks.append(_declined(found.no_burn_in_declined))
     return [*blocks, *_settling(found.settling), *_stability(found.stability)]
+
+
+def _longest_break(result: CycleResult) -> list[str]:
+    found = _of(result, "break")
+    blocks = [
+        heading(3, "By longest break"),
+        paragraph(
+            "The locked release on the scored matches, by the longest break among the four players "
+            "of a match. A player's break is the number of days since the player's last earlier "
+            "match in the rating format of the match. A second match on the same day has a break "
+            "of 0 days. For both numbers, lower is better."
+        ),
+        _by_group(found, "Longest break, in days", ("share_mae", "brier"), {}),
+    ]
+    if any(one.withheld for one in found):
+        blocks.append(
+            paragraph(
+                f"Withheld means that the group has {MIN_MATCHES} matches or more. Its result, "
+                "together with other numbers of this report, would give those of fewer than "
+                f"{MIN_MATCHES} matches."
+            )
+        )
+    blocks.append(
+        paragraph(
+            "Only players who came back are seen, and they may differ from those who did not. So "
+            "the table does not show how accurate the rating of a player who is still away is."
+        )
+    )
+    return [*blocks, *_running_totals(result)]
+
+
+def _running_totals(result: CycleResult) -> list[str]:
+    """The same groups over all cycles, or why this report does not have them."""
+    if result.is_deviation:
+        return [
+            paragraph(
+                "The running totals of these groups over all cycles are only in the official "
+                "report of a cycle, and never in that of a deviation."
+            )
+        ]
+    found, without = result.break_totals, "This report has no running totals over all cycles, "
+    if found is None:
+        return [paragraph(f"{without}because they could not be worked out.")]
+    if reasons := _why_none(found):
+        return [paragraph(f"{without}because {', and because '.join(reasons)}.")]
+    return [
+        paragraph(
+            "The next table has the same groups over all cycles that have an official result so "
+            "far, also one with a higher number that was scored first. Each match counts as the "
+            "release that its cycle locked predicted it, and nothing was predicted again. A "
+            "deviation, a cycle that was declared ended and a cycle with fewer than "
+            f"{MIN_MATCHES} scored matches add nothing."
+        ),
+        _totals_table(found),
+        paragraph("These cycles are in the totals, each with the release that it locked:"),
+        bullets(
+            f"Cycle {one.cycle}: engine {code(one.engine_version)} with the settings "
+            f"{code(one.parameter_set)}"
+            for one in found.cycles
+        ),
+        paragraph(
+            "When the cycles locked different releases, a total mixes them. The totals have no "
+            "interval, because that would need the matches of the other cycles."
+        ),
+        paragraph(
+            "A group that its cycle's report shows joins the total at once, or with the next "
+            "totals when that report has none. All other matches wait. Those of a group join "
+            f"together once they are at least {MIN_MATCHES} and their "
+            "sum, together with the other numbers of the cycles' official reports, gives no "
+            f"results of fewer than {MIN_MATCHES} matches. Matches that have joined stay in every "
+            "later total."
+        ),
+    ]
+
+
+def _why_none(found: BreakTotals) -> list[str]:
+    """The reasons why there are no totals, each with its cycles."""
+    reasons = [
+        (found.unread, "the private {record} of {cycles} {be} missing or damaged"),
+        (
+            found.disagreeing,
+            "the private {record} of {cycles} {do} not fit with the others on which matches joined",
+        ),
+        (found.unpublished, "{cycles} {have} a finished run whose result is not published yet"),
+    ]
+    one = {"record": "record", "be": "is", "do": "does", "have": "has"}
+    more = {"record": "records", "be": "are", "do": "do", "have": "have"}
+    return [
+        text.format(cycles=_named(cycles), **(one if len(cycles) == 1 else more))
+        for cycles, text in reasons
+        if cycles
+    ]
+
+
+def _named(cycles: Sequence[int]) -> str:
+    if len(cycles) == 1:
+        return f"cycle {cycles[0]}"
+    *most, last = map(str, cycles)
+    return f"cycles {', '.join(most)} and {last}"
+
+
+def _totals_table(found: BreakTotals) -> str:
+    return table(
+        (
+            *("Longest break, in days", "Matches in the total"),
+            *(METRICS[name] for name in ("share_mae", "brier")),
+            "Matches that wait",
+        ),
+        [
+            (
+                one.name,
+                str(one.matches),
+                *(
+                    NO_MATCHES if mean is None else number(mean)
+                    for mean in (one.share_mae, one.brier)
+                ),
+                str(one.waiting),
+            )
+            for one in found.groups
+        ],
+    )
 
 
 def _declined(found: Declined) -> str:

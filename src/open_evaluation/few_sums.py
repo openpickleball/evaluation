@@ -40,6 +40,26 @@ def gives_a_few(new: Factors, given: Collection[Factors], *, wins: bool = False)
     """
     if wins and _leaves_an_odd_one(new, given):
         return True
+    rows, sizes = _by_cell(new, given)
+    large = sum(size >= MIN_MATCHES for size in sizes)
+    left = _without(rows, large, len(sizes))
+    if left is None:
+        return False
+    return _search(left, sizes)
+
+
+def is_a_sum(new: Factors, given: Collection[Factors]) -> bool:
+    """Whether the new row is a sum of the given ones, with any factors. It needs no search."""
+    rows, sizes = _by_cell(new, given)
+    for place in range(len(sizes)):
+        rows, pivot = _take_out(rows, place)
+        if pivot is not None and _NEW in pivot:
+            return False
+    return True
+
+
+def _by_cell(new: Factors, given: Collection[Factors]) -> tuple[list[_Row], list[int]]:
+    """The new row and the given ones over the cells, and the size of each cell, largest first."""
     factors: defaultdict[str, list[tuple[int, int]]] = defaultdict(list)
     for number, row in enumerate((new, *given)):
         for match, factor in row.items():
@@ -53,11 +73,7 @@ def gives_a_few(new: Factors, given: Collection[Factors], *, wins: bool = False)
         for number, factor in cell:
             rows[number][place] = factor % _PRIME
     rows[0][_NEW] = 1
-    large = sum(size >= MIN_MATCHES for size in sizes.values())
-    left = _without(rows, large, len(cells))
-    if left is None:
-        return False
-    return _search(left, [sizes[cell] for cell in cells])
+    return rows, [sizes[cell] for cell in cells]
 
 
 def _leaves_an_odd_one(new: Factors, given: Collection[Factors]) -> bool:

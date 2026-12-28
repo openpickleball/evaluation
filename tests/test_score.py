@@ -173,6 +173,7 @@ def test_the_run_folder_holds_the_private_files(scoring: ScorePlace) -> None:
     public = {f"report/{name}" for name in ("score.json", *scoring.public_record().files)}
     assert names == public | {
         "run.json",
+        "break-totals.json",
         "submitters.csv",
         "predictions-locked.csv",
         "published-sets.json",
@@ -217,6 +218,12 @@ def test_no_match_after_the_stop_changes_a_number(scoring: ScorePlace, tmp_path:
     result = scoring.score(deviation="Other rows after the stop.")
     for name, text in first.items():
         again = scoring.report(result.commit, name, "cycles/01/deviation-1")
+        # Only the official report has the running totals over the cycles.
+        text = "".join(
+            line
+            for line in text.splitlines(keepends=True)
+            if not line.startswith("locked,break_total,")
+        )
         assert again.replace("deviation 1,", "locked,") == text
 
 
