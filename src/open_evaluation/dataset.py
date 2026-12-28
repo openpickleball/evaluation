@@ -297,6 +297,11 @@ def read_matches(path: Path) -> list[MatchRecord]:
 
 def write_matches(path: Path, records: Iterable[MatchRecord]) -> None:
     """Write the records in the order of play. Raises InputError if they could not be read back."""
+    path.write_bytes(matches_csv(records))
+
+
+def matches_csv(records: Iterable[MatchRecord]) -> bytes:
+    """The matches.csv with these records, as write_matches writes it."""
     out = io.StringIO()
     writer = csv.writer(out, lineterminator="\n")
     writer.writerow(COLUMNS)
@@ -304,7 +309,7 @@ def write_matches(path: Path, records: Iterable[MatchRecord]) -> None:
         writer.writerow(_cells(record))
     data = out.getvalue().encode()
     parse_matches(data)
-    path.write_bytes(data)
+    return data
 
 
 def _confirmed_teams(match: Match) -> str:

@@ -34,7 +34,8 @@ Commits are signed off (`git commit -s`). The pull request says "Closes #28": pu
 
 ## Files that change
 
-- New `src/open_evaluation/label_matches.py`: the made-up matches. Two seasons of `standin.generate(1)`, the second 560 days later with match ids of its own, each doubles match followed by one of singles (`candidate._with_singles`, made public), every fifth match self-reported, and a planted foursome that repeats often enough to be declined.
+- New `src/open_evaluation/label_matches.py`: the made-up matches. Two seasons of `standin.generate(1)`, the second 560 days later with match ids of its own, each doubles match followed by one of singles (`candidate.with_singles`, now public), every fifth match self-reported, and a planted foursome that repeats often enough to be declined.
+- `src/open_evaluation/dataset.py`: `matches_csv`, the bytes that `write_matches` writes, because `check-cycles` needs the sha256 of the made-up matches and no file.
 - New `src/open_evaluation/label_change.py`: the script that runs one engine, the comparison, the record with its parser, and the command.
 - `src/open_evaluation/candidate.py`: only what the script needs to run an engine from a folder (`ENGINE_SCRIPT`, `unpack_engine`).
 - `src/open_evaluation/check_cycles.py`: criterion 6. `src/open_evaluation/cli.py`: the command.
