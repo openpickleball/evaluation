@@ -18,10 +18,11 @@ The seed, sizes, worlds, bars and reading rules are fixed when this pull request
 - 2026-12-26: the values of the rule in the issue.
 - 2026-12-27: a cross-check is added. There is no verdict when a second calculation differs from the main one by more than a limit that this plan fixes. Every other value stays.
 - 2026-12-27: this plan is approved.
+- 2026-12-27: 800 players in place of 600, because 600 at 60% never reaches 400 estimates.
 
 ## What was known before the design
 
-Throwaway pilots ran with their own seeds (leagues 1 to 40, and 5000 to 5035, under the text seed `pilot-...`). They had 600 players, 60% with an estimate, guesses off by an SD of 0.6 points and true levels with an SD of 0.6 points, where a point is the true one-point gap. 120 players came each night and played 3 rounds.
+Throwaway pilots ran with their own seeds (leagues 1 to 40, and 5000 to 5035, under the text seed `pilot-...`). They had 600 players, 60% with an estimate, guesses off by an SD of 0.6 points and true levels with an SD of 0.6 points, where a point is the true one-point gap. 120 players came each night and played 3 rounds. About 360 of the 600 gave an estimate, so these pilots did not apply the line of 400 players.
 
 Errors are medians in points of share, against true results of 11-3, 11-4 and 11-5. At about 2,250 usable matches, 40 leagues a cell:
 
@@ -37,6 +38,17 @@ Errors are medians in points of share, against true results of 11-3, 11-4 and 11
 - At about 6,700 usable matches the median width with three groups was 0.095 to 0.121, and the median error at most 0.3 points.
 - **The limit of the check.** At that size the main calculation minus the check lay between -0.078 and +0.046 in all 180 leagues with three groups by level or rating. With courts by own estimates it was +0.184 to +0.243. With courts by own estimates in half of the rounds the main calculation read 8 points high, and the difference was +0.035 to +0.102.
 - A limit of 0.08 blocked none of the 180 sound leagues and all of those with courts by own estimates. A limit of 0.06 blocked 11% of the sound leagues in one cell. **So the limit is 0.08.** It was chosen from these pilots, and the study tests it on other leagues.
+- **At 800 players** (30 leagues a cell, own seeds 9000 to 9029, medians in share), at least 440 players in every league had an estimate and 10 matches:
+
+  | Usable | True result | Courts | Error | Width | Leagues at 0.12 or narrower |
+  | --- | --- | --- | --- | --- | --- |
+  | about 7,800 | 11-3 | three groups by rating | +0.012 | 0.114 | 60% |
+  | about 7,800 | 11-5 | three groups by level | -0.004 | 0.088 | 93% |
+  | about 7,800 | 11-4 | three groups by own estimate | +0.227 | 0.094 | 97% |
+  | about 2,450 | 11-4 | mixed | -0.006 | 0.081 | 100% |
+  | about 2,450 | 11-4 | three groups by level | -0.021 | 0.154 | 0% |
+
+  With courts by own estimates the main calculation minus the check was +0.188 to +0.242, and a limit of 0.08 blocked all of them. In the four sound cells it was -0.067 to +0.014, and none was blocked.
 - A third calculation, one joint model of scores and estimates, was tried and dropped. It read 2 to 10 points low when courts followed the true level.
 
 ## The calculation: `src/open_evaluation/rating_gap.py`
@@ -78,7 +90,8 @@ The solver is Newton's method with conjugate gradients in plain Python, so there
 
 - Seed **20261230**, a constant that no option changes. **200 leagues** in each of 20 cells. League `n` of a cell starts from `seeded(20261230, "rating gap, <cell>", n)`, with one generator for each kind of draw, as in `weight_leagues.py`.
 - Engine 1.1.0 with `v1`. The ratio does not depend on the engine's scale, so `v2` would change little except where `v1` cuts ratings off at 2.0. The report says that this was not tested.
-- 600 players. True level normal with mean 3.8 and SD 0.6 points. 60% give an estimate: the true level plus a normal error with SD 0.6, kept within 2.00 to 8.00 and rounded to two decimals. Each night 120 random players play 3 rounds on 30 courts, one game to 11, win by 2, one night a week.
+- 800 players. True level normal with mean 3.8 and SD 0.6 points. 60% give an estimate: the true level plus a normal error with SD 0.6, kept within 2.00 to 8.00 and rounded to two decimals. Each night 120 random players play 3 rounds on 30 courts, one game to 11, win by 2, one night a week.
+- As in the pilots, the error with which a level is seen is drawn again in each round, and so is the guess that places a player without an estimate. Courts by rating follow the ratings at the start of the round. Partners are drawn at random inside a group, and inside each four in the strict cells.
 - A league is read at two nested sizes: up to its 2,500th and its 7,500th usable match.
 
 | Cells | Courts | True result |
