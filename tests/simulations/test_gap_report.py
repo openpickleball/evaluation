@@ -137,6 +137,27 @@ def test_the_top_when_no_league_is_ready() -> None:
     assert "n/a" in section(text, CHECK)
 
 
+def test_a_check_that_nothing_needed_is_not_said_to_fail() -> None:
+    def few(case: Case, usual: Made) -> Made:
+        return Made(players=399)
+
+    top = section(markdown(made_up(but(few))), TOP)
+    assert "**The study does not show that the check works.**" in top
+    # No rate was too high, so nothing says that it does not work.
+    assert "does not work" not in top
+
+
+@pytest.mark.parametrize("made", [Made(width=0.13), Made(0.03, width=0.13)])
+def test_a_cell_that_is_not_precise_is_not_said_to_miss(made: Made) -> None:
+    def wide(case: Case, usual: Made) -> Made | None:
+        return made if case.number == 4 else None
+
+    top = section(markdown(made_up(but(wide))), TOP)
+    assert "**The study does not show that the calculation finds the true share.**" in top
+    assert "does not find" not in top
+    assert NO_RULE in top
+
+
 def test_the_top_when_both_fail() -> None:
     def both(case: Case, usual: Made) -> Made | None:
         return off(case, usual) or unblocked(case, usual)
