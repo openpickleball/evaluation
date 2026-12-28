@@ -48,7 +48,16 @@ from .monitoring_report import ended_monitoring_blocks, monitoring_blocks
 from .published_sets import Compared
 from .records import RULES
 from .report_csv import csv_files
-from .report_numbers import METRICS, by_date, count, interval, percent, two_way, value
+from .report_numbers import (
+    METRICS,
+    NO_DATE_INTERVAL,
+    by_date,
+    count,
+    interval,
+    percent,
+    two_way,
+    value,
+)
 from .report_text import (
     bold,
     bullets,
@@ -624,7 +633,8 @@ def _candidate_numbers(result: CycleResult, comparison: Comparison) -> list[str]
             "Both sides are compared on the same matches, match by match. The difference is the "
             "locked release minus the candidate, so a positive difference favours the candidate. "
             f"The two-way interval {'is' if result.is_deviation else 'decides and is'} "
-            "conservative. The date interval is too narrow, because players recur across dates."
+            "conservative. The date interval is too narrow, because players recur across dates. "
+            f"{NO_DATE_INTERVAL}"
         ),
         table(
             ("Measure", "Locked release", "Candidate"),
@@ -728,8 +738,10 @@ def _baselines(result: CycleResult) -> list[str]:
         paragraph(
             "There are two 95% intervals. The two-way interval resamples dates and players. It is "
             "conservative, so it is more often too wide than too narrow. The date interval "
-            "resamples dates only. It is too narrow, because players recur across dates. A coin "
-            "flip scores the same on every match, so its own intervals have no width."
+            "resamples dates only. It is too narrow, because players recur across dates. "
+            f"{NO_DATE_INTERVAL} On so few dates there is no two-way interval either when the "
+            "same players are in every match. A coin flip scores the same on every match, so its "
+            "own intervals have no width."
         ),
         paragraph(
             "The numbers in the tables are rounded. Where this report says ahead, behind or no "

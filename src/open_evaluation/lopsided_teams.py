@@ -46,7 +46,7 @@ from .few_sums import Factors, gives_a_few
 from .intervals import RESAMPLES, SINGLE_DATES, Interval
 from .metrics import bin_index
 from .published_sets import publishes
-from .report_numbers import NO_MATCHES, by_date, count, two_way
+from .report_numbers import NO_DATE_INTERVAL, NO_MATCHES, by_date, count, two_way
 from .report_section import Section, SectionError
 from .report_text import bullets, code, heading, paragraph, table
 from .rows import Estimate, estimate, point_share
@@ -275,9 +275,7 @@ def _bins_text(data: CycleData, found: Lopsided, numbers: _Numbers) -> Iterator[
         "gaps and the bins of both sides are made from the ratings of the locked release just "
         "before the match. The candidate predicts from ratings of its own. The bins "
         f"are on a side-out rating scale of {SCALE}. The date intervals are too narrow, because "
-        "players recur across dates. A bin on "
-        f"{SINGLE_DATES} dates or fewer has none, because it would show the results of single "
-        "dates."
+        f"players recur across dates. {NO_DATE_INTERVAL}"
     )
     yield paragraph(
         "Numbers of the locked release that are below zero and fall from row to row are what a "

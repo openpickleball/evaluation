@@ -24,6 +24,7 @@ from .report_numbers import (
     FEW_MATCHES,
     MATCH_TYPES,
     METRICS,
+    NO_DATE_INTERVAL,
     NO_MATCHES,
     SIGNED_METRICS,
     by_date,
@@ -65,7 +66,8 @@ def calibration(result: CycleResult) -> list[str]:
             "100. Each table below puts the matches into bins by the predicted value and "
             "compares the mean prediction with what happened. Everything is seen from team A, "
             "the team that is listed first. The intervals resample the match dates, and they are "
-            "too narrow, because players recur across dates. A bin with few matches says little."
+            "too narrow, because players recur across dates. A bin with few matches says little. "
+            f"{NO_DATE_INTERVAL}"
         ),
         image(_reliability_alt(chances), RELIABILITY_SVG),
         heading(3, "Win probability of the locked release"),
@@ -178,7 +180,7 @@ def information_only(result: CycleResult) -> list[str]:
         paragraph(
             "None of these results decides anything. The method fixed the list before the cycle, "
             "so that nothing here was chosen after the fact. The intervals are the conservative "
-            "two-way ones. The date intervals are in `information.csv`."
+            f"two-way ones. The date intervals are in `information.csv`. {NO_DATE_INTERVAL}"
         ),
         paragraph(
             f"A group with 1 to {MIN_MEMBERS - 1} matches shows its count and no result, because "

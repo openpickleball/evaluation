@@ -18,7 +18,15 @@ from .cycle_data import MIN_MATCHES, CycleData
 from .engine_run import Prediction
 from .intervals import RESAMPLES, Interval
 from .metrics import accuracy, brier
-from .report_numbers import MATCH_TYPES, NO_MATCHES, count, interval, number, two_way
+from .report_numbers import (
+    MATCH_TYPES,
+    NO_DATE_INTERVAL,
+    NO_MATCHES,
+    count,
+    interval,
+    number,
+    two_way,
+)
 from .report_section import Section
 from .report_text import bullets, code, heading, paragraph, table
 from .rows import Estimate, by_date, estimate
@@ -186,7 +194,7 @@ def _introduction(
         f"each part shows how often the favourite won, next to {chances}. When the two are "
         "close, the chances were right on average. A match with even chances counts as half a win. "
         "The second table has the Brier score, where lower is better. Both give the two-way "
-        "interval, and `segments.csv` has the date intervals too."
+        f"interval, and `segments.csv` has the date intervals too. {NO_DATE_INTERVAL}"
     )
     both = " For both sides a match is in the bin of that release's chance." if found.both else ""
     yield paragraph(
