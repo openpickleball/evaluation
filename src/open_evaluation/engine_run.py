@@ -167,11 +167,11 @@ def _run_code[T](run: Callable[[], T]) -> T:
     except (Exception, SystemExit) as error:
         kind = type(error).__name__
         raise PredictionError(
-            f"the candidate's code failed: {kind}: {_without_codes(str(error))}"
+            f"the candidate's code failed: {kind}: {without_codes(str(error))}"
         ) from None
 
 
-def _without_codes(message: str) -> str:
+def without_codes(message: str) -> str:
     """The message of a candidate, or a note in its place when a code can still be read in it."""
     hidden = hide_codes(message)
     return "(its message can hold a code)" if looks_like_code(hidden) else hidden
@@ -241,5 +241,5 @@ def _run_wheel(
         result = subprocess.run([*command, *arguments], capture_output=True, text=True)
     if result.returncode != 0:
         last = (result.stderr.strip().splitlines() or ["no message"])[-1]
-        raise PredictionError(f"the candidate's engine failed: {_without_codes(last)}")
+        raise PredictionError(f"the candidate's engine failed: {without_codes(last)}")
     return result.stdout
