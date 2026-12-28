@@ -15,6 +15,8 @@ from ..output import say
 from ..publish import write_public_texts
 from ..terms import load_hashes
 from . import (
+    gap_report,
+    gap_study,
     reliability_report,
     reliability_study,
     weight_report,
@@ -67,6 +69,15 @@ def _team_weight(jobs: int) -> tuple[_Texts, _Draw]:
     return texts, partial(draw_weight_figures, results)
 
 
+def _rating_gap(jobs: int) -> tuple[_Texts, _Draw]:
+    from .gap_figures import draw_gap_figures
+
+    study, report = gap_study, gap_report
+    results = study.run_rating_gap(study.SEED, study.SIZES, jobs)
+    texts = {report.REPORT_NAME: report.markdown(results), **report.csv_files(results)}
+    return texts, partial(draw_gap_figures, results)
+
+
 # Each study with the names of its text files.
 _STUDIES = {
     NAME: (_self_reported, (REPORT_NAME, *CSV_NAMES)),
@@ -79,6 +90,7 @@ _STUDIES = {
         (win_weight_report.REPORT_NAME, *win_weight_report.CSV_NAMES),
     ),
     weight_study.NAME: (_team_weight, (weight_report.REPORT_NAME, *weight_report.CSV_NAMES)),
+    gap_study.NAME: (_rating_gap, (gap_report.REPORT_NAME, *gap_report.CSV_NAMES)),
 }
 
 
