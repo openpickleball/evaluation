@@ -17,7 +17,7 @@ from open_engine import Config, Match, MatchType
 
 import few_matches
 from few_matches import Publisher, team_a_won
-from open_evaluation import break_totals, breaks, few_batches, few_sums, segments
+from open_evaluation import break_totals, breaks, few_batches, few_sums, intervals, segments
 from open_evaluation.break_totals import BreakRecord, BreakTotals
 from open_evaluation.candidate import without_labels
 from open_evaluation.cycle_data import CycleData
@@ -131,6 +131,8 @@ PLANTED: Mapping[int, list[list[Away]]] = {
         [*of(30, 0, day=20), *of(few, 0, day=21), *of(20, 0, day=22), *of(45, 10)]
         for few in (25, 20, 5)
     ],
+    # The same group on two dates, one of them with five matches.
+    -7: [[*of(30, 0, day=20), *of(5, 0, day=21), *of(45, 10)]],
 }
 
 
@@ -403,6 +405,15 @@ def test_the_attack_finds_a_leak_without_the_withholding(
         monkeypatch.setattr(module, "gives_a_few", lambda new, given: False)
     found = [attacked(publisher, seed)[1] for seed in (*range(3), *PLANTED)]
     assert sum(size is not None for size in found) >= 3, found
+
+
+def test_the_attack_finds_the_single_dates_of_an_interval_on_few_dates(
+    publisher: Publisher, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Without the rule of METHOD.md, section 7, the ends of the group's interval give them."""
+    assert attacked(publisher, -7)[1] is None
+    monkeypatch.setattr(intervals, "SINGLE_DATES", 1)
+    assert attacked(publisher, -7)[1] == 5
 
 
 def test_the_attack_finds_each_planted_leak(

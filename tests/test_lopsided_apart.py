@@ -17,7 +17,7 @@ from open_engine import MatchType
 
 from few_matches import Publisher
 from lopsided_data import Teams, lopsided_cycle, number_of, rate_teams
-from open_evaluation import candidate_sections, lopsided_teams, segments
+from open_evaluation import candidate_sections, intervals, lopsided_teams, segments
 from open_evaluation.cycle_data import CycleData
 from score_repo import FEW, ScorePlace, copy_scoring
 from segment_data import club
@@ -271,6 +271,20 @@ def test_the_attack_finds_them_without_the_withholding(
     cycles = [planted(random.Random(seed)) for seed in range(CYCLES // 2)]
     found = [leak(report, read(report)) for report in published(publisher, cycles)]
     assert sum(size is not None for size in found) >= 5, found
+
+
+def test_the_attack_finds_the_single_dates_of_an_interval_on_few_dates(
+    publisher: Publisher, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Without the rule of METHOD.md, section 7, the ends of the intervals give them."""
+    monkeypatch.setattr(intervals, "SINGLE_DATES", 1)
+    cycles = [planted(random.Random(seed)) for seed in range(CYCLES)]
+    found = {}
+    for seed, report in enumerate(published(publisher, cycles)):
+        shares = read(report)
+        if shares.counted["dates"] and (size := leak(report, shares)):
+            found[seed] = size
+    assert len(found) >= 3, found
 
 
 def test_hidden_bins_and_equal_gaps_do_not_follow_from_the_bias(publisher: Publisher) -> None:

@@ -6,12 +6,14 @@ in 27 the same of three dates three times. Both are more than the 2.5% beyond ea
 is no date interval on so few dates (METHOD.md, section 7).
 """
 
+import csv
+import io
 from collections.abc import Sequence
 
 import pytest
 from open_engine import MatchType
 
-from open_evaluation import intervals
+from open_evaluation import intervals, segments
 from open_evaluation.information import build_information
 from open_evaluation.play_checks import build_play_checks
 from open_evaluation.rows import build_table, by_date
@@ -57,50 +59,62 @@ def test_without_the_rule_the_ends_would_be_the_means_of_single_dates(
     assert (found.low, found.high) == pytest.approx((lowest, highest))
 
 
+def published(monkeypatch: pytest.MonkeyPatch, played: Sequence[Played]) -> list[dict[str, str]]:
+    """The lines of segments.csv."""
+    data = cycle(played)
+    rate_as_chosen(monkeypatch, [(data, played)])
+    monkeypatch.setattr(segments, "RESAMPLES", FEW)
+    [text] = segments.build_segments(data).files.values()
+    return list(csv.DictReader(io.StringIO(text)))
+
+
 @pytest.mark.parametrize(
-    ("sizes", "hidden"),
+    ("sizes", "dated"),
     [
-        ((60, 3), "withheld"),
-        ((40, 20, 3), "withheld"),
-        ((40, 23), None),
-        ((20, 20, 20), None),
-        ((63,), None),
+        ((60, 3), False),
+        ((40, 20, 3), False),
+        ((40, 23), False),
+        ((63,), False),
         # Nobody can say which dates an end is a mix of.
-        ((20, 20, 20, 3), None),
+        ((20, 20, 20, 3), True),
     ],
 )
-def test_a_club_with_a_date_of_a_few_matches_is_withheld(
-    sizes: Sequence[int], hidden: str | None, monkeypatch: pytest.MonkeyPatch
+def test_a_club_on_few_dates_is_shown_without_a_date_interval(
+    sizes: Sequence[int], dated: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    played = [*OTHERS, *on_days(sizes, club=club(1))]
-    found = segment(monkeypatch, played, "Club 1")
-    assert (len(found.matches), found.hidden) == (sum(sizes), hidden)
+    lines = published(monkeypatch, [*OTHERS, *on_days(sizes, club=club(1))])
+    own = [one for one in lines if one["segment"] == "Club 1" and one["measure"] != "predicted"]
+    assert len(own) >= 6
+    for line in own:
+        assert (int(line["matches"]), line["hidden"]) == (sum(sizes), "")
+        assert line["value"]
+        assert (line["by_date_low"] != "") == dated
 
 
-def test_even_calls_leave_a_few_results_of_a_date(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_even_calls_on_a_date_hide_no_club(monkeypatch: pytest.MonkeyPatch) -> None:
     # The second date has 25 matches, and 5 of them have a favourite.
     own = [*on_days((30,), club=club(1)), *on_days((0, 5), club=club(1))]
     even = on_days((0, 20), club=club(1), chance=0.5)
     # Enough other even calls, so that nothing else hides the club.
     others = [Played(chance=0.5, won=n % 2 > 0) for n in range(60)]
-    assert segment(monkeypatch, [*OTHERS, *others, *own, *even], "Club 1").hidden == "withheld"
+    assert segment(monkeypatch, [*OTHERS, *others, *own, *even], "Club 1").hidden is None
 
 
-@pytest.mark.parametrize(("sizes", "hidden"), [((25, 3), "withheld"), ((25, 22), None)])
-def test_a_bin_with_a_date_of_a_few_matches_is_withheld(
-    sizes: Sequence[int], hidden: str | None, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("sizes", [(25, 3), (25, 22)])
+def test_a_bin_is_not_withheld_for_a_date_of_a_few_matches(
+    sizes: Sequence[int], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     own = [Played(club=club(1), chance=0.7, won=n % 3 > 0) for n in range(90)]
     others = [Played(chance=0.85, won=n % 3 > 0) for n in range(60)]
     played = [*OTHERS, *others, *own, *on_days(sizes, club=club(1), chance=0.85)]
     found = segment(monkeypatch, played, "Club 1")
     assert found.hidden is None
-    assert [(one.index, one.hidden) for one in found.bins] == [(7, None), (8, hidden)]
+    assert [(one.index, one.hidden) for one in found.bins] == [(7, None), (8, None)]
 
 
-@pytest.mark.parametrize(("sizes", "shown"), [((25, 3), False), ((25, 22), True)])
-def test_a_month_with_a_date_of_a_few_matches_is_withheld(
-    sizes: Sequence[int], shown: bool, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("sizes", [(25, 3), (25, 22)])
+def test_a_month_on_two_dates_is_shown_without_a_date_interval(
+    sizes: Sequence[int], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # April begins on day 31.
     april = [
@@ -113,16 +127,15 @@ def test_a_month_with_a_date_of_a_few_matches_is_withheld(
     data = cycle(played)
     rate_as_chosen(monkeypatch, [(data, played)])
     found = build_information(data, build_table(data, FEW), FEW)
-    values = {
-        one.group: one.estimate.value is not None for one in found.measures if one.table == "month"
-    }
-    assert values == {"2027-03": True, "2027-04": shown}
+    months = [one for one in found.measures if one.table == "month"]
+    assert {one.group for one in months} == {"2027-03", "2027-04"}
+    for one in months:
+        assert one.estimate.value is not None and one.estimate.two_way is not None
+        assert (one.estimate.by_date is None) == (one.group == "2027-04")
 
 
-@pytest.mark.parametrize(("submitted", "reason"), [(5, "few_together"), (25, None)])
-def test_the_share_gives_way_to_the_dates_of_a_match_type(
-    submitted: int, reason: str | None
-) -> None:
+@pytest.mark.parametrize("submitted", [5, 25])
+def test_the_share_does_not_give_way_to_the_dates_of_a_match_type(submitted: int) -> None:
     # Players submitted one of the two dates of the tournament, and a few league matches.
     played = [
         *on_days((20,), kind=MatchType.TOURNAMENT),
@@ -131,5 +144,5 @@ def test_the_share_gives_way_to_the_dates_of_a_match_type(
     ]
     data = many_submitters(cycle(played, "none"))
     found = build_play_checks(data, COUNTS).submitting_team
-    assert (found.matches, found.withheld) == (20 + submitted, reason)
-    assert (found.share_won is None) == (reason is not None)
+    assert (found.matches, found.withheld) == (20 + submitted, None)
+    assert found.share_won is not None

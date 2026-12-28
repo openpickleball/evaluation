@@ -287,12 +287,20 @@ def test_each_published_share_can_hide_a_bin(
     assert hidden({}, {}) is None
 
 
-def test_a_bin_on_few_dates_must_hold_enough_on_each(rated: Rated) -> None:
-    """On three dates the ends of a date interval are the means of single dates."""
-    teams = [replace(one, day=20 + n % 3) for n, one in enumerate(mixed(48, 0.5))]
-    assert lopsided_of(rated(teams)).bins[0].hidden == WITHHELD
-    teams = [replace(one, day=20 + n % 4) for n, one in enumerate(mixed(48, 0.5))]
-    assert lopsided_of(rated(teams)).bins[0].hidden is None
+@pytest.mark.parametrize(("dates", "dated"), [(2, False), (3, False), (4, True)])
+def test_a_bin_on_few_dates_is_shown_without_a_date_interval(
+    dates: int, dated: bool, rated: Rated
+) -> None:
+    """On three dates the ends of a date interval would be the means of single dates."""
+    teams = [replace(one, day=20 + n % dates) for n, one in enumerate(mixed(48, 0.5))]
+    data = rated(teams)
+    assert lopsided_of(data).bins[0].hidden is None
+    section = build_lopsided_teams(data)
+    own = [one for one in lines(section) if one["kind"] == "bin" and one["from"] == "0.0"]
+    assert len(own) == 2
+    for line in own:
+        assert line["value"] and line["two_way_low"]
+        assert (line["by_date_low"] != "") == dated
 
 
 @pytest.mark.parametrize(
@@ -304,20 +312,17 @@ def test_a_bin_on_few_dates_must_hold_enough_on_each(rated: Rated) -> None:
         ({}, {"default": None}),
     ],
 )
-def test_the_single_dates_of_an_older_number_can_hide_a_bin(
+def test_the_single_dates_of_an_older_number_hide_no_bin(
     own: dict[str, object], others: dict[str, object], rated: Rated
 ) -> None:
-    """A number on three dates gives each of them, and the bin is most of the first one."""
+    """A number on three dates gives none of them, although the bin is most of the first one."""
     lopsided, equal = Teams(0.4, 0.0), Teams(0.7, 0.7)
     first = [*[replace(lopsided, day=20)] * 40, *[replace(equal, day=20)] * 5]
     rest = [*[replace(equal, day=21)] * 30, *[replace(equal, day=22)] * 30]
 
-    def hidden(own: dict[str, object], others: dict[str, object]) -> str | None:
-        teams = [replace(one, **own) for one in (*first, *rest)]
-        return lopsided_of(rated([*teams, *[replace(equal, **others)] * 45])).bins[0].hidden
-
-    assert hidden(own, others) == WITHHELD
-    assert hidden({}, {}) is None
+    teams = [replace(one, **own) for one in (*first, *rest)]
+    data = rated([*teams, *[replace(equal, **others)] * 45])
+    assert lopsided_of(data).bins[0].hidden is None
 
 
 def test_who_won_never_decides_what_is_shown(rated: Rated) -> None:
@@ -521,13 +526,17 @@ def test_no_fit_is_made_on_matches_of_the_window(
 def test_the_text_says_whose_ratings_make_the_bins_and_what_a_date_interval_can_give(
     rated: Rated,
 ) -> None:
-    """Here no other number is needed, because each of the three dates has sixteen matches."""
-    teams = [replace(one, day=20 + n % 3) for n, one in enumerate(mixed(48, 0.5))]
+    """The bias of all matches less the two larger bins would be that of the ten others."""
+    teams = [*[Teams(0.4, 0.0)] * 40, *[Teams(0.8, 0.0)] * 30, *[Teams(0.7, 0.7)] * 10]
     body = build_lopsided_teams(rated(teams)).body
-    assert "| Below 0.5 | 48 | withheld |" in body
+    assert "| 0.5 to below 1.0 | 30 | withheld |" in body
     assert (
-        "- Withheld: alone with its date interval, or together with other numbers of this report, "
-        "the result would give those of fewer than 20 matches."
+        "- Withheld: together with other numbers of this report, the result would give those of "
+        "fewer than 20 matches."
+    ) in body
+    assert (
+        "The date intervals are too narrow, because players recur across dates. A bin on 3 dates "
+        "or fewer has none, because it would show the results of single dates."
     ) in body
     assert (
         "The gaps and the bins of both sides are made from the ratings of the locked release just "

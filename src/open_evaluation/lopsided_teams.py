@@ -24,9 +24,9 @@ are no such sum:
 - the fit: it is a quotient of sums in which each match has another factor as well
 Who won, and every number that is made from it, is another quantity (segment_groups).
 
-As in every part of a report, single dates have rows on up to 3 dates (intervals.SINGLE_DATES). On
-4 dates or more an end of a date interval is a mix of dates. It can rest on fewer than 20 matches,
-and the search does not cover that.
+As in every part of a report, no interval gives the mean of a single date (intervals.SINGLE_DATES).
+On 4 dates or more an end of a date interval is a mix of dates. It can rest on fewer than 20
+matches, and the search does not cover that.
 """
 
 import csv
@@ -50,7 +50,7 @@ from .report_numbers import NO_MATCHES, by_date, count, two_way
 from .report_section import Section, SectionError
 from .report_text import bullets, code, heading, paragraph, table
 from .rows import Estimate, estimate, point_share
-from .segment_groups import FEW, WITHHELD, ones, player_ratings_before, with_dates
+from .segment_groups import FEW, WITHHELD, ones, player_ratings_before
 from .weight_fit import MIN_MATCHES as FEWEST_TO_FIT
 from .weight_fit import WARNINGS, Reason, WeightFit, fit_weight, shown
 from .withheld import CANDIDATE, DEFAULTS, counts_only, shown_kinds, shown_systems
@@ -183,8 +183,9 @@ def lopsided_of(data: CycleData) -> Lopsided:
         elif len(matches[place]) < MIN_MATCHES:
             hidden[place] = FEW
         else:
-            rows = with_dates(matches[place], members[place])
-            hidden[place] = None if _add(rows, given) else WITHHELD
+            hidden[place] = WITHHELD if gives_a_few(members[place], given) else None
+            if hidden[place] is None:
+                given.append(members[place])
     return Lopsided(
         tuple(
             LopsidedBin(tuple(own), signs, hidden[place])
@@ -192,17 +193,6 @@ def lopsided_of(data: CycleData) -> Lopsided:
         ),
         equal,
     )
-
-
-def _add(rows: Iterable[Factors], given: list[Factors]) -> bool:
-    """Add these rows to the given ones, or none if one of them gives a few matches away."""
-    after = [*given]
-    for row in rows:
-        if gives_a_few(row, after):
-            return False
-        after.append(row)
-    given[:] = after
-    return True
 
 
 def _share_rows(data: CycleData) -> list[Factors]:
@@ -225,8 +215,8 @@ def _share_rows(data: CycleData) -> list[Factors]:
     for match in scored:
         bins[bin_index(data.locked[match.match_id].expected)].append(match)
     return [
-        *(row for own, side in biases for row in with_dates(own, _favourites(own, side))),
-        *(row for _, own in sorted(bins.items()) for row in with_dates(own, ones(own))),
+        *(_favourites(own, side) for own, side in biases),
+        *(ones(own) for _, own in sorted(bins.items())),
     ]
 
 
@@ -285,7 +275,9 @@ def _bins_text(data: CycleData, found: Lopsided, numbers: _Numbers) -> Iterator[
         "gaps and the bins of both sides are made from the ratings of the locked release just "
         "before the match. The candidate predicts from ratings of its own. The bins "
         f"are on a side-out rating scale of {SCALE}. The date intervals are too narrow, because "
-        "players recur across dates."
+        "players recur across dates. A bin on "
+        f"{SINGLE_DATES} dates or fewer has none, because it would show the results of single "
+        "dates."
     )
     yield paragraph(
         "Numbers of the locked release that are below zero and fall from row to row are what a "
@@ -320,8 +312,8 @@ def _reasons(data: CycleData, found: Lopsided) -> Iterator[str]:
         )
     if WITHHELD in used:
         yield (
-            "Withheld: alone with its date interval, or together with other numbers of this "
-            f"report, the result would give those of fewer than {MIN_MATCHES} matches."
+            "Withheld: together with other numbers of this report, the result would give those of "
+            f"fewer than {MIN_MATCHES} matches."
         )
 
 

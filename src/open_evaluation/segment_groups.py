@@ -10,10 +10,9 @@ those of the candidate, who won, and the chances that each of the two gave. For 
 the rows below hold the factor of every match in every published sum. A new sum is shown only
 when it gives nothing away of 1 to 19 matches together with all the rows before it.
 
-The ends of a date interval are numbers too. On at most 3 dates (intervals.SINGLE_DATES) they are
-the means of single dates, because d dates are all the same one in d to the power of -d of the
-resamples, and that is more than the 2.5% of each tail. So a set on so few dates also brings a
-row for each date, for every mean that has a date interval.
+The ends of an interval are numbers too. None of them is the mean of a single date, because
+intervals.py makes no interval that would give one. So a mean brings one row, whatever its dates.
+On 4 dates or more an end is a mix of several, and the search does not cover that.
 
 The experience groups and the comparison with no burn-in add no row here. The group with 5 or
 more earlier matches is the common set of the baseline table. The other groups have no scored
@@ -24,7 +23,6 @@ when each of their parts has 20 matches or more (information._no_burn_in).
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, fields, replace
-from datetime import date
 from typing import Literal
 
 from open_engine import Match, MatchType, Player, RatingEngine, ledger_order
@@ -32,7 +30,6 @@ from open_engine import Match, MatchType, Player, RatingEngine, ledger_order
 from .cycle_data import MIN_MATCHES, CycleData
 from .engine_run import Prediction
 from .few_sums import Factors, gives_a_few
-from .intervals import SINGLE_DATES
 from .kept_answer import kept
 from .metrics import bin_index
 from .withheld import CANDIDATE, DEFAULTS, shown_kinds, shown_systems
@@ -151,26 +148,15 @@ def published_rows(data: CycleData) -> Rows:
     bins = [members for _, members in _in_bins(scored, data.locked)]
     compared = [match for match in scored if match.match_id in systems.get(CANDIDATE, ())]
     return Rows(
-        locked_errors=[row for one in sets for row in with_dates(one, ones(one))],
-        candidate_errors=with_dates(compared, ones(compared)) if compared else [],
+        locked_errors=[ones(one) for one in sets],
+        candidate_errors=[ones(compared)] if compared else [],
         results=[
-            *(row for one in bins for row in with_dates(one, ones(one))),
-            *(row for one in sets for row in with_dates(one, favourites(one, data.locked))),
+            *(ones(one) for one in bins),
+            *(favourites(one, data.locked) for one in sets),
         ],
         # The mean chance of a bin has no interval.
         locked_chances=[_unknown_chances(one, data) for one in bins],
     )
-
-
-def with_dates(matches: Iterable[Match], row: Factors) -> list[Factors]:
-    """The row of a mean over these matches, and those of the single dates that its ends give.
-
-    The dates are those of all the matches of the mean, also of those without a factor.
-    """
-    dates: defaultdict[date, dict[str, int]] = defaultdict(dict)
-    for match in matches:
-        dates[match.played_on][match.match_id] = row.get(match.match_id, 0)
-    return [row, *(dates.values() if 1 < len(dates) <= SINGLE_DATES else ())]
 
 
 def favourites(matches: Iterable[Match], predictions: Mapping[str, Prediction]) -> Factors:
@@ -287,8 +273,8 @@ def _line_rows(
     data: CycleData, matches: Sequence[Match], both: bool
 ) -> dict[str, Sequence[Factors]]:
     """The rows of the line for all matches of a segment, and of its Brier scores."""
-    signs = with_dates(matches, favourites(matches, data.locked))
-    errors = with_dates(matches, ones(matches))
+    signs = [favourites(matches, data.locked)]
+    errors = [ones(matches)]
     rows = {"locked_errors": errors, "results": signs, "locked_chances": signs}
     if both:
         rows |= {"candidate_errors": errors, "candidate_chances": signs}
@@ -307,10 +293,10 @@ def _unknown_chances(matches: Iterable[Match], data: CycleData) -> Factors:
 def _bin_rows(
     data: CycleData, matches: Sequence[Match], both: bool
 ) -> dict[str, Sequence[Factors]]:
-    """The rows of a bin. Only the share that team A won has an interval."""
+    """The rows of a bin."""
     row = ones(matches)
     rows = {
-        "results": with_dates(matches, row),
+        "results": [row],
         "locked_chances": [_unknown_chances(matches, data)],
     }
     return rows | ({"candidate_chances": [row]} if both else {})

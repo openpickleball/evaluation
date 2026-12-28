@@ -18,7 +18,7 @@ import pytest
 from open_engine import MatchType
 
 from few_matches import Published, Publisher, team_a_won
-from open_evaluation import few_sums, play_checks, segment_groups, segments
+from open_evaluation import few_sums, intervals, play_checks, segment_groups, segments
 from open_evaluation.candidate import without_labels
 from open_evaluation.cycle_data import CycleData
 from score_repo import FEW, ScorePlace, copy_scoring
@@ -506,6 +506,20 @@ def test_the_search_finds_what_would_be_given_away(
         *("chances locked", "chances candidate", "share", "odd or even"),
     }, found
     assert found.total() >= 25, found
+
+
+def test_the_search_finds_the_single_dates_of_an_interval_on_few_dates(
+    publisher: Publisher, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Without the rule of METHOD.md, section 7, the ends of the intervals give them."""
+    monkeypatch.setattr(intervals, "SINGLE_DATES", 1)
+    found, counted = Counter(), Counter()
+    for report in published(publisher, range(CYCLES // 2)):
+        numbers = read(report)
+        counted += numbers.counted
+        found.update(leaks(report, numbers))
+    assert counted["dates"] >= 100 and not counted["on few dates"], counted
+    assert min(found["errors locked"], found["errors candidate"], found["results"]) >= 2, found
 
 
 def test_the_search_sees_a_result_that_is_odd_or_even(
