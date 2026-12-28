@@ -100,7 +100,11 @@ def test_the_largest_movers_go_with_the_export(
     assert run_command(shifted, date(2028, 12, 4), "--delete") == 0
     assert "rating-movers.csv" in capsys.readouterr().out
     assert not list(shifted.records.rglob("rating-movers.csv"))
-    assert {path.name for path in folder.iterdir()} == {"run.json", "report"}
+    assert {path.name for path in folder.iterdir()} == {
+        "run.json",
+        "report",
+        "break-totals.json",
+    }
     left = [path for path in folder.rglob("*") if path.is_file()]
     assert not any(names_a_player(path.read_text()) for path in left)
 

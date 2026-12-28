@@ -270,7 +270,7 @@ def test_the_report_has_the_totals_and_the_release_of_each_cycle(result: CycleRe
     assert "- Cycle 1: engine `1.0.0` with the settings `v1`" in text
     assert "- Cycle 3: engine `1.1.0` with the settings `v2`" in text
     assert "a total mixes them" in text
-    assert "no interval, because the matches of earlier cycles are not kept" in text
+    assert "no interval, because that would need the matches of the earlier cycles" in text
     assert "wait" in text
 
 

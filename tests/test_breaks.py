@@ -11,7 +11,7 @@ from open_engine import MatchType
 
 from conftest import engine_match, match_id
 from few_matches import Published, Publisher, brier, make_parts, mean, plan, row_of, two_way
-from open_evaluation import information, information_report
+from open_evaluation import information, information_report, score
 from open_evaluation.cycle_data import CycleData
 from open_evaluation.engine_run import Prediction
 from score_data import cycle_of
@@ -233,6 +233,7 @@ def test_every_other_word_and_number_of_a_report_stays(
     after = [publisher(data) for data in cycles]
     monkeypatch.setattr(information, "_by_longest_break", lambda data, resamples: ())
     monkeypatch.setattr(information_report, "_longest_break", lambda result: [])
+    monkeypatch.setattr(score, "_break_totals", lambda run, data: None)
     for data, one in zip(cycles, after, strict=True):
         before = publisher(data)
         files = dict(one.files)

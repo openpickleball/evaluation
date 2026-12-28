@@ -9,6 +9,7 @@ asks that a person reads it before it is pushed.
 
 import argparse
 import hashlib
+import logging
 import re
 import shlex
 import tempfile
@@ -23,6 +24,14 @@ from typing import get_args
 from open_engine import Config
 
 from . import OpenEvalError
+from .break_totals import (
+    BREAKS_FILE,
+    BreakRecord,
+    BreakTotals,
+    add_up,
+    parse_record,
+    record_of,
+)
 from .candidate import release_lock
 from .candidate_sections import (
     DESCRIPTIONS,
@@ -43,7 +52,7 @@ from .commits import (
 )
 from .compared_reports import SETS_FILE, compare_with_earlier, read_sets, sets_file
 from .criteria import TOO_FEW, TOO_FEW_BY_BOTH, Criterion, Decision, decide, not_tested
-from .cycle_data import CycleData, build_cycle_data
+from .cycle_data import MIN_MATCHES, CycleData, build_cycle_data
 from .cycle_report import REPORT_FILE, render
 from .cycle_result import CycleResult, SubmitterCheck
 from .dataset import InputError
@@ -61,7 +70,7 @@ from .deviations import (
 )
 from .ended import LOCKED_LATE, EndedCycle, ended_file, finished_run, late_cycles, read_ended
 from .engine_run import CANDIDATE_PREDICTIONS, predictions_csv
-from .information import build_information
+from .information import breaks_of, build_information
 from .intervals import RESAMPLES, Interval
 from .lock import cycle_number
 from .lock_correction import CorrectedLock, read_lock
@@ -144,6 +153,8 @@ from .source import files_at, running_package
 from .terms import HASH_LIST, ForbiddenTermError, check_text, parse_hashes
 from .typed_json import JsonError, encode
 from .window_counts import UnreadableCountsError, WindowCounts
+
+_log = logging.getLogger(__name__)
 
 _REPORT = "report"  # the folder of the public files, inside the folder of a run
 _LOCKED_PREDICTIONS = "predictions-locked.csv"
@@ -1135,8 +1146,65 @@ def _compute(
         failed_attempt=run.failed_attempt,
         monitoring=run.monitoring,
         ended_monitoring=run.ended_monitoring,
+        break_totals=_break_totals(run, data) if _adds_to_totals(run, data) else None,
     )
     return result, sets
+
+
+# The running totals by longest break. They only inform, so no error in them ends a locked run.
+
+
+def _adds_to_totals(run: _Run, data: CycleData) -> bool:
+    return not run.is_deviation and not data.too_few
+
+
+def _own_breaks(run: _Run, data: CycleData) -> BreakRecord:
+    return record_of(data, breaks_of(data), run.names.cycle, run.base.engine.release)
+
+
+def _break_totals(run: _Run, data: CycleData) -> BreakTotals | None:
+    """The totals through this cycle, or None when they could not be worked out."""
+    try:
+        records, unread = _earlier_breaks(run)
+        if unread:
+            return BreakTotals((), (), unread)
+        return add_up([*records, _own_breaks(run, data)])
+    except Exception as error:  # noqa: BLE001  (whatever it is, the result is worth more)
+        _log_no_totals(error)
+        return None
+
+
+def _earlier_breaks(run: _Run) -> tuple[list[BreakRecord], tuple[int, ...]]:
+    """The records of the cycles before this one with a result, and the cycles without one."""
+    found, unread = [], []
+    for cycle, scored in sorted(run.remote.scored.items()):
+        # With so few scored matches a cycle has no result, and nothing to add.
+        if cycle >= run.names.cycle or scored.record.scored_matches < MIN_MATCHES:
+            continue
+        try:
+            public = find_public_run(run.top, run.store, CycleNames(cycle), scored.commit)
+            if public is None:
+                unread.append(cycle)
+                continue
+            data = run.store.run_file(cycle, public[0], BREAKS_FILE)
+            found.append(parse_record(data, scored.record))
+        except (OpenEvalError, OSError):
+            unread.append(cycle)
+    return found, tuple(unread)
+
+
+def _breaks_file(run: _Run, data: CycleData) -> dict[str, bytes]:
+    """The private record for the later cycles. Without it their reports have no totals."""
+    try:
+        return {BREAKS_FILE: encode(_own_breaks(run, data))}
+    except Exception as error:  # noqa: BLE001  (as above)
+        _log_no_totals(error)
+        return {}
+
+
+def _log_no_totals(error: Exception) -> None:
+    # Its message can quote a code.
+    _log.warning("The totals by longest break failed: %s", type(error).__name__)
 
 
 def _compare_reports(run: _Run, sets: MatchSets) -> Compared:
@@ -1210,6 +1278,8 @@ def _make_files(
 ) -> tuple[dict[str, str], dict[str, bytes]]:
     """The public files of the run and its private ones, by name. Nothing is written yet."""
     private = _private_files(result) | {SETS_FILE: sets_file(sets, result.compared)}
+    if _adds_to_totals(run, result.data):
+        private |= _breaks_file(run, result.data)
     texts = render(result)
     # An engine of its own process reads this package from the disk while the run goes on.
     if running_package() != run.base.package:
@@ -1250,6 +1320,7 @@ def _private_files(result: CycleResult) -> dict[str, bytes]:
         RUN_FILE,
         SUBMITTERS_FILE,
         SETS_FILE,
+        BREAKS_FILE,
         _FAILURE,
         _LOCKED_PREDICTIONS,
         CANDIDATE_PREDICTIONS,

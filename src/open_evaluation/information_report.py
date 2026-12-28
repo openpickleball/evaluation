@@ -291,7 +291,7 @@ def _running_totals(result: CycleResult) -> list[str]:
         paragraph(
             "The next table has the same groups over all cycles so far. Each match counts as the "
             "release that its cycle locked predicted it, and nothing was predicted again. A "
-            "deviation, a cycle that ended without a result and a cycle with fewer than "
+            "deviation, a cycle that was declared ended and a cycle with fewer than "
             f"{MIN_MATCHES} scored matches add nothing."
         ),
         _totals_table(found),
@@ -303,7 +303,7 @@ def _running_totals(result: CycleResult) -> list[str]:
         ),
         paragraph(
             "When the cycles locked different releases, a total mixes them. The totals have no "
-            "interval, because the matches of earlier cycles are not kept."
+            "interval, because that would need the matches of the earlier cycles."
         ),
         paragraph(
             "A group that its cycle's report shows joins the total at once. All other matches "

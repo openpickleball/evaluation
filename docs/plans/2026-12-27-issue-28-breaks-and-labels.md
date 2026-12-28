@@ -28,7 +28,7 @@ Everything else is a reading of the session that wrote this.
 9. A missing or damaged private file of an earlier cycle never stops a score. The report then gives no totals, and names the cycle.
 10. A deviation gives its own cycle's table and no totals, and adds nothing. Neither does a cycle that was declared ended or that had fewer than 20 scored matches.
 11. The report says that only players who came back are seen, and which release each cycle in the totals was predicted with.
-12. No existing assertion changes, but for two that the maintainer approved on 2026-12-28: `"break-totals.json"` joins the set in `test_the_run_folder_holds_the_private_files` (`tests/test_score.py`), and `"break"` joins the set in `test_every_result_has_its_matches_among_the_recorded_sets` (`tests/test_published_sets.py`). If another one has to, the implementer stops and returns `BLOCKED` with it.
+12. No existing assertion changes, but for four that the maintainer approved on 2026-12-28: `"break-totals.json"` joins the set in `test_the_run_folder_holds_the_private_files` (`tests/test_score.py`), `"break"` joins the set in `test_every_result_has_its_matches_among_the_recorded_sets` (`tests/test_published_sets.py`), `"break-totals.json"` joins the names that are left after the deletion in `test_the_largest_movers_go_with_the_export` (`tests/test_rating_shifts_private.py`), and `test_no_match_after_the_stop_changes_a_number` (`tests/test_score.py`) leaves the lines `locked,break_total,` out of the locked run's text before it compares. If another one has to, the implementer stops and returns `BLOCKED` with it.
 13. The issue names the open task for the label check.
 
 ## The words of `METHOD.md`

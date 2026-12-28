@@ -43,10 +43,11 @@ _RUN = re.compile("run-([1-9][0-9]*)")
 _CORRECTION = re.compile(r"r([1-9][0-9]*)\.json")
 _NOTE = re.compile(r"note-([1-9][0-9]*)\.json")
 _PENDING_CORRECTION = re.compile(r"r([1-9][0-9]*)\.pending-([0-9a-f]+)\.json")
-# What can hold a code and is made from an export. The rest of a run is its record and report.
+# What can hold a code and is made from an export. The rest of a run is its record, its report
+# and its sums by longest break, which hold no code.
 _DERIVED = re.compile(
     r"locks/cycle-[0-9]{2,}(\.pending-[0-9a-f]+)?/(history\.csv|\.new-[^/]+)"
-    r"|scores/cycle-[0-9]{2,}/run-[1-9][0-9]*/(?!(run\.json|failure\.txt|report)(/|$)).+"
+    r"|scores/cycle-[0-9]{2,}/run-[1-9][0-9]*/(?!(run\.json|failure\.txt|break-totals\.json|report)(/|$)).+"
 )
 
 _WHEN_BY_HAND = (
