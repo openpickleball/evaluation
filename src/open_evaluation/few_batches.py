@@ -122,10 +122,13 @@ class _Search:
         """
         fewest, others = MIN_MATCHES, frozenset()
         # Each sum has a first of these batches, and those after it with any factor. One that the
-        # others give already adds no sum.
+        # others give already adds no sum. A search that got too long can give 0 for any other.
         for place in reversed(parts):
-            if found := self._fewest_left(cycle, place, others):
-                fewest, others = min(fewest, found), others | {place}
+            given = [*self.rows[cycle], *(self.batches[one][cycle] for one in sorted(others))]
+            if is_a_sum(self.batches[place][cycle], given):
+                continue
+            fewest = min(fewest, self._fewest_left(cycle, place, others))
+            others |= {place}
         return fewest
 
 
