@@ -13,8 +13,8 @@ from open_evaluation.simulations.weight_study import Sizes
 
 SMALL_SEED = 7
 SMALL_SIZES = Sizes(leagues=2, matches=(20, 60))
-# Mixed courts, groups by rating, half by own estimates, and form.
-FEW_CELLS = tuple(replace(CELLS[at], players=48, present=24) for at in (1, 6, 13, 16))
+# Mixed courts, groups by rating, both cells by own estimates, and form.
+FEW_CELLS = tuple(replace(CELLS[at], players=48, present=24) for at in (1, 6, 12, 13, 16))
 
 
 @cache

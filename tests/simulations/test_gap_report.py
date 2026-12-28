@@ -96,7 +96,7 @@ def test_the_sections_stand_in_the_order_of_the_plan() -> None:
 def test_the_top_when_both_conditions_hold() -> None:
     top = section(fine_text(), TOP)
     assert HOLDS in top and NO_RULE not in top
-    assert "can be added to `METHOD.md`" in top
+    assert "is added to `METHOD.md` in the pull request that publishes this report" in top
     assert tables(top) == []
 
 
@@ -168,6 +168,45 @@ def test_the_top_when_both_fail() -> None:
     assert len(tables(top)) == 2 and top.count(NO_RULE) == 1
 
 
+def width_of(numbers: tuple[int, ...], small: float, large: float) -> str:
+    """The top of the report when some cells have these widths, and a check that is far off."""
+
+    def change(case: Case, usual: Made) -> Made | None:
+        if case.number not in numbers:
+            return None
+        return Made(width=large if case.last else small, check=0.2)
+
+    return plain(section(markdown(made_up(but(change))), TOP))
+
+
+def test_the_second_condition_says_all_that_it_needs() -> None:
+    top = plain(section(fine_text(), TOP))
+    for words in (
+        "at least half of the leagues of cell 13",
+        "at least one league of cells 1 to 9",
+        "in each of cells 13 and 14",
+        "none of cells 1 to 12",
+        "not settled",
+    ):
+        assert words in top, words
+
+
+def test_a_check_that_was_not_tried_on_own_estimates_is_said_so() -> None:
+    top = width_of((13, 14), 0.2, 0.2)
+    assert "**The study does not show that the check works.**" in top and NO_RULE in top
+    assert "at 7,500 usable matches, 0 of 200 leagues of cell 13 were ready for a verdict" in top
+    assert "blocks a sound league" not in top
+    assert "**The calculation finds the true share.**" in top
+    assert "of cell 13 were ready" not in width_of((14,), 0.2, 0.2)
+
+
+def test_leagues_that_were_ready_only_at_the_smaller_size_tried_the_check_there() -> None:
+    top = width_of(tuple(range(1, 10)), 0.1, 0.2)
+    assert "| 2,500 | 1,800 of 1,800 |" in top
+    assert "could not be tried" not in top
+    assert "how often the check blocks a sound league at 7,500 usable matches" in top
+
+
 # What the study can't say, and what was run
 
 
@@ -180,12 +219,24 @@ def test_the_limits() -> None:
         "courts that we chose",
         "Only large misses are found",
         "about 63%",
-        "about 85%",
+        "about 86%",
         "about three times the least data",
         "cannot be corrected",
         "`v2` was not tested",
         "not separate confirmations",
         "not corrected",
+    ):
+        assert words in text, words
+
+
+def test_the_exceptions_to_how_a_league_is_played_are_named() -> None:
+    text = plain(section(fine_text(), RUN))
+    assert "What all leagues have in common" not in text
+    for words in (
+        "the estimates in cells 15 and 16",
+        "the log-odds of a point in cells 17 and 18",
+        "the true levels after the start in cells 19 and 20",
+        "at least 5 earlier matches",
     ):
         assert words in text, words
 
@@ -252,7 +303,36 @@ def test_the_cells_without_a_bar_that_miss_are_named() -> None:
     assert NAMES[14] in named and NAMES[15] not in named
     assert "a shared habit" in named
     none = section(section(fine_text(), FOUND), "The cells without a bar")
-    assert "None of them" in none and not any(name in none for name in NAMES)
+    assert (
+        "None of cells 10 to 12 and 15 to 20 is precise and does not recover the true share at "
+        "7,500 usable matches." in none
+    )
+    assert "Of cells 10 to 12 and 15 to 20," in named
+    for text in (named, none):
+        assert 'cells 13 and 14 is in the section "Does the check work"' in text
+    assert not any(name in none for name in NAMES)
+
+
+def test_a_narrow_interval_is_only_one_need_of_a_verdict() -> None:
+    def few(case: Case, usual: Made) -> Made:
+        return Made(players=300)
+
+    text = markdown(made_up(but(few)))
+    assert tables(section(text, RULE))[0][0]["Not enough data"] == "100.0%"
+    found = plain(section(text, FOUND))
+    assert "so that the rule could give a verdict" not in found
+    assert "A verdict also needs enough players and usable matches" in found
+
+
+def test_the_figure_is_explained() -> None:
+    text = plain(section(section(fine_text(), FOUND), "The figure"))
+    assert "Where no league of a cell has a result, the figure says so" in text
+
+
+def test_the_files_do_not_promise_what_they_lack() -> None:
+    text = plain(section(fine_text(), "Files"))
+    assert "every number of the tables" not in text
+    assert "The 95% intervals of the rates" in text and "are not in it" in text
 
 
 def test_the_rates_of_the_check() -> None:
@@ -299,7 +379,7 @@ def test_the_other_calculations() -> None:
 def test_a_tiny_run_has_a_whole_report() -> None:
     text = markdown(small_gap())
     assert re.findall(r"^## (.*)$", text, re.MULTILINE) == SECTIONS
-    assert "None" not in text.replace("None of them", "") and "nan" not in text
+    assert "None" not in text.replace("None of cells", "") and "nan" not in text
     # Two leagues have no interval of a median.
     assert "[n/a]" in text
     assert "20 and 60 usable matches" in text
@@ -314,7 +394,7 @@ def test_leagues_without_a_result_leave_no_empty_number() -> None:
     (row, *_) = tables(section(text, FOUND))[0]
     assert row["Leagues with a result"] == "0 of 200"
     assert (row["Median error"], row["Reading"]) == ("n/a", "not precise")
-    assert "None" not in text.replace("None of them", "")
+    assert "None" not in text.replace("None of cells", "")
     assert all("None" not in one for one in csv_files(results).values())
 
 

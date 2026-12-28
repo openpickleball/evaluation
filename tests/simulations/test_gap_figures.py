@@ -39,6 +39,14 @@ def test_every_cell_has_a_point_for_each_size() -> None:
     assert low < -2 and high > 25
 
 
+def test_a_cell_without_a_result_says_so() -> None:
+    (ax,) = errors_by_cell(made_up(but(uneven))).axes
+    found = [(text.get_text(), round(text.get_position()[1])) for text in ax.texts]
+    assert found == [("no result at 2,500", 19), ("no result at 7,500", 19)]
+    (ax,) = errors_by_cell(made_up()).axes
+    assert not ax.texts
+
+
 def test_the_sizes_differ_in_more_than_colour() -> None:
     figure = errors_by_cell(made_up())
     (ax,) = figure.axes

@@ -299,6 +299,34 @@ def test_a_check_that_was_never_needed_is_not_shown_to_work(last: bool) -> None:
     assert check_works(results) is not last
 
 
+def ready_in(number: int, last: bool, ready: int) -> GapResults:
+    """So many leagues of one cell are ready for a verdict at one size, and all others are."""
+    return only(number, last, lambda league: Made(0.2, width=0.1 if league < ready else 0.2))
+
+
+@pytest.mark.parametrize("ready, works", [(0, False), (99, False), (100, True), (200, True)])
+def test_half_of_the_leagues_by_own_estimates_have_to_try_the_check(
+    ready: int, works: bool
+) -> None:
+    results = ready_in(13, True, ready)
+    assert check_works(results) is works
+    assert method_recovers(results)
+    row = next(r for r in verdict_rows(results) if (r.cell, r.size) == (CELLS[12], 7500))
+    assert (row.ready, row.rate.of, row.fails) == (ready, 200, False)
+
+
+@pytest.mark.parametrize("number, last", [(13, False), (14, False), (14, True)])
+def test_the_check_need_not_be_tried_elsewhere(number: int, last: bool) -> None:
+    assert check_works(ready_in(number, last, 0))
+
+
+def test_a_check_that_no_league_by_own_estimates_tried_is_not_shown_to_work() -> None:
+    def wide(case: Case, usual: Made) -> Made | None:
+        return Made(0.2, width=0.2) if case.number in (13, 14) else None
+
+    assert not check_works(made_up(but(wide)))
+
+
 def test_a_check_that_ends_in_no_result_blocks() -> None:
     def change(case: Case, usual: Made) -> Made | None:
         return Made(check=None) if case.number <= 9 else None
