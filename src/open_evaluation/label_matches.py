@@ -52,6 +52,19 @@ _FIRST_CLIMB = date(1959, 1, 1)
 _CLIMB_BREAK = timedelta(days=200)
 _CLIMBS = 120
 _CLIMB_GAME = GameFormat(ScoringType.SIDE_OUT, 21)
+# The same in singles, where no partner can keep the winner from being the favourite. Two strong
+# players pass each other in turn: the one who comes back from a long break wins five times and
+# gains much, and the other, who kept playing, loses little. Two weak players do the reverse. In
+# between, the strong one who plays on beats the weak one who plays on. So the gap between the
+# two players of a match grows step by step to the full width of the scale, which v1 reaches
+# after about 300 matches. A limit on that gap, wherever it is set, then declines a match.
+_STRONG = ("P-MADE-0016", "P-MADE-0017")
+_WEAK = ("P-MADE-0018", "P-MADE-0019")
+_FIRST_DUEL = date(1800, 1, 1)
+_DUEL_BREAK = timedelta(days=400)
+_DUEL_ROUNDS = 24
+_COMEBACK_WINS = 5
+_DUELS_BETWEEN = 8
 
 
 def made_up_matches() -> bytes:
@@ -63,6 +76,7 @@ def made_up_matches() -> bytes:
             for match in with_singles([record.match])
         ),
         *_climb(),
+        *_duels(),
     ]
     # with_singles gives ids that no matches.csv can hold.
     return matches_csv(
@@ -140,30 +154,47 @@ def _climb() -> Iterator[MatchRecord]:
         for sequence, players in enumerate(
             ((_WINNER, partner, *_BETWEEN), (*_BETWEEN, *losing)), start=1
         ):
-            record = _planted(players, day)
-            match = replace(
-                record.match,
-                sequence=sequence,
-                match_type=MatchType.TOURNAMENT,
-                game_format=_CLIMB_GAME,
-                best_of=3,
-                games=((_CLIMB_GAME.points_to, 0),) * 2,
-            )
-            yield replace(
-                record, match=match, submitted_via=SubmittedVia.USER, submitter=TOURNAMENT_USER
-            )
+            yield _one_sided(_planted(players, day), sequence)
+
+
+def _duels() -> Iterator[MatchRecord]:
+    """The singles that take ratings to both ends of the scale, and then across all of it."""
+    day = _FIRST_DUEL
+    for number in range(_DUEL_ROUNDS):
+        back, playing = _STRONG[:: 1 if number % 2 else -1]
+        weak, back_too = _WEAK[:: 1 if number % 2 else -1]
+        first = [(back, playing)] * _COMEBACK_WINS + [(back_too, weak)]
+        for sequence, players in enumerate(first, start=1):
+            yield _one_sided(_planted(players, day), sequence)
+        for _ in range(_DUELS_BETWEEN):
+            day += _DUEL_BREAK
+            yield _one_sided(_planted((back, weak), day), 0)
+
+
+def _one_sided(record: MatchRecord, sequence: int) -> MatchRecord:
+    """The match as one of a tournament that its winners win without losing a point."""
+    match = replace(
+        record.match,
+        sequence=sequence,
+        match_type=MatchType.TOURNAMENT,
+        game_format=_CLIMB_GAME,
+        best_of=3,
+        games=((_CLIMB_GAME.points_to, 0),) * 2,
+    )
+    return replace(record, match=match, submitted_via=SubmittedVia.USER, submitter=TOURNAMENT_USER)
 
 
 def _planted(players: tuple[str, ...], day: date) -> MatchRecord:
-    """A doubles match that the first two of these players win."""
+    """A match that the first half of these players win: singles of two, or doubles of four."""
+    half = len(players) // 2
     return MatchRecord(
         match=Match(
             match_id="planted",
-            team_a=players[:2],
-            team_b=players[2:],
+            team_a=players[:half],
+            team_b=players[half:],
             games=((11, 7),),
             played_on=day,
-            rating_format=RatingFormat.DOUBLES,
+            rating_format=RatingFormat.DOUBLES if half == 2 else RatingFormat.SINGLES,
             game_format=GAME,
         ),
         event=None,
