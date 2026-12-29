@@ -24,7 +24,7 @@ from .count import CountRun, read_runs
 from .cycle_plan import CyclePlanError, FittedValue, cycle_label, parse_cycle_plan
 from .dataset import MATCHES_FILE
 from .ended import EndedError, ended_file, late_cycles, read_ended
-from .held_exports import locks_of
+from .held_exports import export_times, locks_of
 from .lock_correction import read_lock
 from .lock_record import LockRecord
 from .monitor import has_report
@@ -35,7 +35,6 @@ from .records import (
     LOCK_FILE,
     RULES,
     Deletion,
-    Export,
     Records,
     RecordsError,
     Rule,
@@ -58,7 +57,6 @@ from .score_sources import (
 )
 from .source import files_at
 from .typed_json import JsonError, decode
-from .window_counts import UnreadableCountsError, WindowCountsError, parse_counts
 
 DAYS_AFTER_REPORT = 90
 MONTHS = 18
@@ -717,7 +715,7 @@ def _first_day(store: Records, version: str, one: _Named) -> date:
     whenever it was, because it says when the export was made.
     """
     folder = store.export_folder(version)
-    exported = set(_exported(store, version))
+    exported = set(export_times(store, version))
     moments = one.moments | exported
     if deletions := store.deletions(version):
         last = deletions[-1]
@@ -753,23 +751,6 @@ def _undated(store: Records) -> Iterator[str]:
                     f"{folder} has the history of a lock of cycle {cycle} that stopped, and no "
                     "lock record. Run open-eval lock again, or delete the folder by hand"
                 )
-
-
-def _exported(store: Records, version: str) -> Iterator[datetime]:
-    """The exported_at in each kept file of counts that this version can read."""
-    matches = store.export_folder(version) / MATCHES_FILE
-    if not matches.is_file():
-        return
-    data = matches.read_bytes()
-    for path in store.counts_of(version):
-        try:
-            moment = parse_counts(path.read_bytes(), Export(data)).exported_at
-        except UnreadableCountsError as error:
-            moment = error.exported_at
-        except WindowCountsError:
-            moment = None
-        if moment is not None and moment.utcoffset() is not None:
-            yield moment
 
 
 # The command.

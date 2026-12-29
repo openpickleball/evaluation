@@ -11,6 +11,7 @@ import os
 import re
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 from .count import read_runs
@@ -19,10 +20,11 @@ from .dataset import MATCHES_FILE
 from .lock_record import LockRecord
 from .output import say
 from .paths import checkout_top, git
-from .records import Records, RecordsError, counts_file, open_records
+from .records import Export, Records, RecordsError, counts_file, open_records
 from .run_record import read_run_records
 from .source import files_at
 from .typed_json import decode
+from .window_counts import UnreadableCountsError, WindowCountsError, parse_counts
 
 _LOCK_TAG = re.compile("refs/tags/cycle-([0-9]{2,})-lock")
 
@@ -92,6 +94,23 @@ def _uses(records: Records) -> Iterator[_Use]:
         for number, run in read_run_records(records, cycle).items():
             name = f"run {number} of cycle {cycle} ({run.kind}), {run.started_at.date()}"
             yield _Use(name, run.data_version, _files(run.counts_sha256))
+
+
+def export_times(store: Records, version: str) -> Iterator[datetime]:
+    """When an export was made: the exported_at of each kept file of counts that can be read."""
+    matches = store.export_folder(version) / MATCHES_FILE
+    if not matches.is_file():
+        return
+    data = matches.read_bytes()
+    for path in store.counts_of(version):
+        try:
+            moment = parse_counts(path.read_bytes(), Export(data)).exported_at
+        except UnreadableCountsError as error:
+            moment = error.exported_at
+        except WindowCountsError:
+            moment = None
+        if moment is not None and moment.utcoffset() is not None:
+            yield moment
 
 
 def locks_of(records: Records, cycle: int) -> Iterator[tuple[bool, Path, bytes]]:

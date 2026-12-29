@@ -30,7 +30,7 @@ from .cycle_plan import EngineCandidate, cycle_label, parse_cycle_plan
 from .dataset import MATCHES_FILE, InputError, MatchRecord, data_version, parse_matches
 from .ended import read_ended
 from .engine_run import without_codes
-from .held_exports import locks_of
+from .held_exports import export_times, locks_of
 from .label_matches import made_up_matches
 from .lock_correction import is_plain_line
 from .lock_record import LockRecord
@@ -523,12 +523,12 @@ def _next_number(top: Path, main: str, commit: str) -> int:
 def newest_export(store: Records) -> bytes | None:
     """The matches.csv of the newest export that is still held.
 
-    That is the one that a count or a lock read last, or a score run read for the first time. A
-    later run on an old export does not make it new. One without matches shows nothing, so it is
-    passed over. None when no other is held. Raises RecordsError when one may only be away, or is
-    not the file that its record names.
+    A count or a lock reads the export of its day, so the last of them to read one gives its
+    time. A score run can come long after its export, so there the time is when it was made. An
+    export without matches shows nothing, so it is passed over. None when no other is held. Raises
+    RecordsError when one may only be away, or is not the file that its record names.
     """
-    for _, version, sha256 in sorted(set(_reads(store)), reverse=True):
+    for _, version, sha256 in sorted(set(_times(store)), reverse=True):
         data = store.kept_files(version, sha256, None)
         if data is not None and _has_matches(data):
             return data
@@ -543,23 +543,31 @@ def _has_matches(data: bytes) -> bool:
         return True
 
 
-def _reads(store: Records) -> Iterator[tuple[datetime, str, str]]:
-    """When an export was read, with its data version and its sha256.
+def _times(store: Records) -> Iterator[tuple[datetime, str, str]]:
+    """The times that say how new an export is, with its data version and its sha256.
 
-    These are all reads of a count or a lock, and the first read of each export by a score run.
+    These are each read by a count or a lock, and the exported_at of what a score run read. When
+    only score runs read an export and no exported_at can be read, the first run gives the time.
+    The export can be older, but not newer, and a later run never makes it new.
     """
-    runs: dict[tuple[str, str], datetime] = {}
+    read = set()
+    first_runs: dict[tuple[str, str], datetime] = {}
     for cycle in store.cycles():
         for count in read_runs(store, cycle):
-            yield count.run_at, count.data_version, count.matches_sha256
+            read.add((count.run_at, count.data_version, count.matches_sha256))
         for _, _, data in locks_of(store, cycle):
             lock = decode(LockRecord, data)
-            yield lock.locked_at, lock.data_version, lock.matches_sha256
+            read.add((lock.locked_at, lock.data_version, lock.matches_sha256))
         for run in read_run_records(store, cycle).values():
             export = run.data_version, run.matches_sha256
-            runs[export] = min(run.started_at, runs.get(export, run.started_at))
-    for (version, sha256), started_at in runs.items():
-        yield started_at, version, sha256
+            first_runs[export] = min(run.started_at, first_runs.get(export, run.started_at))
+    yield from read
+    dated = {(version, sha256) for _, version, sha256 in read}
+    for (version, sha256), first_run in first_runs.items():
+        made = list(export_times(store, version))
+        if not made and (version, sha256) not in dated:
+            made = [first_run]
+        yield from ((moment, version, sha256) for moment in made)
 
 
 def _read_export(data: bytes) -> tuple[MatchRecord, ...]:
