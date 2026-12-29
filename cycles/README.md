@@ -194,7 +194,7 @@ A parameter set may move a setting past its change cap when the maintainer appro
 | `to` | The furthest value that is approved. It is of the same kind as `from`, unless one of them is `null` |
 | `reason` | Why the move is approved. The report shows it |
 
-For example: `"approved_moves": [{"setting": "default_rating", "from": 3.5, "to": 3.6, "reason": "An example."}]`
+For example: `"approved_moves": [{"setting": "default_rating", "from": 3.0, "to": 3.1, "reason": "An example."}]`
 
 **A setting that the locked release does not have** has no cap there, so any value of it is a move past the caps and needs approval too:
 
@@ -232,14 +232,14 @@ The caps are those of the release in the lock. The engine publishes them in `scr
   "rule": "parameter-set",
   "candidate": {
     "kind": "parameters",
-    "parameter_set": "v1",
-    "parameters": {"default_rating": 3.6},
+    "parameter_set": "v2",
+    "parameters": {"default_rating": 3.1},
     "parameter_fingerprint": "0123456789abcdef",
     "built_on": {
-      "engine_version": "1.1.0",
-      "wheel_sha256": "cbaa2b235ec3228af82d7d82c65f54e5c392cc2bb18e46463ba2f2a2f51f0792",
-      "parameter_set": "v1",
-      "parameter_fingerprint": "f9149f3c38a01efc"
+      "engine_version": "1.2.0",
+      "wheel_sha256": "38e4f0bbd3512075ed24e017697968b3e3760eae27834d22f452664a7b542ff8",
+      "parameter_set": "v2",
+      "parameter_fingerprint": "90cd033631e6dc04"
     }
   },
   "fitted_value": null,

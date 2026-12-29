@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""METHOD.md section 4 names the release that release.json records."""
+"""METHOD.md names the release that release.json records, and the numbers that the code uses."""
 
 from pathlib import Path
 
 from open_engine import Config
 
 from open_evaluation.release import check_engine, read_release
+from open_evaluation.segment_groups import BANDS
+from open_evaluation.stability import SETTLE_WITHIN
 
 ROOT = Path(__file__).parent.parent
 
@@ -24,3 +26,11 @@ def test_the_method_names_the_recorded_release() -> None:
         f"parameter fingerprint `{release.parameter_fingerprint}`"
     )
     assert f"parameter fingerprint `{Config().parameter_fingerprint()}`" in method
+
+
+def test_the_method_names_the_numbers_in_rating_points() -> None:
+    method = (ROOT / "METHOD.md").read_text(encoding="utf-8")
+    start = Config.published(read_release(ROOT / "release.json").parameter_set).default_rating
+    assert f"Every player starts at {start}." in method and f"Everyone starts at {start}," in method
+    assert f"{', '.join(BANDS[:-1])}, and {BANDS[-1]}, each lower edge inclusive" in method
+    assert f"stays within {SETTLE_WITHIN} of its later level" in method
