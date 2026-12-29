@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from conftest import csv_bytes, git, match_row
-from lock_repo import TERM, Place
+from lock_repo import TERM, FakeClock, Place
 from open_evaluation import OpenEvalError, label_change
 from open_evaluation.cli import main
 from open_evaluation.dataset import data_version, matches_csv
@@ -36,7 +36,7 @@ from open_evaluation.score_sources import ScoreError
 from open_evaluation.terms import ForbiddenTermError
 from open_evaluation.typed_json import encode
 from proposal import release_text
-from score_repo import SECOND_LOCK, ScorePlace, copy_scoring
+from score_repo import NOW, SECOND_LOCK, ScorePlace, copy_scoring
 from test_candidate import make_wheel
 from test_engine_release import propose, publish
 from test_label_comparison import AFTER_RECORD
@@ -442,6 +442,30 @@ def test_the_export_of_a_score_run_counts(label: ScorePlace) -> None:
     [run] = label.runs().values()
     assert newest_export(label.store) == (label.data / "matches.csv").read_bytes()
     assert run.started_at.date() > SECOND_LOCK
+
+
+def test_a_later_run_on_an_old_export_does_not_make_it_the_newest(label: ScorePlace) -> None:
+    label.to_tag()
+    label.look()
+    scored = newest_export(label.store)
+    label.write_data(match_row(1))
+    label.store.keep_export(read_export(label.data))
+    label.write_run(NOW.date() + timedelta(days=7), None, cycle=2)
+    counted = newest_export(label.store)
+    assert counted == csv_bytes(match_row(1)) != scored
+    label.write_export()
+    label.look(clock=FakeClock(NOW + timedelta(days=30)))
+    [first, again] = label.runs().values()
+    assert first.matches_sha256 == again.matches_sha256
+    assert newest_export(label.store) == counted
+
+
+def test_an_export_that_is_counted_again_is_the_newest_again(label: ScorePlace) -> None:
+    for week, number in enumerate((1, 2, 1), start=1):
+        label.write_data(match_row(number))
+        label.store.keep_export(read_export(label.data))
+        label.write_run(SECOND_LOCK + timedelta(weeks=week), None, cycle=2)
+        assert newest_export(label.store) == csv_bytes(match_row(number))
 
 
 def count_without_matches(place: ScorePlace) -> None:
