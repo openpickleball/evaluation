@@ -139,7 +139,7 @@ def test_a_rating_is_followed_after_each_match_that_counts() -> None:
     after_first = replay(ledger[:1], cfg=CFG, as_of=ledger[0].played_on)
     first = after_first.players[player(1)].ratings[RatingFormat.DOUBLES].rating
     assert found[player(1)][0] == pytest.approx(first)
-    assert found[player(1)][0] > 3.5 > found[player(3)][0]
+    assert found[player(1)][0] > CFG.default_rating > found[player(3)][0]
 
 
 def test_only_matches_that_move_overall_doubles_are_followed() -> None:

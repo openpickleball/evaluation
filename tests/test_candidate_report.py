@@ -86,7 +86,7 @@ def test_ci_takes_a_plan_with_a_candidate(
     place.to_main()
     folder = place.repo / "cycles/03"
     folder.mkdir()
-    fields = parameters_plan(lock_template, default_rating=3.6) | {"cycle": 3}
+    fields = parameters_plan(lock_template, default_rating=3.1) | {"cycle": 3}
     (folder / "cycle.json").write_text(json.dumps(fields))
     (folder / "plan.md").write_text("Our plan.\n")
     git(place.repo, "add", "cycles/03")

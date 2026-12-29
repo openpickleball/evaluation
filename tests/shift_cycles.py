@@ -58,7 +58,7 @@ def parameters_plan(template: Place, *moves: object, **changes: object) -> dict[
     """A plan with other parameter values, and maybe approved moves."""
     release = read_release(template.repo / "release.json")
     candidate = ParametersCandidate(
-        "parameters", "v1", changes, changed_fingerprint(changes), release
+        "parameters", release.parameter_set, changes, changed_fingerprint(changes), release
     )
     fields = plan("parameter-set", asdict(candidate), "We refit it.")
     return fields | ({"approved_moves": list(moves)} if moves else {})

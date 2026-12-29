@@ -156,7 +156,7 @@ def test_the_limits() -> None:
 def test_what_was_run() -> None:
     text = section(mixed_text(), SECTIONS[2])
     for words in (
-        "openpickleball-engine 1.1.0",
+        "openpickleball-engine 1.2.0",
         "parameter fingerprint",
         "Seed: 7.",
         "840 leagues",

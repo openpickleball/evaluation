@@ -61,9 +61,11 @@ def give(place: Place, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Give:
         release = read_release(place.repo / "release.json")
         wheel = None
         if kind == "parameters":
-            changes = {"default_rating": 3.6}
-            found = ParametersCandidate(kind, "v1", changes, changed_fingerprint(changes), release)
-            candidate, move = asdict(found), ("default_rating", 3.5, 3.6, "no move")
+            changes = {"default_rating": 3.1}
+            found = ParametersCandidate(
+                kind, release.parameter_set, changes, changed_fingerprint(changes), release
+            )
+            candidate, move = asdict(found), ("default_rating", 3.0, 3.1, "no move")
         elif kind == "engine":
             wheel = wheel_with(tmp_path / "engine.whl", team_weight=0.4)
             candidate = asdict(candidate_with(wheel, release, team_weight=0.4))
@@ -149,9 +151,11 @@ def test_an_approved_move_gives_no_warning(kind: str, give: Give, check: Check) 
 
 def test_a_move_within_its_cap_gives_no_warning(place: Place, check: Check) -> None:
     release = read_release(place.repo / "release.json")
-    changes = {"k_min": 0.1}
+    changes = {"k_min": 0.23}
     candidate = asdict(
-        ParametersCandidate("parameters", "v1", changes, changed_fingerprint(changes), release)
+        ParametersCandidate(
+            "parameters", release.parameter_set, changes, changed_fingerprint(changes), release
+        )
     )
     found = check(rule="parameter-set", candidate=candidate)
     assert (found.code, found.warnings, found.notices) == (0, [], [])
@@ -159,20 +163,20 @@ def test_a_move_within_its_cap_gives_no_warning(place: Place, check: Check) -> N
 
 def test_an_approval_that_is_narrower_than_the_move_is_a_warning(give: Give, check: Check) -> None:
     given = give("parameters")
-    found = check(**given.fields, approved_moves=[given.approval | {"to": 3.55}])
+    found = check(**given.fields, approved_moves=[given.approval | {"to": 3.05}])
     [warning] = found.warnings
     assert given.said in warning
-    assert "the plan approves only 3.5 to 3.55" in warning
+    assert "the plan approves only 3.0 to 3.05" in warning
     assert found.code == 0
 
 
 def test_each_uncovered_move_has_its_own_warning(place: Place, check: Check) -> None:
     release = read_release(place.repo / "release.json")
-    changes = {"default_rating": 3.6, "k_min": 0.05, "max_rating": 9.0}
+    changes = {"default_rating": 3.1, "k_min": 0.05, "max_rating": 9.0}
     candidate = ParametersCandidate(
-        "parameters", "v1", changes, changed_fingerprint(changes), release
+        "parameters", release.parameter_set, changes, changed_fingerprint(changes), release
     )
-    move = {"setting": "default_rating", "from": 3.5, "to": 3.6, "reason": REASON}
+    move = {"setting": "default_rating", "from": 3.0, "to": 3.1, "reason": REASON}
     found = check(rule="parameter-set", candidate=asdict(candidate), approved_moves=[move])
     assert [one.split(" moves ")[1].split()[0] for one in found.warnings] == ["k_min", "max_rating"]
 
@@ -286,7 +290,7 @@ def test_an_engine_whose_settings_cannot_be_read_is_a_problem(
 def test_a_release_without_caps_gives_no_warning(
     give: Give, check: Check, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(engine_caps, "CAPS_BY_RELEASE", {"1.1.0": None})
+    monkeypatch.setattr(engine_caps, "CAPS_BY_RELEASE", {"1.2.0": None})
     assert check(**give("parameters").fields).warnings == []
 
 

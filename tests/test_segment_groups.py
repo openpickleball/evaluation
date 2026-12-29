@@ -38,7 +38,7 @@ def test_the_rating_is_the_mean_of_the_four_players_just_before_the_match() -> N
 def test_a_new_player_counts_with_the_default_rating_of_the_settings() -> None:
     data = cycle_of([engine_match(1, day=1), engine_match(2, day=12, b=(3, 5))])
     first, second = ratings_before(data).values()
-    assert first == 3.5 and second != first
+    assert first == 3.0 and second != first
     data = replace(data, cfg=Config.from_dict(data.cfg.to_dict() | {"default_rating": 4.0}))
     assert ratings_before(data)[data.ledger[0].match_id] == 4.0
 
@@ -46,7 +46,7 @@ def test_a_new_player_counts_with_the_default_rating_of_the_settings() -> None:
 def test_a_match_of_singles_does_not_move_the_rating_in_doubles() -> None:
     singles = engine_match(1, day=1, a=(1,), b=(3,), rating_format=RatingFormat.SINGLES)
     data = cycle_of([singles, engine_match(2, day=12, games=((11, 0),))])
-    assert ratings_before(data)[data.ledger[1].match_id] == 3.5
+    assert ratings_before(data)[data.ledger[1].match_id] == 3.0
 
 
 @pytest.mark.parametrize(

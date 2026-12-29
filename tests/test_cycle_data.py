@@ -27,7 +27,7 @@ from test_candidate import engine_candidate, make_wheel
 CHANGED = replace(CFG, params_version=None, rd_shrink_per_match=0.5)
 PARAMETERS = ParametersCandidate(
     "parameters",
-    "v1",
+    RELEASE.parameter_set,
     {"rd_shrink_per_match": 0.5},
     CHANGED.parameter_fingerprint(),
     RELEASE,

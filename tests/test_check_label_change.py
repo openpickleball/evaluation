@@ -56,7 +56,7 @@ def lock_with_candidate(place: Proposals, cycle: int) -> None:
     change = {"default_rating": 3.6}
     built_on = Release("1.1.0", "1" * 64, "v1", Config.published("v1").parameter_fingerprint())
     candidate = ParametersCandidate(
-        "parameters", "v1", change, changed_fingerprint(change), built_on
+        "parameters", built_on.parameter_set, change, changed_fingerprint(change), built_on
     )
     data = plan("parameter-set", asdict(candidate)) | {"cycle": cycle}
     folder = f"cycles/{cycle:02d}"

@@ -36,7 +36,7 @@ from .predict import RATED_FORMATS, Ratings
 
 NO_CHANGE = 0.5
 # The engine versions whose update step was compared with what _WeightedEngine assumes of it.
-KNOWN_ENGINES = frozenset({"1.1.0"})
+KNOWN_ENGINES = frozenset({"1.1.0", "1.2.0"})
 _TOLERANCE = 1e-12
 
 

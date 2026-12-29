@@ -20,13 +20,13 @@ from open_evaluation.release import (
 ROOT = Path(__file__).parent.parent
 UV_LOCK = ROOT / "uv.lock"
 RELEASE = Release(
-    engine_version="1.1.0",
-    wheel_sha256="cbaa2b235ec3228af82d7d82c65f54e5c392cc2bb18e46463ba2f2a2f51f0792",
-    parameter_set="v1",
-    parameter_fingerprint="f9149f3c38a01efc",
+    engine_version="1.2.0",
+    wheel_sha256="38e4f0bbd3512075ed24e017697968b3e3760eae27834d22f452664a7b542ff8",
+    parameter_set="v2",
+    parameter_fingerprint="90cd033631e6dc04",
 )
 # METHOD.md section 4 names this digest.
-FILES_SHA256 = "2c28e55d906ba7035d8dd313f143fc116d740a8fa33603a4adf3c23ac03c13ed"
+FILES_SHA256 = "772b643126fe4f2cdd79ca4222cb4278396c55ac4a2c4f30e37545bf544b9e5f"
 VERSION = f'version = "{RELEASE.engine_version}"'  # its line in uv.lock
 
 
@@ -53,7 +53,7 @@ def test_the_repository_records_the_installed_engine() -> None:
         ({"engine_version": "1.0.1"}, f"version {RELEASE.engine_version}, not 1.0.1"),
         ({"wheel_sha256": "0" * 64}, "wheel sha256"),
         ({"parameter_set": "v0"}, "parameter set v0"),
-        ({"parameter_fingerprint": "0" * 16}, "fingerprint f9149f3c38a01efc"),
+        ({"parameter_fingerprint": "0" * 16}, f"fingerprint {RELEASE.parameter_fingerprint}"),
     ],
 )
 def test_every_field_is_checked(change: dict[str, str], named: str) -> None:

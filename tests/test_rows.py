@@ -17,7 +17,7 @@ from open_evaluation.glicko2 import DEFAULT_GLICKO2
 from open_evaluation.intervals import date_interval, two_way_interval
 from open_evaluation.rows import Row, build_table, by_date, compare_candidate, estimate
 from open_evaluation.trueskill import DEFAULT_TRUESKILL
-from score_data import LOCK, cycle_of, small_ledger, wide_ledger
+from score_data import LOCK, RELEASE, cycle_of, small_ledger, wide_ledger
 
 FEW = 20  # resamples
 SCORED = (7, 8, 9, 10, 12, 13)
@@ -99,7 +99,7 @@ def test_the_locked_release_by_hand(data: CycleData) -> None:
             "favourite_bias": (4 * 0.0875 - 0.2875 - 0.05) / 6,
         }
     )
-    assert (row.settings, row.differences) == ("v1", {})
+    assert (row.settings, row.differences) == (RELEASE.parameter_set, {})
 
 
 def test_the_simple_rows_by_hand(data: CycleData) -> None:

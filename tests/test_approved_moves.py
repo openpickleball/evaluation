@@ -38,8 +38,8 @@ from test_cycle_plan import FEATURE, NEW_SET, NO_CANDIDATE
 __all__ = ["locked", "problems"]  # fixtures
 
 SECOND = FIRST_LOCK + timedelta(weeks=1)
-CHANGE = {"default_rating": 3.6}
-MOVE = {"setting": "default_rating", "from": 3.5, "to": 3.6, "reason": "Two | sources agree."}
+CHANGE = {"default_rating": 3.1}
+MOVE = {"setting": "default_rating", "from": 3.0, "to": 3.1, "reason": "Two | sources agree."}
 CODE = "M-ABCD-0000-0101"
 
 
@@ -56,7 +56,7 @@ def test_a_plan_can_list_approved_moves() -> None:
     limit = {"setting": "connectivity_reliability_cap", "from": None, "to": 50, "reason": "Why."}
     formats = {"setting": "allowed_game_formats", "from": [["rally", 11]], "to": [], "reason": "W."}
     found = parse_cycle_plan(moved(MOVE, other, switch, limit, formats), 2).approved_moves
-    assert found[0] == ApprovedMove("default_rating", 3.5, 3.6, "Two | sources agree.")
+    assert found[0] == ApprovedMove("default_rating", 3.0, 3.1, "Two | sources agree.")
     assert [(one.setting, one.old, one.new) for one in found[1:]] == [
         ("match_weights[league]", 0.9, 1),
         ("category_feeds_parent", True, False),
@@ -73,15 +73,15 @@ STANDARD = json.dumps(
     json.loads(standard_plan(2, "stale_plan")[1]) | {"approved_moves": [MOVE]}
 ).encode()
 WITH_ENDS = [
-    ({"to": 3.5}, "another value than from"),
+    ({"to": 3.0}, "another value than from"),
     ({"from": 3, "to": 3.0}, "another value than from"),
     ({"from": 0.0, "to": -0.0}, "another value than from"),
     ({"from": [1, 2], "to": [1.0, 2]}, "another value than from"),
     ({"from": None, "to": None}, "another value than from"),
-    ({"to": "3.6"}, "same kind"),
+    ({"to": "3.1"}, "same kind"),
     ({"to": True}, "same kind"),
     ({"from": False, "to": 1}, "same kind"),
-    ({"to": [3.6]}, "same kind"),
+    ({"to": [3.1]}, "same kind"),
     ({"from": {"a": 1}, "to": {"a": 2}}, "no mapping"),
     ({"to": {"a": 2}}, "no mapping"),
     ({"from": [{"a": 1}], "to": [{"a": 2}]}, "no mapping"),
@@ -99,7 +99,7 @@ WITH_ENDS = [
         (moved("default_rating"), "exactly these fields"),
         (moved({"setting": "k_min"}), "exactly these fields: setting, from, to, reason"),
         (moved(MOVE | {"cap": "10%"}), "exactly these fields"),
-        (moved(MOVE, MOVE | {"to": 3.7}), "names a setting twice"),
+        (moved(MOVE, MOVE | {"to": 3.2}), "names a setting twice"),
         *((moved(MOVE | {"reason": one}), "must say why") for one in ("", " ", None, 3)),
         *(
             (moved(MOVE | {"setting": one}), "must name one setting")
@@ -319,7 +319,7 @@ def test_the_sentence_is_in_the_method_word_for_word() -> None:
 def candidate_of(release: Release, change: Mapping[str, object] = CHANGE) -> dict[str, object]:
     return {
         "kind": "parameters",
-        "parameter_set": "v1",
+        "parameter_set": release.parameter_set,
         "parameters": dict(change),
         "parameter_fingerprint": changed_fingerprint(dict(change)),
         "built_on": asdict(release),
@@ -332,17 +332,17 @@ def release(place: Place) -> Release:
 
 
 WRONG = [
-    ({"from": 3.4}, LockError, "default_rating is 3.5 in the locked release"),
+    ({"from": 2.9}, LockError, "default_rating is 3.0 in the locked release"),
     ({"setting": "no_such_setting"}, LockError, "no single value no_such_setting"),
     ({"setting": "default_rating[a]"}, LockError, "no single value"),
     ({"setting": "match_weights"}, LockError, "no single value"),
     ({"setting": "match_weights[new]"}, LockError, "no single value"),
     ({"setting": "match_weights[league]"}, LockError, "is 0.9 in the locked release"),
     ({"setting": "version", "from": "1.0.0", "to": "2"}, LockError, "no single value"),
-    ({"setting": "params_version", "from": "v1", "to": "v2"}, LockError, "no single value"),
+    ({"setting": "params_version", "from": "v2", "to": "v3"}, LockError, "no single value"),
     ({"reason": f"See {CODE}."}, IdentifierError, "form of a code"),
     (
-        {"setting": "params_version", "from": "v1", "to": CODE},
+        {"setting": "params_version", "from": "v2", "to": CODE},
         (LockError, IdentifierError),
         "no single value|form of a code",
     ),
@@ -404,8 +404,8 @@ def test_right_moves_pass_the_pull_request(
     # The second one is not needed, and it is a single value of a mapping.
     other = {"setting": "match_weights[league]", "from": 0.9, "to": 0.5, "reason": "Why."}
     assert problems(plan_files(place, **plan, approved_moves=[MOVE, other])) == []
-    [found] = problems(plan_files(place, **plan, approved_moves=[MOVE | {"from": 3.4}]))
-    assert "default_rating is 3.5 in the locked release" in found
+    [found] = problems(plan_files(place, **plan, approved_moves=[MOVE | {"from": 2.9}]))
+    assert "default_rating is 3.0 in the locked release" in found
 
 
 def test_the_moves_of_a_stale_plan_are_not_compared(
@@ -413,7 +413,7 @@ def test_the_moves_of_a_stale_plan_are_not_compared(
 ) -> None:
     """The lock replaces that plan, and its moves start at the values of another release."""
     old = candidate_of(replace(release, engine_version="0.9.0"))
-    plan = {"rule": "parameter-set", "candidate": old, "approved_moves": [MOVE | {"from": 3.4}]}
+    plan = {"rule": "parameter-set", "candidate": old, "approved_moves": [MOVE | {"from": 2.9}]}
     assert problems(plan_files(place, **plan)) == []
     git(place.repo, "switch", "-q", "main")
     with_plan(place, 1, **plan)
@@ -423,8 +423,11 @@ def test_the_moves_of_a_stale_plan_are_not_compared(
 # After the lock.
 
 CHANGED = {
-    "added": [MOVE, {"setting": "k_min", "from": 0.1079136690647482, "to": 0.1, "reason": "Why."}],
-    "widened": [MOVE | {"to": 3.7}],
+    "added": [
+        MOVE,
+        {"setting": "k_min", "from": 0.24604316546762586, "to": 0.23, "reason": "Why."},
+    ],
+    "widened": [MOVE | {"to": 3.2}],
     "reworded": [MOVE | {"reason": "Another one."}],
     "removed": None,
 }
@@ -497,6 +500,6 @@ def test_a_plan_that_became_stale_can_come_back_only_with_moves_that_still_start
             place.lock(2, **options)
         return
     real = Config.published
-    other = replace(real("v1"), default_rating=3.55)
+    other = replace(real(release.parameter_set), default_rating=3.05)
     monkeypatch.setattr(Config, "published", lambda name: other)
     assert place.lock(2, **options).record.standard_plan_reason == "stale_plan"

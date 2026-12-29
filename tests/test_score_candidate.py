@@ -38,7 +38,8 @@ from score_repo import SECOND_LOCK, ScorePlace, build_scoring, copy_scoring, pub
 from test_candidate import LATER_VERSION, changed_fingerprint, engine_candidate, make_wheel
 from test_releases import release_text
 
-CHANGE = {"default_rating": 3.6}
+# Another start alone moves every rating by the same amount, which changes no prediction.
+CHANGE = {"default_rating": 3.1, "k_min": 0.23}
 
 
 def plan(rule: str, candidate: object, reason: str | None = None) -> dict[str, object]:
@@ -74,7 +75,7 @@ def parameters_template(
     """Cycle 1 tests another start rating, which changes next to no prediction."""
     release = read_release(lock_template.repo / "release.json")
     candidate = ParametersCandidate(
-        "parameters", "v1", CHANGE, changed_fingerprint(CHANGE), release
+        "parameters", release.parameter_set, CHANGE, changed_fingerprint(CHANGE), release
     )
     folder = tmp_path_factory.mktemp("parameters")
     return build_scoring(lock_template, folder, plan("parameter-set", asdict(candidate)))

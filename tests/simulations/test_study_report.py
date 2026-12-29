@@ -63,7 +63,7 @@ def test_the_report_opens_with_what_it_cannot_say_then_the_run_then_the_summary(
 def test_the_run_is_told_with_its_numbers() -> None:
     told = section(markdown(always(OPEN)), "What was run")
     for said in (
-        "openpickleball-engine 1.1.0",
+        "openpickleball-engine 1.2.0",
         "Seed: 7.",
         "Leagues in each world: 250.",
         "Leagues 0 to 49 are the tuning leagues",

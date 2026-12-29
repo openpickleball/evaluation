@@ -42,7 +42,7 @@ def parts(monkeypatch: pytest.MonkeyPatch, no_flush: None) -> None:
 @pytest.fixture(scope="module")
 def shifted_template(lock_template: Place, tmp_path_factory: pytest.TempPathFactory) -> ScorePlace:
     folder = tmp_path_factory.mktemp("shifted")
-    place = build_scoring(lock_template, folder, parameters_plan(lock_template, default_rating=3.6))
+    place = build_scoring(lock_template, folder, parameters_plan(lock_template, default_rating=3.1))
     place.write_export(MANY)
     return place
 
@@ -117,7 +117,7 @@ def code_place(lock_template: Place, tmp_path: Path, monkeypatch: pytest.MonkeyP
     """A cycle with code in this repository, which still gives good ratings at the lock."""
     monkeypatch.setattr("open_evaluation.candidate.generate", lambda seed: generate(seed)[:60])
     register(monkeypatch)
-    candidate = in_repository(lock_template, setting={"start": 3.6})
+    candidate = in_repository(lock_template, setting={"start": 3.1})
     return build_scoring(lock_template, tmp_path / "code", plan("parameter-set", candidate))
 
 
@@ -129,7 +129,7 @@ def fail(*given: Any) -> Any:
     "ratings",
     [
         fail,
-        lambda *given: code_ratings(*given) | {"doubles": {player(99): 3.5}},
+        lambda *given: code_ratings(*given) | {"doubles": {player(99): 3.0}},
         lambda *given: code_ratings(*given) | {"doubles": {player(1): float("nan")}},
         lambda *given: code_ratings(*given) | {"doubles": {player(1): player(2)}},
         lambda *given: player(1),

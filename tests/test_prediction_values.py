@@ -25,7 +25,7 @@ def test_a_value_that_is_no_number_is_refused(value: Any) -> None:
 def test_a_label_is_no_parameter_at_scoring_either(label: str) -> None:
     # The fingerprint leaves labels out, so it cannot show one.
     plan = ParametersCandidate(
-        "parameters", "v1", {label: "v2"}, RELEASE.parameter_fingerprint, RELEASE
+        "parameters", RELEASE.parameter_set, {label: "v3"}, RELEASE.parameter_fingerprint, RELEASE
     )
     with pytest.raises(CandidateError, match=f"must not hold {label}"):
         parameters_config(plan)

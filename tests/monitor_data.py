@@ -33,7 +33,7 @@ FEW = 20  # resamples
 LOCK_DATE = date(2027, 3, 1)
 MONDAYS = tuple(LOCK_DATE + timedelta(weeks=week) for week in range(1, 6))
 NOW = datetime(2027, 3, 30, 12, 0, 5, tzinfo=UTC)
-CFG = Config.published("v1")
+CFG = Config.published(RELEASE.parameter_set)
 # The release that METHOD.md section 4 names.
 ENGINE = EngineLock(
     kind="release",

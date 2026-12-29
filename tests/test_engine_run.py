@@ -113,7 +113,7 @@ Config.published = lambda label: _replace(
     found = predict_candidate(plan, records_of(ledger), CFG, wheel, START)
     assert found == expected(ledger, replace(CFG, params_version=None, **SHRINK))
     assert found != before
-    assert expected(ledger, Config.published("v1")) == before
+    assert expected(ledger, Config.published(RELEASE.parameter_set)) == before
 
 
 def test_a_wheel_that_brings_in_another_engine_is_refused(
@@ -164,7 +164,9 @@ def test_an_engine_that_prints_something_else_is_refused(
 
 
 def test_changed_parameters_run_on_the_installed_engine(ledger: list[Match]) -> None:
-    plan = ParametersCandidate("parameters", "v1", CHANGE, changed_fingerprint(CHANGE), RELEASE)
+    plan = ParametersCandidate(
+        "parameters", RELEASE.parameter_set, CHANGE, changed_fingerprint(CHANGE), RELEASE
+    )
     records = records_of(ledger)
     assert predict_candidate(plan, records, CFG, None, START) == expected(ledger, CHANGED_CFG)
     with pytest.raises(PredictionError, match="fingerprint"):

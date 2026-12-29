@@ -102,7 +102,9 @@ def test_a_shown_group_joins_at_once() -> None:
     assert of(found, SHORT).brier == pytest.approx((40 * 0.1 + 60 * 0.2) / 100)
     assert of(found, MONTH) == GroupTotal(MONTH, 0, 0, None, None)
     assert [one.cycle for one in found.cycles] == [1, 2]
-    assert {(one.engine_version, one.parameter_set) for one in found.cycles} == {("1.0.0", "v1")}
+    assert {(one.engine_version, one.parameter_set) for one in found.cycles} == {
+        ("1.0.0", RELEASE.parameter_set)
+    }
 
 
 def test_small_groups_wait_until_they_are_twenty() -> None:

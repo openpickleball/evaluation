@@ -181,7 +181,7 @@ def test_the_new_engine_predicts_the_window_from_the_ledger_through_the_stop(
     days = [match.played_on for match in seen["ledger"]]
     assert (str(min(days)), str(max(days))) == ("2027-02-15", "2027-03-12")
     assert str(seen["score_from"]) == "2027-03-02"
-    assert seen["cfg"] == Config.published("v1")
+    assert seen["cfg"] == Config.published(RELEASE.parameter_set)
 
 
 @pytest.mark.usefixtures("installed")

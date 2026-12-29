@@ -119,10 +119,12 @@ def release(place: Place) -> Release:
 
 
 def candidate(built_on: Release) -> dict[str, object]:
-    cfg = Config.from_dict({**Config.published("v1").to_dict(), "params_version": None, **VALUES})
+    cfg = Config.from_dict(
+        {**Config.published(built_on.parameter_set).to_dict(), "params_version": None, **VALUES}
+    )
     return {
         "kind": "parameters",
-        "parameter_set": "v1",
+        "parameter_set": built_on.parameter_set,
         "parameters": VALUES,
         "parameter_fingerprint": cfg.parameter_fingerprint(),
         "built_on": asdict(built_on),
@@ -148,7 +150,7 @@ def test_a_plan_that_became_stale_has_to_be_brought_up_to_date(
 ) -> None:
     late_with(place, candidate(release))
     new = replace(release, engine_version="9.0.0")
-    caps = engine_caps.CAPS_BY_RELEASE | {"9.0.0": engine_caps.caps_of("1.1.0")}
+    caps = engine_caps.CAPS_BY_RELEASE | {"9.0.0": engine_caps.caps_of(release.engine_version)}
     monkeypatch.setattr(engine_caps, "CAPS_BY_RELEASE", caps)
     move_release(place, new, monkeypatch)
     with_plan(place, 2, rule="parameter-set", candidate=candidate(release))

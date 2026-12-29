@@ -49,7 +49,7 @@ def candidate_with(
     wheel: Path, built_on: Release, *gone: str, **changes: object
 ) -> EngineCandidate:
     """The candidate for the wheel that wheel_with gives for the same settings."""
-    found = settings_of(Config.published("v1")) | changes
+    found = settings_of(Config.published(built_on.parameter_set)) | changes
     text = json.dumps({k: v for k, v in found.items() if k not in gone}, sort_keys=True)
     fingerprint = hashlib.sha256(text.encode()).hexdigest()[:16]
     return engine_candidate(wheel, built_on=built_on, parameter_fingerprint=fingerprint)

@@ -32,7 +32,7 @@ ROOT = Path(__file__).parents[1]
 SCRIPT_BLOB = "a4df14cf60fee9166d2ba7ee77685a25820464c8"
 SPDX = "# SPDX-License-Identifier: AGPL-3.0-or-later"
 LABELS = ("version", "params_version")
-CAPS = caps_of("1.1.0")
+CAPS = caps_of("1.2.0")
 FIFTH = "20% of the current value"
 V1 = {name: value for name, value in Config.published("v1").to_dict().items() if name not in LABELS}
 
@@ -53,11 +53,14 @@ def test_the_script_is_the_engines_own() -> None:
     assert hashlib.sha1(b"blob %d\0" % len(content) + content).hexdigest() == SCRIPT_BLOB
 
 
-def test_the_copy_has_the_caps_of_the_script() -> None:
-    assert CAPS is not None
-    assert list(CAPS) == list(script.CAPS)
+@pytest.mark.parametrize("version", ["1.1.0", "1.2.0"])
+def test_the_copy_has_the_caps_of_the_script(version: str) -> None:
+    """The script is the same file at both tags."""
+    caps = caps_of(version)
+    assert caps is not None
+    assert list(caps) == list(script.CAPS)
     for name, cap in script.CAPS.items():
-        copied = CAPS[name]
+        copied = caps[name]
         if cap is None:
             assert copied is None
         else:
@@ -66,20 +69,20 @@ def test_the_copy_has_the_caps_of_the_script() -> None:
 
 
 def test_every_setting_of_the_engine_is_in_its_caps() -> None:
-    assert __version__ == "1.1.0"
+    assert __version__ == "1.2.0"
     assert CAPS is not None and set(CAPS) == set(V1)
 
 
 def test_engine_1_0_0_has_no_caps() -> None:
     assert caps_of("1.0.0") is None
-    assert set(CAPS_BY_RELEASE) == {"1.0.0", "1.1.0"}
+    assert set(CAPS_BY_RELEASE) == {"1.0.0", "1.1.0", "1.2.0"}
 
 
 def test_the_release_of_the_next_lock_has_a_copy() -> None:
     assert read_release(ROOT / "release.json").engine_version in CAPS_BY_RELEASE
 
 
-@pytest.mark.parametrize("version", ["1.2.0", "1.1", "1.1.0rc1", "v1.1.0", ""])
+@pytest.mark.parametrize("version", ["9.0.0", "1.1", "1.1.0rc1", "v1.1.0", ""])
 def test_a_release_without_a_copy_is_an_error(version: str) -> None:
     with pytest.raises(EngineCapsError, match="no copy of the change caps") as caught:
         caps_of(version)

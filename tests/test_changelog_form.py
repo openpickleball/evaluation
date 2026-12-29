@@ -23,7 +23,7 @@ def test_two_lists_do_not_run_into_one(
     lock_template: Place, tmp_path_factory: pytest.TempPathFactory
 ) -> None:
     """Markdown shows two lists with only an empty line between them as a single one."""
-    fields = parameters_plan(lock_template, default_rating=3.6)
+    fields = parameters_plan(lock_template, default_rating=3.1)
     place = build_scoring(lock_template, tmp_path_factory.mktemp("cycle"), fields)
     place.score()
     to_report(place)

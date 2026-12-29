@@ -13,6 +13,7 @@ from open_evaluation.cycle_data import CycleData, build_cycle_data
 from open_evaluation.cycle_plan import Candidate, CyclePlan
 from open_evaluation.dataset import MatchRecord, SubmittedVia
 from open_evaluation.release import Release
+from test_release import RELEASE as CURRENT
 
 
 def records_of(matches: Iterable[Match]) -> list[MatchRecord]:
@@ -32,8 +33,8 @@ def records_of(matches: Iterable[Match]) -> list[MatchRecord]:
 
 LOCK_DAY, STOP_DAY = 10, 40
 LOCK, STOP = DAY + timedelta(days=LOCK_DAY), DAY + timedelta(days=STOP_DAY)
-CFG = Config.published("v1")
-RELEASE = Release("1.0.0", "4" * 64, "v1", CFG.parameter_fingerprint())
+CFG = Config.published(CURRENT.parameter_set)
+RELEASE = Release("1.0.0", "4" * 64, CURRENT.parameter_set, CFG.parameter_fingerprint())
 NO_CANDIDATE = CyclePlan(1, "none", None, None, False, None, None)
 
 

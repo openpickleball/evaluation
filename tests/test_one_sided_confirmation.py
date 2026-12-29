@@ -21,8 +21,9 @@ from open_evaluation.eligibility import eligible
 from open_evaluation.predict import predict
 from open_evaluation.schedule import parse_schedule
 from score_repo import HISTORY, SECOND_LOCK, WINDOW, ScorePlace
+from test_release import RELEASE
 
-CFG = Config.published("v1")
+CFG = Config.published(RELEASE.parameter_set)
 ONE_SIDED = ["A", "B", ""]
 ELIGIBLE = 25  # of the window of the scored cycle, and the engine rates them all
 
