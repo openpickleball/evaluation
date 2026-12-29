@@ -61,8 +61,8 @@ _DATA_VERSION = re.compile("[0-9a-f]{12}")
 # how the RD of a player who never returns has grown.
 DAYS_AWAY = (0, 90, 400)
 # It prints whether each match counted, with a hash over every stored rating and RD after it.
-# So no rating leaves the process, and nothing is rounded. The text of a float is exact too,
-# and it is the same for every NaN.
+# So no rating leaves the process, and none is rounded. Only the shown RDs are, to 4 places, by
+# player_summary itself. The text of a float is exact too, and it is the same for every NaN.
 _TRACE_SCRIPT = f"""\
 {ENGINE_SCRIPT}
 import hashlib, struct
