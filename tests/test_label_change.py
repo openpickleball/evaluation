@@ -17,7 +17,7 @@ from conftest import csv_bytes, git, match_row
 from lock_repo import TERM, Place
 from open_evaluation import OpenEvalError, label_change
 from open_evaluation.cli import main
-from open_evaluation.dataset import data_version
+from open_evaluation.dataset import data_version, matches_csv
 from open_evaluation.ended import ENDED_FILE
 from open_evaluation.label_change import (
     LabelChangeError,
@@ -196,7 +196,7 @@ def test_without_a_held_export_the_record_says_so(
     label.delete_exports()
     assert main(command(label)) == 0
     assert json.loads((label.repo / FILE).read_text())["export"] is None
-    assert "No export is held" in capsys.readouterr().out
+    assert "No export with matches is held" in capsys.readouterr().out
 
 
 def test_the_public_record_is_checked_for_every_code_of_the_export(
@@ -442,6 +442,29 @@ def test_the_export_of_a_score_run_counts(label: ScorePlace) -> None:
     [run] = label.runs().values()
     assert newest_export(label.store) == (label.data / "matches.csv").read_bytes()
     assert run.started_at.date() > SECOND_LOCK
+
+
+def count_without_matches(place: ScorePlace) -> None:
+    """Count an export with only a header, a week after the last lock."""
+    (place.data / "matches.csv").write_bytes(matches_csv([]))
+    place.store.keep_export(read_export(place.data))
+    place.write_run(SECOND_LOCK + timedelta(days=7), None, cycle=2)
+
+
+def test_an_export_without_matches_is_not_the_newest(label: ScorePlace) -> None:
+    locked = newest_export(label.store)
+    count_without_matches(label)
+    assert newest_export(label.store) == locked
+
+
+def test_the_record_says_so_when_no_held_export_has_matches(
+    label: ScorePlace, capsys: pytest.CaptureFixture[str]
+) -> None:
+    label.delete_exports()
+    count_without_matches(label)
+    assert main(command(label)) == 0, capsys.readouterr().err
+    assert json.loads((label.repo / FILE).read_bytes())["export"] is None
+    assert "No export with matches is held" in capsys.readouterr().out
 
 
 @pytest.mark.usefixtures("none_asked")
