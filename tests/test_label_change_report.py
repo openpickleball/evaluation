@@ -10,6 +10,7 @@ import pytest
 from conftest import git
 from cycle_ends import ended
 from lock_repo import TERM, FakeClock, Place, copy_place
+from open_evaluation import score
 from open_evaluation.cycle_report import render
 from open_evaluation.cycle_result import CycleResult, ShownLabelChange
 from open_evaluation.label_change import (
@@ -37,8 +38,10 @@ SENTENCE = (
 )
 
 
-def record(number: int = 1, reason: str = REASON) -> dict[str, str]:
-    found = LabelChangeRecord(1, number, NEW, OLD, reason, MadeUp("5" * 64, 9, 5, 9), None)
+def record(
+    number: int = 1, reason: str = REASON, release: Release = NEW, replaces: Release = OLD
+) -> dict[str, str]:
+    found = LabelChangeRecord(1, number, release, replaces, reason, MadeUp("5" * 64, 9, 5, 9), None)
     return {record_file(number): encode(found).decode()}
 
 
@@ -191,3 +194,55 @@ def test_the_changes_since_the_last_public_report_are_named(
     scored = place.score(3, clock=FakeClock(THIRD_EXPORT))
     found = " ".join(changes_part(place.report(scored.commit, folder="cycles/03")).split())
     assert SENTENCE in found and OLDER.format("02") in found
+
+
+# Where the settings come from.
+
+FITTED = "were fitted on the league and tournament play of one club, not on matches submitted"
+
+
+def test_the_settings_of_v1_stay_named_after_a_label_change(
+    lock_template: Place, tmp_path: Path, no_flush: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """v1 became v2 and then v3 by label changes. v8, which became v9, was a new fit."""
+    moves = {1: ("v1", "v2"), 2: ("v2", "v3"), 3: ("v8", "v9")}
+    texts = {
+        name: text
+        for number, (old, new) in moves.items()
+        for name, text in record(
+            number,
+            release=replace(NEW, parameter_set=new),
+            replaces=replace(OLD, parameter_set=old),
+        ).items()
+    }
+    place = build_scoring(lock_template, tmp_path, between=texts)
+    place.score()
+    git(place.repo, "push", "-q", "origin", BRANCH)
+    add_third_lock(place)
+    results = []
+
+    def kept(result: CycleResult) -> dict[str, str]:
+        results.append(result)
+        return render(result)
+
+    monkeypatch.setattr(score, "render", kept)
+    place.score(2, clock=FakeClock(LATER))
+    # Two matches a day are too few for the full list of limitations, so the matches are others.
+    full = result_of()
+    parts = {name: getattr(full, name) for name in ("data", "table", "information", "checks")}
+    [result] = (replace(one, **parts) for one in results)
+
+    def limitation(parameter_set: str) -> str:
+        """The sentence about the fit, when this set is the one that ran."""
+        release = replace(result.release, parameter_set=parameter_set)
+        text = " ".join(render(replace(result, release=release))["report.md"].split())
+        found = [line for line in text.split(" - ") if FITTED in line]
+        return found[0] if found else ""
+
+    assert limitation("v1").startswith(f"The settings `v1` {FITTED} through OPEN.")
+    for name in ("v2", "v3"):
+        own = (
+            f"The settings `{name}` have the rating settings of `v1`, which {FITTED} through OPEN."
+        )
+        assert limitation(name).startswith(own)
+    assert limitation("v8") == limitation("v9") == ""
