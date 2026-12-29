@@ -82,7 +82,7 @@ def random_cycle(rng: random.Random) -> list[Away]:
                 days=day,
                 kind=kinds[own],
                 club=clubs[own],
-                rating=rng.choice((3.4, 3.7)) if follows else 3.7,
+                rating=rng.choice((2.9, 3.7)) if follows else 3.7,
                 chance=round(rng.uniform(0.05, 0.95), 4),
                 candidate=round(rng.uniform(0.05, 0.95), 4),
                 won=rng.random() < 0.6,

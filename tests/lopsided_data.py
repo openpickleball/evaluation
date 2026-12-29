@@ -50,7 +50,8 @@ class Teams:
 
     @property
     def ratings(self) -> tuple[float, float, float, float]:
-        return 3.0 + self.gap_a, 3.0, 3.0, 3.0 + self.gap_b
+        # The means are on both sides of the edge of a rating band at 4.0.
+        return 3.5 + self.gap_a, 3.5, 3.5, 3.5 + self.gap_b
 
 
 def number_of(name: str) -> int:

@@ -1357,8 +1357,8 @@ def _limitations(result: CycleResult) -> list[str]:
         *about_data,
         "Groups of players who rarely meet others are rated against each other only. A closed "
         "group is rated level with everyone else, whatever its strength.",
-        f"Every player starts at {result.data.cfg.default_rating}, so the engine predicts worst "
-        "for new players.",
+        f"Every player starts at the same rating, {result.data.cfg.default_rating} in this "
+        "release, so the engine predicts worst for new players.",
         "The win probability treats every point as independent, which fits side-out scoring only "
         "roughly. One calibration value corrects the overall sharpness and nothing else.",
         "Within a day, the order of play comes from what was submitted and can be wrong.",

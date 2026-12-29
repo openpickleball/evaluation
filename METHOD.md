@@ -28,7 +28,7 @@ These limits apply to every result produced under this method. Sections 2 to 15 
 - We do not know how the player pool is structured. Groups of players who rarely meet anyone outside their group are rated against each other only, and a closed group is rated level with the rest whatever its strength.
 - There will be few matches early on. Cycle 1's history will almost certainly hold fewer than 400 eligible matches, so its baselines and their win calibration will run at their default settings rather than tuned ones (section 6).
 - The current parameter set `v2` is `v1` in other rating units (section 9), and `v1` was fitted on one club's league and tournament play, not on play submitted through OPEN. Every cycle tests it on a different population from the one it was fitted on.
-- No player is seeded. Everyone starts at 3.0, so the engine predicts worst for new players.
+- No player is seeded. Everyone starts at the same rating (3.0 under `v2`), so the engine predicts worst for new players.
 - The win probability treats every point as independent, which fits side-out scoring only roughly. One fitted calibration value (`a` = 0.476 in `v1` and `v2`) corrects the overall sharpness and nothing else.
 - Within a day, the order of play comes from the place in the day that the export gives, which rests on the times and sequences submitted. Where those are missing or wrong, the order is approximate.
 - Matches are not independent: the same players recur across dates. The two-way interval allows for this but errs wide, and neither interval is exact.
@@ -176,7 +176,7 @@ Every cycle report scores the locked release, and every candidate is compared wi
 
 ### Replay protocol
 
-- Every player starts at 3.0. No player is seeded.
+- Every player starts at the same rating: 3.0 under `v2` and 3.5 under `Config()`. No player is seeded.
 - The engine replays the ledger on a schedule every 7 days (`replay_interval_days`) from an anchor: the first match date in the ledger, of any format, which is the engine's default. Each match is predicted from the latest replay strictly before its date, plus the matches recorded live since then, in order of play. This is the first evaluation's and v3's protocol. v3 named the first doubles match date as the anchor; its ledger held only doubles, so the two were the same. With singles in the ledger, the engine's own default keeps the replay identical to what the engine does.
 - No match is predicted from any match played after it.
 - The locked release, `Config()` and any candidate use the same anchor and the same ledger.
