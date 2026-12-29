@@ -61,7 +61,8 @@ class CycleResult:
     With too few scored matches there is no table, comparison, section or information. A
     comparison whose numbers are withheld is the one that its shown() gives. break_totals are the
     running totals by longest break, or None in a locked run when an error kept them from being
-    worked out. A deviation never has them.
+    worked out. A deviation never has them. like_v1 are the parameter sets with the rating settings
+    of v1: itself, and those that differ from it by label changes only.
     """
 
     kind: Literal["locked", "deviation"]
@@ -93,6 +94,7 @@ class CycleResult:
     ended_monitoring: Mapping[int, Monitoring | None] = field(default_factory=dict)
     break_totals: BreakTotals | None = None
     label_changes: tuple[ShownLabelChange, ...] = ()
+    like_v1: frozenset[str] = frozenset({"v1"})
 
     def __post_init__(self) -> None:
         has_candidate = self.data.plan.candidate is not None

@@ -206,6 +206,18 @@ def records_between(top: Path, before: str | None, after: str) -> tuple[LabelCha
     return tuple(records)
 
 
+def sets_like(parameter_set: str, records: Iterable[LabelChangeRecord]) -> frozenset[str]:
+    """This parameter set and those that label changes made from it, given in their order.
+
+    They all have its rating settings. A set that was fitted anew comes from no record.
+    """
+    found = {parameter_set}
+    for one in records:
+        if one.replaces.parameter_set in found:
+            found.add(one.release.parameter_set)
+    return frozenset(found)
+
+
 def read_label_change(data: bytes) -> LabelChangeRecord:
     """The fields of a record. This is enough for one that is published, which was checked."""
     try:

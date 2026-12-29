@@ -1372,10 +1372,11 @@ def _limitations(result: CycleResult) -> list[str]:
             "The baselines ran at their default settings, because the history is too small to tune "
             "them. A tuned baseline might do better."
         )
-    if result.release.parameter_set == "v1":
+    if (ran := result.release.parameter_set) in result.like_v1:
+        same = "" if ran == "v1" else f"have the rating settings of {code('v1')}, which "
         items.append(
-            f"The settings {code('v1')} were fitted on the league and tournament play of one club, "
-            "not on matches submitted through OPEN."
+            f"The settings {code(ran)} {same}were fitted on the league and tournament play of one "
+            "club, not on matches submitted through OPEN."
         )
     if result.comparison is not None and not result.data.untested:
         items.append(

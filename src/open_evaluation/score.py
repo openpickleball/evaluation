@@ -75,7 +75,7 @@ from .ended import LOCKED_LATE, EndedCycle, ended_file, finished_run, late_cycle
 from .engine_run import CANDIDATE_PREDICTIONS, predictions_csv
 from .information import breaks_of, build_information
 from .intervals import RESAMPLES, Interval
-from .label_change import LabelChangeRecord, records_between
+from .label_change import LabelChangeRecord, records_between, sets_like
 from .lock import cycle_number
 from .lock_correction import CorrectedLock, read_lock
 from .lock_times import (
@@ -1200,6 +1200,7 @@ def _compute(
         ended_monitoring=run.ended_monitoring,
         break_totals=_break_totals(run, data) if _adds_to_totals(run, data) else None,
         label_changes=tuple(_shown_label_changes(run)),
+        like_v1=sets_like("v1", records_between(run.top, None, run.base.commit)),
     )
     return result, sets
 
