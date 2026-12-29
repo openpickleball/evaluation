@@ -3,6 +3,7 @@
 
 import shutil
 from dataclasses import replace
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -154,7 +155,7 @@ def test_the_first_cycle_names_a_change_before_its_lock(before_the_first: ScoreP
 
 # A cycle that ended without a public report names nothing, so the next report does.
 
-OLDER = "before the lock of cycle {}, and no public report has named it yet"
+OLDER = "It came before the lock of cycle {}. Reason"
 
 
 def test_a_change_of_an_ended_cycle_is_named_by_the_next_report(
@@ -176,6 +177,21 @@ def test_a_public_deviation_of_an_ended_cycle_has_named_it(before_the_first: Sco
     assert SENTENCE in " ".join(changes_part(text).split())
     publish(place, 1, scored.commit)
     assert "change of a label" not in next_report(place)
+
+
+def test_a_deviation_after_a_report_that_named_it_says_nothing_false(
+    before_the_first: ScorePlace,
+) -> None:
+    place = before_the_first
+    place.merge(ended(1, "The run cannot finish."), pull=False)
+    assert SENTENCE in " ".join(next_report(place).split())
+    git(place.repo, "push", "-q", "origin", BRANCH.replace("01", "02"))
+    clock = FakeClock(LATER + timedelta(hours=1))
+    again = place.score(2, clock=clock, deviation="Once more.")
+    text = place.report(again.commit, folder="cycles/02/deviation-1")
+    found = " ".join(changes_part(text).split())
+    assert "no public report" not in found
+    assert SENTENCE in found and OLDER.format("01") in found
 
 
 @pytest.mark.parametrize("lost", [False, True])
