@@ -1075,8 +1075,8 @@ def _shown_label_change(run: _Run, one: LabelChangeRecord) -> ShownLabelChange:
     shown = run.can_show(one.reason, "the reason of a label change")
     return ShownLabelChange(
         number=one.number,
-        version=one.release.engine_version,
-        replaced_version=one.replaces.engine_version,
+        release=one.release,
+        replaces=one.replaces,
         reason=one.reason if shown else None,
     )
 

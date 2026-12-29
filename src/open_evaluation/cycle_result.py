@@ -28,14 +28,13 @@ SubmitterCheck = Literal["found", "nothing-found"]
 class ShownLabelChange:
     """A release that changed only a label, as the report can show it.
 
-    number is that of its record, and the versions are those of the engine after and before it.
-    reason is None when a rule or a code that came later forbids its text, which the record
-    still has.
+    number is that of its record, which has the release and the one that it replaced. reason is
+    None when a rule or a code that came later forbids its text, which the record still has.
     """
 
     number: int
-    version: str
-    replaced_version: str
+    release: Release
+    replaces: Release
     reason: str | None
 
 

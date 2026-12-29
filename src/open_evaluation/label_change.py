@@ -636,9 +636,10 @@ def _run(args: argparse.Namespace) -> int:
     record = check_label_change(
         args.repo, args.records, wheel=args.current_wheel, reason=args.reason
     )
+    new, old = record.release, record.replaces
     say(
-        f"Engine {record.release.engine_version} gives exactly the ratings and predictions of "
-        f"engine {record.replaces.engine_version}."
+        f"Engine {new.engine_version} with {new.parameter_set} gives exactly the ratings and "
+        f"predictions of engine {old.engine_version} with {old.parameter_set}."
     )
     say(f"made-up matches: {record.made_up.matches}, with {record.made_up.players} players")
     if record.export is None:

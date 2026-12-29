@@ -49,6 +49,7 @@ from .lock_correction import FirstScore, correction_file, correction_tag, is_cor
 from .monitoring_report import ended_monitoring_blocks, monitoring_blocks
 from .published_sets import Compared
 from .records import RULES
+from .release import Release
 from .report_csv import csv_files
 from .report_numbers import (
     FEW_DATES,
@@ -1315,14 +1316,18 @@ def _label_changes(result: CycleResult) -> list[str]:
         file = code(record_file(one.number))
         says.append(
             paragraph(
-                f"The move from engine {one.replaced_version} to engine {one.version} is a change "
-                "of a label only. It changes no rating and no prediction.",
+                f"The move from {_engine_and_set(one.replaces)} to {_engine_and_set(one.release)} "
+                "is a change of a label only. It changes no rating and no prediction.",
                 f"Its reason is in the file {file}."
                 if one.reason is None
                 else f"Reason, from {file}: {escape_outside(one.reason)}",
             )
         )
     return says
+
+
+def _engine_and_set(release: Release) -> str:
+    return f"engine {release.engine_version} with {code(release.parameter_set)}"
 
 
 def _limitations(result: CycleResult) -> list[str]:
