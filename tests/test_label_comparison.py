@@ -20,7 +20,7 @@ from open_evaluation.release import Release
 from test_candidate import ENGINE_FOLDER
 
 RELEASE = Release("1.1.0", "4" * 64, "v1", Config.published("v1").parameter_fingerprint())
-MATCHES, DECLINED = 6660, 6
+MATCHES, DECLINED = 6996, 6
 LAST = "M-TEST-0000-6400"
 SAME = Differences(MATCHES, 0, 0, 0, 0, 0, ())
 

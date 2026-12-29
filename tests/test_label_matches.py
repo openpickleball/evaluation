@@ -23,7 +23,7 @@ from open_evaluation.dataset import parse_matches
 from open_evaluation.label_matches import made_up_matches
 
 # Every record of a label change names this. When the matches change on purpose, it changes too.
-SHA256 = "fea8a87f8923cbaf5801ce903b636f54fb427efe0846896c2516f957eb6e1f8a"
+SHA256 = "0861bf6a3cb6155d60c98a17da3cadde888cafd139099945be3f561f7226c9fe"
 
 
 @pytest.fixture(scope="module")
@@ -48,8 +48,11 @@ def test_the_kinds_of_matches(ledger: list[Match]) -> None:
         MatchType.REC_VERIFIED: 366,
         MatchType.SELF_REPORTED: 650,
     }
-    climb = {(RatingFormat.DOUBLES, MatchType.TOURNAMENT): 240}
-    assert kinds == Counter(climb) + Counter(
+    to_the_ends = {
+        (RatingFormat.DOUBLES, MatchType.TOURNAMENT): 240,
+        (RatingFormat.SINGLES, MatchType.TOURNAMENT): 336,
+    }
+    assert kinds == Counter(to_the_ends) + Counter(
         {
             (form, kind): number
             for form in (RatingFormat.DOUBLES, RatingFormat.SINGLES)
@@ -63,7 +66,7 @@ def test_the_formats_of_the_games(ledger: list[Match]) -> None:
     assert Counter(match.game_format for match in ledger) == {
         GameFormat(side_out, 11): 3220,
         GameFormat(side_out, 15): 458,
-        GameFormat(side_out, 21): 696,
+        GameFormat(side_out, 21): 1032,
         GameFormat(rally, 11): 458,
         GameFormat(rally, 15): 458,
         GameFormat(rally, 21): 458,
@@ -71,7 +74,7 @@ def test_the_formats_of_the_games(ledger: list[Match]) -> None:
         GameFormat(rally, 21, cap=25): 456,
     }
     lengths = Counter((match.best_of, len(match.games)) for match in ledger)
-    assert lengths == {(1, 1): 6324, (3, 2): 268, (3, 3): 28, (5, 4): 24, (5, 5): 16}
+    assert lengths == {(1, 1): 6324, (3, 2): 604, (3, 3): 28, (5, 4): 24, (5, 5): 16}
 
 
 def test_players_come_back_after_more_than_a_year(ledger: list[Match]) -> None:
@@ -85,9 +88,9 @@ def test_players_come_back_after_more_than_a_year(ledger: list[Match]) -> None:
             last[player, match.rating_format] = match.played_on
     assert Counter(form for _, form in back) == {
         RatingFormat.DOUBLES: 109,
-        RatingFormat.SINGLES: 92,
+        RatingFormat.SINGLES: 96,
     }
-    assert len({player for player, _ in last}) == 204
+    assert len({player for player, _ in last}) == 208
 
 
 def test_the_engine_declines_repeats_and_what_one_team_confirmed(ledger: list[Match]) -> None:

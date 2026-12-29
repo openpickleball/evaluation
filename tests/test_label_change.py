@@ -48,7 +48,7 @@ __all__ = ["engine_template"]  # a fixture
 FILE = "label-changes/01.json"
 REASON = "The threshold of established moves to the value of issue 28."
 OLD_VERSION = "0.9.0"
-MATCHES, PLAYERS = 6660, 204
+MATCHES, PLAYERS = 6996, 208
 
 
 def old_release(place: Place, wheel: Path) -> Release:
@@ -217,7 +217,7 @@ def test_the_public_record_is_checked_for_every_code_of_the_export(
 @pytest.mark.parametrize(
     ("where", "says"),
     [
-        ("match.match_id == 'M-TEST-0000-6400'", "6660 made-up matches"),
+        ("match.match_id == 'M-TEST-0000-6400'", "6996 made-up matches"),
         (
             "match.match_id == 'M-TEST-0000-0122' and match.played_on.year == 2027",
             "48 matches of the export",
