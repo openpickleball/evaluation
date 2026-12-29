@@ -20,7 +20,7 @@ def test_a_few_even_chances_hide_no_segment(even: int, monkeypatch: pytest.Monke
         Played(
             kind=MatchType.LEAGUE if n % 3 else MatchType.TOURNAMENT,
             chance=chance,
-            rating=3.2 if n % 4 < 2 else 3.7,
+            rating=2.7 if n % 4 < 2 else 3.7,
             club=club(1) if n % 5 < 3 else None,
             won=n % 7 % 2 > 0,
         )
@@ -32,5 +32,5 @@ def test_a_few_even_chances_hide_no_segment(even: int, monkeypatch: pytest.Monke
     # Too few of the ten groups of players play without a club.
     assert hidden.pop("no club") == "fewer than 50 matches or 20 players"
     assert hidden == dict.fromkeys(
-        ("tournament", "league", "Club 1", "3.0 to 3.5", "3.5 to 4.0"), None
+        ("tournament", "league", "Club 1", "2.0 to 3.0", "3.0 to 4.0"), None
     )

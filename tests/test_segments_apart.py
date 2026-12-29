@@ -76,7 +76,7 @@ def random_play(rng: random.Random) -> list[Played]:
     weights = rng.choice(([1] * 5, [5, 4, 3, 1, 1]))[: len(clubs)]
     alone = rng.choice((0.0, 0.1, 0.5)) if clubs else 1.0
     kinds = rng.sample([*MatchType], rng.choice((1, 2, 3, 4)))
-    ratings = rng.choice(((3.6,), (3.4, 3.7), (2.9, 3.2, 3.6, 3.6, 3.7, 4.1, 4.6)))
+    ratings = rng.choice(((3.6,), (2.9, 3.7), (1.9, 2.7, 3.6, 3.6, 3.7, 4.1, 5.1)))
     chances = [round(rng.uniform(0.05, 0.95), 4) for _ in range(rng.choice((3, 8, 400)))]
     if rng.random() < 0.3:
         chances += [0.5] * (1 + len(chances) // 6)
@@ -237,10 +237,10 @@ def sign(chance: float) -> int:
 
 
 def band_name(rating: float) -> str:
-    for edge, name in ((4.5, "4.5 and above"), (4.0, "4.0 to 4.5"), (3.5, "3.5 to 4.0")):
+    for edge, name in ((5.0, "5.0 and above"), (4.0, "4.0 to 5.0"), (3.0, "3.0 to 4.0")):
         if rating >= edge:
             return name
-    return "3.0 to 3.5" if rating >= 3.0 else "below 3.0"
+    return "2.0 to 3.0" if rating >= 2.0 else "below 2.0"
 
 
 def club_names(played: Sequence[Played], players: Mapping[int, Collection[str]]) -> dict[str, str]:

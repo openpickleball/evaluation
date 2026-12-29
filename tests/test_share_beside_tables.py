@@ -126,7 +126,7 @@ def random_play(rng: random.Random) -> list[Played]:
         Played(
             kind=rng.choice(kinds),
             club=rng.choice(clubs),
-            rating=rng.choice((2.9, 3.2, 3.6, 3.6, 4.1)),
+            rating=rng.choice((1.9, 2.7, 3.6, 3.6, 4.1)),
             chance=rng.choice(chances),
             candidate=round(rng.uniform(0.1, 0.9), 3),
             default=round(rng.uniform(0.1, 0.9), 3),

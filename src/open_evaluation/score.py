@@ -1171,6 +1171,7 @@ def _compute(
     if data.too_few:
         # The report shows only its counts of chains, so no set of matches is named.
         checks = build_play_checks(data, run.counts)
+    label_changes = records_between(run.top, None, run.base.commit)
     result = CycleResult(
         kind="locked" if deviation is None else "deviation",
         deviation_number=deviation,
@@ -1201,7 +1202,8 @@ def _compute(
         ended_monitoring=run.ended_monitoring,
         break_totals=_break_totals(run, data) if _adds_to_totals(run, data) else None,
         label_changes=tuple(_shown_label_changes(run)),
-        like_v1=sets_like("v1", records_between(run.top, None, run.base.commit)),
+        like_v1=sets_like("v1", label_changes),
+        like_v2=sets_like("v2", label_changes),
     )
     return result, sets
 

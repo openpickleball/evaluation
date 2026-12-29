@@ -60,4 +60,4 @@ def test_a_band_gives_way_when_it_gives_one_result(
     rate_as_chosen(monkeypatch, [(data, played)])
     by_name = {one.name: one.hidden for one in segments_of(data).segments}
     assert by_name["Club 1"] is None and by_name["tournament"] is None
-    assert by_name["4.0 to 4.5"] == hidden
+    assert by_name["4.0 to 5.0"] == hidden

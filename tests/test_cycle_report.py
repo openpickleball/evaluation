@@ -467,7 +467,7 @@ def test_a_limitation_is_only_named_when_it_is_true(result: CycleResult) -> None
     other = replace(result, table=replace(result.table, tuned=tuned))
     assert "default settings" not in part(report(other), "Limitations")
     assert "one club" in text
-    release = replace(result.release, parameter_set="v2")
+    release = replace(result.release, parameter_set="v9")
     assert "one club" not in part(report(replace(result, release=release)), "Limitations")
 
 

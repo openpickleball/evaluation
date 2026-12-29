@@ -34,8 +34,10 @@ from .kept_answer import kept
 from .metrics import bin_index
 from .withheld import CANDIDATE, DEFAULTS, shown_kinds, shown_systems
 
-BANDS = ("below 3.0", "3.0 to 3.5", "3.5 to 4.0", "4.0 to 4.5", "4.5 and above")
-_EDGES = (3.0, 3.5, 4.0, 4.5)
+# In the rating units of v2. They are the bands 3.0, 3.5, 4.0 and 4.5 of v1, rounded, so the start
+# is on an edge. tests/test_rating_units.py fails when a release has other units or another start.
+BANDS = ("below 2.0", "2.0 to 3.0", "3.0 to 4.0", "4.0 to 5.0", "5.0 and above")
+_EDGES = (2.0, 3.0, 4.0, 5.0)
 OTHER_CLUBS, NO_CLUB = "other clubs", "no club"
 CLUB_MATCHES, CLUB_PLAYERS = 50, 20
 

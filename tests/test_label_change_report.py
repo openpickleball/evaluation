@@ -217,11 +217,11 @@ def test_the_changes_since_the_last_public_report_are_named(
 FITTED = "were fitted on the league and tournament play of one club, not on matches submitted"
 
 
-def test_the_settings_of_v1_stay_named_after_a_label_change(
+def test_the_settings_of_v1_and_v2_stay_named_after_a_label_change(
     lock_template: Place, tmp_path: Path, no_flush: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """v1 became v2 and then v3 by label changes. v8, which became v9, was a new fit."""
-    moves = {1: ("v1", "v2"), 2: ("v2", "v3"), 3: ("v8", "v9")}
+    """v1 became v5 and then v6 by label changes, and v2 became v3. v8 was a new fit."""
+    moves = {1: ("v1", "v5"), 2: ("v5", "v6"), 3: ("v8", "v9"), 4: ("v2", "v3")}
     texts = {
         name: text
         for number, (old, new) in moves.items()
@@ -256,9 +256,13 @@ def test_the_settings_of_v1_stay_named_after_a_label_change(
         return found[0] if found else ""
 
     assert limitation("v1").startswith(f"The settings `v1` {FITTED} through OPEN.")
-    for name in ("v2", "v3"):
+    for name in ("v5", "v6"):
         own = (
             f"The settings `{name}` have the rating settings of `v1`, which {FITTED} through OPEN."
         )
         assert limitation(name).startswith(own)
+    units = f"those of `v1` in other rating units. They {FITTED} through OPEN."
+    assert limitation("v2").startswith(f"The settings `v2` are {units}")
+    of_v2 = f"The settings `v3` have the rating settings of `v2`, which are {units}"
+    assert limitation("v3").startswith(of_v2)
     assert limitation("v8") == limitation("v9") == ""
