@@ -9,13 +9,21 @@ from collections import Counter
 from datetime import date
 
 import pytest
-from open_engine import Config, Match, MatchType, RatingEngine, RatingFormat
+from open_engine import (
+    Config,
+    GameFormat,
+    Match,
+    MatchType,
+    RatingEngine,
+    RatingFormat,
+    ScoringType,
+)
 
 from open_evaluation.dataset import parse_matches
 from open_evaluation.label_matches import made_up_matches
 
 # Every record of a label change names this. When the matches change on purpose, it changes too.
-SHA256 = "cc17905a3ac7bb7c020f5002ebe4a0e5d24337eb2e7d330eb4386823c2c707e1"
+SHA256 = "fea8a87f8923cbaf5801ce903b636f54fb427efe0846896c2516f957eb6e1f8a"
 
 
 @pytest.fixture(scope="module")
@@ -34,13 +42,36 @@ def test_anyone_can_make_the_same_matches_again(data: bytes) -> None:
 
 def test_the_kinds_of_matches(ledger: list[Match]) -> None:
     kinds = Counter((match.rating_format, match.match_type) for match in ledger)
-    league, tournament, reported = MatchType.LEAGUE, MatchType.TOURNAMENT, MatchType.SELF_REPORTED
-    of_each = {league: 2080, tournament: 480, reported: 646}
-    assert kinds == {
-        (form, kind): number
-        for form in (RatingFormat.DOUBLES, RatingFormat.SINGLES)
-        for kind, number in of_each.items()
+    of_each = {
+        MatchType.LEAGUE: 1783,
+        MatchType.TOURNAMENT: 411,
+        MatchType.REC_VERIFIED: 366,
+        MatchType.SELF_REPORTED: 650,
     }
+    climb = {(RatingFormat.DOUBLES, MatchType.TOURNAMENT): 240}
+    assert kinds == Counter(climb) + Counter(
+        {
+            (form, kind): number
+            for form in (RatingFormat.DOUBLES, RatingFormat.SINGLES)
+            for kind, number in of_each.items()
+        }
+    )
+
+
+def test_the_formats_of_the_games(ledger: list[Match]) -> None:
+    side_out, rally = ScoringType.SIDE_OUT, ScoringType.RALLY
+    assert Counter(match.game_format for match in ledger) == {
+        GameFormat(side_out, 11): 3220,
+        GameFormat(side_out, 15): 458,
+        GameFormat(side_out, 21): 696,
+        GameFormat(rally, 11): 458,
+        GameFormat(rally, 15): 458,
+        GameFormat(rally, 21): 458,
+        GameFormat(side_out, 11, win_by=1): 456,
+        GameFormat(rally, 21, cap=25): 456,
+    }
+    lengths = Counter((match.best_of, len(match.games)) for match in ledger)
+    assert lengths == {(1, 1): 6324, (3, 2): 268, (3, 3): 28, (5, 4): 24, (5, 5): 16}
 
 
 def test_players_come_back_after_more_than_a_year(ledger: list[Match]) -> None:
@@ -53,17 +84,31 @@ def test_players_come_back_after_more_than_a_year(ledger: list[Match]) -> None:
                 back.add((player, match.rating_format))
             last[player, match.rating_format] = match.played_on
     assert Counter(form for _, form in back) == {
-        RatingFormat.DOUBLES: 105,
+        RatingFormat.DOUBLES: 109,
         RatingFormat.SINGLES: 92,
     }
-    assert len({player for player, _ in last}) == 193
+    assert len({player for player, _ in last}) == 204
 
 
-def test_the_engine_declines_the_repeats_of_one_foursome_only(ledger: list[Match]) -> None:
+def test_the_engine_declines_repeats_and_what_one_team_confirmed(ledger: list[Match]) -> None:
     engine = RatingEngine(Config.published("v1"))
     declined = [match for match in ledger if not engine.record(match).counted]
-    assert Counter(match.rating_format for match in declined) == {
-        RatingFormat.DOUBLES: 2,
-        RatingFormat.SINGLES: 2,
+    both = Counter((match.rating_format, len(match.confirmed_by)) for match in declined)
+    assert both == {
+        (form, teams): number
+        for form in (RatingFormat.DOUBLES, RatingFormat.SINGLES)
+        for teams, number in ((2, 2), (1, 1))
     }
-    assert len({player for match in declined for player in (*match.team_a, *match.team_b)}) == 4
+
+
+def test_ratings_reach_both_ends_of_the_scale(ledger: list[Match]) -> None:
+    cfg = Config.published("v1")
+    engine = RatingEngine(cfg)
+    at_an_end = Counter()
+    for match in ledger:
+        engine.record(match)
+        for player in (*match.team_a, *match.team_b):
+            state = engine.players[player].ratings.get(match.rating_format)
+            if state is not None and state.rating in (cfg.min_rating, cfg.max_rating):
+                at_an_end[state.rating] += 1
+    assert at_an_end[cfg.min_rating] > 5 and at_an_end[cfg.max_rating] > 5

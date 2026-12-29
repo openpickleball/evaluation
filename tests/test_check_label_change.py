@@ -28,7 +28,7 @@ LATER = replace(OTHER, engine_version="1.3.0", wheel_sha256="a" * 64)
 @pytest.fixture(scope="module")
 def made_up() -> dict[str, object]:
     sha256 = hashlib.sha256(made_up_matches()).hexdigest()
-    return {"sha256": sha256, "matches": 6412, "players": 193, "predicted": 6408}
+    return {"sha256": sha256, "matches": 6660, "players": 204, "predicted": 6654}
 
 
 @pytest.fixture
@@ -121,7 +121,7 @@ def test_a_record_that_does_not_fit_is_found(
     assert "TEST" not in problem
 
 
-@pytest.mark.parametrize("change", [{"sha256": "0" * 64}, {"matches": 6413}, {"players": 192}])
+@pytest.mark.parametrize("change", [{"sha256": "0" * 64}, {"matches": 6661}, {"players": 192}])
 def test_other_made_up_matches_are_found(
     change: dict[str, object], fields: dict[str, object], locked: Proposals
 ) -> None:

@@ -20,8 +20,8 @@ from open_evaluation.release import Release
 from test_candidate import ENGINE_FOLDER
 
 RELEASE = Release("1.1.0", "4" * 64, "v1", Config.published("v1").parameter_fingerprint())
-MATCHES = 6412
-LAST = f"M-TEST-0000-{MATCHES - 12}"
+MATCHES, DECLINED = 6660, 6
+LAST = "M-TEST-0000-6400"
 SAME = Differences(MATCHES, 0, 0, 0, 0, 0, ())
 
 # The predictions are not made with record, so what follows it here reaches no prediction.
@@ -46,7 +46,7 @@ _summary = RatingEngine.player_summary
 def player_summary(self, player_id, rating_format, as_of=None):
     found = _summary(self, player_id, rating_format, as_of)
     away = (as_of - found.last_played).days
-    return _replace(found, rd=found.rd + 0.0001) if away >= 1000 else found
+    return _replace(found, rd=found.rd + 0.0001) if 1000 <= away < 1500 else found
 RatingEngine.player_summary = player_summary
 """
 PREDICTIONS = """
@@ -106,8 +106,8 @@ def test_the_same_engine_gives_the_same(current: Trace, matches: bytes, tmp_path
     assert compare(current, again) == SAME
     assert not compare(current, again).any
     assert len(current.states) == MATCHES
-    # The four repeats that are declined are not predicted.
-    assert len(current.predictions) == MATCHES - 4
+    # A match that is declined is not predicted.
+    assert len(current.predictions) == MATCHES - DECLINED
 
 
 @pytest.mark.parametrize(
@@ -133,7 +133,7 @@ def test_a_label_changes_nothing(
     [
         (AFTER_RECORD, ONLY_RATING, replace(SAME, states=1)),
         (AFTER_RECORD, ONLY_RD, replace(SAME, states=1)),
-        (AFTER_RECORD, ONLY_COUNTING, replace(SAME, counted=4)),
+        (AFTER_RECORD, ONLY_COUNTING, replace(SAME, counted=DECLINED)),
         (ONLY_ABSENT, "", replace(SAME, shown_after=(400,))),
         (PREDICTIONS, ONLY_WIN, replace(SAME, win_probabilities=1)),
         (PREDICTIONS, ONLY_SHARE, replace(SAME, shares=1)),
