@@ -468,7 +468,9 @@ On the made-up matches, each setting of the engine that can move a rating or a p
 
 What remains: a limit on the rating gap of 6.0 or more shows nothing, because no two ratings are further apart. Values between the ones that the test tries, and two settings that change together, are not tried. And a release that changes the code of the engine, not a setting, shows only if a made-up match or the export takes that path.
 
-It refuses, and writes nothing, while a decided ship waits for its pin, or while a locked cycle with a candidate has neither its result nor an `ended.json` on main. It also refuses when the current engine cannot run the code of this package. Then the release can only be a candidate too.
+Nothing stops a merge that ends the way of a candidate reported as evidence: that candidate can then no longer ship through "An engine release after evidence", and is retested (`METHOD.md`, section 9). So merge its engine release first if it is to ship.
+
+The command refuses, and writes nothing, while a decided ship waits for its pin, or while a locked cycle with a candidate has neither its result nor an `ended.json` on main. It also refuses when the current engine cannot run the code of this package. Then the release can only be a candidate too.
 
 **CI does not make the comparison again**, because it has neither the export nor the old wheel. It checks the form of the record, both releases, the made-up matches and what can hold the merge up. So whoever merges trusts the person who ran the command, as with `engine-release.json`.
 
