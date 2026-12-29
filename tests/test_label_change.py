@@ -461,6 +461,37 @@ def test_a_later_run_on_an_old_export_does_not_make_it_the_newest(label: ScorePl
     assert newest_export(label.store) == counted
 
 
+def count_after_the_export(place: ScorePlace) -> bytes:
+    """Count another export on the day after the scoring export was made."""
+    data = csv_bytes(match_row(1))
+    kept = {path: path.read_bytes() for path in place.data.iterdir()}
+    place.write_data(match_row(1))
+    place.store.keep_export(read_export(place.data))
+    place.write_run(NOW.date() + timedelta(days=1), None, cycle=2)
+    for path, content in kept.items():
+        path.write_bytes(content)
+    return data
+
+
+def test_a_late_first_run_does_not_make_an_export_newer_than_it_is(label: ScorePlace) -> None:
+    label.to_tag()
+    counted = count_after_the_export(label)
+    label.look(clock=FakeClock(NOW + timedelta(days=2)))
+    assert newest_export(label.store) == counted
+
+
+def test_without_the_time_of_an_export_its_first_run_gives_it(label: ScorePlace) -> None:
+    label.to_tag()
+    label.look()
+    [run] = label.runs().values()
+    folder = label.store.export_folder(run.data_version)
+    [counts] = folder.glob("window_counts*")
+    counts.write_text("{}")
+    assert newest_export(label.store) == (folder / "matches.csv").read_bytes()
+    assert newest_export(label.store) != count_after_the_export(label)
+    assert newest_export(label.store) == csv_bytes(match_row(1))
+
+
 def test_an_export_that_is_counted_again_is_the_newest_again(label: ScorePlace) -> None:
     for week, number in enumerate((1, 2, 1), start=1):
         label.write_data(match_row(number))
