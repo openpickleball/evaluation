@@ -48,9 +48,16 @@ def changed_fingerprint(changes: dict[str, Any]) -> str:
 
 
 def make_wheel(
-    path: Path, version: str = LATER_VERSION, edit: str = "", requires: Sequence[str] = ()
+    path: Path,
+    version: str = LATER_VERSION,
+    edit: str = "",
+    requires: Sequence[str] = (),
+    init: str = "",
 ) -> Path:
-    """A wheel with the installed engine's files, another version, and more code at the end."""
+    """A wheel with the installed engine's files, another version, and more code at the end.
+
+    edit goes into _config.py, before the engine itself is there, and init after everything.
+    """
     with zipfile.ZipFile(path, "w") as wheel:
         for file in sorted(ENGINE_FOLDER.rglob("*")):
             if file.is_file() and "__pycache__" not in file.parts:
@@ -58,6 +65,8 @@ def make_wheel(
                 data = file.read_bytes()
                 if name == "open_engine/_config.py":
                     data += edit.encode()
+                if name == "open_engine/__init__.py":
+                    data += init.encode()
                 wheel.writestr(name, data)
         info = f"openpickleball_engine-{version}.dist-info"
         wheel.writestr(

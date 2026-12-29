@@ -25,26 +25,43 @@ SubmitterCheck = Literal["found", "nothing-found"]
 
 
 @dataclass(frozen=True)
+class ShownLabelChange:
+    """A release that changed only a label, as the report can show it.
+
+    number is that of its record, which has the release and the one that it replaced. reason is
+    None when a rule or a code that came later forbids its text, which the record still has.
+    before_previous says that it came before the previous lock.
+    """
+
+    number: int
+    release: Release
+    replaces: Release
+    reason: str | None
+    before_previous: bool = False
+
+
+@dataclass(frozen=True)
 class CycleResult:
     """One score run of a cycle.
 
-    differences says in words what differs from the lock. It is empty for a locked run,
-    and for a deviation that only runs the score again. locked_result_exists is for a
-    deviation. changes are the short ids of the commits between the two locks that
-    touched the method or the code. release is what the run scored, which is the
-    locked release unless a deviation changed it. previous_lock is the last correction, or
-    the original record when this machine cannot use the corrections. previous_corrected
-    then has their tags, and is empty otherwise. compared is how the matches
-    behind the results compare with those of the cycle's other reports. failed_attempt is
-    why there can be a deviation before any locked result. monitoring is what the public may
-    know of the monitoring of the open window, and ended_monitoring the same of each earlier
-    cycle that ended without a result and has no public report, or None when its records cannot
-    be read.
+    differences says in words what differs from the lock. It is empty for a locked run, and for
+    a deviation that only runs the score again. locked_result_exists is for a deviation. changes
+    are the short ids of the commits between the two locks that touched the method or the code,
+    and label_changes the releases that changed only a label and that no public report of an
+    earlier cycle has named. release is what the run scored, which is the locked release unless
+    a deviation changed it. previous_lock is the last correction, or the original record when
+    this machine cannot use the corrections. previous_corrected then has their tags, and is
+    empty otherwise. compared is how the matches behind the results compare with those of the
+    cycle's other reports. failed_attempt is why there can be a deviation before any locked
+    result. monitoring is what the public may know of the monitoring of the open window, and
+    ended_monitoring the same of each earlier cycle that ended without a result and has no
+    public report, or None when its records cannot be read.
 
     With too few scored matches there is no table, comparison, section or information. A
     comparison whose numbers are withheld is the one that its shown() gives. break_totals are the
     running totals by longest break, or None in a locked run when an error kept them from being
-    worked out. A deviation never has them.
+    worked out. A deviation never has them. like_v1 are the parameter sets with the rating settings
+    of v1: itself, and those that differ from it by label changes only.
     """
 
     kind: Literal["locked", "deviation"]
@@ -75,6 +92,8 @@ class CycleResult:
     monitoring: Monitoring = Monitoring()
     ended_monitoring: Mapping[int, Monitoring | None] = field(default_factory=dict)
     break_totals: BreakTotals | None = None
+    label_changes: tuple[ShownLabelChange, ...] = ()
+    like_v1: frozenset[str] = frozenset({"v1"})
 
     def __post_init__(self) -> None:
         has_candidate = self.data.plan.candidate is not None

@@ -328,7 +328,7 @@ def parity_holds(candidate: InRepositoryCandidate, release: Release) -> bool:
             return False
         if entry.ratings is None:
             return True
-        rated = _with_singles(ledger)
+        rated = with_singles(ledger)
         found = checked_ratings(entry.ratings(rated, cfg, entry.no_change, last), rated)
         return found == rate(rated, cfg, last)
     # Whatever a candidate raises, also to exit, it did not repeat the release.
@@ -336,7 +336,7 @@ def parity_holds(candidate: InRepositoryCandidate, release: Release) -> bool:
         return False
 
 
-def _with_singles(ledger: Iterable[Match]) -> list[Match]:
+def with_singles(ledger: Iterable[Match]) -> list[Match]:
     """These matches, each with one of singles after it between the first players of its teams.
 
     The stand-in has doubles only, and a report shows the ratings of both.

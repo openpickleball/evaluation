@@ -44,10 +44,12 @@ from .information_report import (
     self_submitted_counts,
 )
 from .intervals import LEAST_SHOWN_DATES, SINGLE_DATES
+from .label_change import record_file
 from .lock_correction import FirstScore, correction_file, correction_tag, is_correction_file
 from .monitoring_report import ended_monitoring_blocks, monitoring_blocks
 from .published_sets import Compared
 from .records import RULES
+from .release import Release
 from .report_csv import csv_files
 from .report_numbers import (
     FEW_DATES,
@@ -1248,6 +1250,7 @@ def _changes(result: CycleResult) -> list[str]:
                 if first
                 else "No lock before this one counts, so there is none to compare with."
             ),
+            *_label_changes(result),
         ]
     hashes = {
         f"The method ({code('METHOD.md')})": (now.method_sha256, before.method_sha256),
@@ -1303,7 +1306,32 @@ def _changes(result: CycleResult) -> list[str]:
         blocks.append(paragraph(f"Commits that touched the method or the code: {commits}."))
     else:
         blocks.append(paragraph("No commit touched the method or the code."))
-    return blocks
+    return [*blocks, *_label_changes(result)]
+
+
+def _label_changes(result: CycleResult) -> list[str]:
+    """The releases that changed only a label, each with its reason (METHOD.md section 9)."""
+    before = result.previous_lock
+    says = []
+    for one in result.label_changes:
+        file = code(record_file(one.number))
+        sentences = [
+            f"The move from {_engine_and_set(one.replaces)} to {_engine_and_set(one.release)} is a "
+            "change of a label only. It changes no rating and no prediction."
+        ]
+        if one.before_previous and before is not None:
+            sentences.append(f"It came before the lock of cycle {cycle_label(before.cycle)}.")
+        sentences.append(
+            f"Its reason is in the file {file}."
+            if one.reason is None
+            else f"Reason, from {file}: {escape_outside(one.reason)}"
+        )
+        says.append(paragraph(*sentences))
+    return says
+
+
+def _engine_and_set(release: Release) -> str:
+    return f"engine {release.engine_version} with {code(release.parameter_set)}"
 
 
 def _limitations(result: CycleResult) -> list[str]:
@@ -1341,10 +1369,11 @@ def _limitations(result: CycleResult) -> list[str]:
             "The baselines ran at their default settings, because the history is too small to tune "
             "them. A tuned baseline might do better."
         )
-    if result.release.parameter_set == "v1":
+    if (ran := result.release.parameter_set) in result.like_v1:
+        same = "" if ran == "v1" else f"have the rating settings of {code('v1')}, which "
         items.append(
-            f"The settings {code('v1')} were fitted on the league and tournament play of one club, "
-            "not on matches submitted through OPEN."
+            f"The settings {code(ran)} {same}were fitted on the league and tournament play of one "
+            "club, not on matches submitted through OPEN."
         )
     if result.comparison is not None and not result.data.untested:
         items.append(

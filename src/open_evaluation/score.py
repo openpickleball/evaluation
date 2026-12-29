@@ -50,13 +50,14 @@ from .commits import (
     check_addresses,
     check_clean,
     fetch,
+    parents_of,
     remote_refs,
 )
 from .compared_reports import SETS_FILE, compare_with_earlier, read_sets, sets_file
 from .criteria import TOO_FEW, TOO_FEW_BY_BOTH, Criterion, Decision, decide, not_tested
 from .cycle_data import CycleData, build_cycle_data
 from .cycle_report import REPORT_FILE, render
-from .cycle_result import CycleResult, SubmitterCheck
+from .cycle_result import CycleResult, ShownLabelChange, SubmitterCheck
 from .dataset import InputError
 from .deviations import (
     Deviations,
@@ -74,6 +75,7 @@ from .ended import LOCKED_LATE, EndedCycle, ended_file, finished_run, late_cycle
 from .engine_run import CANDIDATE_PREDICTIONS, predictions_csv
 from .information import breaks_of, build_information
 from .intervals import RESAMPLES, Interval
+from .label_change import LabelChangeRecord, records_between, sets_like
 from .lock import cycle_number
 from .lock_correction import CorrectedLock, read_lock
 from .lock_times import (
@@ -235,7 +237,9 @@ class _Run:
 
     differs says what the run changes of what the lock fixed. reason is there for a
     deviation only. changes are the commits since the previous lock that touched the
-    method or the code.
+    method or the code, and label_changes the releases since then that changed only a label.
+    older_label_changes are those before that lock that no public report of an earlier cycle
+    has named.
     """
 
     top: Path
@@ -253,6 +257,8 @@ class _Run:
     earlier: Earlier
     codes: frozenset[str]
     changes: tuple[str, ...]
+    label_changes: tuple[LabelChangeRecord, ...]
+    older_label_changes: tuple[LabelChangeRecord, ...]
     kept: _Kept
     monitoring: Monitoring
     failed_attempt: FailedAttempt | None
@@ -504,13 +510,14 @@ def _prepare(
         changed = _other_export(names, remote, log, found)
         differs = differs if changed is None else (*differs, changed)
     attempt = _failed_attempt(store, names, log, locks.commit, export)
+    public = _public_reports(top, remote, names.cycle, late)
     earlier = read_earlier(
         store,
         names.cycle,
         None,
         late,
         first_counting(names.cycle, late),
-        _public_reports(top, remote, names.cycle, late),
+        public,
         counts.exported_at,
     )
     run = _Run(
@@ -529,6 +536,8 @@ def _prepare(
         earlier=earlier,
         codes=found.codes | earlier.codes,
         changes=changes_between(top, locks),
+        label_changes=records_between(top, locks.previous_taken_from, locks.taken_from),
+        older_label_changes=_unnamed_label_changes(top, refs, locks, public),
         kept=kept,
         monitoring=monitoring,
         failed_attempt=attempt,
@@ -864,6 +873,26 @@ def _public_reports(
     return reports
 
 
+def _unnamed_label_changes(
+    top: Path, refs: Mapping[str, str], locks: CycleLocks, public: Collection[int]
+) -> tuple[LabelChangeRecord, ...]:
+    """Those before the previous lock that no public report of an earlier cycle has named.
+
+    A cycle can end without a report. So they are those since the lock of the last earlier cycle
+    that has one, or all of them. Its tag gives that lock, because this machine can have lost the
+    record of an old one.
+    """
+    last = max(public, default=None)
+    if locks.previous is None or last == locks.previous.cycle:
+        return ()
+    before = None
+    if last is not None:
+        tag = CycleNames(last).lock_tag
+        fetch(top, tag)
+        before = parents_of(top, refs[tag])[0]
+    return records_between(top, before, locks.previous_taken_from)
+
+
 def _other_export(
     names: CycleNames, remote: _Remote, log: Mapping[int, RunRecord], found: ScoringExport
 ) -> str | None:
@@ -1067,6 +1096,28 @@ def _reported_end(run: _Run, one: EndedCycle) -> EndedBefore:
     return EndedBefore(one.cycle, one.reason if shown else None)
 
 
+def _shown_label_changes(run: _Run) -> Iterator[ShownLabelChange]:
+    """The label changes that this report names, the oldest first."""
+    for one in run.older_label_changes:
+        yield _shown_label_change(run, one, before_previous=True)
+    for one in run.label_changes:
+        yield _shown_label_change(run, one, before_previous=False)
+
+
+def _shown_label_change(
+    run: _Run, one: LabelChangeRecord, *, before_previous: bool
+) -> ShownLabelChange:
+    """A label change as the report can show it. Its text is handled as that of a correction."""
+    shown = run.can_show(one.reason, "the reason of a label change")
+    return ShownLabelChange(
+        number=one.number,
+        release=one.release,
+        replaces=one.replaces,
+        reason=one.reason if shown else None,
+        before_previous=before_previous,
+    )
+
+
 def _reported_correction(run: _Run, step: CorrectedLock) -> ReportedCorrection:
     """A correction as the report can show it.
 
@@ -1149,6 +1200,8 @@ def _compute(
         monitoring=run.monitoring,
         ended_monitoring=run.ended_monitoring,
         break_totals=_break_totals(run, data) if _adds_to_totals(run, data) else None,
+        label_changes=tuple(_shown_label_changes(run)),
+        like_v1=sets_like("v1", records_between(run.top, None, run.base.commit)),
     )
     return result, sets
 

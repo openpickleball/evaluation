@@ -375,7 +375,7 @@ The candidate ships when all of these pass. Because the gain criterion can pass 
 
 Reliability and `established` are labels: they are shown beside a rating, and no rating or prediction is made from them. An engine release with a published parameter set that changes only labels ships without a cycle, because every prediction stays the same and a cycle would have no difference to test. This also holds when it changes a parameter value or adds a parameter, and the parameter-set rule then does not apply.
 
-It ships through a pull request that moves the pin and `release.json` to it. The pull request states the reason for the change and holds the record of a check. The check compares the new release with the current one, and all of these must be exactly equal, with no tolerance:
+It ships through a pull request that moves the pin and `release.json` to it. The pull request holds the record of a check, a file in `label-changes/` that also states the reason for the change. The check compares the new release with the current one, and all of these must be exactly equal, with no tolerance:
 
 - the rating and the RD of every player after every match;
 - which matches are predicted and which are declined;
@@ -385,7 +385,7 @@ The check runs on made-up matches that anyone can make again from this repositor
 
 The pull request may merge only when no decided ship waits for its pin, and when every locked cycle with a candidate has its official result or is declared ended without one. Otherwise it would replace the release that this candidate is tested against. Once merged, it is the current release, and the next lock takes it up. A candidate reported as evidence against the release before it can then no longer ship by pull request, and is retested.
 
-The next cycle report names the change as a change of a label, with its reason. No report describes it as a gain in accuracy, because it changes no prediction. Until this repository has the command that makes the check, no such change ships.
+The report of the first cycle that locks with the change names it as a change of a label, with its reason. No report describes it as a gain in accuracy, because it changes no prediction. The command `open-eval check-label-change` makes the check.
 
 ### Which rule a candidate uses
 

@@ -5,16 +5,17 @@ A plan that is not valid would stop its lock, and a change to what a cycle
 locked would show another plan than the one that ran (METHOD.md section 8). A
 report that changed after its score would show another result than the one that
 counts, and a release that no cycle tested must not become the current one
-(section 9). All this is read from the commits and tags of this repository. Only
-a new declaration that a cycle ended is also compared with what GitHub shows,
-because it is final once it is merged (section 14).
+(section 9), unless a record shows that it changes only a label. All this is
+read from the commits and tags of this repository. Only a new declaration that a
+cycle ended is also compared with what GitHub shows, because it is final once it
+is merged (section 14).
 """
 
 import argparse
 import hashlib
 import os
 import re
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Collection, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -41,6 +42,7 @@ from .cycle_plan import (
     cycle_label,
     parse_cycle_plan,
 )
+from .dataset import parse_matches
 from .ended import ENDED_FILE, LOCKED_LATE, EndedCycle, EndedError, ended_file, parse_ended
 from .engine_release import (
     ENGINE_RELEASE_FILE,
@@ -48,6 +50,15 @@ from .engine_release import (
     check_can_follow,
     parse_engine_release,
 )
+from .label_change import (
+    LABEL_CHANGES,
+    LabelChangeError,
+    check_no_candidate_waits,
+    parse_label_change,
+    record_file,
+    record_number,
+)
+from .label_matches import made_up_matches
 from .lock_correction import is_correction_file
 from .lock_record import lock_date_in
 from .lock_times import (
@@ -83,6 +94,7 @@ _PDF_FILE = "report.pdf"
 _OTHER_FILES = (SCORE_FILE, _PDF_FILE, ENGINE_RELEASE_FILE)
 _DEVIATION_FILE = re.compile("(deviation-[1-9][0-9]*)/.+")
 _REGULAR_MODES = ("100644", "100755")
+_LOCK_TAG = re.compile("refs/tags/cycle-([0-9]{2,})-lock")
 _CYCLE_FILE = re.compile(f"{CYCLES}/([0-9]{{2,}})/.+")
 
 
@@ -116,7 +128,16 @@ def check_cycles(repo: Path, base: str) -> list[str]:
         and (cycle := _cycle_of(name)) is not None
         and name == _engine_release_name(cycle)
     }
-    problems += _release_problems(top, base_commit, new_records)
+    records, published_records = (
+        files_at(top, commit, LABEL_CHANGES) for commit in ("HEAD", base_commit)
+    )
+    problems += _label_file_problems(records, published_records)
+    new_labels = {
+        number: data
+        for name, data in sorted(records.items())
+        if name not in published_records and (number := record_number(name)) is not None
+    }
+    problems += _release_problems(top, base_commit, new_records, new_labels)
     return problems
 
 
@@ -196,12 +217,13 @@ def _entry_problems(top: Path) -> Iterator[str]:
     neither can hold something that was published. Some disks take two names that differ
     only in case for the same file, and a checkout there has only one of them.
     """
-    listed = _tree(top, "-r", "HEAD", "--", CYCLES, RELEASE_FILE)
+    owned = (CYCLES, RELEASE_FILE, LABEL_CHANGES)
+    listed = _tree(top, "-r", "HEAD", "--", *owned)
     for name, mode in listed.items():
         if mode not in _REGULAR_MODES:
             yield f"{name}: only a regular file can be here, and no link or submodule"
     for name in _tree(top, "HEAD"):
-        for own in (CYCLES, RELEASE_FILE):
+        for own in owned:
             if name != own and name.casefold() == own.casefold():
                 yield f"{name}: this name differs only in case from {own}"
     for name, other in _alike(listed):
@@ -449,20 +471,37 @@ def _engine_release_name(cycle: int) -> str:
     return f"{CYCLES}/{cycle_label(cycle)}/{ENGINE_RELEASE_FILE}"
 
 
-def _release_problems(top: Path, base: str, new_records: Mapping[int, bytes]) -> Iterator[str]:
+def _label_file_problems(
+    files: Mapping[str, bytes], published: Mapping[str, bytes]
+) -> Iterator[str]:
+    """What is wrong with the names in label-changes/, or with a change of a published record."""
+    for name in sorted(files.keys() | published.keys()):
+        if name in published:
+            if files.get(name) != published[name]:
+                yield f"{name}: this record is published, so it can neither change nor go away"
+        elif record_number(name) is None:
+            yield f"{name}: only the records 01.json, 02.json and so on belong in {LABEL_CHANGES}"
+
+
+def _release_problems(
+    top: Path, base: str, new_records: Mapping[int, bytes], new_labels: Mapping[int, bytes]
+) -> Iterator[str]:
     """What is wrong with a change of the release after the first lock (METHOD.md section 9).
 
-    new_records has each engine-release.json that base does not have, by its cycle.
+    new_records has each engine-release.json that base does not have, by its cycle, and
+    new_labels each record of a label change, by its number. Before the first lock the release is
+    free, but such a record has to be right all the same: the first report names its change.
     """
-    if not git(top, "for-each-ref", "refs/tags/cycle-*-lock"):
+    locked = bool(git(top, "for-each-ref", "refs/tags/cycle-*-lock"))
+    if not locked and not new_labels:
         return
     before, after = (files_at(top, commit, RELEASE_FILE) for commit in (base, "HEAD"))
     current, release = _release_in(before), _release_in(after)
     changed = before != after and (release is None or release != current)
-    if changed and release is None:
+    if locked and changed and release is None:
         yield f"{RELEASE_FILE}: this holds no release, and a cycle is locked"
         return
-    if not changed and not new_records:
+    if not changed and not new_records and not new_labels:
         return
     try:
         records = local_score_records(top)
@@ -479,6 +518,11 @@ def _release_problems(top: Path, base: str, new_records: Mapping[int, bytes]) ->
                 f"{_engine_release_name(cycle)}: {RELEASE_FILE} {reason}, and this file only "
                 "goes with a release that repeats a candidate"
             )
+        for number in new_labels:
+            yield (
+                f"{record_file(number)}: {RELEASE_FILE} {reason}, and this file only goes with a "
+                "release that changes only a label"
+            )
         return
     if waiting:
         yield (
@@ -486,18 +530,102 @@ def _release_problems(top: Path, base: str, new_records: Mapping[int, bytes]) ->
             "is another release"
         )
         return
-    if not new_records:
+    if not new_records and not new_labels:
         yield (
             f"{RELEASE_FILE}: a cycle is locked, so the release only moves to that of a decided "
-            "ship, or to one that repeats a candidate, with the file that "
-            "open-eval check-engine-release writes. If a ship was decided, its score tag is not "
-            "here: run git fetch --tags"
+            "ship, to one that repeats a candidate, with the file that "
+            "open-eval check-engine-release writes, or to one that changes only a label, with the "
+            "file that open-eval check-label-change writes. If a ship was decided, its score tag "
+            "is not here: run git fetch --tags"
         )
     for cycle, data in new_records.items():
         try:
             _check_engine_release(data, cycle, records[cycle], release, current)
         except EngineReleaseError as error:
             yield f"{_engine_release_name(cycle)}: {error}"
+    if new_records:
+        for number in new_labels:
+            yield (
+                f"{record_file(number)}: a release ships in one way only, and "
+                f"{_engine_release_name(next(iter(new_records)))} is another one"
+            )
+    elif new_labels:
+        yield from _label_problems(top, base, new_labels, records.keys(), release, current)
+
+
+def _label_problems(
+    top: Path,
+    base: str,
+    new_labels: Mapping[int, bytes],
+    scored: Collection[int],
+    release: Release | None,
+    current: Release | None,
+) -> Iterator[str]:
+    """What is wrong with the one new record that goes with a change of the release."""
+    published = map(record_number, files_at(top, base, LABEL_CHANGES))
+    following = max(filter(None, published), default=0) + 1
+    number, *others = sorted(new_labels)
+    for other in others:
+        yield f"{record_file(other)}: one change of {RELEASE_FILE} has one record"
+    if number != following:
+        yield f"{record_file(number)}: the next record is {record_file(following)}"
+        return
+    try:
+        _check_label_change(new_labels[number], number, release, current)
+        check_no_candidate_waits(_locked_plans(top), {*scored, *_ended_on(top, base)})
+    except LabelChangeError as error:
+        yield f"{record_file(number)}: {error}"
+
+
+def _check_label_change(
+    data: bytes, number: int, release: Release | None, current: Release | None
+) -> None:
+    """Raise LabelChangeError unless the record is of this change of the release.
+
+    The comparison itself is not made again, because it needs the wheel of the current release
+    and the private export.
+    """
+    record = parse_label_change(data, number)
+    if record.release != release:
+        raise LabelChangeError(f"this is the record of another release than {RELEASE_FILE} has")
+    if current is None:
+        raise LabelChangeError(f"the {RELEASE_FILE} before this change holds no release")
+    if record.replaces != current:
+        raise LabelChangeError(
+            f"replaces is not the release that {RELEASE_FILE} had before this change"
+        )
+    made_up = made_up_matches()
+    ledger = [one.match for one in parse_matches(made_up)]
+    players = {player for match in ledger for player in (*match.team_a, *match.team_b)}
+    found = (record.made_up.sha256, record.made_up.matches, record.made_up.players)
+    if found != (hashlib.sha256(made_up).hexdigest(), len(ledger), len(players)):
+        raise LabelChangeError(
+            "made_up does not describe the made-up matches of this repository. Run open-eval "
+            "check-label-change again on the newest main"
+        )
+
+
+def _locked_plans(top: Path) -> dict[int, bytes | None]:
+    """The cycle.json of every lock tag of this repository, by cycle."""
+    listed = os.fsdecode(git(top, "for-each-ref", "--format=%(refname)", "refs/tags/cycle-*-lock"))
+    plans = {}
+    for tag in listed.splitlines():
+        if (found := _LOCK_TAG.fullmatch(tag)) is not None:
+            name = f"{CYCLES}/{found[1]}/cycle.json"
+            plans[int(found[1])] = files_at(top, tag, name).get(name)
+    return plans
+
+
+def _ended_on(top: Path, commit: str) -> Iterator[int]:
+    """The cycles that a valid declaration in this commit ends."""
+    for name, data in files_at(top, commit, CYCLES).items():
+        cycle = _cycle_of(name)
+        if cycle is None or name != ended_file(cycle):
+            continue
+        try:
+            yield parse_ended(data, cycle).cycle
+        except EndedError:
+            continue
 
 
 def _release_in(files: Mapping[str, bytes]) -> Release | None:

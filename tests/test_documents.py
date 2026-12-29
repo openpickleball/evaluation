@@ -32,6 +32,7 @@ SHOWN = {
     "cycles/README.md": {
         "check-cycles",
         "check-engine-release",
+        "check-label-change",
         "delete-exports",
         "exports",
         "lock",

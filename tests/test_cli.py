@@ -15,6 +15,7 @@ OPTIONS = {
     "changelog": {"--repo", "--cycle"},
     "check-cycles": {"--repo", "--base", "--candidate-wheel"},
     "check-engine-release": {"--repo", "--records", "--cycle"},
+    "check-label-change": {"--repo", "--records", "--current-wheel", "--reason"},
     "check-terms": {"--repo", "--hashes", "--text-env", "--require-list"},
     "count": {"--data", "--records"},
     "delete-exports": {"--records", "--repo", "--keep", "--delete"},
