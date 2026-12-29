@@ -462,7 +462,7 @@ Reliability and `established` are labels, and no rating or prediction is made fr
 4. If both engines give exactly the same, the command writes `label-changes/NN.json`. Commit it in the same pull request. If anything differs, it writes nothing and exits with 1. It then says in how many matches, and the release can only be the candidate of a cycle.
 5. Bring the branch up to date with main and run the `cycles` job again just before the merge. A cycle that locked with a candidate, or a ship that was decided, since its last run stops this pull request, and a new tag does not start the job by itself.
 
-The command compares, without any tolerance, the rating and the RD of every player after every match, which matches count, which are predicted, and both predictions of each. It also compares the RD 0, 90 and 400 days after the last match, as the engine shows it, to 4 places, because nothing else shows how the RD of a player who never returns grows. It does this on made-up matches, which `src/open_evaluation/label_matches.py` gives, and on the newest export that is still held: the one that a count, a lock or a score run read last. Without one it says so, and compares the made-up matches only.
+The command compares, without any tolerance, the rating and the RD of every player after every match, which matches count, which are predicted, and both predictions of each. It also compares the RD 0, 90 and 400 days after the last match, as the engine shows it, to 4 places, because nothing else shows how the RD of a player who never returns grows. It does this on made-up matches, which `src/open_evaluation/label_matches.py` gives, and on the newest export that is still held: the one that a count, a lock or a score run read last, passing over one without matches. Without any it says so, and compares the made-up matches only.
 
 The made-up matches reach every setting of the engine that can move a rating or a prediction made from a `matches.csv`. `tests/test_label_settings.py` moves each setting by itself. It lists those that show no difference, with the reason: they only decide a label, only tell the platform how often to replay, or are for imported ratings or for mixed, men's and women's doubles, which no `matches.csv` holds. An engine with a new setting fails this test until the setting is covered or listed.
 
@@ -476,7 +476,7 @@ It refuses, and writes nothing, while a decided ship waits for its pin, or while
 - `release` and `replaces`: the four fields of `release.json`, of the new release and of the one that was current
 - `reason`
 - `made_up`: `sha256` of the made-up `matches.csv`, `matches`, `players`, and `predicted`, how many matches both engines predicted
-- `export`: `data_version`, `matches`, `players` and `predicted` of the export, or `null` when none was held
+- `export`: `data_version`, `matches`, `players` and `predicted` of the export, or `null` when none with matches was held
 
 The report of the first cycle that locks with the change names it with its reason.
 

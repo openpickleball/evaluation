@@ -137,7 +137,8 @@ class OfExport:
 class LabelChangeRecord:
     """The public label-changes/NN.json of a check that found everything equal.
 
-    replaces is the release that was current. export is None when no export was held.
+    replaces is the release that was current. export is None when no export with matches was
+    held.
     """
 
     format: int
@@ -510,14 +511,22 @@ def _next_number(top: Path, main: str, commit: str) -> int:
 def newest_export(store: Records) -> bytes | None:
     """The matches.csv that a count, a lock or a score run read last, of those still held.
 
-    None when every one was deleted. Raises RecordsError when one may only be away, or is not
-    the file that its record names.
+    One without matches shows nothing, so it is passed over. None when no other is held.
+    Raises RecordsError when one may only be away, or is not the file that its record names.
     """
     for _, version, sha256 in sorted(set(_reads(store)), reverse=True):
         data = store.kept_files(version, sha256, None)
-        if data is not None:
+        if data is not None and _has_matches(data):
             return data
     return None
+
+
+def _has_matches(data: bytes) -> bool:
+    """Whether there is a match in an export. One that cannot be read is refused later."""
+    try:
+        return bool(parse_matches(data))
+    except InputError:
+        return True
 
 
 def _reads(store: Records) -> Iterator[tuple[datetime, str, str]]:
@@ -624,7 +633,7 @@ def _run(args: argparse.Namespace) -> int:
     )
     say(f"made-up matches: {record.made_up.matches}, with {record.made_up.players} players")
     if record.export is None:
-        say("No export is held, so only the made-up matches were compared.")
+        say("No export with matches is held, so only the made-up matches were compared.")
     else:
         say(
             f"export {record.export.data_version}: {record.export.matches} matches, with "
