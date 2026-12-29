@@ -238,7 +238,8 @@ class _Run:
     differs says what the run changes of what the lock fixed. reason is there for a
     deviation only. changes are the commits since the previous lock that touched the
     method or the code, and label_changes the releases since then that changed only a label.
-    older_label_changes are those before that lock that no public report has named yet.
+    older_label_changes are those before that lock that no public report of an earlier cycle
+    has named.
     """
 
     top: Path
@@ -875,7 +876,7 @@ def _public_reports(
 def _unnamed_label_changes(
     top: Path, refs: Mapping[str, str], locks: CycleLocks, public: Collection[int]
 ) -> tuple[LabelChangeRecord, ...]:
-    """The label changes before the previous lock that no public report has named.
+    """Those before the previous lock that no public report of an earlier cycle has named.
 
     A cycle can end without a report. So they are those since the lock of the last earlier cycle
     that has one, or all of them. Its tag gives that lock, because this machine can have lost the

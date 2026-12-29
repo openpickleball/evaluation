@@ -1320,10 +1320,7 @@ def _label_changes(result: CycleResult) -> list[str]:
             "change of a label only. It changes no rating and no prediction."
         ]
         if one.before_previous and before is not None:
-            sentences.append(
-                f"It came before the lock of cycle {cycle_label(before.cycle)}, and no public "
-                "report has named it yet."
-            )
+            sentences.append(f"It came before the lock of cycle {cycle_label(before.cycle)}.")
         sentences.append(
             f"Its reason is in the file {file}."
             if one.reason is None
