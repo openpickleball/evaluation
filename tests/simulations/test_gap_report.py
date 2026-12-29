@@ -244,7 +244,7 @@ def test_the_exceptions_to_how_a_league_is_played_are_named() -> None:
 def test_what_was_run() -> None:
     text = plain(section(fine_text(), RUN))
     for words in (
-        "openpickleball-engine 1.1.0",
+        "openpickleball-engine 1.2.0",
         "Seed: 7.",
         "200 in each of 20 cells, so 4,000 leagues",
         "2,500 and 7,500 usable matches",

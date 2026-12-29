@@ -13,6 +13,7 @@ from open_evaluation.dataset import MatchRecord, write_matches
 from open_evaluation.eligibility import eligible
 from open_evaluation.standin import generate
 from open_evaluation.window import Stop
+from test_release import RELEASE
 
 FIRST = date(2026, 2, 2)
 
@@ -51,7 +52,7 @@ def test_two_cycles_on_the_stand_in(place: Place) -> None:
     ledger = [record.match for record in records]
     window = [
         match.played_on
-        for match in eligible(ledger, Config.published("v1"))
+        for match in eligible(ledger, Config.published(RELEASE.parameter_set))
         if match.played_on > FIRST
     ]
     day = run.run_date

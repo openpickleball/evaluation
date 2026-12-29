@@ -30,8 +30,8 @@ from test_score_candidate import plan
 
 __all__ = ["problems"]  # a fixture
 
-CHANGE = {"k_min": 0.1}
-UNKNOWN = "no copy of the change caps of engine 1.1.0"
+CHANGE = {"k_min": 0.23}
+UNKNOWN = "no copy of the change caps of engine 1.2.0"
 KINDS = ("parameters", "engine", "in_repository")
 type Problems = Callable[..., list[str]]
 
@@ -43,7 +43,7 @@ def invented_code(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def forget(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Take the caps of engine 1.1.0 out of this package."""
+    """Take the caps of engine 1.2.0 out of this package."""
     monkeypatch.setattr(engine_caps, "CAPS_BY_RELEASE", {"1.0.0": None})
 
 
@@ -54,7 +54,9 @@ def candidate_of(kind: str, place: Place, wheel: Path) -> dict[str, object]:
         return in_repository(place)
     if kind == "engine":
         return asdict(engine_candidate(wheel, built_on=release, **changes))
-    return asdict(ParametersCandidate("parameters", "v1", **changes, built_on=release))
+    return asdict(
+        ParametersCandidate("parameters", release.parameter_set, **changes, built_on=release)
+    )
 
 
 @pytest.fixture

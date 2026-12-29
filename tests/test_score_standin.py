@@ -14,6 +14,7 @@ from open_evaluation.export_day import export_time
 from open_evaluation.score_sources import ScoreError
 from open_evaluation.standin import generate
 from score_repo import FEW, SCORE_TAG, ScorePlace
+from test_release import RELEASE
 from test_two_cycles import FIRST, count_weekly, export
 
 
@@ -40,7 +41,9 @@ def test_a_cycle_of_the_stand_in_from_its_lock_to_its_result(
     scored = place.score(**options)
     window = [
         match
-        for match in eligible([one.match for one in records], Config.published("v1"))
+        for match in eligible(
+            [one.match for one in records], Config.published(RELEASE.parameter_set)
+        )
         if FIRST < match.played_on <= stop.played_on
     ]
     assert len(window) >= 400

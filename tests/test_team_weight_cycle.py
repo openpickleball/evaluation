@@ -8,6 +8,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 
 import pytest
+from open_engine import Config
 
 from conftest import git
 from few_matches import part
@@ -28,8 +29,8 @@ from score_repo import FEW, ScorePlace, build_scoring, copy_scoring
 from segment_cycles import club_rows
 from shift_cycles import public_files, score_command
 from test_lock import in_repository, merge_plan, refused
+from test_release import RELEASE
 from test_score_candidate import plan
-from test_team_weight import V1
 
 __all__ = ["refused"]  # a fixture
 
@@ -114,9 +115,10 @@ def test_an_unknown_engine_stops_the_check_and_the_lock(
     fields = weight_plan(place, MOVE, w=W)
     code, [line] = check(fields)
     assert code != 0
-    assert "does not know engine 1.1.0" in line and "KNOWN_ENGINES" in line
+    assert f"does not know engine {RELEASE.engine_version}" in line and "KNOWN_ENGINES" in line
     merge_plan(place, **fields)
-    refused("does not know engine 1.1.0.*KNOWN_ENGINES.*RUNBOOK.md", TeamWeightError)
+    says = f"does not know engine {RELEASE.engine_version}.*KNOWN_ENGINES.*RUNBOOK.md"
+    refused(says, TeamWeightError)
 
 
 # The whole cycle.
@@ -174,8 +176,9 @@ def test_the_cycle_is_scored_with_every_part_of_its_report(
     [path] = (approved.records / "scores").rglob("predictions-candidate.csv")
     kept = parse_predictions(path.read_bytes())
     ledger = [one.match for one in read_matches(approved.data / "matches.csv")]
-    weighted = {one.match_id: one for one in predict_weighted(ledger, V1, {"w": W})}
-    released = {one.match_id: one for one in predict(ledger, V1)}
+    cfg = Config.published(RELEASE.parameter_set)
+    weighted = {one.match_id: one for one in predict_weighted(ledger, cfg, {"w": W})}
+    released = {one.match_id: one for one in predict(ledger, cfg)}
     assert kept
     for name, one in kept.items():
         found = (one.expected, one.win_probability)

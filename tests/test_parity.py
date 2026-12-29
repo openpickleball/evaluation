@@ -39,7 +39,7 @@ from open_evaluation.predict import predict
 from open_evaluation.standin import write_stand_in
 from open_evaluation.trueskill import DEFAULT_TRUESKILL, TRUESKILL_GRID
 
-ENGINES = ("1.0.0", "1.1.0")  # both give the numbers of the goldens
+ENGINES = ("1.0.0", "1.1.0", "1.2.0")  # all give the numbers of the goldens
 STAND_IN_VERSION = "5c9cc59ea2ae"
 GOLDENS = Path(__file__).parent / "parity" / "goldens-seed1.csv"
 LOCK, START = date(2026, 8, 23), date(2026, 8, 24)

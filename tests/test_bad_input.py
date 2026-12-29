@@ -68,7 +68,7 @@ def test_a_record_that_could_not_be_read_back_is_not_written() -> None:
 def test_a_release_file_with_unusable_text_is_refused(bad: bytes, tmp_path: Path) -> None:
     path = tmp_path / "release.json"
     root = Path(__file__).parent.parent
-    path.write_bytes((root / "release.json").read_bytes().replace(b'"v1"', b'"v1' + bad + b'"'))
+    path.write_bytes((root / "release.json").read_bytes().replace(b'"v2"', b'"v2' + bad + b'"'))
     with pytest.raises(ReleaseFileError, match=r"release\.json"):
         read_release(path)
 

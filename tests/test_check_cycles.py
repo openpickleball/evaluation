@@ -15,6 +15,7 @@ from open_evaluation.cycle_plan import standard_plan
 from open_evaluation.predict import predict
 from test_candidate import CHANGE, changed_fingerprint
 from test_lock import CYCLE_JSON, LOCK_MD, PLAN, cycle_json, in_repository
+from test_release import RELEASE as CURRENT
 
 SECOND_JSON = "cycles/02/cycle.json"
 
@@ -117,7 +118,7 @@ def test_changed_parameters_must_have_the_fingerprint_that_the_plan_names(
 ) -> None:
     candidate = {
         "kind": "parameters",
-        "parameter_set": "v1",
+        "parameter_set": CURRENT.parameter_set,
         "parameters": CHANGE,
         "parameter_fingerprint": changed_fingerprint(CHANGE),
         "built_on": json.loads((place.repo / "release.json").read_text()),
@@ -142,7 +143,7 @@ def test_the_command_waits_for_the_parts_of_a_candidates_report(
     command = ["check-cycles", "--repo", str(place.repo), "--base", "origin/main"]
     candidate = {
         "kind": "parameters",
-        "parameter_set": "v1",
+        "parameter_set": CURRENT.parameter_set,
         "parameters": CHANGE,
         "parameter_fingerprint": changed_fingerprint(CHANGE),
         "built_on": json.loads((place.repo / "release.json").read_text()),

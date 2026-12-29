@@ -39,12 +39,12 @@ from open_evaluation.standin import generate
 from open_evaluation.team_weight import TeamWeightError, predict_weighted, rate_weighted
 from score_data import records_of
 
-V1 = Config.published("v1")
+V1, V2 = Config.published("v1"), Config.published("v2")
 SCALES = {ScoringType.SIDE_OUT: 1.7, ScoringType.RALLY: 2.3}
 # Other scales, and a win that counts beside the points.
 OTHER = replace(V1, params_version=None, scale_by_scoring=SCALES, win_weight=0.25)
 HALF, W = {"w": 0.5}, {"w": 0.6}
-RELEASE = Release("1.1.0", "4" * 64, "v1", V1.parameter_fingerprint())
+RELEASE = Release("1.2.0", "4" * 64, "v2", V2.parameter_fingerprint())
 PACKAGE = Package("0.1.0", "6" * 64)
 
 
@@ -133,7 +133,7 @@ def test_the_invented_ledger_has_every_case(ledger: Sequence[Match]) -> None:
     assert {m.rating_format for m in ledger} == set(RatingFormat)
 
 
-@pytest.mark.parametrize("cfg", [V1, OTHER], ids=["v1", "other"])
+@pytest.mark.parametrize("cfg", [V1, V2, OTHER], ids=["v1", "v2", "other"])
 def test_one_half_repeats_the_release_on_every_kind_of_match(
     cfg: Config, ledger: Sequence[Match]
 ) -> None:

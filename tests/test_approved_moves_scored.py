@@ -30,9 +30,9 @@ from test_score_candidate import parameters, parameters_template, plan
 
 __all__ = ["parameters", "parameters_template", "problems"]  # fixtures
 
-CHANGE = {"default_rating": 3.6}
-MOVE = {"setting": "default_rating", "from": 3.5, "to": 3.6, "reason": "Two | sources agree."}
-UNUSED = {"setting": "k_min", "from": 0.1079136690647482, "to": 0.05, "reason": "Just in case."}
+CHANGE = {"default_rating": 3.1}
+MOVE = {"setting": "default_rating", "from": 3.0, "to": 3.1, "reason": "Two | sources agree."}
+UNUSED = {"setting": "k_min", "from": 0.24604316546762586, "to": 0.05, "reason": "Just in case."}
 TABLE = "| Setting | Cap | Move | Approved exception | Reason in the plan |"
 DEVIATION = "cycles/01/deviation-1"
 UNCHECKED = "Approved moves past the change caps"
@@ -59,13 +59,13 @@ def caps(monkeypatch: pytest.MonkeyPatch) -> Caps:
 
 
 def past(new: float, setting: str = "default_rating") -> CapMove:
-    return CapMove(setting, "no move", 3.5, new)
+    return CapMove(setting, "no move", 3.0, new)
 
 
 def with_moves(template: Place, *moves: Mapping[str, object]) -> dict[str, object]:
     release = read_release(template.repo / "release.json")
     candidate = ParametersCandidate(
-        "parameters", "v1", CHANGE, changed_fingerprint(CHANGE), release
+        "parameters", release.parameter_set, CHANGE, changed_fingerprint(CHANGE), release
     )
     return plan("parameter-set", asdict(candidate)) | {"approved_moves": list(moves)}
 
@@ -95,9 +95,9 @@ def change_plan(place: ScorePlace, **changes: object) -> None:
 @pytest.mark.parametrize(
     ("moves", "says", "passed", "sentence"),
     [
-        ((past(3.6),), "broken", True, APPROVED_MOVES),
-        ((past(3.7),), "broken", False, BROKE_CAPS),
-        ((past(3.6), past(9.0, "rd_max")), "broken", False, BROKE_CAPS),
+        ((past(3.1),), "broken", True, APPROVED_MOVES),
+        ((past(3.2),), "broken", False, BROKE_CAPS),
+        ((past(3.1), past(9.0, "rd_max")), "broken", False, BROKE_CAPS),
         ((), "within", True, WITHIN_CAPS),
         ((), "none", None, NO_CAPS),
     ],
@@ -125,22 +125,22 @@ def test_the_criterion_says_how_the_caps_were_kept(
 
 
 def test_the_report_shows_each_approved_move(approved: ScorePlace, caps: Caps) -> None:
-    caps(past(3.6))
+    caps(past(3.1))
     text = approved.report(approved.score().commit)
     shown = part(text, "Change caps")
     assert TABLE in shown
     assert (
-        "| `default_rating` | no move | 3.5 to 3.6 | yes, 3.5 to 3.6 | Two \\| sources agree. |"
+        "| `default_rating` | no move | 3.0 to 3.1 | yes, 3.0 to 3.1 | Two \\| sources agree. |"
     ) in shown
-    assert "The candidate did not need them:\n\n- `k_min`: 0.1079136690647482 to 0.05." in shown
+    assert "The candidate did not need them:\n\n- `k_min`: 0.24604316546762586 to 0.05." in shown
     assert "Just in case." in shown
     assert UNCHECKED not in text
 
 
 def test_an_approved_move_that_is_too_small_is_shown_too(approved: ScorePlace, caps: Caps) -> None:
-    caps(past(3.7))
+    caps(past(3.2))
     shown = part(approved.report(approved.score().commit), "Change caps")
-    assert "| 3.5 to 3.7 | no, the plan approves only 3.5 to 3.6 | Two \\| sources" in shown
+    assert "| 3.0 to 3.2 | no, the plan approves only 3.0 to 3.1 | Two \\| sources" in shown
     assert "yes" not in shown
 
 
@@ -148,7 +148,7 @@ def test_the_list_changes_nothing_else(
     approved: ScorePlace, parameters: ScorePlace, caps: Caps
 ) -> None:
     """The same data and candidate, with approved moves and without."""
-    caps(past(3.6))
+    caps(past(3.1))
     commits = [place.score().commit for place in (approved, parameters)]
     with_list, without = (place.public_record() for place in (approved, parameters))
     assert with_list.criteria[:2] == without.criteria[:2]
@@ -181,7 +181,7 @@ def publisher(
 
 def few(scored: int, declined: int) -> CycleData:
     data = few_cycle(scored, candidate=range(declined))
-    move = ApprovedMove("default_rating", 3.5, 3.6, "Two | sources agree.")
+    move = ApprovedMove("default_rating", 3.0, 3.1, "Two | sources agree.")
     return replace(data, plan=replace(data.plan, approved_moves=(move,)))
 
 
@@ -190,20 +190,20 @@ def few(scored: int, declined: int) -> CycleData:
 def test_the_moves_of_a_candidate_that_is_not_tested_are_facts_of_the_plan(
     scored: int, declined: int, deviation: bool, publisher: Publisher, caps: Caps
 ) -> None:
-    caps(past(3.6))
+    caps(past(3.1))
     text = publisher(few(scored, declined), deviation=deviation).text
     shown = part(text, UNCHECKED)
     assert "The plan in the lock approves these moves past a cap." in shown
     assert "no check of the change caps" in shown
-    assert "- `default_rating`: 3.5 to 3.6. The reason in the plan: Two \\| sources agree." in shown
-    for words in (*HELD, APPROVED_MOVES, "did not need", "yes, 3.5", TABLE):
+    assert "- `default_rating`: 3.0 to 3.1. The reason in the plan: Two \\| sources agree." in shown
+    for words in (*HELD, APPROVED_MOVES, "did not need", "yes, 3.0", TABLE):
         assert words not in text
 
 
 def test_a_candidate_with_20_matches_of_both_sides_has_its_check(
     publisher: Publisher, caps: Caps
 ) -> None:
-    caps(past(3.6))
+    caps(past(3.1))
     text = publisher(few(40, 20)).text
     assert UNCHECKED not in text
     assert APPROVED_MOVES in text and TABLE in text
@@ -219,7 +219,7 @@ def test_a_deviation_without_the_part_says_that_there_was_no_check(
     change_plan(approved, reason="Another reason.")
     text = approved.report(approved.score(deviation="Why.").commit, folder=DEVIATION)
     shown = part(text, UNCHECKED)
-    assert "- `default_rating`: 3.5 to 3.6" in shown and "`k_min`" in shown
+    assert "- `default_rating`: 3.0 to 3.1" in shown and "`k_min`" in shown
     assert not any(words in text for words in (*HELD, "did not need"))
 
 
@@ -229,14 +229,14 @@ def test_a_deviation_without_the_part_says_that_there_was_no_check(
 def test_a_deviation_after_the_result_says_what_the_moves_were(
     approved: ScorePlace, caps: Caps
 ) -> None:
-    caps(past(3.6))
+    caps(past(3.1))
     approved.score()
     text = approved.report(approved.score(deviation="Again.").commit, folder=DEVIATION)
     assert (
         "Result of the change-cap check: past the caps, only by moves that the maintainer "
         "approved before the lock."
     ) in text
-    assert "| yes, 3.5 to 3.6 |" in part(text, "Change caps")
+    assert "| yes, 3.0 to 3.1 |" in part(text, "Change caps")
     assert not any(words in text for words in (*HELD, APPROVED_MOVES))
 
 
@@ -250,18 +250,18 @@ ADDED = {"setting": "rd_max", "from": 0.8, "to": 9.0, "reason": "Added later."}
         ([MOVE, UNUSED, ADDED], CapMove("rd_max", "no move", 0.8, 9.0), "broken", "| no | none |"),
         # Neither does one that was widened, and what the lock approves is shown.
         (
-            [MOVE | {"to": 3.7, "reason": "Wider."}, UNUSED],
-            past(3.7),
+            [MOVE | {"to": 3.2, "reason": "Wider."}, UNUSED],
+            past(3.2),
             "broken",
-            "| no, the plan approves only 3.5 to 3.6 | Two \\| sources agree. |",
+            "| no, the plan approves only 3.0 to 3.1 | Two \\| sources agree. |",
         ),
         # A move that was removed or reworded after the lock still counts as the lock has it.
-        ([UNUSED], past(3.6), "past the caps", "| yes, 3.5 to 3.6 | Two \\| sources agree. |"),
+        ([UNUSED], past(3.1), "past the caps", "| yes, 3.0 to 3.1 | Two \\| sources agree. |"),
         (
             [MOVE | {"reason": "Wider."}],
-            past(3.6),
+            past(3.1),
             "past the caps",
-            "| yes, 3.5 to 3.6 | Two \\| sources agree. |",
+            "| yes, 3.0 to 3.1 | Two \\| sources agree. |",
         ),
     ],
 )
@@ -288,7 +288,7 @@ def test_a_plan_that_the_lock_did_not_use_approves_nothing(
     scoring: ScorePlace, lock_template: Place, caps: Caps
 ) -> None:
     """The cycle locked with the standard plan, and a later commit has a plan with a list."""
-    caps(past(3.6))
+    caps(past(3.1))
     scoring.fail_locked()
     change_plan(scoring, **with_moves(lock_template, MOVE) | {"standard_plan": False})
     text = scoring.report(scoring.score(deviation="A plan.").commit, folder=DEVIATION)
@@ -305,14 +305,14 @@ def test_a_deviation_without_the_candidate_still_names_the_moves(approved: Score
     path.write_text(json.dumps(fields))
     git(approved.repo, "commit", "-qam", "Take the candidate out")
     text = approved.report(approved.score(deviation="Without it.").commit, folder=DEVIATION)
-    assert "- `default_rating`: 3.5 to 3.6" in part(text, UNCHECKED)
+    assert "- `default_rating`: 3.0 to 3.1" in part(text, UNCHECKED)
 
 
 def test_a_deviation_with_a_list_for_another_release_is_refused(approved: ScorePlace) -> None:
     approved.fail_locked()
-    change_plan(approved, approved_moves=[MOVE | {"from": 3.4}])
+    change_plan(approved, approved_moves=[MOVE | {"from": 2.9}])
     before = approved.state()
-    with pytest.raises(ScoreError, match="default_rating is 3.5 in the locked release"):
+    with pytest.raises(ScoreError, match="default_rating is 3.0 in the locked release"):
         approved.score(deviation="Why.")
     assert approved.state() == before
 
@@ -322,7 +322,7 @@ def test_a_reason_that_older_code_locked_stops_a_score_only_with_a_known_code(
     code: str, stops: bool, lock_template: Place, tmp_path: Path, no_flush: None, caps: Caps
 ) -> None:
     """As for the plan's own reason. Nobody can change it any more."""
-    caps(past(3.6))
+    caps(past(3.1))
     fields = with_moves(lock_template, MOVE | {"reason": f"See {code}."})
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(lock, "check_reason", lambda *args: None)
@@ -345,7 +345,7 @@ def test_an_engine_candidate_with_approved_moves_is_judged(
     no_flush: None,
     caps: Caps,
 ) -> None:
-    caps(past(3.6))
+    caps(past(3.1))
     wheel = make_wheel(tmp_path / "engine.whl")
     release = read_release(lock_template.repo / "release.json")
     changes = {"parameters": CHANGE, "parameter_fingerprint": changed_fingerprint(CHANGE)}
@@ -358,4 +358,4 @@ def test_an_engine_candidate_with_approved_moves_is_judged(
     record = place.public_record()
     assert [one.passed for one in record.criteria] == [False, True, True]
     assert APPROVED_MOVES in text and WITHIN_CAPS not in text
-    assert "| yes, 3.5 to 3.6 | Two \\| sources agree. |" in part(text, "Change caps")
+    assert "| yes, 3.0 to 3.1 | Two \\| sources agree. |" in part(text, "Change caps")

@@ -85,7 +85,7 @@ def candidate_of(
     changes = {"default_rating": start}
     fingerprint = changed_fingerprint(changes)
     if kind == "parameters":
-        return ParametersCandidate(kind, "v1", changes, fingerprint, RELEASE), None
+        return ParametersCandidate(kind, RELEASE.parameter_set, changes, fingerprint, RELEASE), None
     if kind == "engine":
         wheel = make_wheel(folder / "engine.whl")
         given = {"parameters": changes, "parameter_fingerprint": fingerprint}

@@ -194,7 +194,7 @@ A parameter set may move a setting past its change cap when the maintainer appro
 | `to` | The furthest value that is approved. It is of the same kind as `from`, unless one of them is `null` |
 | `reason` | Why the move is approved. The report shows it |
 
-For example: `"approved_moves": [{"setting": "default_rating", "from": 3.5, "to": 3.6, "reason": "An example."}]`
+For example: `"approved_moves": [{"setting": "default_rating", "from": 3.0, "to": 3.1, "reason": "An example."}]`
 
 **A setting that the locked release does not have** has no cap there, so any value of it is a move past the caps and needs approval too:
 
@@ -232,14 +232,14 @@ The caps are those of the release in the lock. The engine publishes them in `scr
   "rule": "parameter-set",
   "candidate": {
     "kind": "parameters",
-    "parameter_set": "v1",
-    "parameters": {"default_rating": 3.6},
+    "parameter_set": "v2",
+    "parameters": {"default_rating": 3.1},
     "parameter_fingerprint": "0123456789abcdef",
     "built_on": {
-      "engine_version": "1.1.0",
-      "wheel_sha256": "cbaa2b235ec3228af82d7d82c65f54e5c392cc2bb18e46463ba2f2a2f51f0792",
-      "parameter_set": "v1",
-      "parameter_fingerprint": "f9149f3c38a01efc"
+      "engine_version": "1.2.0",
+      "wheel_sha256": "38e4f0bbd3512075ed24e017697968b3e3760eae27834d22f452664a7b542ff8",
+      "parameter_set": "v2",
+      "parameter_fingerprint": "90cd033631e6dc04"
     }
   },
   "fitted_value": null,
@@ -466,7 +466,7 @@ The command compares, without any tolerance, the rating and the RD of every play
 
 On the made-up matches, each setting of the engine that can move a rating or a prediction shows when it changes. `tests/test_label_settings.py` moves each one by itself, a number to both sides, by a small step and as far as it can still show. It lists the settings that show no difference, with the reason: they only decide a label, only tell the platform how often to replay, or are for imported ratings or for mixed, men's and women's doubles, which no `matches.csv` holds. An engine with a new setting fails this test until the setting is covered or listed.
 
-What remains: a limit on the rating gap of 6.0 or more shows nothing, because no two ratings are further apart. Values between the ones that the test tries, and two settings that change together, are not tried. And a release that changes the code of the engine, not a setting, shows only if a made-up match or the export takes that path.
+What remains: a limit on the rating gap of 8.0 or more shows nothing, because no two ratings are further apart. Values between the ones that the test tries, and two settings that change together, are not tried. And a release that changes the code of the engine, not a setting, shows only if a made-up match or the export takes that path.
 
 Nothing stops a merge that ends the way of a candidate whose score has the outcome `evidence`, whether its report is on main yet or not: that candidate can then no longer ship through "An engine release after evidence", and is retested (`METHOD.md`, section 9). If it is to ship, merge its engine release first. The label release is then compared with that one, so it has to contain the candidate's change too. A merged plan with a candidate, for a cycle that has not locked, becomes stale with a label change, as after a ship.
 

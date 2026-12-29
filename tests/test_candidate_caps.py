@@ -8,7 +8,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from open_engine import Config
 
 from new_settings import candidate_with, same_ratings, settings_of, wheel_with
 from no_parts import take_parts_out
@@ -34,11 +33,13 @@ from score_data import CFG, LOCK, RELEASE, STOP, plan_with, records_of, small_le
 from test_candidate import changed_fingerprint, engine_candidate, make_wheel
 
 FIFTH = "20% of the current value"
-ENGINE_1_1_0 = "This check uses the change caps of engine 1.1.0, the release in the lock."
+ENGINE_1_2_0 = "This check uses the change caps of engine 1.2.0, the release in the lock."
 
 
 def with_parameters(**changes: Any) -> ParametersCandidate:
-    return ParametersCandidate("parameters", "v1", changes, changed_fingerprint(changes), RELEASE)
+    return ParametersCandidate(
+        "parameters", RELEASE.parameter_set, changes, changed_fingerprint(changes), RELEASE
+    )
 
 
 def in_repository(**setting: Any) -> InRepositoryCandidate:
@@ -59,7 +60,7 @@ def register(monkeypatch: pytest.MonkeyPatch) -> Register:
 
 
 def cycle(candidate: Candidate, wheel: Path | None = None, **changes: Any) -> CycleData:
-    given = {"plan": plan_with(candidate), "wheel": wheel, "locked_version": "1.1.0"} | changes
+    given = {"plan": plan_with(candidate), "wheel": wheel, "locked_version": "1.2.0"} | changes
     ledger = records_of(small_ledger())
     return build_cycle_data(ledger, lock_date=LOCK, stop=STOP, cfg=CFG, **given)
 
@@ -74,7 +75,7 @@ def moves(section: Section) -> list[tuple[str, str, Any, Any]]:
 def test_only_a_parameter_set_has_the_settings_of_its_candidate(register: Register) -> None:
     register(w=0.5)
     settings = settings_of(CFG)
-    assert cycle(with_parameters(k_min=0.1)).candidate_settings == settings | {"k_min": 0.1}
+    assert cycle(with_parameters(k_min=0.23)).candidate_settings == settings | {"k_min": 0.23}
     assert cycle(in_repository(w=0.4)).candidate_settings == settings | {"w": 0.4}
     feature = replace(plan_with(in_repository(w=0.4)), rule="feature")
     assert cycle(in_repository(w=0.4), plan=feature).candidate_settings is None
@@ -89,7 +90,7 @@ def test_the_settings_of_an_engine_come_from_its_own_wheel(tmp_path: Path) -> No
     del expected["win_weight"]
     assert engine_settings(candidate, wheel) == expected
     assert cycle(candidate, wheel).candidate_settings == expected
-    assert "team_weight" not in Config.published("v1").to_dict()
+    assert "team_weight" not in CFG.to_dict()
 
 
 @pytest.mark.parametrize(
@@ -105,33 +106,33 @@ def test_an_engine_that_does_not_give_its_settings_is_an_error(edit: str, tmp_pa
 
 
 def test_a_candidate_within_its_caps() -> None:
-    change = {"k_min": 0.1, "win_weight": 0.1}
+    change = {"k_min": 0.23, "win_weight": 0.1}
     found = build_change_caps(cycle(with_parameters(**change)))
     assert (found.title, found.caps, found.moves) == ("Change caps", "within", ())
     assert (found.files, found.private) == ({}, {})
-    assert found.body.startswith(ENGINE_1_1_0)
+    assert found.body.startswith(ENGINE_1_2_0)
     assert (
         "| Setting | Cap | Move |\n"
         "| --- | --- | --- |\n"
-        f"| `k_min` | {FIFTH} | 0.1079136690647482 to 0.1 |\n"
+        f"| `k_min` | {FIFTH} | 0.24604316546762586 to 0.23 |\n"
         "| `win_weight` | 0.1 | 0.0 to 0.1 |"
     ) in found.body
 
 
 def test_a_candidate_past_a_cap() -> None:
-    change = {"k_min": 0.05, "k_max": 0.5, "default_rating": 3.6}
+    change = {"k_min": 0.05, "k_max": 1.2, "default_rating": 3.1}
     found = build_change_caps(cycle(with_parameters(**change)))
     assert found.caps == "broken"
     assert found.moves == (
-        CapMove("default_rating", NO_MOVE, 3.5, 3.6),
-        CapMove("k_min", FIFTH, 0.1079136690647482, 0.05),
+        CapMove("default_rating", NO_MOVE, 3.0, 3.1),
+        CapMove("k_min", FIFTH, 0.24604316546762586, 0.05),
     )
     # The moves past a cap get their own table, with what the plan approves.
     assert "| `k_max` |" in found.body
     assert "| `k_min` |" not in found.body and "| `default_rating` |" not in found.body
 
 
-@pytest.mark.parametrize("change", [{"k_min": 0.1}, {"k_min": 0.05}, {"default_rating": 3.6}])
+@pytest.mark.parametrize("change", [{"k_min": 0.23}, {"k_min": 0.05}, {"default_rating": 3.1}])
 def test_the_body_does_not_say_what_follows(change: Mapping[str, Any]) -> None:
     body = build_change_caps(cycle(with_parameters(**change))).body.lower()
     for words in ("approv", "broke", "stayed within", "passed", "ship", "criterion"):
@@ -139,7 +140,7 @@ def test_the_body_does_not_say_what_follows(change: Mapping[str, Any]) -> None:
 
 
 def test_an_engine_with_a_new_setting_goes_past_the_caps(tmp_path: Path) -> None:
-    new = {"team_weight": 0.4, "a_limit": None, "k_min": 0.1}
+    new = {"team_weight": 0.4, "a_limit": None, "k_min": 0.23}
     wheel = wheel_with(tmp_path / "engine.whl", **new)
     found = build_change_caps(cycle(candidate_with(wheel, RELEASE, **new), wheel))
     assert found.caps == "broken"
@@ -203,7 +204,7 @@ def about_past(section: Section) -> str:
 
 
 def test_the_body_explains_a_new_setting_of_an_engine(tmp_path: Path) -> None:
-    one, two = {"team_weight": 0.4}, {"team_weight": 0.4, "new_mode": "a", "default_rating": 3.6}
+    one, two = {"team_weight": 0.4}, {"team_weight": 0.4, "new_mode": "a", "default_rating": 3.1}
     said = []
     for number, changes in enumerate((one, two)):
         wheel = wheel_with(tmp_path / f"{number}.whl", **changes)
@@ -240,7 +241,7 @@ def test_a_null_of_the_release_is_not_explained_as_a_new_setting() -> None:
 # Which release's caps.
 
 
-@pytest.mark.parametrize("change", [{"k_min": 0.1}, {"default_rating": 5.0}])
+@pytest.mark.parametrize("change", [{"k_min": 0.23}, {"default_rating": 5.0}])
 def test_a_locked_release_without_caps_has_none(change: Mapping[str, Any]) -> None:
     found = build_change_caps(cycle(with_parameters(**change), locked_version="1.0.0"))
     assert (found.caps, found.moves) == ("none", ())
@@ -254,23 +255,23 @@ def test_a_new_setting_has_no_cap_where_there_are_none(register: Register) -> No
 
 
 def test_the_caps_are_those_of_the_release_in_the_lock(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Newer code can have the caps of a newer release, and the engine that runs is 1.1.0."""
-    newer = dict(engine_caps.CAPS_BY_RELEASE) | {"1.2.0": {"k_min": Cap("absolute", 0.001)}}
+    """Newer code can have the caps of a newer release, and the engine that runs is 1.2.0."""
+    newer = dict(engine_caps.CAPS_BY_RELEASE) | {"9.0.0": {"k_min": Cap("absolute", 0.001)}}
     monkeypatch.setattr(engine_caps, "CAPS_BY_RELEASE", newer)
-    candidate = with_parameters(k_min=0.1)
+    candidate = with_parameters(k_min=0.23)
     assert build_change_caps(cycle(candidate)).caps == "within"
-    found = build_change_caps(cycle(candidate, locked_version="1.2.0"))
-    assert moves(found) == [("k_min", "0.001", 0.1079136690647482, 0.1)]
-    assert "engine 1.2.0" in found.body
+    found = build_change_caps(cycle(candidate, locked_version="9.0.0"))
+    assert moves(found) == [("k_min", "0.001", 0.24604316546762586, 0.23)]
+    assert "engine 9.0.0" in found.body
 
 
 def test_a_locked_release_without_a_copy_is_an_error() -> None:
-    with pytest.raises(EngineCapsError, match="engine 1.2.0"):
-        build_change_caps(cycle(with_parameters(k_min=0.1), locked_version="1.2.0"))
+    with pytest.raises(EngineCapsError, match="engine 9.0.0"):
+        build_change_caps(cycle(with_parameters(k_min=0.23), locked_version="9.0.0"))
 
 
 def test_missing_data_are_an_error_and_not_a_result() -> None:
-    data = cycle(with_parameters(k_min=0.1))
+    data = cycle(with_parameters(k_min=0.23))
     for gone in ({"locked_version": None}, {"candidate_settings": None}):
         with pytest.raises(SectionError, match="change caps"):
             build_change_caps(replace(data, **gone))

@@ -19,7 +19,8 @@ from .quartiles import MIN_MEMBERS, Quartiles, quartiles
 
 SETTLE_MIN_MATCHES = 30
 SETTLE_LAST = 10  # the later level is the mean rating after this many last matches
-SETTLE_WITHIN = 0.25
+# The 0.25 of the first evaluation, in the rating units of v2: its scale is 2.28 times that of v1.
+SETTLE_WITHIN = 0.57
 SETTLE_CHECKPOINTS = (1, 3, 5, 10, 15, 20, 25, 30)
 STABLE_MIN_MATCHES = 10
 _WEEK = timedelta(days=7)

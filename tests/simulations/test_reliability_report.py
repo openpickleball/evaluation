@@ -132,7 +132,7 @@ def test_what_was_run_comes_from_the_results() -> None:
         "Leagues 0 to 99",
         "Leagues 100 to 499",
         "2,113",
-        "openpickleball-engine 1.1.0",
+        "openpickleball-engine 1.2.0",
         "f9149f3c38a01efc",
     ):
         assert words in text, words

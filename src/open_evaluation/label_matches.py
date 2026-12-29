@@ -32,7 +32,7 @@ _OTHER_GAMES = (
     GameFormat(ScoringType.SIDE_OUT, 11, win_by=1),
     GameFormat(ScoringType.RALLY, 21, cap=25),
 )
-# The stand-in gives no player a code of this form. v1 declines a fifth self-reported match of
+# The stand-in gives no player a code of this form. v2 declines a fifth self-reported match of
 # the same two teams within 90 days, and one that only one team confirmed.
 _REPEATING = tuple(f"P-MADE-{number:04d}" for number in range(1, 5))
 _FIRST_REPEAT = date(2026, 3, 2)
@@ -42,9 +42,10 @@ _AT_THE_WINDOW = tuple(f"P-MADE-{number:04d}" for number in range(5, 9))
 _WINDOW_DAYS = (0, 90, 181)
 _ONE_TEAM_DAY = 300
 # One player wins every match and four lose nearly all, each time after a long break, because a
-# rating moves fast only when its RD is high. After about 220 matches v1 stops the winner at its
-# highest rating and the others at its lowest. The winner always has one of the four as partner:
-# beside a strong partner the team would be so much the favourite that it gained nothing.
+# rating moves fast only when its RD is high. After about 100 matches v2 has stopped the winner at
+# its highest rating and the others at its lowest. v1 takes about 220. The winner always has
+# one of the four as partner: beside a strong partner the team would be so much the favourite that
+# it gained nothing.
 _WINNER = "P-MADE-0009"
 _BETWEEN = ("P-MADE-0010", "P-MADE-0011")
 _LOSERS = tuple(f"P-MADE-{number:04d}" for number in range(12, 16))
@@ -56,8 +57,9 @@ _CLIMB_GAME = GameFormat(ScoringType.SIDE_OUT, 21)
 # players pass each other in turn: the one who comes back from a long break wins five times and
 # gains much, and the other, who kept playing, loses little. Two weak players do the reverse. In
 # between, the strong one who plays on beats the weak one who plays on. So the gap between the
-# two players of a match grows step by step to the full width of the scale, which v1 reaches
-# after about 300 matches. A limit on that gap, wherever it is set, then declines a match.
+# two players of a match grows step by step to the full width of the scale, which v2 reaches
+# after about 150 matches and v1 after about 300. A limit on that gap, wherever it is set, then
+# declines a match.
 _STRONG = ("P-MADE-0016", "P-MADE-0017")
 _WEAK = ("P-MADE-0018", "P-MADE-0019")
 _FIRST_DUEL = date(1800, 1, 1)

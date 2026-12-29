@@ -59,7 +59,7 @@ def test_a_new_setting_of_an_engine_is_approved_from_null(
         ({"from": 0, "to": 1}, "has no setting team_weight, so from must be null"),
         ({"setting": "team_weight[a]", "from": 0.5}, "no single value team_weight.a."),
         # What the release has starts at its value there.
-        ({"setting": "k_min"}, "k_min is 0.1079136690647482 in the locked release"),
+        ({"setting": "k_min"}, "k_min is 0.24604316546762586 in the locked release"),
         ({"setting": "match_weights"}, "no single value match_weights"),
         ({"setting": "version", "to": "2"}, "no single value version"),
         ({"setting": "params_version", "to": "v2"}, "no single value params_version"),
@@ -154,9 +154,9 @@ def test_a_new_setting_of_code_here_starts_where_it_repeats_the_release(
         ({"from": None}, "w is 0.5 where the candidate repeats the locked release"),
         ({"setting": "v"}, "no single value v"),
         ({"setting": "v", "from": None}, "no single value v"),
-        ({"setting": "k_max", "from": 0.5}, "k_max is 0.539568345323741"),
+        ({"setting": "k_max", "from": 0.5}, "k_max is 1.2302158273381294"),
         (
-            {"setting": "k_min", "from": 0.1079136690647482},
+            {"setting": "k_min", "from": 0.24604316546762586},
             "k_min is 0.1 where the candidate repeats the locked release",
         ),
     ],

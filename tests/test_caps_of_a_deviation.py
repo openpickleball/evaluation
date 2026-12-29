@@ -26,7 +26,7 @@ from test_score_candidate import plan
 DEVIATION = "cycles/01/deviation-1"
 OTHER = (
     "This run scored another release than the one in the lock: engine 9.0.0 with the settings "
-    "`v1`. The moves start at the values of that release, and not at those of the release in the "
+    "`v2`. The moves start at the values of that release, and not at those of the release in the "
     "lock. So a move can look smaller or larger here than it is from the lock."
 )
 
@@ -35,7 +35,7 @@ OTHER = (
 def scored(
     lock_template: Place, tmp_path: Path, no_flush: None, monkeypatch: pytest.MonkeyPatch
 ) -> Callable[[float], ScorePlace]:
-    """Cycle 1 tests this k_min, and its locked run failed. The locked release has 0.1079."""
+    """Cycle 1 tests this k_min, and its locked run failed. The locked release has 0.2460."""
     make_parts(monkeypatch)
     monkeypatch.setitem(BUILDERS, "change_caps", build_change_caps)
 
@@ -55,8 +55,8 @@ def shown(place: ScorePlace) -> str:
 
 
 def publish(monkeypatch: pytest.MonkeyPatch, k_min: float) -> None:
-    """The release that runs has another k_min in its set v1."""
-    other = replace(Config.published("v1"), k_min=k_min)
+    """The release that runs has another k_min in its set v2."""
+    other = replace(Config.published("v2"), k_min=k_min)
     monkeypatch.setattr(Config, "published", lambda name: other)
 
 
@@ -75,7 +75,7 @@ def test_the_report_says_where_the_moves_start(
     move_release(place, monkeypatch)
     publish(monkeypatch, running)
     text = shown(place)
-    assert "the change caps of engine 1.1.0, the release in the lock" in text
+    assert "the change caps of engine 1.2.0, the release in the lock" in text
     assert "past a cap" not in text and row in text
     assert OTHER in text
 
@@ -83,9 +83,9 @@ def test_the_report_says_where_the_moves_start(
 def test_a_deviation_on_the_locked_release_says_nothing_of_another(
     scored: Callable[[float], ScorePlace],
 ) -> None:
-    place = scored(0.1)
+    place = scored(0.23)
     (place.repo / "METHOD.md").write_text("Another method.\n")
     git(place.repo, "commit", "-qam", "Change the method")
     text = shown(place)
-    assert "0.1079136690647482 to 0.1 |" in text
+    assert "0.24604316546762586 to 0.23 |" in text
     assert "another release" not in text and "This run scored" not in text

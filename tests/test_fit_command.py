@@ -39,6 +39,7 @@ from open_evaluation.typed_json import decode
 from open_evaluation.weight_fit import Reason, WeightFit
 from score_data import NO_CANDIDATE, RELEASE, plan_with, records_of
 from test_lock import merge_plan, refused
+from test_release import RELEASE as CURRENT
 from test_score_candidate import plan
 
 __all__ = ["refused"]  # a fixture
@@ -241,12 +242,12 @@ def test_the_files_have_all_that_was_found(
     assert decode(FitRecord, found.path.read_bytes()) == record
     package = running_package()
     assert (record.package, record.export_date) == (package, EXPORT_DATE)
-    assert record.release.engine_version == "1.1.0"
+    assert record.release.engine_version == CURRENT.engine_version
     assert (record.fitted_at, record.last_day) == (NOW, LAST_DAY)
     for shown in (
         record.data_version,
         "2027-08-30",
-        "1.1.0",
+        CURRENT.engine_version,
         package.sha256,
         "432 matches on 24 dates",
         "0.73",
@@ -305,8 +306,8 @@ def test_the_text_for_the_plan_has_the_whole_rule(
         "each w from 0 to 1 in steps of 0.1",
         "eligible after the burn-in",
         "lowest point of the parabola through the best w and its two neighbors, rounded to 0.01",
-        "Every other setting, K included, stays that of the release: engine 1.1.0 with the "
-        "parameter set v1",
+        "Every other setting, K included, stays that of the release: engine "
+        f"{CURRENT.engine_version} with the parameter set {CURRENT.parameter_set}",
         "fewer than 400 eligible matches",
         "at an end of the grid",
         "the two-way 95% interval is not wholly above 0.5",

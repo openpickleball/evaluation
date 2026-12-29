@@ -18,8 +18,9 @@ from open_evaluation.label_change import Differences, LabelChangeError, Trace, c
 from open_evaluation.label_matches import made_up_matches
 from open_evaluation.release import Release
 from test_candidate import ENGINE_FOLDER
+from test_release import RELEASE as CURRENT
 
-RELEASE = Release("1.1.0", "4" * 64, "v1", Config.published("v1").parameter_fingerprint())
+RELEASE = replace(CURRENT, wheel_sha256="4" * 64)
 MATCHES, DECLINED = 6996, 6
 LAST = "M-TEST-0000-6400"
 SAME = Differences(MATCHES, 0, 0, 0, 0, 0, ())
@@ -87,7 +88,7 @@ def engine(folder: Path, edit: str = "", change: str = "") -> Path:
 
 def with_settings(**changes: object) -> Release:
     """The release with these settings, whose fingerprint they change."""
-    cfg = replace(Config.published("v1"), params_version=None, **changes)
+    cfg = replace(Config.published(RELEASE.parameter_set), params_version=None, **changes)
     return replace(RELEASE, parameter_fingerprint=cfg.parameter_fingerprint())
 
 
@@ -154,7 +155,7 @@ def test_each_quantity_can_differ_alone(
 def test_a_setting_that_moves_by_the_last_bit_is_found(
     current: Trace, matches: bytes, tmp_path: Path
 ) -> None:
-    k_max = math.nextafter(Config.published("v1").k_max, 9)
+    k_max = math.nextafter(Config.published(RELEASE.parameter_set).k_max, 9)
     release = with_settings(k_max=k_max)
     found = run_engine(engine(tmp_path, SETTING, f"k_max={k_max!r}"), release, matches, "it")
     differences = compare(current, found)

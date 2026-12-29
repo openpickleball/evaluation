@@ -47,11 +47,11 @@ def test_the_later_level_is_the_mean_after_the_last_ten_matches() -> None:
     assert found.checkpoints[0].distance == Quartiles(20, 1.5, 1.5, 1.5)
 
 
-def test_a_rating_a_quarter_away_is_within_and_a_later_departure_counts() -> None:
-    found = settling_of(players_with([path((4.25, 5), (4.5, 1), (4, 30))] * 20))
+def test_a_rating_at_the_distance_is_within_and_a_later_departure_counts() -> None:
+    found = settling_of(players_with([path((0.57, 5), (0.6, 1), (0, 30))] * 20))
     assert found is not None
     assert found.matches_to_settle == Quartiles(20, 7, 7, 7)
-    always = settling_of(players_with([path((4.25, 20), (4, 10))] * 20))
+    always = settling_of(players_with([path((0.57, 20), (0, 10))] * 20))
     assert always is not None
     assert always.matches_to_settle == Quartiles(20, 1, 1, 1)
 
@@ -139,7 +139,7 @@ def test_a_rating_is_followed_after_each_match_that_counts() -> None:
     after_first = replay(ledger[:1], cfg=CFG, as_of=ledger[0].played_on)
     first = after_first.players[player(1)].ratings[RatingFormat.DOUBLES].rating
     assert found[player(1)][0] == pytest.approx(first)
-    assert found[player(1)][0] > 3.5 > found[player(3)][0]
+    assert found[player(1)][0] > CFG.default_rating > found[player(3)][0]
 
 
 def test_only_matches_that_move_overall_doubles_are_followed() -> None:

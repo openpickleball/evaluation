@@ -33,8 +33,8 @@ from test_score_candidate import plan
 
 __all__ = ["problems"]  # a fixture
 
-CHANGE = {"default_rating": 3.6, "k_min": 0.1}
-MOVE = {"setting": "default_rating", "from": 3.5, "to": 3.6, "reason": "Two sources agree."}
+CHANGE = {"default_rating": 3.1, "k_min": 0.23}
+MOVE = {"setting": "default_rating", "from": 3.0, "to": 3.1, "reason": "Two sources agree."}
 SENTENCES = (WITHIN_CAPS, APPROVED_MOVES, BROKE_CAPS, NO_CAPS)
 HEADER = "| Setting | Cap | Move | Approved exception | Reason in the plan |"
 DEVIATION = "cycles/01/deviation-1"
@@ -72,7 +72,9 @@ def from_plan(
 
 def other_values(release: Release, **changes: object) -> dict[str, object]:
     fingerprint = changed_fingerprint(changes)
-    return asdict(ParametersCandidate("parameters", "v1", changes, fingerprint, release))
+    return asdict(
+        ParametersCandidate("parameters", release.parameter_set, changes, fingerprint, release)
+    )
 
 
 def check_result(place: ScorePlace, passed: bool, sentence: str, **options: object) -> str:
@@ -86,26 +88,26 @@ def check_result(place: ScorePlace, passed: bool, sentence: str, **options: obje
 
 def test_an_approved_move_reaches_the_report(from_plan: FromPlan, release: Release) -> None:
     shown = check_result(from_plan(other_values(release, **CHANGE), MOVE), True, APPROVED_MOVES)
-    assert "the change caps of engine 1.1.0, the release in the lock" in shown
-    assert "| `k_min` | 20% of the current value | 0.1079136690647482 to 0.1 |" in shown
+    assert "the change caps of engine 1.2.0, the release in the lock" in shown
+    assert "| `k_min` | 20% of the current value | 0.24604316546762586 to 0.23 |" in shown
     assert HEADER in shown
-    row = "| `default_rating` | no move | 3.5 to 3.6 | yes, 3.5 to 3.6 | Two sources agree. |"
+    row = "| `default_rating` | no move | 3.0 to 3.1 | yes, 3.0 to 3.1 | Two sources agree. |"
     assert row in shown
 
 
 def test_a_move_past_its_approval_breaks_the_caps(from_plan: FromPlan, release: Release) -> None:
-    place = from_plan(other_values(release, **CHANGE), MOVE | {"to": 3.55})
+    place = from_plan(other_values(release, **CHANGE), MOVE | {"to": 3.05})
     shown = check_result(place, False, BROKE_CAPS)
-    assert "| 3.5 to 3.6 | no, the plan approves only 3.5 to 3.55 |" in shown
+    assert "| 3.0 to 3.1 | no, the plan approves only 3.0 to 3.05 |" in shown
 
 
 def test_a_move_that_nobody_approved_breaks_the_caps(from_plan: FromPlan, release: Release) -> None:
     shown = check_result(from_plan(other_values(release, **CHANGE)), False, BROKE_CAPS)
-    assert "| 3.5 to 3.6 | no | none |" in shown
+    assert "| 3.0 to 3.1 | no | none |" in shown
 
 
 def test_a_candidate_within_its_caps_passes(from_plan: FromPlan, release: Release) -> None:
-    shown = check_result(from_plan(other_values(release, k_min=0.1)), True, WITHIN_CAPS)
+    shown = check_result(from_plan(other_values(release, k_min=0.23)), True, WITHIN_CAPS)
     assert HEADER not in shown
 
 
@@ -144,9 +146,9 @@ def test_a_deviation_on_a_newer_release_uses_the_caps_of_the_lock(
     copied: bool, from_plan: FromPlan, release: Release, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The caps of the newer release would allow this move. They need not be known either."""
-    place = from_plan(other_values(release, default_rating=3.6))
+    place = from_plan(other_values(release, default_rating=3.1))
     place.fail_locked()
-    loose = {name: Cap("absolute", 1.0) for name in engine_caps.CAPS_BY_RELEASE["1.1.0"]}
+    loose = {name: Cap("absolute", 1.0) for name in engine_caps.CAPS_BY_RELEASE["1.2.0"]}
     newer = dict(engine_caps.CAPS_BY_RELEASE) | ({"9.0.0": loose} if copied else {})
     monkeypatch.setattr(engine_caps, "CAPS_BY_RELEASE", newer)
     built_on = move_release(place, monkeypatch)
@@ -158,17 +160,17 @@ def test_a_deviation_on_a_newer_release_uses_the_caps_of_the_lock(
     text = place.report(place.score(deviation="A newer release.").commit, folder=DEVIATION)
     assert "Result of the change-cap check: broken." in text
     shown = part(text, "Change caps")
-    assert "the change caps of engine 1.1.0, the release in the lock" in shown
-    assert "| `default_rating` | no move | 3.5 to 3.6 | no | none |" in shown
+    assert "the change caps of engine 1.2.0, the release in the lock" in shown
+    assert "| `default_rating` | no move | 3.0 to 3.1 | no | none |" in shown
 
 
 def test_a_newer_release_on_main_changes_no_caps(
     from_plan: FromPlan, release: Release, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    place = from_plan(other_values(release, k_min=0.1))
+    place = from_plan(other_values(release, k_min=0.23))
     newer = json.loads((place.repo / "release.json").read_text()) | {"engine_version": "9.0.0"}
     place.merge({"release.json": json.dumps(newer, indent=2) + "\n"}, pull=False)
     strict = dict(engine_caps.CAPS_BY_RELEASE) | {"9.0.0": {}}
     monkeypatch.setattr(engine_caps, "CAPS_BY_RELEASE", strict)
     shown = check_result(place, True, WITHIN_CAPS)
-    assert "the change caps of engine 1.1.0, the release in the lock" in shown
+    assert "the change caps of engine 1.2.0, the release in the lock" in shown

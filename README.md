@@ -163,7 +163,7 @@ uv run open-eval stand-in --out ../stand-in --seed 1 && uv run open-eval validat
 uv run open-eval simulate --out ../simulations --compare reports/behavior-2026-11
 ```
 
-Engine 1.0.0 and engine 1.1.0, the one installed here, both give the published numbers again. That holds for these simulations and says nothing about live OPEN ratings, which can differ between the two releases.
+Engines 1.0.0, 1.1.0 and 1.2.0, the one installed here, all give the published numbers again. That holds for these simulations, which do not use `v2`, and says nothing about live OPEN ratings, which can differ between the releases.
 
 **The study in `reports/self-reported-2026-12/`**, compared with the published numbers. It took about 26 minutes with 10 processes, and `--jobs` sets their number:
 

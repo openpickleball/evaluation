@@ -144,7 +144,9 @@ def with_candidate(
     still_current: bool = True,
 ) -> CycleResult:
     """The result with a candidate whose differences are given as estimate, low and high."""
-    candidate = ParametersCandidate("parameters", "v1", {"k_min": 0.02}, "3" * 16, RELEASE)
+    candidate = ParametersCandidate(
+        "parameters", RELEASE.parameter_set, {"k_min": 0.02}, "3" * 16, RELEASE
+    )
     plan = CyclePlan(1, rule, candidate, None, False, None, reason)
     data = replace(result.data, plan=plan, candidate=result.data.default)
     differences = {"brier": Interval(*brier), "log_loss": Interval(*log_loss)}

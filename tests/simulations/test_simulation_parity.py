@@ -14,7 +14,7 @@ from small import SMALL_BEHAVIOR, SMALL_GAMING, leaves
 
 from open_evaluation.simulations import behavior, gaming
 
-ENGINES = ("1.0.0", "1.1.0")  # both give the numbers of the goldens
+ENGINES = ("1.0.0", "1.1.0", "1.2.0")  # all give the numbers of the goldens
 GOLDENS = Path(__file__).parents[1] / "parity" / "simulations-seed0.csv"
 SEED, REPLICATES = 0, 2
 TOLERANCE = 1e-12

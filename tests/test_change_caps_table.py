@@ -33,7 +33,7 @@ from test_names_of_settings import check_refused
 
 __all__ = ["register"]  # a fixture
 
-K_MIN = "0.1079136690647482"
+K_MIN = "0.24604316546762586"
 type Row = tuple[str, ...]
 
 
@@ -54,18 +54,18 @@ def table_of(data: CycleData) -> list[Row]:
 
 
 def test_every_move_is_there_with_its_cap() -> None:
-    change = {"k_min": 0.1, "default_rating": 3.6, "win_weight": 0.1}
+    change = {"k_min": 0.23, "default_rating": 3.1, "win_weight": 0.1}
     assert table_of(cycle(with_parameters(**change))) == [
-        ("default_rating", "no move", "3.5", "3.6", "no"),
-        ("k_min", FIFTH, K_MIN, "0.1", "yes"),
+        ("default_rating", "no move", "3.0", "3.1", "no"),
+        ("k_min", FIFTH, K_MIN, "0.23", "yes"),
         ("win_weight", "0.1", "0.0", "0.1", "yes"),
     ]
 
 
 def test_an_approval_changes_nothing_in_it() -> None:
-    data = cycle(with_parameters(default_rating=3.6))
-    move = ApprovedMove("default_rating", 3.5, 3.6, "Two sources agree.")
-    approved = cycle(with_parameters(default_rating=3.6))
+    data = cycle(with_parameters(default_rating=3.1))
+    move = ApprovedMove("default_rating", 3.0, 3.1, "Two sources agree.")
+    approved = cycle(with_parameters(default_rating=3.1))
     object.__setattr__(approved.plan, "approved_moves", (move,))
     assert [one.caps for one in build_sections(data)] == ["broken"]
     assert [one.caps for one in build_sections(approved)] == ["approved"]
@@ -92,9 +92,9 @@ def test_code_in_this_repository_starts_at_its_own_value(register: Register) -> 
 
 def test_a_release_without_caps_still_has_its_moves() -> None:
     """An empty table would say that the candidate moved nothing."""
-    data = cycle(with_parameters(default_rating=3.6), locked_version="1.0.0")
+    data = cycle(with_parameters(default_rating=3.1), locked_version="1.0.0")
     assert build_change_caps(data).caps == "none"
-    assert table_of(data) == [("default_rating", "no caps", "3.5", "3.6", "no caps")]
+    assert table_of(data) == [("default_rating", "no caps", "3.0", "3.1", "no caps")]
 
 
 def test_a_value_that_no_file_can_hold_is_still_there(register: Register) -> None:

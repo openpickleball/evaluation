@@ -36,7 +36,7 @@ from test_check_cycles import plan_files, problems
 
 __all__ = ["caps", "problems"]  # fixtures
 
-FORMATS = json.loads(json.dumps(Config.published("v1").to_dict()["allowed_game_formats"]))
+FORMATS = json.loads(json.dumps(Config.published("v2").to_dict()["allowed_game_formats"]))
 ACCENT = "h\u00e9ron cendr\u00e9"
 
 
@@ -246,8 +246,8 @@ def test_a_refused_start_names_the_release_that_was_read(
     plan = json.loads((cycle.repo / "cycles/01/cycle.json").read_text())
     candidate = plan["candidate"] | {"built_on": built_on}
     for move, words in (
-        (MOVE | {"from": 3.4}, "default_rating is 3.5 in the release that runs, 9.0.0"),
-        (MOVE | {"setting": "nothing"}, "the release that runs, 9.0.0 .v1. has no single value"),
+        (MOVE | {"from": 2.9}, "default_rating is 3.0 in the release that runs, 9.0.0"),
+        (MOVE | {"setting": "nothing"}, "the release that runs, 9.0.0 .v2. has no single value"),
     ):
         change_plan(cycle, candidate=candidate, approved_moves=[move])
         before = cycle.state()
@@ -261,14 +261,14 @@ def test_the_moves_of_a_plan_for_another_release_do_not_stop_a_deviation(
     cycle: ScorePlace, caps: Caps
 ) -> None:
     """They start at the values of that release, and the list of the lock is what counts."""
-    caps(past(3.6))
+    caps(past(3.1))
     plan = json.loads((cycle.repo / "cycles/01/cycle.json").read_text())
     old = plan["candidate"]["built_on"] | {"engine_version": "0.9.0"}
     change_plan(
         cycle,
         candidate=plan["candidate"] | {"built_on": old},
-        approved_moves=[MOVE | {"from": 3.4}],
+        approved_moves=[MOVE | {"from": 2.9}],
     )
     text = cycle.report(cycle.score(deviation="An older plan.").commit, folder=DEVIATION)
-    assert "| yes, 3.5 to 3.6 |" in part(text, "Change caps")
+    assert "| yes, 3.0 to 3.1 |" in part(text, "Change caps")
     assert BROKE_CAPS not in text

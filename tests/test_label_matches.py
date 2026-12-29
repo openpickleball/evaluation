@@ -21,6 +21,7 @@ from open_engine import (
 
 from open_evaluation.dataset import parse_matches
 from open_evaluation.label_matches import made_up_matches
+from test_release import RELEASE
 
 # Every record of a label change names this. When the matches change on purpose, it changes too.
 SHA256 = "0861bf6a3cb6155d60c98a17da3cadde888cafd139099945be3f561f7226c9fe"
@@ -94,7 +95,7 @@ def test_players_come_back_after_more_than_a_year(ledger: list[Match]) -> None:
 
 
 def test_the_engine_declines_repeats_and_what_one_team_confirmed(ledger: list[Match]) -> None:
-    engine = RatingEngine(Config.published("v1"))
+    engine = RatingEngine(Config.published(RELEASE.parameter_set))
     declined = [match for match in ledger if not engine.record(match).counted]
     both = Counter((match.rating_format, len(match.confirmed_by)) for match in declined)
     assert both == {
@@ -105,7 +106,7 @@ def test_the_engine_declines_repeats_and_what_one_team_confirmed(ledger: list[Ma
 
 
 def test_ratings_reach_both_ends_of_the_scale(ledger: list[Match]) -> None:
-    cfg = Config.published("v1")
+    cfg = Config.published(RELEASE.parameter_set)
     engine = RatingEngine(cfg)
     at_an_end = Counter()
     for match in ledger:

@@ -136,7 +136,7 @@ def test_what_was_run_comes_from_the_results() -> None:
         "every other number from the simulation comes from them",
         "The table of one match and `one-match.csv` come from the engine alone",
         "2,128",
-        "openpickleball-engine 1.1.0",
+        "openpickleball-engine 1.2.0",
         "f9149f3c38a01efc",
         "fixed before the study was run",
     ):

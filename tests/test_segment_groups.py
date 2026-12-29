@@ -38,7 +38,7 @@ def test_the_rating_is_the_mean_of_the_four_players_just_before_the_match() -> N
 def test_a_new_player_counts_with_the_default_rating_of_the_settings() -> None:
     data = cycle_of([engine_match(1, day=1), engine_match(2, day=12, b=(3, 5))])
     first, second = ratings_before(data).values()
-    assert first == 3.5 and second != first
+    assert first == 3.0 and second != first
     data = replace(data, cfg=Config.from_dict(data.cfg.to_dict() | {"default_rating": 4.0}))
     assert ratings_before(data)[data.ledger[0].match_id] == 4.0
 
@@ -46,21 +46,21 @@ def test_a_new_player_counts_with_the_default_rating_of_the_settings() -> None:
 def test_a_match_of_singles_does_not_move_the_rating_in_doubles() -> None:
     singles = engine_match(1, day=1, a=(1,), b=(3,), rating_format=RatingFormat.SINGLES)
     data = cycle_of([singles, engine_match(2, day=12, games=((11, 0),))])
-    assert ratings_before(data)[data.ledger[1].match_id] == 3.5
+    assert ratings_before(data)[data.ledger[1].match_id] == 3.0
 
 
 @pytest.mark.parametrize(
     ("rating", "band"),
     [
-        (0.0, "below 3.0"),
-        (2.9999999, "below 3.0"),
-        (3.0, "3.0 to 3.5"),
-        (3.4999999, "3.0 to 3.5"),
-        (3.5, "3.5 to 4.0"),
-        (4.0, "4.0 to 4.5"),
-        (4.4999999, "4.0 to 4.5"),
-        (4.5, "4.5 and above"),
-        (8.0, "4.5 and above"),
+        (0.0, "below 2.0"),
+        (1.9999999, "below 2.0"),
+        (2.0, "2.0 to 3.0"),
+        (2.9999999, "2.0 to 3.0"),
+        (3.0, "3.0 to 4.0"),
+        (4.0, "4.0 to 5.0"),
+        (4.9999999, "4.0 to 5.0"),
+        (5.0, "5.0 and above"),
+        (8.0, "5.0 and above"),
     ],
 )
 def test_each_lower_edge_of_a_band_is_inside_it(rating: float, band: str) -> None:
@@ -180,7 +180,7 @@ def test_a_club_qualifies_by_its_scored_matches_and_shows_the_compared_ones(
 def test_no_match_is_left_out_of_a_kind(monkeypatch: pytest.MonkeyPatch) -> None:
     kinds = list(MatchType)
     played = [
-        Played(kinds[n % 3], club(n % 4) if n % 5 else None, 2.8 + (n % 7) * 0.3)
+        Played(kinds[n % 3], club(n % 4) if n % 5 else None, 1.4 + (n % 7) * 0.7)
         for n in range(260)
     ]
     data = cycle(played)
@@ -192,7 +192,7 @@ def test_no_match_is_left_out_of_a_kind(monkeypatch: pytest.MonkeyPatch) -> None
     names = [one.name for one in segments if one.kind == "match_type"]
     assert names == [kind.value for kind in MatchType]
     names = [one.name for one in segments if one.kind == "rating_band"]
-    assert names == ["below 3.0", "3.0 to 3.5", "3.5 to 4.0", "4.0 to 4.5", "4.5 and above"]
+    assert names == ["below 2.0", "2.0 to 3.0", "3.0 to 4.0", "4.0 to 5.0", "5.0 and above"]
 
 
 def test_the_bin_of_a_match_is_that_of_the_locked_release(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -215,7 +215,7 @@ def test_a_type_or_band_or_bin_with_fewer_than_20_matches_is_a_count(
     data = cycle(played)
     rate_as_chosen(monkeypatch, [(data, played)])
     by_name = {one.name: one for one in segments_of(data).segments}
-    assert by_name["tournament"].hidden == by_name["4.0 to 4.5"].hidden == "fewer than 20"
+    assert by_name["tournament"].hidden == by_name["4.0 to 5.0"].hidden == "fewer than 20"
     assert [one.hidden for one in by_name["tournament"].bins] == ["fewer than 20"]
     assert by_name["no club"].hidden is None
     # The league is all the matches but the nineteen, so it gives way as a whole.
@@ -237,7 +237,7 @@ def test_a_band_gives_way_to_a_club(monkeypatch: pytest.MonkeyPatch) -> None:
     rate_as_chosen(monkeypatch, [(data, played)])
     by_name = {one.name: one for one in segments_of(data).segments}
     assert by_name["Club 1"].hidden is None and by_name["no club"].hidden is None
-    assert by_name["4.0 to 4.5"].hidden == by_name["3.5 to 4.0"].hidden == "withheld"
+    assert by_name["4.0 to 5.0"].hidden == by_name["3.0 to 4.0"].hidden == "withheld"
 
 
 def test_an_even_call_counts_for_no_favourite(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -251,8 +251,8 @@ def test_an_even_call_counts_for_no_favourite(monkeypatch: pytest.MonkeyPatch) -
     # The table of match types on main shows this accuracy already, and so gives it away.
     assert types["tournament"].hidden is None
     bands = [
-        *[Played(chance=0.5, rating=3.2)] * 45,
-        *[Played(chance=0.7, rating=3.2)] * 15,
+        *[Played(chance=0.5, rating=2.7)] * 45,
+        *[Played(chance=0.7, rating=2.7)] * 15,
         *[Played(chance=0.7, rating=3.7)] * 60,
     ]
-    assert found(monkeypatch, bands, "rating_band")["3.0 to 3.5"].hidden == "withheld"
+    assert found(monkeypatch, bands, "rating_band")["2.0 to 3.0"].hidden == "withheld"

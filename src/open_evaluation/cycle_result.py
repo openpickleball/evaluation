@@ -61,7 +61,7 @@ class CycleResult:
     comparison whose numbers are withheld is the one that its shown() gives. break_totals are the
     running totals by longest break, or None in a locked run when an error kept them from being
     worked out. A deviation never has them. like_v1 are the parameter sets with the rating settings
-    of v1: itself, and those that differ from it by label changes only.
+    of v1: itself, and those that differ from it by label changes only. like_v2 are the same for v2.
     """
 
     kind: Literal["locked", "deviation"]
@@ -94,6 +94,7 @@ class CycleResult:
     break_totals: BreakTotals | None = None
     label_changes: tuple[ShownLabelChange, ...] = ()
     like_v1: frozenset[str] = frozenset({"v1"})
+    like_v2: frozenset[str] = frozenset({"v2"})
 
     def __post_init__(self) -> None:
         has_candidate = self.data.plan.candidate is not None

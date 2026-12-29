@@ -1334,6 +1334,12 @@ def _engine_and_set(release: Release) -> str:
     return f"engine {release.engine_version} with {code(release.parameter_set)}"
 
 
+_FITTED = (
+    "were fitted on the league and tournament play of one club, not on matches submitted through "
+    "OPEN."
+)
+
+
 def _limitations(result: CycleResult) -> list[str]:
     """METHOD.md, "Limitations first", in short. A line that this cycle makes untrue is left out."""
     about_data = [
@@ -1351,7 +1357,8 @@ def _limitations(result: CycleResult) -> list[str]:
         *about_data,
         "Groups of players who rarely meet others are rated against each other only. A closed "
         "group is rated level with everyone else, whatever its strength.",
-        "Every player starts at 3.5, so the engine predicts worst for new players.",
+        f"Every player starts at the same rating, {result.data.cfg.default_rating} in this "
+        "release, so the engine predicts worst for new players.",
         "The win probability treats every point as independent, which fits side-out scoring only "
         "roughly. One calibration value corrects the overall sharpness and nothing else.",
         "Within a day, the order of play comes from what was submitted and can be wrong.",
@@ -1371,9 +1378,12 @@ def _limitations(result: CycleResult) -> list[str]:
         )
     if (ran := result.release.parameter_set) in result.like_v1:
         same = "" if ran == "v1" else f"have the rating settings of {code('v1')}, which "
+        items.append(f"The settings {code(ran)} {same}{_FITTED}")
+    if ran in result.like_v2:
+        same = "are" if ran == "v2" else f"have the rating settings of {code('v2')}, which are"
         items.append(
-            f"The settings {code(ran)} {same}were fitted on the league and tournament play of one "
-            "club, not on matches submitted through OPEN."
+            f"The settings {code(ran)} {same} those of {code('v1')} in other rating units. "
+            f"They {_FITTED}"
         )
     if result.comparison is not None and not result.data.untested:
         items.append(

@@ -42,6 +42,7 @@ from score_repo import HISTORY, WINDOW, ScorePlace, build_scoring, copy_scoring,
 from shift_cycles import MANY, changelog, parameters_plan, real_parts, to_report
 from test_candidate_ratings import code_ratings
 from test_lock import in_repository
+from test_release import RELEASE
 from test_releases import release_text
 from test_score_candidate import engine, engine_template, plan, wheel_of
 
@@ -56,8 +57,8 @@ HEADINGS = [
     "### Fingerprints",
     "### Evidence",
 ]
-MOVE = {"setting": "default_rating", "from": 3.5, "to": 3.6, "reason": "Two | sources agree."}
-CHANGES = {"default_rating": 3.6, "k_min": 0.1}
+MOVE = {"setting": "default_rating", "from": 3.0, "to": 3.1, "reason": "Two | sources agree."}
+CHANGES = {"default_rating": 3.1, "k_min": 0.23}
 TABLES = ("rating-shifts.csv", "change-caps.csv")
 
 type Print = Callable[..., str]
@@ -134,11 +135,11 @@ def test_the_entry_has_the_form_of_the_engines_changelog(moved: ScorePlace, show
     values = section(text, "Values")
     assert "| Setting | From | To | Change cap | Approved past the cap |" in values
     assert (
-        "| `default_rating` | 3.5 | 3.6 | no move | yes, 3.5 to 3.6: Two \\| sources agree. |"
+        "| `default_rating` | 3.0 | 3.1 | no move | yes, 3.0 to 3.1: Two \\| sources agree. |"
         in values
     )
     assert (
-        "| `k_min` | 0.1079136690647482 | 0.1 | 20% of the current value | not needed |" in values
+        "| `k_min` | 0.24604316546762586 | 0.23 | 20% of the current value | not needed |" in values
     )
     record = moved.public_record()
     data = section(text, "Data")
@@ -156,7 +157,7 @@ def test_the_entry_has_the_form_of_the_engines_changelog(moved: ScorePlace, show
     assert "Doubles, 40 players" in shifts
     assert "Singles: fewer than 20 players" in shifts
     prints = section(text, "Fingerprints")
-    assert "f9149f3c38a01efc" in prints
+    assert RELEASE.parameter_fingerprint in prints
     fields = json.loads(git(moved.repo, "show", "cycle-01-lock:cycles/01/cycle.json"))
     assert fields["candidate"]["parameter_fingerprint"] in prints
     evidence = section(text, "Evidence")
@@ -326,15 +327,15 @@ def test_a_candidate_within_its_caps(public: Public) -> None:
 @pytest.mark.parametrize(
     ("to", "says"),
     [
-        ("3.55", "yes, 3.5 to 3.6: Two \\| sources agree."),
-        ("3.7", "no, the plan approves only 3.5 to 3.6: Two \\| sources agree."),
+        ("3.05", "yes, 3.0 to 3.1: Two \\| sources agree."),
+        ("3.2", "no, the plan approves only 3.0 to 3.1: Two \\| sources agree."),
     ],
 )
 def test_a_move_past_a_cap_says_what_was_approved(to: str, says: str, public: Public) -> None:
-    rows = f"setting,cap,from,to,within_cap\ndefault_rating,no move,3.5,{to},no\n"
+    rows = f"setting,cap,from,to,within_cap\ndefault_rating,no move,3.0,{to},no\n"
     rows += 'mode,none for a new setting,null,"""a b""",no\n'
     text = entry(replace(public, tables=dict(public.tables) | {"change-caps.csv": rows}))
-    assert f"| `default_rating` | 3.5 | {to} | no move | {says} |" in text
+    assert f"| `default_rating` | 3.0 | {to} | no move | {says} |" in text
     assert '| `mode` | null | "a b" | none for a new setting | no |' in text
 
 
@@ -347,7 +348,7 @@ def test_a_candidate_that_only_one_side_predicted_was_not_tested(public: Public)
     assert TOO_FEW_BY_BOTH in text and TOO_FEW not in text
     values = section(text, "Values")
     assert "not compared with the change caps" in values
-    assert "`default_rating`: 3.6" in values and "`k_min`: 0.1" in values
+    assert "`default_rating`: 3.1" in values and "`k_min`: 0.23" in values
     assert "Doubles, 40 players" in section(text, "Shift summary")
 
 
@@ -390,10 +391,10 @@ def test_code_in_this_repository(
 
 
 def test_a_release_without_caps(public: Public) -> None:
-    rows = "setting,cap,from,to,within_cap\ndefault_rating,no caps,3.5,3.6,no caps\n"
+    rows = "setting,cap,from,to,within_cap\ndefault_rating,no caps,3.0,3.1,no caps\n"
     given = with_criteria(public, BAD, False, None)
     text = entry(replace(given, tables=dict(public.tables) | {"change-caps.csv": rows}))
-    assert "| `default_rating` | 3.5 | 3.6 | no caps | not needed |" in text
+    assert "| `default_rating` | 3.0 | 3.1 | no caps | not needed |" in text
     assert NO_CAPS in text
     assert engine_caps.CAPS_BY_RELEASE["1.0.0"] is None
 
@@ -419,7 +420,7 @@ def test_a_table_that_is_not_there(name: str, moved: ScorePlace, refused: Print)
 @pytest.mark.parametrize("name", TABLES)
 def test_a_table_that_was_changed(name: str, moved: ScorePlace, refused: Print) -> None:
     path = moved.repo / "cycles/01" / name
-    path.write_text(path.read_text().replace("3.6", "3.5001").replace("40", "41"))
+    path.write_text(path.read_text().replace("3.1", "3.5001").replace("40", "41"))
     git(moved.repo, "commit", "-qam", "Change it")
     said = refused(moved)
     assert f"cycles/01/{name}" in said and "sha256" in said
@@ -451,7 +452,7 @@ def test_a_result_without_the_tables(lock_template: Place, tmp_path: Path, refus
     """Code that made no such table scored the cycle, so nothing can stand in for it."""
     with pytest.MonkeyPatch.context() as patch:
         make_parts(patch)
-        fields = parameters_plan(lock_template, default_rating=3.6)
+        fields = parameters_plan(lock_template, default_rating=3.1)
         place = build_scoring(lock_template, tmp_path / "cycle", fields)
         place.score()
     to_report(place)
@@ -465,24 +466,24 @@ def test_a_published_set_is_named(engine: ScorePlace, shown: Print) -> None:
     wheel = wheel_of(engine)
     engine.score(candidate_wheel=wheel, index=published(wheel))
     to_report(engine)
-    assert "Candidate: the published set `v1`, with the fingerprint " in shown(engine)
+    assert "Candidate: the published set `v2`, with the fingerprint " in shown(engine)
 
 
-@pytest.mark.parametrize("parameters", [None, {"default_rating": 3.6}])
+@pytest.mark.parametrize("parameters", [None, {"default_rating": 3.1}])
 def test_a_ship_asks_only_for_a_name_that_is_not_known(
     parameters: dict[str, float] | None, public: Public
 ) -> None:
     given = with_criteria(public, GOOD, True, True, outcome="ships")
-    candidate = replace(given.plan.candidate, parameter_set="v2", parameters=parameters)
+    candidate = replace(given.plan.candidate, parameter_set="v3", parameters=parameters)
     text = entry(replace(given, plan=replace(given.plan, candidate=candidate)))
     top = text.split("### Reason")[0]
     prints = section(text, "Fingerprints")
     if parameters is None:
-        assert "The set is `v2`, so that name goes in the place of this heading." in top
-        assert "Candidate: the published set `v2`, with the fingerprint " in prints
+        assert "The set is `v3`, so that name goes in the place of this heading." in top
+        assert "Candidate: the published set `v3`, with the fingerprint " in prints
     else:
         assert "put its name in the place of this heading" in top
-        assert "`v2`" not in text
+        assert "`v3`" not in text
 
 
 def test_evidence_can_ship_only_on_the_release_that_it_was_tested_against(public: Public) -> None:
@@ -494,6 +495,6 @@ def test_evidence_can_ship_only_on_the_release_that_it_was_tested_against(public
 
 
 def test_an_approval_from_another_value_says_so(public: Public) -> None:
-    rows = "setting,cap,from,to,within_cap\ndefault_rating,no move,3.4,3.6,no\n"
+    rows = "setting,cap,from,to,within_cap\ndefault_rating,no move,2.9,3.1,no\n"
     text = entry(replace(public, tables=dict(public.tables) | {"change-caps.csv": rows}))
-    assert "| no, the approved move starts at another value: 3.5 to 3.6: Two " in text
+    assert "| no, the approved move starts at another value: 3.0 to 3.1: Two " in text

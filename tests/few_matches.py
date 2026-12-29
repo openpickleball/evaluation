@@ -38,7 +38,9 @@ type Row = tuple[date, str, tuple[str, ...], float]
 def plan(rule: Rule) -> CyclePlan:
     if rule == "none":
         return NO_CANDIDATE
-    candidate = ParametersCandidate("parameters", "v1", {"k_min": 0.02}, "3" * 16, RELEASE)
+    candidate = ParametersCandidate(
+        "parameters", RELEASE.parameter_set, {"k_min": 0.02}, "3" * 16, RELEASE
+    )
     reason = "It is | faster." if rule == "feature" else None
     return CyclePlan(1, rule, candidate, None, False, None, reason)
 

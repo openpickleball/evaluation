@@ -32,13 +32,14 @@ from open_evaluation.predict import predict
 from open_evaluation.release import EngineRecord, Release
 from open_evaluation.source import Package
 from test_release import FILES_SHA256
+from test_release import RELEASE as CURRENT
 
 ENGINE_FOLDER = Path(open_engine.__file__).parent
-CFG = Config.published("v1")
-RELEASE = Release("1.0.0", "4" * 64, "v1", CFG.parameter_fingerprint())
+CFG = Config.published(CURRENT.parameter_set)
+RELEASE = Release("1.0.0", "4" * 64, CURRENT.parameter_set, CFG.parameter_fingerprint())
 LOCKED = EngineRecord(RELEASE, "2" * 64)
 PACKAGE = Package("0.1.0", "6" * 64)
-CHANGE = {"rd_shrink_per_match": 0.5, "default_rating": 3.6}
+CHANGE = {"rd_shrink_per_match": 0.5, "default_rating": 3.1}
 LATER_VERSION = "9.0.0"  # an invented release that comes after every real one
 IN_REPO = InRepositoryCandidate("in_repository", "test", {"w": 0.4}, "0.1.0", "6" * 64, RELEASE)
 
@@ -83,7 +84,7 @@ def engine_candidate(wheel: Path, **changes: Any) -> EngineCandidate:
         source=f"v{LATER_VERSION}",
         engine_version=LATER_VERSION,
         wheel_sha256=hashlib.sha256(wheel.read_bytes()).hexdigest(),
-        parameter_set="v1",
+        parameter_set=RELEASE.parameter_set,
         parameters=None,
         parameter_fingerprint=RELEASE.parameter_fingerprint,
         built_on=RELEASE,
@@ -109,7 +110,7 @@ def test_the_locked_release_is_recorded() -> None:
         wheel_sha256="4" * 64,
         package_sha256=None,
         installed_files_sha256="2" * 64,
-        parameter_set="v1",
+        parameter_set=RELEASE.parameter_set,
         parameter_fingerprint=RELEASE.parameter_fingerprint,
     )
 
@@ -137,7 +138,10 @@ Config.published = lambda label: Other()
     edited = make_wheel(tmp_path / "engine.whl", edit=edit)
     plan = engine_candidate(edited, parameter_fingerprint="ab" * 8)
     assert candidate_lock(plan, LOCKED, PACKAGE, edited).parameter_fingerprint == "ab" * 8
-    assert Config.published("v1").parameter_fingerprint() == RELEASE.parameter_fingerprint
+    assert (
+        Config.published(RELEASE.parameter_set).parameter_fingerprint()
+        == RELEASE.parameter_fingerprint
+    )
 
 
 def test_an_engine_can_have_changed_settings(wheel: Path) -> None:
@@ -222,7 +226,9 @@ def test_an_engine_can_name_packages_for_an_extra(tmp_path: Path) -> None:
 
 
 def test_changed_parameters_run_on_the_locked_engine() -> None:
-    plan = ParametersCandidate("parameters", "v1", CHANGE, changed_fingerprint(CHANGE), RELEASE)
+    plan = ParametersCandidate(
+        "parameters", RELEASE.parameter_set, CHANGE, changed_fingerprint(CHANGE), RELEASE
+    )
     found = candidate_lock(plan, LOCKED, PACKAGE, None)
     expected = replace(
         release_lock(LOCKED),
@@ -236,7 +242,9 @@ def test_changed_parameters_run_on_the_locked_engine() -> None:
 
 @pytest.mark.parametrize("label", ["version", "params_version"])
 def test_a_label_is_no_parameter(label: str) -> None:
-    plan = ParametersCandidate("parameters", "v1", {label: "v2"}, "0" * 16, RELEASE)
+    plan = ParametersCandidate(
+        "parameters", RELEASE.parameter_set, {label: "v3"}, "0" * 16, RELEASE
+    )
     with pytest.raises(CandidateError, match=label):
         candidate_lock(plan, LOCKED, PACKAGE, None)
 
