@@ -509,10 +509,12 @@ def _next_number(top: Path, main: str, commit: str) -> int:
 
 
 def newest_export(store: Records) -> bytes | None:
-    """The matches.csv that a count, a lock or a score run read last, of those still held.
+    """The matches.csv of the newest export that is still held.
 
-    One without matches shows nothing, so it is passed over. None when no other is held.
-    Raises RecordsError when one may only be away, or is not the file that its record names.
+    That is the one that a count or a lock read last, or a score run read for the first time. A
+    later run on an old export does not make it new. One without matches shows nothing, so it is
+    passed over. None when no other is held. Raises RecordsError when one may only be away, or is
+    not the file that its record names.
     """
     for _, version, sha256 in sorted(set(_reads(store)), reverse=True):
         data = store.kept_files(version, sha256, None)
@@ -530,7 +532,11 @@ def _has_matches(data: bytes) -> bool:
 
 
 def _reads(store: Records) -> Iterator[tuple[datetime, str, str]]:
-    """When an export was read, with its data version and its sha256."""
+    """When an export was read, with its data version and its sha256.
+
+    These are all reads of a count or a lock, and the first read of each export by a score run.
+    """
+    runs: dict[tuple[str, str], datetime] = {}
     for cycle in store.cycles():
         for count in read_runs(store, cycle):
             yield count.run_at, count.data_version, count.matches_sha256
@@ -538,7 +544,10 @@ def _reads(store: Records) -> Iterator[tuple[datetime, str, str]]:
             lock = decode(LockRecord, data)
             yield lock.locked_at, lock.data_version, lock.matches_sha256
         for run in read_run_records(store, cycle).values():
-            yield run.started_at, run.data_version, run.matches_sha256
+            export = run.data_version, run.matches_sha256
+            runs[export] = min(run.started_at, runs.get(export, run.started_at))
+    for (version, sha256), started_at in runs.items():
+        yield started_at, version, sha256
 
 
 def _read_export(data: bytes) -> tuple[MatchRecord, ...]:
