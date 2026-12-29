@@ -17,7 +17,7 @@ Commits are signed off (`git commit -s`). The pull request says "Closes #28": pu
 
 1. `open-eval check-label-change --repo . --records DIR --current-wheel PATH --reason TEXT` compares the installed engine, which must be the release in `release.json` of a clean checkout, with the current release on origin's main. PATH is the wheel of that current release, and its sha256 and version must be those that main names.
 2. Equal means exactly equal, with no tolerance, for: the stored rating and RD of every player in every format after every match; whether each match counted; which matches are predicted; the expected share and the win probability of each predicted match. The RD shown at 0, 90 and 400 days after the last match has to be equal too, because a player who never returns shows a change of the RD growth nowhere else.
-3. The check runs on made-up matches that anyone can make again, and on the newest export that is still held. These matches have singles and doubles, tournament, league and self-reported matches, repeats that the engine declines, and players who come back after more than 365 days. Without a held export the record says so with `null`, and the command prints it.
+3. The check runs on made-up matches that anyone can make again, and on the newest export that is still held. These matches have singles and doubles, every match type, both scoring types, every game length, matches of up to 5 games, repeats that the engine declines, a self-reported match that one team confirmed, players who come back after more than 365 days, and ratings at both ends of the scale. A small move of any setting of the engine shows on them, or the setting is on a list of exceptions with its reason, and a test fails for a setting that is on neither (from the first review round: ten settings could change unseen). Without a held export the record says so with `null`, and the command prints it.
 4. When all is equal, the command writes one public file, `label-changes/NN.json`, with the next free number. Any difference: nothing is written, the exit code is 1, and the message gives numbers of matches only, never a code.
 5. The command refuses, and writes nothing, when: a decided ship waits for its pin; a locked cycle with a candidate has neither a result nor a declaration on main that it ended; the release is the current one; its version is not a final one; the reason is empty, is not one line of printable ASCII, has the form of a code or fails the wording check.
 6. After the first lock, `check-cycles` lets `release.json` change with exactly one new, valid `label-changes/NN.json`. It finds: a record of another release or of another current release, made-up matches that this repository does not give, a missing number, a record without a change of `release.json`, one beside an `engine-release.json` or beside the pin of a ship, and both states of criterion 5 that can hold a merge up. A published record can neither change nor go away. Before the first lock the release stays free, but a record that is there has to be right all the same, because the first report names its change.
@@ -34,7 +34,7 @@ Commits are signed off (`git commit -s`). The pull request says "Closes #28": pu
 
 ## Files that change
 
-- New `src/open_evaluation/label_matches.py`: the made-up matches. Two seasons of `standin.generate(1)`, the second 560 days later with match ids of its own, each doubles match followed by one of singles (`candidate.with_singles`, now public), every fifth match self-reported, and a planted foursome that repeats often enough to be declined.
+- New `src/open_evaluation/label_matches.py`: the made-up matches. Two seasons of `standin.generate(1)`, the second 560 days later with match ids of its own, each doubles match followed by one of singles (`candidate.with_singles`, now public), every fifth match self-reported, others verified recreational play, and every second match in another game format than side-out to 11. Planted beside them: a foursome that repeats often enough to be declined, one that meets again 90 and 91 days later and once with one team confirming, and 240 matches from 1959 to 2024 that take ratings to both ends of the scale.
 - `src/open_evaluation/dataset.py`: `matches_csv`, the bytes that `write_matches` writes, because `check-cycles` needs the sha256 of the made-up matches and no file.
 - New `src/open_evaluation/label_change.py`: the script that runs one engine, the comparison, the record with its parser, and the command.
 - `src/open_evaluation/candidate.py`: only what the script needs to run an engine from a folder (`ENGINE_SCRIPT`, `unpack_engine`).
@@ -42,7 +42,7 @@ Commits are signed off (`git commit -s`). The pull request says "Closes #28": pu
 - `src/open_evaluation/check_cycles.py`: criterion 6. `src/open_evaluation/cli.py`: the command.
 - `src/open_evaluation/cycle_result.py`, `score.py`, `cycle_report.py`: criterion 8. The changes are the files of `label-changes/` in the commit that the lock was taken from, without those in that of the previous lock that counts.
 - `METHOD.md`; `cycles/README.md` (the steps, the fields of the record, what `check-cycles` finds, and the forms that later code must keep); `RUNBOOK.md` ("After a ship"); `README.md` (Layout).
-- Tests: new `tests/test_label_matches.py`, `tests/test_label_comparison.py`, `tests/test_label_change.py`, `tests/test_check_label_change.py`, `tests/test_label_change_report.py`. The lists in `tests/test_cli.py` and `tests/test_documents.py` get the command.
+- Tests: new `tests/test_label_matches.py`, `tests/test_label_settings.py`, `tests/test_label_comparison.py`, `tests/test_label_change.py`, `tests/test_check_label_change.py`, `tests/test_label_change_report.py`. The lists in `tests/test_cli.py` and `tests/test_documents.py` get the command.
 
 ## The check
 
@@ -58,7 +58,7 @@ The newest export is the held one that a count, a lock or a score run read last.
 
 ## Risks
 
-- **A difference that the check does not see** is the riskiest. It can sit in a path that no made-up match takes. The planted kinds of criterion 3 are asserted by their numbers, and mutated engines (below) show that each compared quantity can fail alone.
+- **A difference that the check does not see** is the riskiest. It can sit in a path that no made-up match takes. The planted kinds of criterion 3 are asserted by their numbers, every setting is moved, and mutated engines (below) show that each compared quantity can fail alone.
 - **CI trusts the record.** It has neither the export nor the old wheel, so it checks the form, the releases and the hash of the made-up matches, and does not run the comparison again. The same is true of `engine-release.json`. The documents say so.
 - **A lock or a ship between the check and the merge.** `check-cycles` finds it only when it runs again, so the steps say to run it just before the merge.
 - **The current engine cannot run this package's code.** Then the command stops with an error and the release is a normal candidate.
@@ -70,7 +70,7 @@ The newest export is the held one that a count, a lock or a score run read last.
 | --- | --- |
 | 1, 4, 5 | `test_label_change.py`, with a repacked wheel as the current engine, and each refusal leaving the checkout and the records as they were |
 | 2 | `test_label_comparison.py`: engines changed in one place each, so that only the rating, only the RD, only the RD growth of absent players, only the counting or only the win probability differs, and one that differs in the last bit |
-| 3 | `test_label_matches.py`: the numbers of each kind, and the fixed sha256 |
+| 3 | `test_label_matches.py`: the numbers of each kind, and the fixed sha256. `test_label_settings.py`: every setting moved by itself, and the list of exceptions |
 | 6, 7 | `test_check_label_change.py`, and `test_check_release.py` with no change |
 | 8 | `test_label_change_report.py` |
 | 9 | The diff against this file |

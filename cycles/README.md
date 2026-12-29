@@ -464,6 +464,8 @@ Reliability and `established` are labels, and no rating or prediction is made fr
 
 The command compares, without any tolerance, the rating and the RD of every player after every match, which matches count, which are predicted, and both predictions of each. It also compares the RD that is shown 0, 90 and 400 days after the last match, because nothing else shows how the RD of a player who never returns grows. It does this on made-up matches, which `src/open_evaluation/label_matches.py` gives, and on the newest export that is still held: the one that a count, a lock or a score run read last. Without one it says so, and compares the made-up matches only.
 
+The made-up matches reach every setting of the engine that can move a rating or a prediction made from a `matches.csv`. `tests/test_label_settings.py` moves each setting by itself. It lists those that show no difference, with the reason: they only decide a label, or are for imported ratings or for mixed, men's and women's doubles, which no `matches.csv` holds. An engine with a new setting fails this test until the setting is covered or listed.
+
 It refuses, and writes nothing, while a decided ship waits for its pin, or while a locked cycle with a candidate has neither its result nor an `ended.json` on main. It also refuses when the current engine cannot run the code of this package. Then the release can only be a candidate too.
 
 **CI does not make the comparison again**, because it has neither the export nor the old wheel. It checks the form of the record, both releases, the made-up matches and what can hold the merge up. So whoever merges trusts the person who ran the command, as with `engine-release.json`.
