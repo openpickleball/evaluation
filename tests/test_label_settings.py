@@ -22,8 +22,8 @@ from test_label_comparison import RELEASE, SAME, current, engine, matches
 
 __all__ = ["current", "matches"]  # fixtures
 
-V1 = Config.published("v1").to_dict()
-MAPPINGS = {name: value for name, value in V1.items() if isinstance(value, Mapping)}
+PRESENT = Config.published(RELEASE.parameter_set).to_dict()
+MAPPINGS = {name: value for name, value in PRESENT.items() if isinstance(value, Mapping)}
 GAMES = "allowed_game_formats"
 HUGE = 1e100
 LONGEST_WINDOW = 3_652_058  # days, the most that the engine takes
@@ -57,31 +57,31 @@ def refused(value: object, reason: str) -> Off:
 POSITIVE = "it has to be above 0"
 NOT_NEGATIVE = "it cannot be below 0"
 NEW_PLAYERS = "new_player_rd, which is 0.8, has to be from rd_min to rd_max"
-ANY_GAP = tuple(gap / 2 for gap in range(11, 0, -1))
-WIDTH = Off(6.0, "no two ratings are further apart than the scale is wide, from 2 to 8")
+ANY_GAP = tuple(gap / 2 for gap in range(15, 0, -1))
+WIDTH = Off(8.0, "no two ratings are further apart than the scale is wide, from 0 to 8")
 
 # The numbers. The entries of a mapping move one by one.
 WALKS: dict[str, Walk] = {
     "min_rating": Walk(
-        (1.99, -HUGE),
-        (2.01, 3.5),
-        (refused(3.51, "default_rating has to be on the scale"),),
+        (-0.01, -HUGE),
+        (0.01, 3.0),
+        (refused(3.01, "default_rating has to be on the scale"),),
     ),
     "max_rating": Walk(
-        (7.99, 3.5),
+        (7.99, 3.0),
         (8.01, HUGE),
-        (refused(3.49, "default_rating has to be on the scale"),),
+        (refused(2.99, "default_rating has to be on the scale"),),
     ),
     "default_rating": Walk(
-        (3.49, 2.0),
-        (3.51, 8.0),
+        (2.99, 0.0),
+        (3.01, 8.0),
         (
-            refused(1.99, "it has to be on the scale"),
+            refused(-0.01, "it has to be on the scale"),
             refused(8.01, "it has to be on the scale"),
         ),
     ),
-    "scale_by_scoring.side_out": Walk((0.99, 0.01), (1.01, 100.0), (refused(0.0, POSITIVE),)),
-    "scale_by_scoring.rally": Walk((0.99, 0.01), (1.01, 100.0), (refused(0.0, POSITIVE),)),
+    "scale_by_scoring.side_out": Walk((2.27, 0.01), (2.29, 100.0), (refused(0.0, POSITIVE),)),
+    "scale_by_scoring.rally": Walk((2.27, 0.01), (2.29, 100.0), (refused(0.0, POSITIVE),)),
     "win_calibration_by_scoring.side_out": Walk(
         (0.475, 0.001), (0.477, 100.0), (refused(0.0, POSITIVE),)
     ),
@@ -89,11 +89,11 @@ WALKS: dict[str, Walk] = {
         (0.99, 0.001), (1.01, 100.0), (refused(0.0, POSITIVE),)
     ),
     "k_min": Walk(
-        (0.107, 0.0),
-        (0.108, 0.539),
-        (refused(-0.01, NOT_NEGATIVE), refused(0.55, "it cannot be above k_max")),
+        (0.246, 0.0),
+        (0.247, 1.23),
+        (refused(-0.01, NOT_NEGATIVE), refused(1.24, "it cannot be above k_max")),
     ),
-    "k_max": Walk((0.539, 0.108), (0.54, 100.0), (refused(0.1, "it cannot be below k_min"),)),
+    "k_max": Walk((1.23, 0.247), (1.231, 100.0), (refused(0.24, "it cannot be below k_min"),)),
     "rd_min": Walk(
         (0.099, 0.0001),
         (0.101, 0.42),
@@ -142,9 +142,9 @@ WALKS: dict[str, Walk] = {
     ),
     "self_reported_max_repeats": Walk((3, 2, 1), (5, 6, 1000), (refused(0, POSITIVE),)),
     # These two are off, and a value turns them on. The widest is the nearest to off.
-    "max_singles_rating_gap": Walk((5.99, *ANY_GAP, 0.0), (), (WIDTH, refused(-0.1, NOT_NEGATIVE))),
+    "max_singles_rating_gap": Walk((7.99, *ANY_GAP, 0.0), (), (WIDTH, refused(-0.1, NOT_NEGATIVE))),
     "max_doubles_partner_gap": Walk(
-        (5.99, *ANY_GAP, 0.0), (), (WIDTH, refused(-0.1, NOT_NEGATIVE))
+        (7.99, *ANY_GAP, 0.0), (), (WIDTH, refused(-0.1, NOT_NEGATIVE))
     ),
 }
 # Why a number has no move to one side that shows. Its Walk has the value that was tried.
@@ -159,7 +159,7 @@ ONE_SIDED = {
 # What is not a number has one other value. A format moves by being taken off the list, which
 # has every format that there is.
 SWITCHES: dict[str, object] = {
-    **{f"{GAMES}.{scoring} {points}": None for scoring, points in V1[GAMES]},
+    **{f"{GAMES}.{scoring} {points}": None for scoring, points in PRESENT[GAMES]},
     "self_reported_requires_both_teams": False,
     "reject_content_duplicates": True,
 }
@@ -210,28 +210,28 @@ def every_setting() -> Iterator[str]:
         if field.name in MAPPINGS:
             yield from (f"{field.name}.{key}" for key in MAPPINGS[field.name])
         elif field.name == GAMES:
-            yield from (f"{GAMES}.{scoring} {points}" for scoring, points in V1[GAMES])
+            yield from (f"{GAMES}.{scoring} {points}" for scoring, points in PRESENT[GAMES])
         else:
             yield field.name
 
 
 def present(setting: str) -> object:
     name, _, entry = setting.partition(".")
-    return V1[name][entry] if entry else V1[name]
+    return PRESENT[name][entry] if entry else PRESENT[name]
 
 
 def moved(setting: str, value: object) -> dict[str, object]:
     """The field with the setting moved to this value, as Config.from_dict takes it."""
     name, _, entry = setting.partition(".")
     if name == GAMES:
-        kept = [form for form in V1[GAMES] if "{} {}".format(*form) != entry]
-        assert len(kept) == len(V1[GAMES]) - 1
+        kept = [form for form in PRESENT[GAMES] if "{} {}".format(*form) != entry]
+        assert len(kept) == len(PRESENT[GAMES]) - 1
         return {name: kept}
-    return {name: V1[name] | {entry: value} if entry else value}
+    return {name: PRESENT[name] | {entry: value} if entry else value}
 
 
 def config(changes: Mapping[str, object]) -> Config:
-    return Config.from_dict({**V1, "params_version": None, **changes})
+    return Config.from_dict({**PRESENT, "params_version": None, **changes})
 
 
 def trace_of(changes: dict[str, object], matches: bytes, folder: Path) -> Trace:
@@ -266,7 +266,7 @@ def ledger(matches: bytes) -> list[Match]:
 
 @pytest.fixture(scope="session")
 def present_states(ledger: list[Match]) -> list[tuple[object, ...]]:
-    return list(states(Config.published("v1"), ledger))
+    return list(states(Config.published(RELEASE.parameter_set), ledger))
 
 
 def test_every_setting_is_on_one_list() -> None:
