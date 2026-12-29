@@ -22,7 +22,7 @@ from open_evaluation.cycle_data import CycleData
 from score_repo import FEW, ScorePlace, copy_scoring
 from segment_data import club
 from signed_sums import light_sum
-from test_segments_apart import NAMES, Factors, Report, rows_of
+from test_segments_apart import NAMES, Factors, Report, bands_of, rows_of
 
 CYCLES = 30
 TITLE = "Lopsided teams"
@@ -260,6 +260,8 @@ def test_no_sum_gives_the_points_of_a_few_matches(reports: list[Report]) -> None
     assert min(hidden["shown"], hidden["withheld"], hidden["fewer than 20"]) >= 10, hidden
     assert min(counted[f"bias {side}"] for side in NAMES.values()) >= 10, counted
     assert min(counted["match_type"], counted["on few dates"], counted["share bins"]) >= 10, counted
+    several = sum(bands_of(report) > 1 for report in reports)
+    assert several >= 10, several
     few = (counted["on few dates exact_share"], counted["on few dates match_type"])
     assert min(few) >= 5 and not counted["dates"], counted
 

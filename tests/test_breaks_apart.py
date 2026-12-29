@@ -28,7 +28,7 @@ from score_data import RELEASE
 from score_repo import FEW, ScorePlace, copy_scoring
 from segment_data import Played, club, cycle, many_submitters, rate_as_chosen
 from signed_sums import light_sum
-from test_segments_apart import Factors, Report, declines, read, rows_of
+from test_segments_apart import Factors, Report, bands_of, declines, read, rows_of
 
 ROWS = 16  # of cycles
 TRIES = 20
@@ -376,7 +376,9 @@ def row_of_cycles(seed: int) -> list[list[Away]]:
 
 
 def attacked(publisher: Publisher, seed: int) -> tuple[Sums, int | None]:
-    found = read_all(published(publisher, row_of_cycles(seed), seed))
+    reports = published(publisher, row_of_cycles(seed), seed)
+    found = read_all(reports)
+    found.counted["in several bands"] += sum(bands_of(one.report) > 1 for one in reports)
     return found, leak(found)
 
 
@@ -392,6 +394,7 @@ def test_no_sum_over_several_reports_gives_a_few_matches(publisher: Publisher) -
     # The reports show and withhold enough for this to mean something.
     assert min(counted["without totals"], counted["out of order"]) >= 5, counted
     assert min(counted["shown"], counted["withheld"], counted["fewer than 20"]) >= 20, counted
+    assert counted["in several bands"] >= 10, counted
     seen = ("batches", "of several", "large and waiting", "on few dates")
     assert min(counted[one] for one in seen) >= 5 and not counted["dates"], counted
 

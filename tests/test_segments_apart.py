@@ -243,6 +243,15 @@ def band_name(rating: float) -> str:
     return "2.0 to 3.0" if rating >= 2.0 else "below 2.0"
 
 
+def bands_of(report: Report) -> int:
+    """In how many rating bands the report counts matches. Without a candidate it has no bands."""
+    text = report.found.files.get("segments.csv", "")
+    rows = csv.DictReader(io.StringIO(text))
+    return len(
+        {one["segment"] for one in rows if one["kind"] == "rating_band" and one["matches"] != "0"}
+    )
+
+
 def club_names(played: Sequence[Played], players: Mapping[int, Collection[str]]) -> dict[str, str]:
     """The rank of each club that has 50 matches and 20 players, by its code."""
     places = defaultdict(list)

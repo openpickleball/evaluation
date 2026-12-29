@@ -76,7 +76,10 @@ def test_the_report_names_the_start_of_the_settings_that_ran(start: float, shown
     result = result_of()
     cfg = replace(result.data.cfg, params_version=None, default_rating=start)
     text = part(report(replace(result, data=replace(result.data, cfg=cfg))), "Limitations")
-    assert f"Every player starts at {shown}, so the engine predicts worst for new" in text
+    assert (
+        f"Every player starts at the same rating, {shown} in this release, so the engine predicts "
+        "worst for new players."
+    ) in text
 
 
 def test_the_report_says_that_v2_was_fitted_on_one_club() -> None:
