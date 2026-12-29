@@ -1,12 +1,14 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The report of the first cycle that locks with a change of a label names it, and no other."""
 
+import shutil
 from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from conftest import git
+from cycle_ends import ended
 from lock_repo import TERM, FakeClock, Place, copy_place
 from open_evaluation.cycle_report import render
 from open_evaluation.cycle_result import CycleResult, ShownLabelChange
@@ -20,7 +22,10 @@ from open_evaluation.label_change import (
 from open_evaluation.release import Release
 from open_evaluation.typed_json import encode
 from report_data import LOCK_RECORD, deviation, result_of
-from score_repo import LATER, ScorePlace, add_third_lock, build_scoring
+from score_repo import BRANCH, LATER, ScorePlace, add_third_lock, build_scoring
+from test_older_windows import THIRD_EXPORT
+from test_unpublished_deviations import next_report, publish
+from test_windows_after_ended_cycles import lock_the_fourth
 
 OLD = Release("1.1.0", "1" * 64, "v1", "2" * 16)
 NEW = Release("1.2.0", "3" * 64, "v2", "4" * 16)
@@ -122,17 +127,67 @@ def test_only_the_first_cycle_that_locks_with_the_change_names_it(
     add_third_lock(place)
     second = place.report(place.score(2, clock=FakeClock(LATER)).commit, folder="cycles/02")
     found = " ".join(changes_part(second).split())
-    assert SENTENCE in found
+    assert SENTENCE in found and "before the lock of" not in found
     assert (REASON in found, TERM in second) == (reason == REASON, False)
 
 
-def test_the_first_cycle_names_a_change_before_its_lock(
-    lock_template: Place, tmp_path: Path, no_flush: None
-) -> None:
+@pytest.fixture
+def before_the_first(lock_template: Place, tmp_path: Path, no_flush: None) -> ScorePlace:
+    """The first cycle locked with the change, and it can be scored."""
     (tmp_path / "template").mkdir()
     template = copy_place(lock_template, tmp_path / "template")
     template.merge(record())
-    place = build_scoring(template, tmp_path / "place")
+    # A copy of this clone would still push to the template.
+    shutil.rmtree(template.folder / "other")
+    return build_scoring(template, tmp_path / "place")
+
+
+def test_the_first_cycle_names_a_change_before_its_lock(before_the_first: ScorePlace) -> None:
+    place = before_the_first
     found = " ".join(changes_part(place.report(place.score().commit)).split())
     assert "This is the first cycle" in found
     assert f"{SENTENCE} Reason, from `label-changes/01.json`: {REASON}" in found
+
+
+# A cycle that ended without a public report names nothing, so the next report does.
+
+OLDER = "before the lock of cycle {}, and no public report has named it yet"
+
+
+def test_a_change_of_an_ended_cycle_is_named_by_the_next_report(
+    before_the_first: ScorePlace,
+) -> None:
+    place = before_the_first
+    place.merge(ended(1, "The run cannot finish."), pull=False)
+    text = changes_part(next_report(place))
+    assert "`release.json`): not changed" in text
+    found = " ".join(text.split())
+    assert SENTENCE in found and OLDER.format("01") in found
+
+
+def test_a_public_deviation_of_an_ended_cycle_has_named_it(before_the_first: ScorePlace) -> None:
+    place = before_the_first
+    place.merge(ended(1, "The run cannot finish."), pull=False)
+    scored = place.score(deviation="A try.")
+    text = place.report(scored.commit, folder="cycles/01/deviation-1")
+    assert SENTENCE in " ".join(changes_part(text).split())
+    publish(place, 1, scored.commit)
+    assert "change of a label" not in next_report(place)
+
+
+@pytest.mark.parametrize("lost", [False, True])
+def test_the_changes_since_the_last_public_report_are_named(
+    lost: bool, lock_template: Place, tmp_path: Path, no_flush: None
+) -> None:
+    """Also when this machine has lost the lock of the cycle that has the report."""
+    place = build_scoring(lock_template, tmp_path, between=record())
+    place.score()
+    git(place.repo, "push", "-q", "origin", BRANCH)
+    add_third_lock(place)
+    place.merge(ended(2, "The run cannot finish."), pull=False)
+    lock_the_fourth(place)
+    if lost:
+        (place.records / "locks/cycle-01/lock.json").write_text("{}")
+    scored = place.score(3, clock=FakeClock(THIRD_EXPORT))
+    found = " ".join(changes_part(place.report(scored.commit, folder="cycles/03")).split())
+    assert SENTENCE in found and OLDER.format("02") in found
