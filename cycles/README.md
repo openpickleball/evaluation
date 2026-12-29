@@ -478,7 +478,7 @@ It refuses, and writes nothing, while a decided ship waits for its pin, or while
 - `made_up`: `sha256` of the made-up `matches.csv`, `matches`, `players`, and `predicted`, how many matches both engines predicted
 - `export`: `data_version`, `matches`, `players` and `predicted` of the export, or `null` when none with matches was held
 
-The report of the first cycle that locks with the change names it with its reason.
+The report of the first cycle that locks with the change names it with its reason. When that cycle ends without a public report, the next report names it.
 
 ## The exports that are kept
 

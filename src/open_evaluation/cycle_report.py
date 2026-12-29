@@ -1311,18 +1311,25 @@ def _changes(result: CycleResult) -> list[str]:
 
 def _label_changes(result: CycleResult) -> list[str]:
     """The releases that changed only a label, each with its reason (METHOD.md section 9)."""
+    before = result.previous_lock
     says = []
     for one in result.label_changes:
         file = code(record_file(one.number))
-        says.append(
-            paragraph(
-                f"The move from {_engine_and_set(one.replaces)} to {_engine_and_set(one.release)} "
-                "is a change of a label only. It changes no rating and no prediction.",
-                f"Its reason is in the file {file}."
-                if one.reason is None
-                else f"Reason, from {file}: {escape_outside(one.reason)}",
+        sentences = [
+            f"The move from {_engine_and_set(one.replaces)} to {_engine_and_set(one.release)} is a "
+            "change of a label only. It changes no rating and no prediction."
+        ]
+        if one.before_previous and before is not None:
+            sentences.append(
+                f"It came before the lock of cycle {cycle_label(before.cycle)}, and no public "
+                "report has named it yet."
             )
+        sentences.append(
+            f"Its reason is in the file {file}."
+            if one.reason is None
+            else f"Reason, from {file}: {escape_outside(one.reason)}"
         )
+        says.append(paragraph(*sentences))
     return says
 
 

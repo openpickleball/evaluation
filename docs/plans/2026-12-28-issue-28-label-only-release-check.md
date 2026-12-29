@@ -40,7 +40,7 @@ Commits are signed off (`git commit -s`). The pull request says "Closes #28": pu
 - `src/open_evaluation/candidate.py`: only what the script needs to run an engine from a folder (`ENGINE_SCRIPT`, `unpack_engine`).
 - `src/open_evaluation/engine_run.py`: `without_codes`, now public, for the message of an engine that fails.
 - `src/open_evaluation/check_cycles.py`: criterion 6. `src/open_evaluation/cli.py`: the command.
-- `src/open_evaluation/cycle_result.py`, `score.py`, `cycle_report.py`: criterion 8. The changes are the files of `label-changes/` in the commit that the lock was taken from, without those in that of the previous lock that counts.
+- `src/open_evaluation/cycle_result.py`, `score.py`, `cycle_report.py`: criterion 8. The changes are the files of `label-changes/` in the commit that the lock was taken from, without those in that of the lock of the last earlier cycle that has a public report, a result or a deviation on main. So a change is still named when the first cycle that locked with it ended without a report, and it is not named twice (from the first review round). The sentence says when the change is older than the previous lock.
 - `METHOD.md`; `cycles/README.md` (the steps, the fields of the record, what `check-cycles` finds, and the forms that later code must keep); `RUNBOOK.md` ("After a ship"); `README.md` (Layout).
 - Tests: new `tests/test_label_matches.py`, `tests/test_label_settings.py`, `tests/test_label_comparison.py`, `tests/test_label_change.py`, `tests/test_check_label_change.py`, `tests/test_label_change_report.py`. The lists in `tests/test_cli.py` and `tests/test_documents.py` get the command.
 
