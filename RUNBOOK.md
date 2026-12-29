@@ -294,7 +294,7 @@ For the engine's `PARAMETERS.md`, `uv run open-eval changelog --repo . --cycle 1
 
 When the outcome is `evidence`, nothing ships yet. "An engine release after evidence" says what can follow within 90 days of the report.
 
-An engine release that changes only a label, such as the threshold of `established`, needs no cycle. "An engine release that changes only a label" in `cycles/README.md` has the steps. Don't merge one while a locked cycle with a candidate waits for its result. After a report with the outcome `evidence`, merging one also means that this candidate can no longer ship by pull request, and is retested.
+An engine release that changes only a label, such as the threshold of `established`, needs no cycle. "An engine release that changes only a label" in `cycles/README.md` has the steps. Don't merge one while a locked cycle with a candidate waits for its result. Once a score has the outcome `evidence`, merging one also means that this candidate can no longer ship by pull request, and is retested.
 
 ## Plan the next cycle
 

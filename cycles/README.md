@@ -468,7 +468,7 @@ On the made-up matches, each setting of the engine that can move a rating or a p
 
 What remains: a limit on the rating gap of 6.0 or more shows nothing, because no two ratings are further apart. Values between the ones that the test tries, and two settings that change together, are not tried. And a release that changes the code of the engine, not a setting, shows only if a made-up match or the export takes that path.
 
-Nothing stops a merge that ends the way of a candidate reported as evidence: that candidate can then no longer ship through "An engine release after evidence", and is retested (`METHOD.md`, section 9). So merge its engine release first if it is to ship.
+Nothing stops a merge that ends the way of a candidate whose score has the outcome `evidence`, whether its report is on main yet or not: that candidate can then no longer ship through "An engine release after evidence", and is retested (`METHOD.md`, section 9). If it is to ship, merge its engine release first. The label release is then compared with that one, so it has to contain the candidate's change too. A merged plan with a candidate, for a cycle that has not locked, becomes stale with a label change, as after a ship.
 
 The command refuses, and writes nothing, while a decided ship waits for its pin, or while a locked cycle with a candidate has neither its result nor an `ended.json` on main. It also refuses when the current engine cannot run the code of this package. Then the release can only be a candidate too.
 
