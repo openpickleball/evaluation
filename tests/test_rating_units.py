@@ -118,10 +118,10 @@ def largest_difference(one: Mapping[str, Prediction], other: Mapping[str, Predic
     )
 
 
-def test_v1_and_v2_give_the_same_predictions(
-    ledger: list[Match], predicted: dict[str, Mapping[str, Prediction]]
-) -> None:
-    one, other = predicted["v1"], predicted["v2"]
+@pytest.mark.parametrize("seed", [1, 2, 3])
+def test_v1_and_v2_give_the_same_predictions(seed: int) -> None:
+    ledger = [record.match for record in generate(seed)]
+    one, other = (by_id(predict(ledger, cfg)) for cfg in (V1, V2))
     assert len(one) > 1000 and one.keys() == other.keys()
     assert largest_difference(one, other) < 1e-12
     old, new = (ratings_of(ledger, cfg) for cfg in (V1, V2))

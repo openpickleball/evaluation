@@ -38,8 +38,7 @@ from score_repo import SECOND_LOCK, ScorePlace, build_scoring, copy_scoring, pub
 from test_candidate import LATER_VERSION, changed_fingerprint, engine_candidate, make_wheel
 from test_releases import release_text
 
-# Another start alone changes no prediction. The other value is next to that of the release, 0.08.
-CHANGE = {"default_rating": 3.1, "rd_shrink_per_match": 0.0801}
+CHANGE = {"default_rating": 3.1}
 
 
 def plan(rule: str, candidate: object, reason: str | None = None) -> dict[str, object]:
@@ -68,17 +67,23 @@ def engine_template(lock_template: Place, tmp_path_factory: pytest.TempPathFacto
     return place
 
 
+def candidate_with(release: Release, change: dict[str, float]) -> dict[str, object]:
+    return asdict(
+        ParametersCandidate(
+            "parameters", release.parameter_set, change, changed_fingerprint(change), release
+        )
+    )
+
+
 @pytest.fixture(scope="session")
 def parameters_template(
     lock_template: Place, tmp_path_factory: pytest.TempPathFactory
 ) -> ScorePlace:
-    """Cycle 1 tests another start rating, which changes next to no prediction."""
+    """Cycle 1 tests another start rating, which changes no prediction."""
     release = read_release(lock_template.repo / "release.json")
-    candidate = ParametersCandidate(
-        "parameters", release.parameter_set, CHANGE, changed_fingerprint(CHANGE), release
-    )
     folder = tmp_path_factory.mktemp("parameters")
-    return build_scoring(lock_template, folder, plan("parameter-set", asdict(candidate)))
+    fields = plan("parameter-set", candidate_with(release, CHANGE))
+    return build_scoring(lock_template, folder, fields)
 
 
 @pytest.fixture
@@ -213,10 +218,14 @@ def test_the_result_of_the_change_caps_comes_from_their_section(
     assert BROKE_CAPS in parameters.report(scored.commit)
 
 
-@pytest.mark.usefixtures("built")
+@pytest.mark.usefixtures("built", "no_flush")
 def test_the_decision_reads_the_two_way_interval(
-    parameters: ScorePlace, monkeypatch: pytest.MonkeyPatch
+    lock_template: Place, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # Another start alone changes no prediction, and then the two intervals would be the same.
+    release = read_release(lock_template.repo / "release.json")
+    candidate = candidate_with(release, CHANGE | {"rd_shrink_per_match": 0.0801})
+    place = build_scoring(lock_template, tmp_path, plan("parameter-set", candidate))
     seen = {}
     real = score.decide
 
@@ -237,7 +246,7 @@ def test_the_decision_reads_the_two_way_interval(
 
     monkeypatch.setattr(score, "decide", decide)
     monkeypatch.setattr(score, "compare_candidate", compare)
-    parameters.score()
+    place.score()
     [comparison] = found
     for metric in ("brier", "log_loss"):
         assert seen[metric] is comparison.deciding[metric]

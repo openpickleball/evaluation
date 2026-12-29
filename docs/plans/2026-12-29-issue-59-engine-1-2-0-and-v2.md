@@ -11,7 +11,7 @@ It has to merge before cycle 1 locks.
 1. `release.json`, `pyproject.toml` and `uv.lock` name the published wheel of `openpickleball-engine` 1.2.0 and the set `v2`. In `uv.lock` only the engine's entries change.
 2. `METHOD.md` has the wording below and no other change. `tests/test_method_release.py` holds that section 4 and `release.json` agree.
 3. `engine_caps.py` has the caps of 1.2.0, tested against the engine's own script. `KNOWN_ENGINES` has 1.2.0 after the comparison below. `team-weight` stays on hold.
-4. A cycle report under `v2` says that everyone starts at 3.0, taken from the settings that ran, and keeps the limitation that the settings come from the play of one club.
+4. A cycle report under `v2` says that everyone starts at the same rating, 3.0 in this release, taken from the settings that ran, and keeps the limitation that the settings come from the play of one club.
 5. The rating bands and the settling distance are in the units of `v2`. The bins of lopsided teams hold the same matches under `v1` and `v2`. A test fails when a later release changes the scale or the start, so these numbers cannot go stale unseen.
 6. A test shows on simulated ledgers that `v1` and `v2` count the same matches and give the same expected shares and win probabilities within 1e-12, and that no rating reaches a bound there. Another shows a ledger on which ratings do reach one.
 7. The label-change check still covers every rating setting, now moved from the values of `v2`.
@@ -35,7 +35,8 @@ It has to merge before cycle 1 locks.
 
 **A. Rating bands (`segment_groups.py`, `METHOD.md` section 10).** Proposed: below 2.0, 2.0 to 3.0, 3.0 to 4.0, 4.0 to 5.0, 5.0 and above.
 
-- The old edges in the new units are 1.86, 3.0, 4.14 and 5.28, so these are the old bands, rounded. On eight invented seasons each band held exactly the same number of matches as before.
+- The old edges in the new units are 1.86, 3.0, 4.14 and 5.28, so these are the old bands, rounded.
+- The evidence says little about the rounding. On eight invented seasons each band held the same number of matches as before, but every match fell in the two bands from 2.0 to 4.0. So the seasons say nothing about the edges at 2.0, 4.0 and 5.0. A match whose mean rating is between an exact and a rounded edge (1.86 to 2.0, 4.0 to 4.14, 5.0 to 5.28) changes band. Brad kept the rounded bands knowing this, on 2026-12-29.
 - The start is on an edge, as 3.5 was under `v1`.
 - Keeping 3.0, 3.5, 4.0 and 4.5 would put about half of the matches in "below 3.0".
 - Bands with the start in the middle (2.5 to 3.5) would put about 99% of the invented matches in one band.
@@ -57,7 +58,7 @@ It has to merge before cycle 1 locks.
 **The units**
 - `src/open_evaluation/segment_groups.py`: `BANDS` and `_EDGES` (A).
 - `src/open_evaluation/stability.py`: `SETTLE_WITHIN = 0.57` (B), with a comment on where it comes from.
-- `src/open_evaluation/cycle_report.py`, `_limitations`: "Every player starts at 3.0", from `default_rating` of the settings that ran. For `v2`: "The settings `v2` are those of `v1` in other rating units. They were fitted on the league and tournament play of one club, not on matches submitted through OPEN." For a set that a label change made from `v2`: "The settings `v3` have the rating settings of `v2`, which are those of `v1` in other rating units. They were fitted ..." The sentences for `v1` and for sets made from it stay as they are.
+- `src/open_evaluation/cycle_report.py`, `_limitations`: "Every player starts at the same rating, 3.0 in this release, so the engine predicts worst for new players.", with the number from `default_rating` of the settings that ran. For `v2`: "The settings `v2` are those of `v1` in other rating units. They were fitted on the league and tournament play of one club, not on matches submitted through OPEN." For a set that a label change made from `v2`: "The settings `v3` have the rating settings of `v2`, which are those of `v1` in other rating units. They were fitted ..." The sentences for `v1` and for sets made from it stay as they are.
 - `src/open_evaluation/cycle_result.py` and `score.py`: carry the sets that have the rating settings of `v2`, beside `like_v1`, through the existing `sets_like`.
 - `src/open_evaluation/label_matches.py`: comments that say what `v1` reaches. The made-up matches themselves do not change.
 
@@ -77,14 +78,14 @@ It has to merge before cycle 1 locks.
 | Place | New text |
 | --- | --- |
 | Limitations, `v1` | "The current parameter set `v2` is `v1` in other rating units (section 9), and `v1` was fitted on one club's league and tournament play, not on play submitted through OPEN. Every cycle tests it on a different population from the one it was fitted on." |
-| Limitations, start | "Everyone starts at 3.0" |
+| Limitations, start | "No player is seeded. Everyone starts at the same rating (3.0 under `v2`), so the engine predicts worst for new players." |
 | Limitations, calibration | "(`a` = 0.476 in `v1` and `v2`)" |
 | Limitations, section 1 link | the model description at `v1.2.0`, "at release 1.2.0" |
 | Section 2, `confirmed_teams` | "engine 1.2.0 with `v2`" |
 | Section 3, scored formats | "because that is what the calibration of `v1`, which `v2` keeps, was fitted on" |
 | Section 4, release | version, wheel, digest, `Config.published("v2")` and fingerprint of 1.2.0. After the sentence on provenance: "v3 named engine 1.0.0 with the parameter set `v1` (fingerprint `f9149f3c38a01efc`), and this draft named engine 1.1.0 with `v1` until 2026-12-29. The release changed so that cycle 1 tests the engine and the settings that OPEN runs in the pilot. `v2` is a change of rating units (section 9)." |
 | Section 4, defaults | "That release is the named set `v2`, not `Config()`." |
-| Section 4, protocol | "Every player starts at 3.0." |
+| Section 4, protocol | "Every player starts at the same rating: 3.0 under `v2` and 3.5 under `Config()`. No player is seeded." |
 | Section 5 | "`v1` and `v2` use `a` = 0.476 and `Config()` uses `a` = 1.0. The engine's `a` comes from the fit of `v1` and is never refitted in a cycle." |
 | Section 6 | "while the engine's values were fitted once, for `v1`, on one club's play" |
 | Section 9, parameter-set rule | "The locked release is the named set `v2`, not the engine's `Config()` defaults, so the rule tests a new set against `v2`." |
@@ -105,6 +106,8 @@ A new part of section 9, after "A change of a label only":
 >
 > This was for the time before the first lock only. After it, a change of units has no rule of its own here and is a normal candidate.
 
+The two rows on the start were corrected after a review, because `Config()` starts everyone at 3.5. Brad approved this on 2026-12-29.
+
 The last paragraph follows from the present rules and adds none: only a change of labels ships without a cycle.
 
 ## D. Changed assertions in existing tests
@@ -119,15 +122,19 @@ Measured in a throwaway clone with only the pin moved: 384 failures and 267 erro
 6. **Engine lists**: 1.2.0 is added to `ENGINES` of the two parity files and to the set in `test_engine_caps.py`. The invented unknown release there becomes 9.0.0.
 7. **`SETTLE_WITHIN`** where a test states 0.25.
 
+**Beyond the list as first approved.** Two kinds of edits went further than kinds 1 to 7. Brad approved them on 2026-12-29:
+
+- The band edits of kind 3 in five more files: `test_even_chances.py`, `test_odd_and_even.py`, `test_share_beside_tables.py`, `test_breaks_apart.py` and `lopsided_data.py`.
+- A candidate of its own for `test_the_decision_reads_the_two_way_interval`, with a real effect on the predictions. This is not kind 2.
+
 No test is removed, skipped or loosened. An assertion that fails for any other reason is a stop: `BLOCKED`, with the test and the reason.
 
 ### Found while working
 
-The list above did not change, and no assertion changed for another reason. Three notes on it:
-
-- `test_the_decision_reads_the_two_way_interval` needs two intervals that differ. Its candidate only moved the start, which changes no prediction, so under `v1` they differed by float rounding alone, and under `v2` not at all. The shared candidate now also moves `rd_shrink_per_match` from 0.08 to 0.0801 (kind 2). The assertion stays.
+- `test_the_decision_reads_the_two_way_interval` needs two intervals that differ. The shared candidate only moves the start, which changes no prediction. Under `v1` the intervals differed by float rounding alone, and under `v2` not at all. So this test has a candidate of its own that also moves `rd_shrink_per_match` from 0.08 to 0.0801. This went beyond the list as first approved, and Brad approved it on 2026-12-29. The assertion and the shared candidate stay.
+- The invented ratings of the searches in `test_breaks_apart.py` and `test_lopsided_apart.py` all fell in one of the new bands, so the searches lost their split by band and still passed. They lie on both sides of an edge again, and each search now counts its cycles with matches in several bands. The ratings of `test_even_chances.py`, `test_odd_and_even.py` and `test_share_beside_tables.py` have edits of the same kind. All five went beyond the list as first approved, and Brad approved them on 2026-12-29.
 - In `test_label_change_report.py` the invented sets made from `v1` are now `v5` and `v6`, because `v2` is a real set with its own sentence (kind 4).
-- `test_method_release.py` also holds that `METHOD.md` has the start, the bands and the settling distance of the code. That test is new.
+- `test_method_release.py` also holds that `METHOD.md` has the starts, the bands and the settling distance of the code, and that `cycles/README.md` has the width of the rating scale. Those tests are new.
 
 ## Order of work
 
