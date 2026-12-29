@@ -26,11 +26,10 @@ from open_evaluation.score_sources import ScoreError
 from score_repo import ScorePlace, build_scoring, copy_scoring, published
 from test_candidate import changed_fingerprint, engine_candidate, make_wheel
 from test_check_cycles import plan_files, problems
-from test_score_candidate import parameters, parameters_template, plan
+from test_score_candidate import CHANGE, parameters, parameters_template, plan
 
 __all__ = ["parameters", "parameters_template", "problems"]  # fixtures
 
-CHANGE = {"default_rating": 3.1}
 MOVE = {"setting": "default_rating", "from": 3.0, "to": 3.1, "reason": "Two | sources agree."}
 UNUSED = {"setting": "k_min", "from": 0.24604316546762586, "to": 0.05, "reason": "Just in case."}
 TABLE = "| Setting | Cap | Move | Approved exception | Reason in the plan |"

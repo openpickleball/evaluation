@@ -38,8 +38,8 @@ from score_repo import SECOND_LOCK, ScorePlace, build_scoring, copy_scoring, pub
 from test_candidate import LATER_VERSION, changed_fingerprint, engine_candidate, make_wheel
 from test_releases import release_text
 
-# Another start alone moves every rating by the same amount, which changes no prediction.
-CHANGE = {"default_rating": 3.1, "k_min": 0.23}
+# Another start alone changes no prediction. The other value is next to that of the release, 0.08.
+CHANGE = {"default_rating": 3.1, "rd_shrink_per_match": 0.0801}
 
 
 def plan(rule: str, candidate: object, reason: str | None = None) -> dict[str, object]:

@@ -121,6 +121,14 @@ Measured in a throwaway clone with only the pin moved: 384 failures and 267 erro
 
 No test is removed, skipped or loosened. An assertion that fails for any other reason is a stop: `BLOCKED`, with the test and the reason.
 
+### Found while working
+
+The list above did not change, and no assertion changed for another reason. Three notes on it:
+
+- `test_the_decision_reads_the_two_way_interval` needs two intervals that differ. Its candidate only moved the start, which changes no prediction, so under `v1` they differed by float rounding alone, and under `v2` not at all. The shared candidate now also moves `rd_shrink_per_match` from 0.08 to 0.0801 (kind 2). The assertion stays.
+- In `test_label_change_report.py` the invented sets made from `v1` are now `v5` and `v6`, because `v2` is a real set with its own sentence (kind 4).
+- `test_method_release.py` also holds that `METHOD.md` has the start, the bands and the settling distance of the code. That test is new.
+
 ## Order of work
 
 1. Pin, `release.json`, caps, `KNOWN_ENGINES`, fixtures of kinds 1, 2 and 6. Suite green but for the units.
