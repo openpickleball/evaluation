@@ -27,8 +27,8 @@ NEW = Release("1.2.0", "3" * 64, "v2", "4" * 16)
 REASON = "The threshold of established moves to 70."
 HEADING = "\n## Changes since the previous cycle\n"
 SENTENCE = (
-    "The move from engine 1.1.0 to engine 1.2.0 is a change of a label only. It changes no rating "
-    "and no prediction."
+    "The move from engine 1.1.0 with `v1` to engine 1.2.0 with `v2` is a change of a label only. "
+    "It changes no rating and no prediction."
 )
 
 
@@ -51,7 +51,7 @@ def result() -> CycleResult:
 
 
 def test_the_report_names_the_change_with_its_reason(result: CycleResult) -> None:
-    shown = ShownLabelChange(1, "1.2.0", "1.1.0", "It is | clearer.")
+    shown = ShownLabelChange(1, NEW, OLD, "It is | clearer.")
     second = replace(LOCK_RECORD, cycle=2)
     later = replace(result, lock=second, previous_lock=LOCK_RECORD, label_changes=(shown,))
     for one in (replace(result, label_changes=(shown,)), later, deviation(later)):
@@ -63,11 +63,17 @@ def test_the_report_names_the_change_with_its_reason(result: CycleResult) -> Non
 
 
 def test_a_reason_that_cannot_be_shown_is_left_out(result: CycleResult) -> None:
-    changes = tuple(ShownLabelChange(number, "1.2.0", "1.1.0", None) for number in (1, 2))
+    changes = tuple(ShownLabelChange(number, NEW, OLD, None) for number in (1, 2))
     text = render(replace(result, label_changes=changes))["report.md"]
     found = " ".join(changes_part(text).split())
     for name in ("01", "02"):
         assert f"{SENTENCE} Its reason is in the file `label-changes/{name}.json`" in found
+
+
+def test_a_move_to_another_set_of_the_same_engine_names_the_sets(result: CycleResult) -> None:
+    shown = ShownLabelChange(1, replace(NEW, engine_version="1.1.0"), OLD, None)
+    text = render(replace(result, label_changes=(shown,)))["report.md"]
+    assert "from engine 1.1.0 with `v1` to engine 1.1.0 with `v2`" in " ".join(text.split())
 
 
 def test_a_report_without_a_change_says_nothing_of_labels(result: CycleResult) -> None:

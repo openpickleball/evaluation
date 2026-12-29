@@ -165,6 +165,7 @@ def test_an_equal_engine_gets_its_record(
     assert 0 < found["export"]["predicted"] <= found["export"]["matches"]
     assert asdict(parse_label_change(data, 1)) == found
     assert FILE in out and export.data_version in out and "just before the merge" in out
+    assert "Engine 1.1.0 with v1 gives exactly" in out and "of engine 0.9.0 with v1." in out
     # CI accepts the pull request with the file, and not without it.
     git(label.repo, "fetch", "-q", "--tags", "origin", "main:refs/remotes/origin/main")
     ci = ["check-cycles", "--repo", str(label.repo), "--base", "origin/main"]
