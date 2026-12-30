@@ -93,6 +93,14 @@ Not done: rounding (rejected in the issue), the accuracies of the baselines (not
 
 Criterion 8: in the cycle that `test_side_out_unchanged.py` holds, the locked release and `Config()` have another favourite in 35 of 276 matches, so nothing of "none" may change in `rows.csv` and `differences.csv`. The candidate there has another favourite in 7, so its accuracy and bias are now withheld. Its held hashes are made again **with the code of `origin/main`**, with only the cells that the new rule withholds made empty in its output. The same goes for `information.csv` when an experience group withholds an accuracy. That shows that no other cell moved. A held hash is never copied from the output of the new code.
 
+How the hashes were made, before any change to the code: `tests/hold_side_out.py` runs on a copy of the code and the tests of `origin/main` (d05cf4f). It counts for itself in how many matches the favourites differ, empties the withheld cells and prints the hashes that are then another one. From the top of the checkout, with an empty folder in `OLD`:
+
+```
+git archive d05cf4f | tar x -C "$OLD" && PYTHONPATH="$OLD/src:$OLD/tests" uv run python tests/hold_side_out.py
+```
+
+Its first line names the package that it ran, which has to be in that folder. The hashes that changed are those of `information.csv` ("none" and "candidate", because the group "1 to 4" and the group "0" have another favourite in 8 matches each) and of `rows.csv` ("candidate").
+
 Measured on `origin/main` (d05cf4f), with a throwaway script, on 20 invented seasons (`stand-in`, seeds 1 to 20, the first 400 scored matches after a lock on 2026-02-02):
 
 | Two systems, and their matches | Seasons with another favourite in 1 to 19 matches | Range |
