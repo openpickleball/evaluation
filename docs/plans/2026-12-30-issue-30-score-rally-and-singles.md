@@ -16,6 +16,7 @@ Every commit is signed off (`git commit -s`).
 6. **Never pooled.** No figure, count of matches apart, is over two groups.
 7. **Candidates.** A candidate is not scored on the new groups. Its predictions, its comparison and its criteria stay on side-out doubles. The rating shifts already cover singles.
 8. **A cycle with fewer than 20 scored side-out doubles** still gives no result, also for the other groups, only their counts.
+9. **An edit of a frozen test** (2026-12-30, during the first review round). `test_no_sum_leaves_a_few_matches` in `tests/test_groups_apart.py` ends with a check that each kind of case came up more than 4 times in its 200 random cycles. The maintainer approved taking `few_together` out of that check, and nothing else. The reason: the draws that were added for the biases changed which cycles the seed gives, so this case came up 0 times, although every privacy check passed. The case has a fixed test of its own in the same file, `test_the_share_gives_way_to_the_favourites_of_a_group`. The proof that the edited test still finds the defect is below.
 
 ## Acceptance criteria
 
@@ -75,6 +76,15 @@ Not changed: `monitor.py`, `rating_gap.py`, `weight_fit.py`, `engine_release.py`
 | 6 | An attack test on the public files with `few_sums`, among others 19 matches between the share and a union of groups |
 | 7 | `test_baselines.py`: 399 and 400 matches of a group in the history |
 | 8 | `test_standin.py`: the data version of a seed, saved from `main` |
+
+The edited frozen test (decision 9) still finds the defect. In a worktree at `fea7ecb`, which has the groups and not yet the fix, with only the edited `tests/test_groups_apart.py` copied in, `uv run --locked pytest -q tests/test_groups_apart.py::test_no_sum_leaves_a_few_matches` fails on the check of the biases:
+
+```
+>                   assert not gives_a_few(row, rows[:place])
+E                   AssertionError: assert not True
+tests/test_groups_apart.py:181: AssertionError
+1 failed
+```
 
 Live drive: `uv run python tests/stand_in_cycle.py --out <new folder>`. Read `report.md`, the PDF and `groups.csv`: two groups with numbers, rally singles with counts only. Then the edge paths: a count on a ledger with unreadable scores, and a score with no singles or rally match and with a candidate.
 

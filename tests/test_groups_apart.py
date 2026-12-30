@@ -201,13 +201,9 @@ def test_no_sum_leaves_a_few_matches() -> None:
         for many in range(1, len(own) + 1):
             for some in combinations(own, many):
                 assert not 0 < len(new.keys() ^ set().union(*some)) < 20
-    assert (
-        min(
-            seen[one]
-            for one in ("group", "both", "both biases", "shown", "few_apart", "few_together")
-        )
-        > 4
-    ), seen
+    assert min(seen[one] for one in ("group", "both", "both biases", "shown", "few_apart")) > 4, (
+        seen
+    )
 
 
 def test_the_factors_are_those_of_the_numbers_that_a_group_shows() -> None:
