@@ -50,7 +50,7 @@ from .metrics import (
 )
 from .published_sets import publishes, recorded_sets
 from .trueskill import DEFAULT_TRUESKILL, TRUESKILL_GRID, TrueSkillSettings
-from .withheld import CANDIDATE, DEFAULTS, counts_only
+from .withheld import CANDIDATE, DEFAULTS, WHY_COUNTS_ONLY, counts_only, why_counts_only
 
 WIN_METRICS: Mapping[str, Metric] = {"brier": brier, "log_loss": log_loss, "accuracy": accuracy}
 SHARE_METRICS: Mapping[str, Metric] = {
@@ -270,7 +270,8 @@ class Predicted:
     """The scored matches of one group, and the predictions that the rows of a table need.
 
     history_eligible counts the matches of the group that the baselines can be tuned on. withheld
-    says that the engine's defaults get counts only.
+    says that the engine's defaults get counts only, and why has the words for the note of their
+    row, when the counts do not say it.
     """
 
     group: Group
@@ -279,17 +280,20 @@ class Predicted:
     default: Mapping[str, Prediction]
     history_eligible: int
     withheld: bool
+    why: str = ""
 
 
 def build_table(data: CycleData, resamples: int = RESAMPLES) -> Table:
     """Every row of section 6, on side-out doubles."""
+    reason = why_counts_only(data).get(DEFAULTS)
     found = Predicted(
         group=SIDE_OUT_DOUBLES,
         scored=data.scored,
         locked=data.locked,
         default=data.default,
         history_eligible=data.history_eligible,
-        withheld=DEFAULTS in counts_only(data),
+        withheld=reason is not None,
+        why="" if reason is None else WHY_COUNTS_ONLY.get(reason, ""),
     )
     return build_rows(data, found, resamples)
 
@@ -379,10 +383,11 @@ def build_rows(data: CycleData, found: Predicted, resamples: int = RESAMPLES) ->
 def _counts_row(found: Predicted, predicted: int, metrics: Collection[str]) -> Row:
     """The row of the engine's defaults when it gets counts only."""
     declined = len(found.scored) - predicted
+    why = f", because {found.why}" if found.why else ""
     return Row(
         name=DEFAULTS,
         settings="Config()",
-        note=f"Counts only: {predicted} scored matches predicted and {declined} declined.",
+        note=f"Counts only: {predicted} scored matches predicted and {declined} declined{why}.",
         metrics={name: withheld_estimate(predicted) for name in metrics},
         differences={name: withheld_estimate(predicted) for name in WIN_METRICS},
     )

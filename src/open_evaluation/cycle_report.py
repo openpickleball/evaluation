@@ -77,7 +77,7 @@ from .report_text import (
 from .rows import SHARE_METRICS, WIN_METRICS, Comparison, Estimate, Row
 from .score_record import SCORE_FILE
 from .window import TARGET
-from .withheld import DEFAULTS
+from .withheld import CANDIDATE, DEFAULTS, WHY_COUNTS_ONLY, why_counts_only
 
 REPORT_FILE = "report.md"
 # The other files that can be in a cycle's folder, beside the corrections of its lock.
@@ -504,7 +504,7 @@ def _row(result: CycleResult, name: str) -> Row:
     return next(row for row in result.table.rows if row.name == name)
 
 
-def _why_withheld(comparison: Comparison) -> str:
+def _why_withheld(result: CycleResult, comparison: Comparison) -> str:
     """Why a candidate gets counts only (METHOD.md, section 7)."""
     predicted, declined = len(comparison.common), comparison.candidate_declined
     if not predicted:
@@ -514,7 +514,7 @@ def _why_withheld(comparison: Comparison) -> str:
     elif 0 < declined < MIN_MATCHES:
         why = f"it declined 1 to {MIN_MATCHES - 1} of the scored matches"
     else:
-        why = "its matches and those of another table here are only a few apart"
+        why = WHY_COUNTS_ONLY[why_counts_only(result.data).get(CANDIDATE, "apart")]
     return (
         f"The numbers of the candidate are withheld, because {why}. Beside the other tables, "
         "they would give the results of those few matches."
@@ -584,7 +584,7 @@ def _criteria(result: CycleResult) -> list[str]:
         ]
     if comparison.withheld:
         judged = not (result.is_deviation or result.data.untested)
-        blocks.append(paragraph(_why_withheld(comparison), *([_JUDGED] if judged else [])))
+        blocks.append(paragraph(_why_withheld(result, comparison), *([_JUDGED] if judged else [])))
         facts = result.is_deviation and not result.data.untested
         return [*blocks, *(_plain_facts(result) if facts else ())]
     tests = [("Not worse, in Brier score", "brier", NON_INFERIORITY_BAR)]
@@ -670,7 +670,7 @@ def _candidate(result: CycleResult) -> list[str]:
         heading(2, "The candidate against the locked release"),
         bullets(_facts(result)),
         *(
-            [paragraph(_why_withheld(comparison))]
+            [paragraph(_why_withheld(result, comparison))]
             if comparison.withheld
             else _candidate_numbers(result, comparison)
         ),
@@ -758,7 +758,7 @@ def _matches_of_the_rows(result: CycleResult) -> list[str]:
     """The matches of the table, and why the engine's defaults have counts only if they do."""
     row, many = _row(result, DEFAULTS), len(result.table.common)
     predicted = row.metrics["brier"].matches
-    if predicted == many:
+    if row.metrics["brier"].value is not None:
         return [
             paragraph(
                 f"Matches: {many}. Every row is scored on the same ones, which are "
