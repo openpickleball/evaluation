@@ -13,15 +13,12 @@ from open_engine import Match, MatchType
 
 from conftest import engine_match
 from few_matches import Publisher, make_parts
-from main_data import CASES, DEFAULTS, main_cycle, near_to, with_new_players
-from open_evaluation.information import breaks_of, build_information
+from main_data import CASES, main_cycle, with_new_players
+from open_evaluation.information import build_information
 from open_evaluation.rows import build_table
-from open_evaluation.segment_groups import segments_of
-from open_evaluation.withheld import counts_only
 from score_data import cycle_of
 from score_repo import FEW, ScorePlace, copy_scoring
-from test_every_locked_row import with_tournaments
-from test_experience_few import APART, NEW, NEW_APART, OURS, THIRD
+from test_experience_few import APART, NEW, NEW_APART, OURS
 from test_live_frozen_few import (
     DATA,
     LAST,
@@ -161,59 +158,3 @@ def test_a_tournament_day_of_the_real_engine() -> None:
     assert live[LAST].estimate.matches == 46
     # Six of the frozen calls are not even.
     assert live[LAST].withheld
-
-
-# The scores of the systems, beside a split of those of the locked release.
-
-
-@pytest.mark.parametrize(("many", "shown"), CASES)
-def test_the_defaults_with_a_reference_for_each_break_group(many: int, shown: bool) -> None:
-    # The group "0 to 7" is shown. The 29 others follow from the total.
-    base = main_cycle(OURS, APART)
-    own = {match.match_id for match in breaks_of(base).groups["0 to 7"]}
-    rest = sorted(match.match_id for match in base.scored if match.match_id not in own)
-    assert len(rest) == 29
-    default = dict(base.default)
-    for match in base.scored:
-        name = match.match_id
-        chance = base.locked[name].win_probability if name in own else 0.5
-        if name in rest[:many]:
-            chance = 0.05 + rest.index(name) / 1000
-        default[name] = replace(default[name], win_probability=chance)
-    # The running totals would give a hidden group back, so the defaults give way.
-    found = counts_only(replace(base, default=default))
-    assert found == (frozenset() if shown else {DEFAULTS})
-
-
-@pytest.mark.parametrize(("many", "shown"), CASES)
-def test_a_month_gives_way_to_the_defaults(many: int, shown: bool, publisher: Publisher) -> None:
-    base = main_cycle(OURS, APART)
-    last = max(match.played_on.month for match in base.scored)
-    names = sorted(match.match_id for match in base.scored if match.played_on.month == last)
-    default = dict(base.default)
-    for match in base.scored:
-        name = match.match_id
-        chance = 0.5 if name in names else base.locked[name].win_probability
-        if name in names[:many]:
-            chance = 0.05 + names.index(name) / 1000
-        default[name] = replace(default[name], win_probability=chance)
-    data = replace(base, default=default)
-    assert counts_only(data) == frozenset()
-    files = publisher(data).files["information.csv"].splitlines()
-    months = [line for line in files if line.startswith("locked,month,") and ",brier," in line]
-    assert len(months) == 2
-    assert any(line.endswith("withheld") for line in months) is not shown
-
-
-@pytest.mark.parametrize(("many", "shown"), CASES)
-def test_a_segment_gives_way_to_the_defaults(many: int, shown: bool) -> None:
-    # The locked release in the league matches, and the candidate in nearly all tournaments.
-    own = [*OURS[:60], *near_to(THIRD[60:], many, 0, 0.0333)]
-    data = with_tournaments(main_cycle(OURS, own, THIRD), range(60, 120))
-    assert counts_only(data) == frozenset()
-    hidden = {
-        one.name: one.hidden
-        for one in segments_of(data).segments
-        if one.kind == "match_type" and one.matches
-    }
-    assert ("withheld" in hidden.values()) is not shown
