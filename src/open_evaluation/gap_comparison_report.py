@@ -82,7 +82,8 @@ def _comparison(gap: GapComparison) -> list[str]:
         paragraph(
             "A counted match is one of side-out doubles that the locked release rated. A usable "
             f"match is a counted one in which every player had at least {BURN_IN} earlier matches "
-            "and each team had at least one player with an estimate."
+            "and each team had at least one player with an estimate. The numbers of this "
+            f"comparison are only in this report, and not in {code('information.csv')}."
         ),
         *_shares(gap, found),
         *_averages(gap),
