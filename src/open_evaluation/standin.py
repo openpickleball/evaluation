@@ -271,6 +271,9 @@ class _Season:
         self, rng: random.Random, group: Group, day: date, among: Sequence[str]
     ) -> None:
         size = 1 if group.formats == SINGLES_FAMILY else 2
+        if len(among) < 2 * size:
+            # Too few of them came that night. Nothing is drawn, so all else stays the same.
+            return
         chosen = rng.sample(among, 2 * size)
         team_a, team_b = sorted((tuple(sorted(chosen[:size])), tuple(sorted(chosen[size:]))))
         gap = sum(self.skill[code] for code in team_a) - sum(self.skill[code] for code in team_b)
