@@ -180,13 +180,14 @@ _LIVE_WITHHELD = (
 
 def _why_no_bias(result: CycleResult, defaults: Estimate) -> str:
     """Why the table has no bias of the engine's defaults, or nothing when it has one."""
-    if not defaults.withheld:
+    # A system that predicted none of the matches has no value either, and nothing is withheld.
+    if defaults.value is not None:
         return ""
     row = next(row for row in result.table.rows if row.name == DEFAULTS)
-    if row.metrics["brier"].withheld:
+    if row.metrics["brier"].value is None:
         return "The engine's defaults have counts only here, as in the tables of the baselines."
     comparison = result.comparison
-    candidate = comparison is not None and not comparison.candidate["accuracy"].withheld
+    candidate = comparison is not None and comparison.candidate["accuracy"].value is not None
     beside = "the locked release" + (" and of the candidate" if candidate else "")
     return (
         f"The bias of the engine's defaults is withheld, because beside that of {beside} it "

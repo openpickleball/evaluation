@@ -30,8 +30,9 @@ from .typed_json import JsonError, decode, encode
 
 BREAKS_FILE = "break-totals.json"
 FORMAT = 1
-# A cycle with so many scored matches has a record, and a group or a batch in one has as many. It
-# never changes, also when MIN_MATCHES does, because the records of old cycles go by it.
+# A cycle with so many scored matches has a record, unless the locked release called nearly all of
+# them even. A group or a batch in a record has as many. The number never changes, also when
+# MIN_MATCHES does, because the records of old cycles go by it.
 LEAST_IN_A_RECORD = 20
 _LARGEST_FACTOR = 2_147_483_646  # the search counts modulo the next number
 
