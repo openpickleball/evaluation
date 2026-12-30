@@ -405,9 +405,7 @@ def report_beside(
         with monkeypatch.context() as patch:
             for name, value in LIMITS[Outcome.NO_LARGE_MISS].items() if one.share else ():
                 patch.setattr(rating_gap, name, value)
-            scored = (
-                place.score(**given) if reason is None else place.score(**given, deviation=reason)
-            )
+            scored = place.score(**given)
         where = "cycles/01" if reason is None else "cycles/01/deviation-1"
         texts.append(place.report(scored.commit, folder=where))
         has_share = "The stronger team won" in comparison_in(texts[-1])
