@@ -23,6 +23,7 @@ from typing import Literal
 from . import OpenEvalError
 from .cycle_plan import cycle_label
 from .dataset import MATCHES_FILE, data_version
+from .estimates import ESTIMATES_FILE
 from .paths import private_path
 from .typed_json import JsonError, decode, encode
 from .window_counts import COUNTS_FILE
@@ -32,6 +33,7 @@ HISTORY_FILE = "history.csv"
 RUN_FILE = "run.json"
 _DATA_VERSION = re.compile("[0-9a-f]{12}")
 _DELETION = re.compile(r"[0-9a-f]{12}-[0-9]{4}-[0-9]{2}-[0-9]{2}\.json")
+_ESTIMATES = re.compile(r"estimates-[0-9a-f]{12}\.csv")
 _COUNT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}\.json")
 _COMMIT = "[0-9a-f]{40}|[0-9a-f]{64}"
 _CYCLE = re.compile(rf"cycle-([0-9]{{2,}})(\.pending-(?:{_COMMIT}))?")
@@ -84,11 +86,13 @@ class ExistingRecordError(RecordsError):
 class Export:
     """The bytes of an export, read once so that every use sees the same ones.
 
-    Only the export that a cycle is scored on has its counts read.
+    Only the export that a cycle is scored on has its counts read, and its estimates when it has
+    any.
     """
 
     matches: bytes
     counts: bytes | None = None
+    estimates: bytes | None = None
 
     @property
     def matches_sha256(self) -> str:
@@ -97,6 +101,10 @@ class Export:
     @property
     def counts_sha256(self) -> str | None:
         return None if self.counts is None else hashlib.sha256(self.counts).hexdigest()
+
+    @property
+    def estimates_sha256(self) -> str | None:
+        return None if self.estimates is None else hashlib.sha256(self.estimates).hexdigest()
 
     @property
     def data_version(self) -> str:
@@ -128,11 +136,15 @@ def read_export(data: Path) -> Export:
 
 
 def read_scoring_export(data: Path) -> Export:
-    """The export that a cycle is scored on, which has its counts too."""
-    matches, counts = _private_files(data, MATCHES_FILE, COUNTS_FILE)
+    """The export that a cycle is scored on, which has its counts too, and can have estimates."""
+    matches, counts, estimates = _private_files(data, MATCHES_FILE, COUNTS_FILE, ESTIMATES_FILE)
     if not is_there(data / COUNTS_FILE):
         raise RecordsError(f"{data} has no {COUNTS_FILE}, so the export is not complete")
-    return Export(matches.read_bytes(), counts.read_bytes())
+    return Export(
+        matches.read_bytes(),
+        counts.read_bytes(),
+        estimates.read_bytes() if is_there(data / ESTIMATES_FILE) else None,
+    )
 
 
 def _private_files(data: Path, *names: str) -> list[Path]:
@@ -149,6 +161,16 @@ def is_there(path: Path) -> bool:
 def counts_file(sha256: str) -> str:
     """What the chain counts with this hash are called beside their export."""
     return f"window_counts-{sha256[:12]}.json"
+
+
+def estimates_file(sha256: str) -> str:
+    """What the players' own estimates with this hash are called beside their export."""
+    return f"estimates-{sha256[:12]}.csv"
+
+
+def is_estimates_file(name: str) -> bool:
+    """Whether a file beside an export has the name that estimates_file gives."""
+    return _ESTIMATES.fullmatch(name) is not None
 
 
 def open_records(records: Path, data: Path | None = None) -> "Records":
@@ -181,6 +203,8 @@ class Records:
         if export.counts is not None:
             # Two exports can hold the same matches and different counts.
             self._keep(folder / counts_file(export.counts_sha256), export.counts)
+        if export.estimates is not None:
+            self._keep(folder / estimates_file(export.estimates_sha256), export.estimates)
 
     def exports(self) -> dict[str, frozenset[str]]:
         """The file names of each kept export, by data version."""
@@ -202,14 +226,18 @@ class Records:
         data_version: str,
         matches_sha256: str,
         counts_sha256: str | None = None,
+        estimates_sha256: str | None = None,
     ) -> Export:
-        """The export with these hashes, as it was kept. That of a lock has no counts."""
+        """The export with these hashes, as it was kept. That of a lock has its matches alone."""
         folder = self._checked(self.root / "exports" / data_version)
         export = Export(
             self._kept(folder / MATCHES_FILE, matches_sha256),
             None
             if counts_sha256 is None
             else self._kept(folder / counts_file(counts_sha256), counts_sha256),
+            None
+            if estimates_sha256 is None
+            else self._kept(folder / estimates_file(estimates_sha256), estimates_sha256),
         )
         if export.data_version != data_version:
             raise RecordsError(f"{folder} holds data version {export.data_version}")
@@ -223,17 +251,20 @@ class Records:
         data_version: str,
         matches_sha256: str,
         counts_sha256: str | None,
+        estimates_sha256: str | None = None,
     ) -> bytes | None:
         """The matches of an export, or None when they were deleted.
 
         Raises RecordsError when the disk of one is only away for now, because its codes are
         then unknown and not gone. Every file that is still there must be the one with its
-        hash, the counts too.
+        hash, the counts and the estimates too.
         """
         folder = self._checked(self.root / "exports" / data_version)
         matches = self._kept_if_there(folder / MATCHES_FILE, matches_sha256)
         if counts_sha256 is not None:
             self._kept_if_there(folder / counts_file(counts_sha256), counts_sha256)
+        if estimates_sha256 is not None:
+            self._kept_if_there(folder / estimates_file(estimates_sha256), estimates_sha256)
         return matches
 
     def kept_matches(self, data_version: str, matches_sha256: str) -> bytes:
@@ -327,6 +358,11 @@ class Records:
     def counts_of(self, data_version: str) -> list[Path]:
         """The chain counts that are kept beside an export."""
         return sorted(self.export_folder(data_version).glob("window_counts-*.json"))
+
+    def beside_matches(self, data_version: str) -> list[Path]:
+        """The files that only a run of a score names: the chain counts and the estimates."""
+        estimates = self.export_folder(data_version).glob("estimates-*.csv")
+        return [*self.counts_of(data_version), *sorted(estimates)]
 
     def lock_folder(self, cycle: int, commit: str | None = None) -> Path:
         """The folder of a cycle's lock, or of the unfinished one with this commit."""

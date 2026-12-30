@@ -352,7 +352,8 @@ RUN_JSON = """\
   "counts_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
   "submitter_check": "nothing-found",
   "resamples": 20000,
-  "refusal": null
+  "refusal": null,
+  "estimates_sha256": null
 }
 """
 

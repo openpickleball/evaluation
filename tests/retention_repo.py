@@ -260,6 +260,7 @@ class Kept:
             data_version=export.data_version,
             matches_sha256=export.matches_sha256,
             counts_sha256=export.counts_sha256 or "0" * 64,
+            estimates_sha256=export.estimates_sha256,
         )
         number = self.store.add_run(cycle, encode(replace(record, **changes)))
         for name in ("submitters.csv", "predictions-locked.csv", "published-sets.json"):

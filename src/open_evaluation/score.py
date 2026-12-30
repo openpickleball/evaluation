@@ -982,6 +982,7 @@ def _record(
         data_version=export.data_version,
         matches_sha256=export.matches_sha256,
         counts_sha256=export.counts_sha256 or "",
+        estimates_sha256=export.estimates_sha256,
         submitter_check=None,
         resamples=None,
     )
