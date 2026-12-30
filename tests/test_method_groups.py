@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from open_engine import Config, ScoringType
 
+from open_evaluation.criteria import NEARLY_ALL_EVEN
 from open_evaluation.cycle_data import MIN_GROUP_MATCHES, MIN_GROUP_PLAYERS, MIN_MATCHES
 from open_evaluation.eligibility import BURN_IN, GROUPS, SINGLES_FAMILY
 from open_evaluation.stand_outs import SAME
@@ -51,3 +52,18 @@ def test_section_4_has_the_calibration_of_each_scoring(name: str) -> None:
 def test_no_rule_for_every_group_speaks_of_four_players() -> None:
     assert "four players" not in section(3)
     assert "four players" not in section(7)
+
+
+def test_the_sentence_for_calls_that_are_nearly_all_even_is_that_of_the_code() -> None:
+    assert f'"{NEARLY_ALL_EVEN}"' in section(9)
+
+
+def test_every_section_on_the_main_table_has_its_rule() -> None:
+    few = f"1 to {MIN_MATCHES - 1}"
+    assert f"all but {few} of the scored matches of side-out doubles even" in section(3)
+    # The rule on two systems is said once, for side-out doubles and for the other groups.
+    assert f"equal those of the locked release in all but {few} of the matches" in section(7)
+    assert f"differ in only {few} of the matches that either of them predicted" in section(7)
+    assert "The candidate beside the locked release follows the same rules" in section(7)
+    assert "Each experience group follows the rules of section 7" in section(11)
+    assert "the accuracy of two systems, a reader" not in section(10)
