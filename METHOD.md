@@ -89,6 +89,21 @@ The file holds no names. Its player, match, event and club codes are OPEN's publ
 
 A player's code never changes. The backend has no player merge, and when an account is deleted the player stays in the ledger under the same code with its personal data cleared. Burn-in counts, history hashes and retention all rest on these stable codes, so a backend change to this behaviour would be a change to this method. Its `S-` submitter codes are private to the export. The file is private in full, and no code from it is ever published (section 15).
 
+### The file `estimates.csv`
+
+A player can give an estimate of their own rating when they sign up ([openpickleball/backend#862](https://github.com/openpickleball/backend/issues/862)). It changes no rating and no prediction. It is used only for the comparison in section 11.
+
+The estimates are in a file of their own beside `matches.csv`, because an estimate belongs to a player and not to a match. So `matches.csv` and its data version stay as they are. The file has a header row and is in UTF-8.
+
+| Column | What it holds | Allowed values |
+| --- | --- | --- |
+| `player` | The player's code | A player code of `matches.csv` in the same export, unique in the file |
+| `estimated_rating` | The estimate | 2.00 to 8.00, always with two decimals |
+
+Only players who gave an estimate, have not removed it, and play in at least one match of that `matches.csv` have a row. A player without an estimate has no row, and never an empty value. The time when it was given is not exported: a player can give it only at sign-up or when the player profile is created, and can't change it.
+
+An estimate that is removed is missing from every later export. The copies in earlier exports are not changed, and are deleted with their export (section 14). The file is private in full. Only totals are published, never the estimate of a player.
+
 ### The chain counts
 
 Each scoring export also writes a few counts, in `window_counts.json`. All of them are built on one rule: **every figure counts correction chains, not rows.** The reason is that one played match should count once, however many times it was edited.
@@ -483,6 +498,34 @@ These are fixed here so that none is chosen after the fact. None is a criterion.
 - The self-submitted play checks of section 13.
 - The number of history matches added or removed since the lock (section 14).
 - The match-count flags of section 3 and the deviations of section 14.
+
+### What would reopen the meaning of a rating gap
+
+A gap of one point between two teams is taken to mean a side-out game of about 11-4, which is 73% of the points. That is a declared starting value ([openpickleball/engine#249](https://github.com/openpickleball/engine/issues/249)). The maintainer approved this rule on 2026-12-26, and its cross-check on 2026-12-27, before any player's estimate was collected ([issue #47](https://github.com/openpickleball/evaluation/issues/47)).
+
+The comparison asks: when the players' own estimates of two teams differ by one point, what share of the points does the stronger team win? It uses every match of the scoring export through the cycle's stopping date, and the locked release's ratings just before each match. The calculation and its check are in `src/open_evaluation/rating_gap.py`.
+
+A usable match is side-out doubles that the locked release counted, in which every player has at least 5 earlier matches, with at least one estimate on each team. The first line that applies is the result:
+
+| Result | When |
+| --- | --- |
+| Not enough data | Fewer than 400 players with an estimate and at least 10 counted matches, fewer than 2,500 usable matches, no result of the calculation, or a 95% interval wider than 0.12 |
+| The calculations disagree | The check, which uses no rating, has no result or differs by more than 0.08 |
+| Above the range | The whole interval is above 79% of the points (about 11-3) |
+| Below the range | The whole interval is below 69% of the points (about 11-5) |
+| No large miss found | Otherwise |
+
+**The decision is reopened only when two cycle reports in a row are above the range, or two in a row are below it.** Nothing changes by itself.
+
+- It finds only large misses. At the widest interval, the measured share has to be below about 63% or above about 86%. Every report with a result says so.
+- Two reports in a row share most of their matches, so the second is not an independent confirmation.
+- It cannot correct a habit that players share, such as understating how far they are from the average. Players choose whether to answer, and may give a number that they know from elsewhere. When courts follow the players' own estimates, the calculation reads too high. In the study the check stopped this when every round was made that way. When half of the rounds were, the calculation read 8 points too high, and the check stopped only 28% of the leagues.
+- It says nothing about whether the engine predicts better, and is never a criterion.
+- The report gives the average estimate beside the average rating of the same players, for information only. It cannot show that the start of 3.0 is wrong, because players may misjudge themselves as a group.
+- With not enough data the report gives the two counts and no share.
+- Rally games are left out.
+
+On made-up leagues with 7,500 usable matches, the calculation found true results of 11-3, 11-4 and 11-5 within 2 points of share, with mixed courts and with three groups ([the study](reports/rating-gap-2026-12/rating-gap.md)). At 2,500 it did so with mixed courts, while with three groups the interval was mostly too wide for a verdict. No code in this repository reads `estimates.csv` yet, and no report has this result until it does.
 
 Any analysis not named here or in a cycle's plan is exploratory and is labelled so.
 
