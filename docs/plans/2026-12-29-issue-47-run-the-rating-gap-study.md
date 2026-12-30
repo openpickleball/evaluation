@@ -82,13 +82,13 @@ Section 11, after the list and before "Any analysis not named here":
 >
 > - It finds only large misses. At the widest interval, the measured share has to be below about 63% or above about 86%. Every report with a result says so.
 > - Two reports in a row share most of their matches, so the second is not an independent confirmation.
-> - It cannot correct a habit that players share, such as understating how far they are from the average. Players choose whether to answer, and may give a number that they know from elsewhere. When courts follow the players' own estimates, the calculation reads too high; the check is there for that.
+> - It cannot correct a habit that players share, such as understating how far they are from the average. Players choose whether to answer, and may give a number that they know from elsewhere. When courts follow the players' own estimates, the calculation reads too high. In the study the check stopped this when every round was made that way. When half of the rounds were, the calculation read 8 points too high, and the check stopped only 28% of the leagues.
 > - It says nothing about whether the engine predicts better, and is never a criterion.
 > - The report gives the average estimate beside the average rating of the same players, for information only. It cannot show that the start of 3.0 is wrong, because players may misjudge themselves as a group.
 > - With not enough data the report gives the two counts and no share.
 > - Rally games are left out.
 >
-> On made-up leagues the calculation found true results of 11-3, 11-4 and 11-5 within the bar fixed before that study, with mixed courts and with three groups ([the study](reports/rating-gap-2026-12/rating-gap.md)). No code in this repository reads `estimates.csv` yet, and no report has this result until it does.
+> On made-up leagues with 7,500 usable matches, the calculation found true results of 11-3, 11-4 and 11-5 within 2 points of share, with mixed courts and with three groups ([the study](reports/rating-gap-2026-12/rating-gap.md)). At 2,500 it did so with mixed courts, while with three groups the interval was mostly too wide for a verdict. No code in this repository reads `estimates.csv` yet, and no report has this result until it does.
 
 ## Risks
 
@@ -117,3 +117,11 @@ Baseline before any change, at 487e6dc: 7,615 tests passed. No planned test asse
 
 - 2026-12-29: this plan is approved at tier Medium, with engine 1.2.0, with all matches through the stopping date in each comparison, and with `estimates.csv` holding only players of the same export's `matches.csv`.
 - 2026-12-29: when an estimate is removed, its copies in earlier exports stay until those exports are deleted.
+
+## After the first output (a602af0)
+
+Both conditions hold, so `METHOD.md` gets the text above. Two of its sentences were made more exact with numbers of the study. Nothing else in the plan changed. The README has to name these weak spots beside the outcome:
+
+- The second condition held narrowly at 2,500 usable matches: the check blocked 45 of 681 sound leagues that were ready (6.6%), with an interval from 4.97% to 8.7% against a bar of 5%. With 46 blocked leagues the condition would have failed. The README says this too. Nearly all were in the cells with three groups by rating.
+- With courts by own estimates in half of the rounds, the calculation read 8 points too high at 7,500, and 71.5% of the leagues ended in "no large miss found".
+- The cells that did not recover, were not settled or were not precise, as the report names them.
