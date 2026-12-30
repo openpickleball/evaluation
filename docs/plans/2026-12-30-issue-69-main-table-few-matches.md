@@ -21,7 +21,7 @@ Approved by the maintainer with this plan on 2026-12-30:
 
 Made by the maintainer during the review on 2026-12-30:
 
-6. **Live against frozen follows the rule too.** Its number is a difference of two scores, so a group is withheld when the live and the frozen chances differ in only 1 to 19 of its matches, and so is the total. When the hidden groups together have 1 to 19 such matches, the shown group with the fewest goes too. A group in which nothing differs stays. The rule on group sizes stays as it is.
+6. **Live against frozen follows the rule too.** Its number is a difference of two scores, so a group is withheld when the live and the frozen chances differ in only 1 to 19 of its matches, and so is the total. When the hidden groups together have 1 to 19 such matches, the shown group with the fewest goes too (in the code: of the groups that are enough, the one with the fewest). A group in which nothing differs stays. The rule on group sizes stays as it is.
 
 The maintainer confirmed decision 5 on 2026-12-30, after the work had found that the scores of `Config()` can tell of a few matches beside a split of the locked release's scores by month, break or segment. These splits stay accepted. With that the maintainer approved removing three frozen tests from `tests/test_live_beside_scores.py`: `test_the_defaults_with_a_reference_for_each_break_group`, `test_a_month_gives_way_to_the_defaults` and `test_a_segment_gives_way_to_the_defaults`. They assert a rule that the maintainer decided not to make. The one on segments also had data in which an older rule withholds both match types in every case.
 
@@ -117,7 +117,7 @@ Each published Brier score on side-out doubles, and what it is tested beside. "N
 | Locked release and candidate by segment (`segments.csv`) | the test of the segments, by the sets of matches | none. Accepted, decision 5 |
 | `lopsided-teams.csv` | has no Brier score. Its split is accepted, decision 5 | none |
 
-The log loss is in `rows.csv` and `differences.csv`, by match type and with no burn-in. It has no search of its own. A match drops out of a log loss for the same reasons, an equal chance or an even call, so it goes with the Brier score of its row. Other sums of log losses are among what section 3 accepts. The baselines are accepted in section 10.
+The log loss is in `rows.csv` and `differences.csv`, by match type and with no burn-in. It has no search of its own. A match drops out of a log loss for the same reasons, an equal chance or an even call, so it goes with the Brier score of its row. Other sums of log losses are accepted, and section 3 of `METHOD.md` names them. The baselines are accepted in section 10.
 
 Measured on the 20 stand-in seasons below, each without and with a candidate as they are, and with a tenth, half or all of the days turned into tournament days (120 reports in all): live against frozen shows 156 groups and totals at 16dab11, and the same 156 now. No other number of `information.csv` is withheld that was not before.
 
