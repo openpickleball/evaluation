@@ -174,9 +174,33 @@ def test_the_method_says_how_the_shares_are_published(rule: str) -> None:
 
 def test_the_method_says_what_the_shares_can_give_away(rule: str) -> None:
     """What was measured, and what is accepted without a check of every combination."""
-    assert "0.07 points in the median and 0.5 points at most, in 150 tries" in rule
-    assert "935 usable matches" in rule
+    assert (
+        "six invented leagues of 800 players with mixed courts, each read at 2,500 usable matches "
+        "and each with a verdict, under `v1`"
+    ) in rule
+    assert "all ratings were worked out again, in 600 tries" in rule
+    assert (
+        "0.15 points for the main share, 0.27 for an end of the interval and 0.14 for the check"
+    ) in rule
+    assert "the main share in 4 of the 600 tries, the check in 9, the low end in 35" in rule
+    assert "the largest moves of these tries and not a bound" in rule
     assert "We accept" in rule
+    # An earlier measurement kept the later ratings as they were.
+    assert "935" not in rule and "so there it is less" not in rule
+
+
+def test_the_method_says_when_two_reports_carry_the_privacy_warning(rule: str) -> None:
+    assert "only when both show a share" in rule
+    assert "The two counts and the two averages alone never cause it." in rule
+
+
+def test_the_introduction_names_every_section_that_accepts_a_case() -> None:
+    method = (ROOT / "METHOD.md").read_text(encoding="utf-8")
+    assert "Some cases are accepted all the same, and sections 3, 7, 10 and 11 say which." in method
+
+
+def test_only_a_report_with_a_share_says_what_the_comparison_can_find(rule: str) -> None:
+    assert "Every report that shows a share says so." in rule
 
 
 def test_the_method_says_what_happens_without_a_good_file() -> None:
