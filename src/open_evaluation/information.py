@@ -52,6 +52,7 @@ from .stand_outs import (
     LIMITS,
     Side,
     favourites,
+    few_stand_out,
     nearly_all_even,
     nearly_same_chances,
     nearly_same_shares,
@@ -261,7 +262,7 @@ def _group_measures(
         yield Measure(table, group, side, name, found, group in withheld)
 
 
-def _sizes(groups: Mapping[str, Sequence[Match]]) -> dict[str, int]:
+def _sizes(groups: Mapping[str, Sequence[object]]) -> dict[str, int]:
     return {group: len(matches) for group, matches in groups.items()}
 
 
@@ -449,13 +450,44 @@ def frozen_chances(
     return found
 
 
+def _withheld_live(gaps: Mapping[str, Sequence[float]]) -> Collection[str]:
+    """The groups of 20 matches or more to hide, by how far apart live and frozen are in each.
+
+    The difference of two scores is over the matches in which the chances differ, so 1 to 19 of
+    those tell how they ended. The total less the shown groups gives the hidden ones together.
+    When those have 1 to 19 such matches, the shown group with the fewest goes too. One in which
+    nothing differs tells nothing and takes nothing away, so it stays.
+    """
+    withheld = {*withheld_group(_sizes(gaps))}
+    large = {group for group, own in gaps.items() if len(own) >= MIN_MATCHES}
+    withheld |= {group for group in large if few_stand_out(gaps[group])}
+    if few_stand_out(gap for own in gaps.values() for gap in own):
+        # Without the total, nothing can be taken from it.
+        return withheld | ({ALL} if sum(map(len, gaps.values())) >= MIN_MATCHES else set())
+    for limit in LIMITS:
+        apart = {group: sum(gap > limit for gap in own) for group, own in gaps.items()}
+        shown = {group: apart[group] for group in gaps if group in large - withheld}
+        if 0 < sum(apart.values()) - sum(shown.values()) < MIN_MATCHES:
+            withheld.add(min((one for one in shown if shown[one]), key=lambda one: shown[one]))
+    return withheld
+
+
 def _live_against_frozen(
     data: CycleData, tournament: Sequence[Match], fewest: Mapping[str, int], resamples: int
 ) -> Iterator[Measure]:
-    """Live minus frozen: positive means that updating within the day predicted worse."""
+    """Live minus frozen: positive means that updating within the day predicted worse.
+
+    METHOD.md, section 11, says when a group or the total is withheld.
+    """
     frozen = frozen_chances(data.ledger, tournament, data.cfg)
     groups = _by_experience(tournament, fewest)
-    withheld = withheld_group(_sizes(groups))
+    gaps = {
+        group: [
+            abs(data.locked[one.match_id].win_probability - frozen[one.match_id]) for one in own
+        ]
+        for group, own in groups.items()
+    }
+    withheld = _withheld_live(gaps)
     for group, matches in (groups | {ALL: tournament}).items():
         live = _only(engine_values(matches, data.locked), "brier")
         difference = minus(live, win_values(matches, frozen))

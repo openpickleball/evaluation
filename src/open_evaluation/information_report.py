@@ -171,6 +171,13 @@ def bias(result: CycleResult) -> list[str]:
     ]
 
 
+_LIVE_WITHHELD = (
+    "Withheld means that the live and the frozen chances differ in only a few matches of a group, "
+    "or that the total less the other groups would give the result of a small group or of such a "
+    "few matches."
+)
+
+
 def _why_no_bias(result: CycleResult, defaults: Estimate) -> str:
     """Why the table has no bias of the engine's defaults, or nothing when it has one."""
     if not defaults.withheld:
@@ -199,6 +206,7 @@ def _estimates(first: str, rows: Iterable[tuple[str, Estimate]]) -> str:
 
 def information_only(result: CycleResult) -> list[str]:
     found = result.information
+    live = _of(result, "live_frozen")
     blocks = [
         heading(2, "For information only"),
         paragraph(
@@ -235,12 +243,13 @@ def information_only(result: CycleResult) -> list[str]:
             f"{'date' if found.tournament_days == 1 else 'dates'}."
         ),
         _by_group(
-            _of(result, "live_frozen"),
+            live,
             "Fewest earlier matches",
             ("brier",),
             {ALL: "All tournament matches"},
             signed=True,
         ),
+        *([paragraph(_LIVE_WITHHELD)] if any(one.withheld for one in live) else []),
         heading(3, "By month"),
         paragraph(
             "The locked release on the scored matches. Months before the window are left out. "
