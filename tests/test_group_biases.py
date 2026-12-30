@@ -63,21 +63,23 @@ def test_both_numbers_go_when_the_favourites_of_the_chances_differ(
     ("apart", "hidden"), [(0, False), (1, True), (19, True), (20, False), (101, True), (120, False)]
 )
 def test_both_numbers_go_when_the_favourites_of_the_shares_differ(apart: int, hidden: bool) -> None:
-    check(shares([0.4 if n < apart else 0.6 for n in range(MANY)]), hidden=hidden)
+    check(shares([0.4 if n < apart else 0.65 for n in range(MANY)]), hidden=hidden)
 
 
 @pytest.mark.parametrize(("other", "hidden"), [(0.6, False), (0.4, True)])
 def test_an_even_share_is_a_call_for_team_a(other: float, hidden: bool) -> None:
     # The bias has no even call. So 0.5 beside 0.6 is the same favourite, and beside 0.4 another.
     locked = [0.5 if n < 5 else 0.6 for n in range(MANY)]
-    check(shares([other if n < 5 else 0.6 for n in range(MANY)], locked), hidden=hidden)
+    check(shares([other if n < 5 else 0.65 for n in range(MANY)], locked), hidden=hidden)
 
 
 def test_the_file_has_the_same_rows_with_a_number_withheld() -> None:
     def rows(data: CycleData) -> list[dict[str, str]]:
         return list(csv.DictReader(io.StringIO(csv_files(result_of(data))["groups.csv"])))
 
-    few, none = (rows(shares([0.4 if n < apart else 0.6 for n in range(MANY)])) for apart in (1, 0))
+    few, none = (
+        rows(shares([0.4 if n < apart else 0.65 for n in range(MANY)])) for apart in (1, 0)
+    )
     names = ("group", "row", "kind", "measure", "matches")
     assert [[one[name] for name in names] for one in few] == [
         [one[name] for name in names] for one in none
