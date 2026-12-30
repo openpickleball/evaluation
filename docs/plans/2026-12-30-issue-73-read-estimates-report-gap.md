@@ -8,7 +8,7 @@ Every commit is signed off (`git commit -s`).
 
 ## Decisions
 
-1. **A missing file does not stop a score.** The report says that the export had no `estimates.csv`, and it has no comparison. `validate` and the look at the submitters say so before anything is scored, so that a forgotten file can still be added. A file with only its header row is not missing: it gives "not enough data" with two counts of 0.
+1. **A missing file does not stop a score.** The report says that the export had no `estimates.csv`, and it has no comparison. `validate` says so before anything is logged, so that a forgotten file can still be added. The look at the submitters says so too. But the look is a logged run, so by decision 3 it fixes the export, and it says that the file cannot be added any more. A file with only its header row is not missing: it gives "not enough data" with two counts of 0.
 2. **A file that breaks a rule of section 2 stops a locked run before it is logged**, also a look. The message names the line and the rule, never a code or a value. It says to export again, or to leave the file out and have no comparison. This is no "unreadable export", so it never allows a deviation. A deviation goes on without the comparison and says that the file could not be read, because it can be bound to an export that nobody can change any more.
 3. **The file belongs to the export.** The first logged run fixes it as it fixes the matches and the counts: with, without or with another file is another export.
 4. **Shares are published as whole percentages, and only in `report.md`.** No CSV file, no `score.json` and no command output has them. Unrounded numbers decide, and the report says so.

@@ -11,6 +11,7 @@ from .candidate_sections import Section
 from .criteria import Decision
 from .cycle_data import CycleData
 from .deviations import Deviations, FailedAttempt
+from .gap_comparison import GapComparison, GapSeries
 from .group_results import GroupResult
 from .information import Information
 from .lock_record import LockRecord
@@ -65,7 +66,8 @@ class CycleResult:
     worked out. A deviation never has them. like_v1 are the parameter sets with the rating settings
     of v1: itself, and those that differ from it by label changes only. like_v2 are the same for v2.
     groups are the results of singles and of rally matches, which are not there either in a cycle
-    without a result.
+    without a result. gap is the comparison with the players' own estimates, or why there is none.
+    gap_series says which official reports in a row reopen its decision. A deviation never has it.
     """
 
     kind: Literal["locked", "deviation"]
@@ -100,12 +102,17 @@ class CycleResult:
     like_v1: frozenset[str] = frozenset({"v1"})
     like_v2: frozenset[str] = frozenset({"v2"})
     groups: tuple[GroupResult, ...] = ()
+    gap: GapComparison = GapComparison(why_none="no_file")
+    gap_series: GapSeries | None = None
 
     def __post_init__(self) -> None:
         has_candidate = self.data.plan.candidate is not None
         if self.data.no_result is not None:
             groups = [one.table for one in self.groups if one.table is not None]
-            results = (self.table, self.comparison, self.sections, self.information, groups)
+            results = (
+                *(self.table, self.comparison, self.sections, self.information, groups),
+                self.gap.reading,
+            )
             if any(results) or self.break_totals is not None:
                 raise ValueError("too few matches or nearly all calls even gives no results")
             if self.decision is not None and self.decision.criteria:
@@ -121,6 +128,8 @@ class CycleResult:
                 raise ValueError("a deviation needs its number and its reason")
             if self.break_totals is not None:
                 raise ValueError("only the locked run of a cycle has the running totals")
+            if self.gap_series is not None:
+                raise ValueError("only the locked run of a cycle has the reports in a row")
         elif self.differences:
             raise ValueError("nothing differs from the lock in a locked run")
         elif has_candidate and (

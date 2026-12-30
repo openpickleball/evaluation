@@ -2,17 +2,25 @@
 """The rating gap comparison of one cycle, and which reports in a row reopen the decision."""
 
 from collections.abc import Collection, Mapping
+from dataclasses import replace
 
 import pytest
 
 from open_evaluation import gap_comparison, intervals, rating_gap
 from open_evaluation.cycle_data import CycleData
-from open_evaluation.gap_comparison import GapComparison, GapPair, compare_gap, gap_series
+from open_evaluation.gap_comparison import (
+    GapComparison,
+    GapPair,
+    GapSeries,
+    compare_gap,
+    gap_series,
+)
 from open_evaluation.predict import rate
 from open_evaluation.published_sets import recorded_sets
 from open_evaluation.rating_gap import LEAST_MATCHES, Outcome, counted_matches, read_gap
 from open_evaluation.segment_groups import player_ratings_before
-from score_data import cycle_of, wide_ledger
+from report_data import deviation, result_of
+from score_data import cycle_of, small_ledger, wide_ledger
 
 ABOVE, BELOW, NONE = Outcome.ABOVE, Outcome.BELOW, Outcome.NO_LARGE_MISS
 
@@ -168,3 +176,25 @@ def test_the_pairs_that_reopen_the_decision(
 def test_the_words_of_score_json_are_enough() -> None:
     found = gap_series({1: "above the range", 2: "above the range"}, ())
     assert found.reopened == (GapPair(1, 2, ABOVE),)
+
+
+# What a report can hold
+
+
+def test_a_cycle_without_a_result_has_no_reading(
+    data: CycleData, estimates: dict[str, float]
+) -> None:
+    found = compare_gap(data, estimates)
+    result = result_of(data, gap=found)
+    few = cycle_of(small_ledger())
+    fields = {"table": None, "information": None, "groups": ()}
+    replace(result, data=few, gap=GapComparison(why_none="no_result"), **fields)
+    with pytest.raises(ValueError, match="gives no results"):
+        replace(result, data=few, **fields)
+
+
+def test_a_deviation_has_no_series(data: CycleData) -> None:
+    result = result_of(data, gap_series=GapSeries())
+    deviation(result, gap_series=None)
+    with pytest.raises(ValueError, match="only the locked run"):
+        deviation(result)
