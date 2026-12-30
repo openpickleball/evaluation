@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Invented cycles with singles and rally matches that a test chooses."""
+
+from collections.abc import Mapping, Sequence
+from dataclasses import replace
+
+from open_engine import GameFormat, Match, RatingFormat, ScoringType
+
+from conftest import engine_match
+from open_evaluation.cycle_data import CycleData
+from open_evaluation.dataset import MatchRecord
+from open_evaluation.eligibility import GROUPS, OTHER_GROUPS, SINGLES_FAMILY, Group
+from open_evaluation.engine_run import Prediction
+from score_data import records_of
+from segment_data import Played, cycle, record_as
+
+RALLY = GameFormat(ScoringType.RALLY, 15)
+
+
+def with_groups(data: CycleData, played: Mapping[Group, Sequence[Played]]) -> CycleData:
+    """The cycle with exactly these scored matches of the other groups."""
+    records, groups = [*data.records], []
+    for group in OTHER_GROUPS:
+        own = played.get(group, ())
+        matches = [_match(group, number, one) for number, one in enumerate(own)]
+        records += [_as_record(match, one) for match, one in zip(matches, own, strict=True)]
+        locked, default = (
+            {
+                match.match_id: Prediction(match.match_id, 0.55 if chance > 0.5 else 0.45, chance)
+                for match, chance in zip(matches, chances, strict=True)
+                if chance is not None
+            }
+            for chances in ([one.chance for one in own], [one.default for one in own])
+        )
+        old = next(one for one in data.groups if one.group is group)
+        every = tuple(matches)
+        groups.append(
+            replace(old, window=every, eligible=every, scored=every, locked=locked, default=default)
+        )
+    records.sort(key=lambda one: (one.match.played_on, one.match.match_id))
+    return replace(data, records=tuple(records), groups=tuple(groups))
+
+
+def grouped(
+    played: Mapping[Group, Sequence[Played]], doubles: Sequence[Played] = (Played(),) * 40
+) -> CycleData:
+    """A cycle without a candidate, with these scored matches of side-out doubles beside them."""
+    return with_groups(cycle(doubles, "none"), played)
+
+
+def _match(group: Group, number: int, one: Played) -> Match:
+    """The players of ten foursomes, or of ten pairs in singles, meet again and again."""
+    singles, first = group.formats == SINGLES_FAMILY, 4 * (number % 10)
+    rally = group.scoring is ScoringType.RALLY
+    games = ((15, 9),) if rally else ((11, 5),)
+    return engine_match(
+        1000 * (2 + GROUPS.index(group)) + number,
+        day=11 + number % 30 if one.day is None else one.day,
+        a=(first + 1,) if singles else (first + 1, first + 2),
+        b=(first + 3,) if singles else (first + 3, first + 4),
+        games=games if one.won else ((games[0][1], games[0][0]),),
+        rating_format=RatingFormat.SINGLES if singles else RatingFormat.DOUBLES,
+        game_format=RALLY if rally else GameFormat(),
+        match_type=one.kind,
+    )
+
+
+def _as_record(match: Match, one: Played) -> MatchRecord:
+    [record] = records_of([match])
+    return record_as(record, one)

@@ -22,6 +22,7 @@ from .eligibility import eligible, with_fewest_earlier
 from .engine_run import Prediction
 from .few_sums import Factors
 from .game_share import expected_match_share
+from .group_results import group_wins
 from .intervals import RESAMPLES, Interval
 from .kept_answer import kept
 from .metrics import Bin, bin_index, bins
@@ -449,8 +450,8 @@ def _by_longest_break(data: CycleData, resamples: int) -> Iterator[Measure]:
 def published_results(data: CycleData) -> list[Factors]:
     """The factor of each match in every published count of wins.
 
-    These are the numbers of the locked release, the candidate and the engine's defaults. Those
-    of the baselines are not among them (METHOD.md, section 13).
+    These are the numbers of the locked release, the candidate and the engine's defaults, also on
+    singles and rally matches. Those of the baselines are not among them (METHOD.md, section 13).
     """
     if data.too_few:
         return []
@@ -475,7 +476,7 @@ def published_results(data: CycleData) -> list[Factors]:
             add(matches, data.locked)
             if DEFAULTS in systems:
                 add(matches, data.default)
-    return found
+    return [*found, *group_wins(data)]
 
 
 def _exact_share(data: CycleData, resamples: int) -> Iterator[Measure]:

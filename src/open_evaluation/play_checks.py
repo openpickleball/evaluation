@@ -8,7 +8,7 @@ private: the maintainer reads it, and the report says only whether it showed any
 import csv
 import io
 from collections import Counter
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping, Sequence, Set
 from dataclasses import dataclass
 from typing import Literal, get_args
 
@@ -18,6 +18,7 @@ from .baselines import team_a_won
 from .cycle_data import MIN_MATCHES, CycleData
 from .dataset import MatchRecord, SubmittedVia
 from .few_sums import gives_a_few
+from .group_results import shown_matches
 from .information import published_results
 from .published_sets import publishes
 from .quartiles import Quartiles, quartiles
@@ -35,10 +36,12 @@ class SubmittingTeam:
     although there are enough of them. "submitters": they come from fewer than 20 players,
     and the share could be about one of them. "few_apart": 1 to 19 matches are either in
     here or in the scored set, the common set or that of the candidate, but not in both, and
-    the results of that set would give theirs. "few_declined": the same goes for the scored
-    matches that the engine's defaults declined. The bins of all scored matches less those of
-    the common set are theirs. "few_together": a sum of the share with any of the numbers for
-    the locked release, the engine's defaults and the candidate leaves 1 to 19 matches.
+    the results of that set would give theirs. The share covers every format, so the same goes
+    for the matches of the groups of singles and rally play that have numbers, and for any of
+    these sets together. "few_declined": the same with the scored matches that the engine's
+    defaults declined. The bins of all scored matches less those of the common set are theirs.
+    "few_together": a sum of the share with any of the numbers for the locked release, the
+    engine's defaults and the candidate leaves 1 to 19 matches.
     """
 
     matches: int
@@ -122,9 +125,10 @@ def _submitting_team(window: Iterable[MatchRecord], data: CycleData) -> Submitti
     codes = {record.match.match_id for record in found}
     scored = frozenset(match.match_id for match in data.scored)
     systems = shown_systems(data)
-    if any(0 < len(codes ^ other) < MIN_MATCHES for other in (scored, *systems.values())):
+    others = _unions(shown_matches(data))
+    if _few_apart(codes, (frozenset(), scored, *systems.values()), others):
         return SubmittingTeam(len(found), None, "few_apart")
-    if 0 < len(codes ^ (scored - systems.get(DEFAULTS, scored))) < MIN_MATCHES:
+    if _few_apart(codes, (scored - systems.get(DEFAULTS, scored),), others):
         return SubmittingTeam(len(found), None, "few_declined")
     # This reads which team submitted and never who won, so no result decides it.
     share = {one.match.match_id: 1 if one.submitter_team == "A" else -1 for one in found}
@@ -132,6 +136,22 @@ def _submitting_team(window: Iterable[MatchRecord], data: CycleData) -> Submitti
         return SubmittingTeam(len(found), None, "few_together")
     won = sum(team_a_won(record.match) == (record.submitter_team == "A") for record in found)
     return SubmittingTeam(len(found), won / len(found))
+
+
+def _unions(groups: Sequence[Iterable[Match]]) -> list[frozenset[str]]:
+    """The matches of every choice of these groups together, the choice of none among them."""
+    found = [frozenset[str]()]
+    for group in groups:
+        own = {match.match_id for match in group}
+        found += [one | own for one in found]
+    return found
+
+
+def _few_apart(
+    codes: Set[str], sets: Iterable[frozenset[str]], others: Collection[frozenset[str]]
+) -> bool:
+    """Whether 1 to 19 matches are either in codes or in one of the sets with one of the others."""
+    return any(0 < len(codes ^ (one | other)) < MIN_MATCHES for one in sets for other in others)
 
 
 def _spread(counts: Mapping[str, int]) -> SubmitterSpread | None:
