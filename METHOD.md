@@ -89,6 +89,21 @@ The file holds no names. Its player, match, event and club codes are OPEN's publ
 
 A player's code never changes. The backend has no player merge, and when an account is deleted the player stays in the ledger under the same code with its personal data cleared. Burn-in counts, history hashes and retention all rest on these stable codes, so a backend change to this behaviour would be a change to this method. Its `S-` submitter codes are private to the export. The file is private in full, and no code from it is ever published (section 15).
 
+### The file `estimates.csv`
+
+A player can give an estimate of their own rating when they sign up ([openpickleball/backend#862](https://github.com/openpickleball/backend/issues/862)). It changes no rating and no prediction. It is used only for the comparison in section 11.
+
+The file comes with each scoring export, the one that a cycle is scored on ("When a match is final" below). The weekly exports never have it. The estimates are in a file of their own beside `matches.csv`, because an estimate belongs to a player and not to a match. So `matches.csv` and its data version stay as they are. The file has a header row and is in UTF-8.
+
+| Column | What it holds | Allowed values |
+| --- | --- | --- |
+| `player` | The player's code | A player code of `matches.csv` in the same export, unique in the file |
+| `estimated_rating` | The estimate | 2.00 to 8.00, always with two decimals |
+
+Only players who gave an estimate, have not removed it, and play in at least one match of that `matches.csv` have a row. A player without an estimate has no row, and never an empty value. The time when it was given is not exported: a player can give it only at sign-up or when the player profile is created, and can't change it. When no player has an estimate, the file has only its header row.
+
+An estimate that is removed is missing from every later scoring export. The copies in earlier scoring exports are not changed, and are deleted with their export (section 14). The file is private in full. Only totals are published, never the estimate of a player.
+
 ### The chain counts
 
 Each scoring export also writes a few counts, in `window_counts.json`. All of them are built on one rule: **every figure counts correction chains, not rows.** The reason is that one played match should count once, however many times it was edited.
@@ -144,7 +159,7 @@ The data stay outside this repository, on the maintainer's machine. The maintain
 
 ### Dependency
 
-The backend writes the export as defined here: `matches.csv`, and the per-chain withheld, unconfirmed, corrected and disputed counts (openpickleball/backend#789). No export runs before the Privacy Policy that covers it is published, and cycle 1 cannot lock until one has run.
+The backend writes the export as defined here: `matches.csv`, and the per-chain withheld, unconfirmed, corrected and disputed counts (openpickleball/backend#789). With a scoring export it also writes `estimates.csv` (openpickleball/backend#862). No export runs before the Privacy Policy that covers it is published, and cycle 1 cannot lock until one has run.
 
 ## 3. Eligibility and burn-in
 
@@ -483,6 +498,38 @@ These are fixed here so that none is chosen after the fact. None is a criterion.
 - The self-submitted play checks of section 13.
 - The number of history matches added or removed since the lock (section 14).
 - The match-count flags of section 3 and the deviations of section 14.
+
+### What would reopen the meaning of a rating gap
+
+A gap of one point between two teams is taken to mean a side-out game of about 11-4, which is 73% of the points. That is a declared starting value ([openpickleball/engine#249](https://github.com/openpickleball/engine/issues/249)). The maintainer approved this rule on 2026-12-26, its cross-check on 2026-12-27 and its last details on 2026-12-29, before any estimate was read by this evaluation ([issue #47](https://github.com/openpickleball/evaluation/issues/47)).
+
+The comparison asks: when the players' own estimates of two teams differ by one point, what share of the points does the stronger team win? It uses every match of the scoring export through the cycle's stopping date, and the locked release's ratings just before each match. The calculation and its check are in `src/open_evaluation/rating_gap.py`.
+
+Here a counted match is side-out doubles in a game format of section 3 that the locked release rated and did not decline, burn-in included. Rally and singles matches do not count toward the 10. A usable match is a counted match in which every player has at least 5 earlier matches, counted as in section 3 in the match's rating format, with at least one estimate on each team.
+
+The first line that applies is the result:
+
+| Result | When |
+| --- | --- |
+| Not enough data | Fewer than 400 players with an estimate and at least 10 counted matches, fewer than 2,500 usable matches, no result of the calculation, or a 95% interval wider than 0.12 |
+| The calculations disagree | The check, which uses no rating, has no result or differs by more than 0.08 |
+| Above the range | The whole interval is above 79% of the points (about 11-3) |
+| Below the range | The whole interval is below 69% of the points (about 11-5) |
+| No large miss found | Otherwise |
+
+**The decision is reopened only when two cycle reports in a row are above the range, or two in a row are below it.** Nothing changes by itself. Only official reports count, not the report of a deviation. The two have to be consecutive: any other result in between, also "not enough data" or a report without this comparison, starts the count again. A cycle that is declared ended without a result has no official report and is skipped.
+
+- It finds only large misses. At the widest interval, the measured share has to be below about 63% or above about 86%. Every report with a result says so.
+- Two reports in a row share most of their matches, so the second is not an independent confirmation.
+- It cannot correct a habit that players share, such as understating how far they are from the average. Players choose whether to answer, and may give a number that they know from elsewhere. When courts follow the players' own estimates, the calculation reads too high. In the study the check stopped every league that was made this way in every round and had enough data for a verdict. When half of the rounds were, the calculation read 8 points too high at 7,500 usable matches, and the check stopped only 28% of the leagues.
+- It says nothing about whether the engine predicts better, and is never a criterion.
+- When at least 400 players have an estimate and at least 10 counted matches, the report gives the average estimate of these players beside the average of their doubles ratings under the locked release at the cycle's stopping date, for information only, each rounded to one decimal. With fewer it gives neither, so that no two reports show the estimate of a single player. The averages cannot show that the start of 3.0 is wrong, because players may misjudge themselves as a group.
+- With not enough data the report gives the two counts and no share.
+- Rally games are left out.
+
+On made-up leagues with 7,500 usable matches, the typical error (the median) was within 2 points of share for each of the nine kinds of league with mixed courts, or with three groups by level or by current rating, where nothing else was unusual, with true results of 11-3, 11-4 and 11-5 ([the study](reports/rating-gap-2026-12/rating-gap.md)). At 2,500 it was so with mixed courts, while with three groups the interval was mostly too wide for a verdict. At 2,500 the check also blocked 44 of the 63 leagues with groups by rating that were ready for a verdict, and at 7,500 none of 491. The study used `v1`. `v2` is `v1` in other rating units, which cancel in the calculation except where a rating is cut off at an end of the scale, but the study was not run with `v2`.
+
+No code in this repository reads `estimates.csv` yet, and no report has this result until it does.
 
 Any analysis not named here or in a cycle's plan is exploratory and is labelled so.
 
