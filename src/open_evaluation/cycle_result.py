@@ -11,6 +11,7 @@ from .candidate_sections import Section
 from .criteria import Decision
 from .cycle_data import CycleData
 from .deviations import Deviations, FailedAttempt
+from .group_results import GroupResult
 from .information import Information
 from .lock_record import LockRecord
 from .monitoring_report import Monitoring
@@ -62,6 +63,8 @@ class CycleResult:
     running totals by longest break, or None in a locked run when an error kept them from being
     worked out. A deviation never has them. like_v1 are the parameter sets with the rating settings
     of v1: itself, and those that differ from it by label changes only. like_v2 are the same for v2.
+    groups are the results of singles and of rally matches, which are not there either with too few
+    scored matches of side-out doubles.
     """
 
     kind: Literal["locked", "deviation"]
@@ -95,11 +98,13 @@ class CycleResult:
     label_changes: tuple[ShownLabelChange, ...] = ()
     like_v1: frozenset[str] = frozenset({"v1"})
     like_v2: frozenset[str] = frozenset({"v2"})
+    groups: tuple[GroupResult, ...] = ()
 
     def __post_init__(self) -> None:
         has_candidate = self.data.plan.candidate is not None
         if self.data.too_few:
-            results = (self.table, self.comparison, self.sections, self.information)
+            groups = [one.table for one in self.groups if one.table is not None]
+            results = (self.table, self.comparison, self.sections, self.information, groups)
             if any(results) or self.break_totals is not None:
                 raise ValueError("a cycle with too few scored matches has no results")
             if self.decision is not None and self.decision.criteria:

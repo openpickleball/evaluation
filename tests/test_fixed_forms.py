@@ -14,7 +14,7 @@ from datetime import UTC, date, datetime
 
 import pytest
 
-from open_evaluation.count import CountRun
+from open_evaluation.count import CountRun, GroupCounts
 from open_evaluation.lock_record import EngineLock, History, LockRecord, render_lock
 from open_evaluation.run_record import RunRecord
 from open_evaluation.typed_json import decode, encode
@@ -78,6 +78,7 @@ COUNT = CountRun(
     matches_sha256="b" * 64,
     rows_after_run_date=2,
     eligible_in_window=400,
+    eligible_by_group=GroupCounts(400, 12, 7, 1),
     missed_mondays=(date(2027, 3, 8),),
     stop=Stop(date(2027, 3, 12), True, date(2027, 3, 15), "a" * 12),
 )
@@ -302,6 +303,12 @@ COUNT_JSON = """\
   "matches_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
   "rows_after_run_date": 2,
   "eligible_in_window": 400,
+  "eligible_by_group": {
+    "side_out_doubles": 400,
+    "side_out_singles": 12,
+    "rally_doubles": 7,
+    "rally_singles": 1
+  },
   "missed_mondays": [
     "2027-03-08"
   ],
@@ -321,6 +328,12 @@ OPEN_COUNT_JSON = """\
   "matches_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
   "rows_after_run_date": 2,
   "eligible_in_window": 400,
+  "eligible_by_group": {
+    "side_out_doubles": 400,
+    "side_out_singles": 12,
+    "rally_doubles": 7,
+    "rally_singles": 1
+  },
   "missed_mondays": [],
   "stop": null
 }

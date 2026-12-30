@@ -15,7 +15,7 @@ from open_engine import Config, Match, ScoringType, prequential_predictions
 
 from conftest import csv_bytes, match_row, player
 from lock_repo import at
-from open_evaluation.count import CountRun
+from open_evaluation.count import CountRun, GroupCounts
 from open_evaluation.dataset import parse_matches
 from open_evaluation.lock_correction import LockCorrection
 from open_evaluation.lock_record import EngineLock, LockRecord
@@ -150,6 +150,7 @@ class Folder:
             matches_sha256=export.matches_sha256,
             rows_after_run_date=0,
             eligible_in_window=0,
+            eligible_by_group=GroupCounts(0, 0, 0, 0),
             missed_mondays=(),
             stop=None if stop is None else Stop(stop, True, day, export.data_version),
         )

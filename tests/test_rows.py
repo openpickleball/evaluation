@@ -1,17 +1,18 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 
 import pytest
-from open_engine import Config, Match
+from open_engine import Config, Match, RatingFormat
 
 from conftest import engine_match, match_id
 from few_matches import brier, few_cycle
 from open_evaluation import baselines, rows
 from open_evaluation.baselines import DEFAULT_ELO, EloSettings, FittedBaseline, Settings
 from open_evaluation.cycle_data import CycleData
+from open_evaluation.eligibility import Group
 from open_evaluation.engine_run import Prediction
 from open_evaluation.glicko2 import DEFAULT_GLICKO2
 from open_evaluation.intervals import date_interval, two_way_interval
@@ -202,7 +203,7 @@ def fitted(settings: Settings, a: float) -> FittedBaseline[Settings]:
 def test_a_calibration_at_its_bound_is_named(
     a: float, note: str, data: CycleData, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(rows, "fit", lambda history, cfg, grid, default: fitted(default, a))
+    monkeypatch.setattr(rows, "fit", lambda history, cfg, grid, default, group: fitted(default, a))
     found = by_name(data)
     assert found["Elo, tuned and calibrated"].note == note
     assert found["Elo, tuned and calibrated"].settings == f"K 32, a {a:.2f}"
@@ -214,7 +215,11 @@ def test_the_tuned_rows_use_the_fitted_setting_and_calibration(
     data: CycleData, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def fake(
-        history: Sequence[Match], cfg: Config, grid: Sequence[Settings], default: Settings
+        history: Sequence[Match],
+        cfg: Config,
+        grid: Sequence[Settings],
+        default: Settings,
+        group: Group,
     ) -> FittedBaseline[Settings]:
         return fitted(EloSettings(100) if default == DEFAULT_ELO else default, 0.5)
 
@@ -242,9 +247,11 @@ def test_no_baseline_runs_over_the_ledger_twice(
     ran: list[Settings] = []
     real = rows.probabilities
 
-    def spy(ledger: Sequence[Match], settings: Settings) -> dict[str, float]:
+    def spy(
+        ledger: Sequence[Match], settings: Settings, formats: Collection[RatingFormat]
+    ) -> dict[str, float]:
         ran.append(settings)
-        return real(ledger, settings)
+        return real(ledger, settings, formats)
 
     monkeypatch.setattr(rows, "probabilities", spy)
     build_table(data, FEW)
@@ -295,7 +302,11 @@ def test_the_tuning_reads_the_history_through_the_lock_date(
     read: list[list[str]] = []
 
     def spy(
-        history: Sequence[Match], cfg: Config, grid: Sequence[Settings], default: Settings
+        history: Sequence[Match],
+        cfg: Config,
+        grid: Sequence[Settings],
+        default: Settings,
+        group: Group,
     ) -> FittedBaseline[Settings]:
         read.append([match.match_id for match in history])
         return fitted(default, 1.0)

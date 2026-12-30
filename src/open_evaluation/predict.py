@@ -14,7 +14,7 @@ from open_engine import (
     replay,
 )
 
-from .eligibility import DOUBLES_FAMILY
+from .eligibility import DOUBLES_FAMILY, SIDE_OUT_DOUBLES
 
 # The formats whose ratings a report shows. The export has no other (METHOD.md section 2).
 RATED_FORMATS = (RatingFormat.DOUBLES, RatingFormat.SINGLES)
@@ -42,6 +42,29 @@ def predict(
         score_from=score_from,
     )
     return [prediction for prediction in predictions if prediction.match_id in doubles]
+
+
+def predict_other_groups(
+    ledger: Iterable[Match], cfg: Config, score_from: date | None = None
+) -> list[PrequentialPrediction]:
+    """The same for every match from score_from on that is not side-out doubles.
+
+    One pass over the ledger predicts all of these groups. The engine calibrates each match with
+    the value that the settings declare for its scoring.
+    """
+    matches = list(ledger)
+    others = {match.match_id for match in matches if not SIDE_OUT_DOUBLES.has(match)}
+    if not others:
+        return []
+    predictions = prequential_predictions(
+        matches,
+        cfg=cfg,
+        scoring=None,
+        burn_in_matches=0,
+        mode="scheduled",
+        score_from=score_from,
+    )
+    return [prediction for prediction in predictions if prediction.match_id in others]
 
 
 def rate(ledger: Iterable[Match], cfg: Config, stop: date) -> Ratings:

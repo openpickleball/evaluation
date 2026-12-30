@@ -2,21 +2,36 @@
 import os
 import random
 import subprocess
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import date
 from pathlib import Path
 
 import pytest
-from open_engine import GameFormat, Match, MatchType, RatingFormat
+from open_engine import GameFormat, Match, MatchType, RatingFormat, ScoringType, ledger_order
 
 from open_evaluation import OpenEvalError
 from open_evaluation.cli import main
-from open_evaluation.dataset import MATCHES_FILE, MatchRecord, SubmittedVia, data_version
+from open_evaluation.dataset import (
+    MATCHES_FILE,
+    MatchRecord,
+    SubmittedVia,
+    data_version,
+    matches_csv,
+)
+from open_evaluation.eligibility import (
+    GROUPS,
+    RALLY_DOUBLES,
+    RALLY_SINGLES,
+    SIDE_OUT_DOUBLES,
+    SIDE_OUT_SINGLES,
+    group_of,
+)
 from open_evaluation.paths import PrivatePathError
 from open_evaluation.standin import (
     TOURNAMENT_DATES,
     _Season,
     generate,
+    rally_game,
     side_out_game,
     write_stand_in,
 )
@@ -162,6 +177,65 @@ def test_only_the_serving_team_scores() -> None:
     for a, b in (side_out_game(rng, 0.5) for _ in range(200)):
         assert max(a, b) >= 11
         assert abs(a - b) == 2 if max(a, b) > 11 else abs(a - b) >= 2
+
+
+@pytest.mark.parametrize(("seed", "version"), [(1, "5c9cc59ea2ae"), (7, "b8c50841b7e3")])
+def test_a_seed_gives_the_same_bytes_as_ever(seed: int, version: str) -> None:
+    assert data_version(matches_csv(generate(seed))) == version
+
+
+@pytest.fixture(scope="module")
+def every_group() -> list[MatchRecord]:
+    return generate(1, every_group=True)
+
+
+def test_every_group_leaves_the_other_matches_as_they_were(
+    records: list[MatchRecord], every_group: list[MatchRecord]
+) -> None:
+    doubles = [one for one in every_group if group_of(one.match) is SIDE_OUT_DOUBLES]
+    assert doubles == records
+    assert generate(1, every_group=True) == every_group
+    assert generate(2, every_group=True) != every_group
+
+
+def test_every_group_is_there_and_in_the_order_of_play(every_group: list[MatchRecord]) -> None:
+    matches = [one.match for one in every_group]
+    assert matches == sorted(matches, key=ledger_order)
+    counts = Counter(group_of(match) for match in matches)
+    assert counts.keys() == set(GROUPS)
+    assert counts[RALLY_SINGLES] < 100 < min(counts[SIDE_OUT_SINGLES], counts[RALLY_DOUBLES])
+
+
+def test_the_scores_of_every_group_keep_the_rules_of_its_game(
+    every_group: list[MatchRecord],
+) -> None:
+    lengths = set()
+    for match in (one.match for one in every_group):
+        rules = match.game_format
+        lengths.add((rules.scoring, rules.points_to))
+        for points in match.games:
+            assert max(points) >= rules.points_to and abs(points[0] - points[1]) >= 2
+            # A game ends as soon as it is won.
+            assert max(points) == rules.points_to or abs(points[0] - points[1]) == 2
+    rally = {points for scoring, points in lengths if scoring is ScoringType.RALLY}
+    assert (rally, len(lengths)) == ({11, 15, 21}, 4)
+
+
+def test_every_rally_scores_a_point_in_a_rally_game() -> None:
+    assert rally_game(random.Random(1), 1.0, 15) == (15, 0)
+    assert rally_game(random.Random(1), 0.0, 11) == (0, 11)
+
+
+def test_side_out_singles_have_one_server_a_turn() -> None:
+    assert {side_out_game(random.Random(n), 1.0, servers=1) for n in range(9)} == {(11, 0)}
+    games = [side_out_game(random.Random(n), 0.5, servers=1) for n in range(50)]
+    assert games != [side_out_game(random.Random(n), 0.5) for n in range(50)]
+
+
+def test_the_command_writes_every_group(tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    assert main(["stand-in", "--out", str(out), "--seed", "1", "--every-group"]) == 0
+    assert (out / MATCHES_FILE).read_bytes() == matches_csv(generate(1, every_group=True))
 
 
 def test_the_seed_decides_the_file(tmp_path: Path) -> None:

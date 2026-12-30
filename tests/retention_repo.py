@@ -17,7 +17,7 @@ from export_rows import counts_json, export_csv, export_row
 from lock_repo import at
 from open_evaluation import retention
 from open_evaluation.cli import main
-from open_evaluation.count import CountRun, read_runs
+from open_evaluation.count import CountRun, GroupCounts, read_runs
 from open_evaluation.cycle_plan import standard_plan
 from open_evaluation.lock_record import LockRecord, render_lock
 from open_evaluation.monitor_record import MonitorRun, counts_to_monitor
@@ -222,6 +222,7 @@ class Kept:
             matches_sha256=export.matches_sha256,
             rows_after_run_date=0,
             eligible_in_window=400,
+            eligible_by_group=GroupCounts(400, 0, 0, 0),
             missed_mondays=(),
             stop=stop or None,
         )

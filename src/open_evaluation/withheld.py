@@ -44,9 +44,10 @@ def shown_kinds(matches: Iterable[Match]) -> list[MatchType]:
 
 
 def counts_only(data: CycleData) -> frozenset[str]:
-    """The systems without numbers: DEFAULTS, CANDIDATE, both or neither.
+    """The systems without numbers on side-out doubles: DEFAULTS, CANDIDATE, both or neither.
 
-    Every baseline predicts every doubles match, so none can be one. When only the two
+    The other groups have a rule of their own (group_results.basis). Every baseline predicts
+    every match, so none can be one. When only the two
     together give a few matches away, the defaults give way.
     """
     default, candidate = data.default, data.candidate
@@ -92,7 +93,7 @@ def _gives_a_few(data: CycleData, factor: Callable[[Match], int]) -> bool:
 
 
 def shown_systems(data: CycleData) -> dict[str, frozenset[str]]:
-    """The scored matches of each system that has numbers, by its name."""
+    """The scored side-out doubles of each system that has numbers on them, by its name."""
     hidden = counts_only(data)
     systems = {DEFAULTS: data.default, CANDIDATE: data.candidate}
     return {

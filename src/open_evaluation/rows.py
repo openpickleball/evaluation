@@ -27,6 +27,7 @@ from .baselines import (
     team_a_won,
 )
 from .cycle_data import CycleData
+from .eligibility import SIDE_OUT_DOUBLES, Group
 from .engine_run import Prediction
 from .glicko2 import DEFAULT_GLICKO2, GLICKO2_GRID, Glicko2Settings
 from .intervals import (
@@ -75,7 +76,8 @@ class Estimate:
     So both are None on fewer than 30 dates, where their ends could give away the results of single
     matches (intervals.LEAST_SHOWN_DATES). Only a private estimate has them from 4 dates on.
 
-    withheld says that there is no value because its rating system gets counts only.
+    withheld says that there is no value, because its rating system gets counts only, or because
+    this number would give the results of a few matches (group_results).
     """
 
     matches: int
@@ -106,7 +108,7 @@ class Row:
 
 @dataclass(frozen=True)
 class TunedBaseline:
-    """A system as its tuned rows use it, with every doubles-family match of the ledger."""
+    """A system as its tuned rows use it, with every match of the ledger in the group's formats."""
 
     fitted: FittedBaseline[Settings]
     uncalibrated: Mapping[str, float]
@@ -240,31 +242,60 @@ def withheld_estimate(matches: int) -> Estimate:
     return Estimate(matches, None, None, None, withheld=matches > 0)
 
 
+@dataclass(frozen=True)
+class Predicted:
+    """The scored matches of one group, and the predictions that the rows of a table need.
+
+    history_eligible counts the matches of the group that the baselines can be tuned on. withheld
+    says that the engine's defaults get counts only.
+    """
+
+    group: Group
+    scored: tuple[Match, ...]
+    locked: Mapping[str, Prediction]
+    default: Mapping[str, Prediction]
+    history_eligible: int
+    withheld: bool
+
+
 def build_table(data: CycleData, resamples: int = RESAMPLES) -> Table:
-    """Every row of section 6. The baselines are tuned on the matches through the lock date."""
+    """Every row of section 6, on side-out doubles."""
+    found = Predicted(
+        group=SIDE_OUT_DOUBLES,
+        scored=data.scored,
+        locked=data.locked,
+        default=data.default,
+        history_eligible=data.history_eligible,
+        withheld=DEFAULTS in counts_only(data),
+    )
+    return build_rows(data, found, resamples)
+
+
+def build_rows(data: CycleData, found: Predicted, resamples: int = RESAMPLES) -> Table:
+    """The rows of a group. The baselines are tuned on its matches through the lock date."""
     history = [match for match in data.ledger if match.played_on <= data.lock_date]
+    formats = found.group.formats
     tuned: dict[str, TunedBaseline] = {}
     defaults: dict[str, Mapping[str, float]] = {}
     for name, (grid, default) in _SYSTEMS.items():
-        fitted = fit(history, data.cfg, grid, default)
-        defaults[name] = probabilities(data.ledger, default)
+        fitted = fit(history, data.cfg, grid, default, found.group)
+        defaults[name] = probabilities(data.ledger, default, formats)
         raw = (
             defaults[name]
             if fitted.settings == default
-            else probabilities(data.ledger, fitted.settings)
+            else probabilities(data.ledger, fitted.settings, formats)
         )
         calibrated = {key: calibrate_win_probability(p, fitted.a) for key, p in raw.items()}
         tuned[name] = TunedBaseline(fitted, raw, calibrated)
 
     baselines = [*defaults.values(), *(one.uncalibrated for one in tuned.values())]
-    if any(match.match_id not in found for match in data.scored for found in baselines):
+    if any(match.match_id not in one for match in found.scored for one in baselines):
         raise ValueError("a baseline declined a scored match, and its rows would have to go")
     # Only the engine's defaults can decline a match. With counts only they take none out.
-    withheld = DEFAULTS in counts_only(data)
-    by_default = tuple(match for match in data.scored if match.match_id in data.default)
+    by_default = tuple(match for match in found.scored if match.match_id in found.default)
     publishes(by_default)
-    common = data.scored if withheld else by_default
-    locked = engine_values(common, data.locked)
+    common = found.scored if found.withheld else by_default
+    locked = engine_values(common, found.locked)
 
     def row(name: str, values: Values, settings: str = "", note: str = "") -> Row:
         return Row(
@@ -287,14 +318,14 @@ def build_table(data: CycleData, resamples: int = RESAMPLES) -> Table:
             _estimates(common, locked, resamples),
             {},
         ),
-        _counts_row(data, len(by_default), locked)
-        if withheld
-        else row(DEFAULTS, engine_values(common, data.default), "Config()"),
+        _counts_row(found, len(by_default), locked)
+        if found.withheld
+        else row(DEFAULTS, engine_values(common, found.default), "Config()"),
     ]
     for name, (_, default) in _SYSTEMS.items():
         one = tuned[name]
         settings = _describe(one.fitted.settings)
-        untuned = "" if one.fitted.tuned else _untuned_note(data.history_eligible)
+        untuned = "" if one.fitted.tuned else _untuned_note(found.history_eligible)
         rows += [
             row(
                 f"{name}, tuned and calibrated",
@@ -310,7 +341,9 @@ def build_table(data: CycleData, resamples: int = RESAMPLES) -> Table:
             ),
             row(f"{name}, default", win_values(common, defaults[name]), _describe(default)),
         ]
-    calls = {match.match_id: higher_rated(data.locked[match.match_id].expected) for match in common}
+    calls = {
+        match.match_id: higher_rated(found.locked[match.match_id].expected) for match in common
+    }
     hard = win_values(common, calls)
     del hard["log_loss"]  # not defined for a call of 1 or 0
     rows += [
@@ -320,9 +353,9 @@ def build_table(data: CycleData, resamples: int = RESAMPLES) -> Table:
     return Table(common, tuple(rows), tuned)
 
 
-def _counts_row(data: CycleData, predicted: int, metrics: Collection[str]) -> Row:
+def _counts_row(found: Predicted, predicted: int, metrics: Collection[str]) -> Row:
     """The row of the engine's defaults when it gets counts only."""
-    declined = len(data.scored) - predicted
+    declined = len(found.scored) - predicted
     return Row(
         name=DEFAULTS,
         settings="Config()",

@@ -3,6 +3,7 @@
 
 from collections import Counter
 from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
 from datetime import date
 
 from open_engine import Config, Match, RatingFormat, ScoringType, ledger_order
@@ -15,19 +16,51 @@ DOUBLES_FAMILY = frozenset(
         RatingFormat.DOUBLES_WOMEN,
     }
 )
+SINGLES_FAMILY = frozenset({RatingFormat.SINGLES})
 BURN_IN = 5
 _WIN_MODEL_WIN_BY = (1, 2)  # the engine gives no win probability for any other
 
 
-def eligible(ledger: Iterable[Match], cfg: Config, burn_in: int = BURN_IN) -> list[Match]:
-    """The burn-in-eligible matches of the whole ledger, in order of play.
+@dataclass(frozen=True)
+class Group:
+    """Matches whose results a report never pools with those of others (METHOD.md section 3)."""
+
+    name: str
+    formats: frozenset[RatingFormat]
+    scoring: ScoringType
+
+    def has(self, match: Match) -> bool:
+        return match.rating_format in self.formats and match.game_format.scoring is self.scoring
+
+
+SIDE_OUT_DOUBLES = Group("side-out doubles", DOUBLES_FAMILY, ScoringType.SIDE_OUT)
+SIDE_OUT_SINGLES = Group("side-out singles", SINGLES_FAMILY, ScoringType.SIDE_OUT)
+RALLY_DOUBLES = Group("rally doubles", DOUBLES_FAMILY, ScoringType.RALLY)
+RALLY_SINGLES = Group("rally singles", SINGLES_FAMILY, ScoringType.RALLY)
+# These have results for information only. The first group closes a window and decides.
+OTHER_GROUPS = (SIDE_OUT_SINGLES, RALLY_DOUBLES, RALLY_SINGLES)
+GROUPS = (SIDE_OUT_DOUBLES, *OTHER_GROUPS)
+
+
+def group_of(match: Match) -> Group:
+    """The one group of a match. Every match is in one."""
+    return next(group for group in GROUPS if group.has(match))
+
+
+def eligible(
+    ledger: Iterable[Match],
+    cfg: Config,
+    burn_in: int = BURN_IN,
+    group: Group = SIDE_OUT_DOUBLES,
+) -> list[Match]:
+    """The burn-in-eligible matches of a group in the whole ledger, in order of play.
 
     It never reads a score, so the count that closes a window cannot depend on one.
     """
     return [
         match
         for match, fewest in with_fewest_earlier(ledger, cfg)
-        if fewest >= burn_in and _is_scorable(match, cfg)
+        if fewest >= burn_in and group.has(match) and _has_win_model(match, cfg)
     ]
 
 
@@ -68,11 +101,9 @@ def with_longest_break(ledger: Iterable[Match], cfg: Config) -> Iterator[tuple[M
                 last[player, kind.parent] = match.played_on
 
 
-def _is_scorable(match: Match, cfg: Config) -> bool:
+def _has_win_model(match: Match, cfg: Config) -> bool:
     rules = match.game_format
     return (
-        match.rating_format in DOUBLES_FAMILY
-        and rules.scoring is ScoringType.SIDE_OUT
-        and (rules.scoring, rules.points_to) in cfg.allowed_game_formats
-        and rules.win_by in _WIN_MODEL_WIN_BY
-    )
+        rules.scoring,
+        rules.points_to,
+    ) in cfg.allowed_game_formats and rules.win_by in _WIN_MODEL_WIN_BY

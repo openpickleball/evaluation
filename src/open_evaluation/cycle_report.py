@@ -34,7 +34,9 @@ from .deviations import (
     RunKind,
     UnpublishedDeviation,
 )
+from .eligibility import BURN_IN
 from .ended import ENDED_FILE, ended_file
+from .group_report import TITLE, plain_counts, singles_and_rally, untested, untuned
 from .information import LOCKED, MIN_MATCHES, TUNED_ELO, window_play
 from .information_report import (
     bias,
@@ -57,6 +59,7 @@ from .report_numbers import (
     by_date,
     count,
     interval,
+    metric_table,
     percent,
     two_way,
     value,
@@ -178,6 +181,7 @@ def _blocks(result: CycleResult) -> list[str]:
     return [
         *blocks,
         *information_only(result),
+        *singles_and_rally(result),
         *self_submitted(result),
         *_scored(result),
         *_deviations(result),
@@ -355,11 +359,18 @@ def _summary(result: CycleResult) -> list[str]:
         heading(2, "In plain language"),
         paragraph(
             "OPEN gives every player a rating and uses it to predict who wins a match. This "
-            "report checks those predictions on doubles matches that players, organizers and "
+            "report checks those predictions on matches that players, organizers and "
             f"partner apps submitted and that were played from {data.window_start} to "
             f"{data.stop}. The engine that was checked is version "
             f"{code(release.engine_version)} with the settings {code(release.parameter_set)}. "
             "Every prediction for a match uses only matches played before it.",
+        ),
+        paragraph(
+            "Where a part of this report does not say which matches it is about, they are doubles "
+            "matches with side-out scoring, called side-out doubles.",
+            "Singles and matches with rally scoring are only counted here."
+            if data.too_few
+            else f'Singles and matches with rally scoring have the part "{TITLE}".',
         ),
     ]
     if result.is_deviation:
@@ -380,12 +391,13 @@ def _summary(result: CycleResult) -> list[str]:
 def _no_result(result: CycleResult) -> list[str]:
     """Why there is no result, and what that means for a candidate."""
     scored = len(result.data.scored)
-    many = count(scored, "match was", "matches were") if scored else "No match was"
+    one, more = "match of side-out doubles was", "matches of side-out doubles were"
+    many = count(scored, one, more) if scored else f"No {one}"
     blocks = [
         paragraph(
-            f"{many} scored. That is fewer than {MIN_MATCHES}, so this report gives no result and "
-            "cannot say how good the predictions are. The numbers of so few matches say little "
-            "about the engine and much about single matches."
+            f"{many} scored. That is fewer than {MIN_MATCHES}, so this report gives no result, "
+            "also not for other matches, and cannot say how good the predictions are. The "
+            "numbers of so few matches say little about the engine and much about single matches."
         )
     ]
     if result.data.plan.candidate is None:
@@ -443,9 +455,10 @@ def _against_elo(result: CycleResult) -> str:
             "direction, can be chance."
         )
     setting = (
-        "Elo was tuned on the matches before this cycle."
+        "Elo was tuned on the side-out doubles before this cycle."
         if result.table.tuned["Elo"].fitted.tuned
-        else "Elo ran at its default settings, because the cycle's history is too small to tune it."
+        else "Elo ran at its default settings, because the cycle's history of side-out doubles "
+        "is too small to tune it."
     )
     return paragraph(
         "The main measure is the Brier score. It says how far the predicted chances were from "
@@ -805,7 +818,7 @@ def _baselines(result: CycleResult) -> list[str]:
         ),
     ]
     for metric in WIN_METRICS:
-        blocks += [heading(3, METRICS[metric]), _metric_table(rows, metric)]
+        blocks += [heading(3, METRICS[metric]), metric_table(rows, metric)]
         if metric == "log_loss":
             blocks.append(
                 paragraph("Log loss is not defined for a call of 1 or 0, which can be fully wrong.")
@@ -829,29 +842,6 @@ def _baselines(result: CycleResult) -> list[str]:
     ]
 
 
-def _metric_table(rows: Iterable[Row], metric: str) -> str:
-    return table(
-        (
-            "Row",
-            f"{METRICS[metric]}, two-way interval",
-            "Date interval",
-            "Row minus locked release, two-way interval",
-            "Date interval",
-        ),
-        [(row.name, *_metric_cells(row, metric)) for row in rows],
-    )
-
-
-def _metric_cells(row: Row, metric: str) -> tuple[str, ...]:
-    if metric not in row.metrics:
-        return ("not defined",) * 4
-    score = (two_way(row.metrics[metric]), by_date(row.metrics[metric]))
-    if metric not in row.differences:
-        return (*score, "reference", "reference")
-    found = row.differences[metric]
-    return (*score, two_way(found, signed=True), by_date(found, signed=True))
-
-
 def _time(moment: datetime) -> str:
     return f"{moment.astimezone(UTC):%Y-%m-%d %H:%M} UTC"
 
@@ -860,11 +850,20 @@ def _scored(result: CycleResult) -> list[str]:
     data, release, stopped = result.data, result.release, result.stopped
     play = window_play(data)
     if stopped.reached:
-        cause = f"the count reached {TARGET} eligible matches on that date"
+        cause = f"the count reached {TARGET} eligible matches of side-out doubles on that date"
     else:
-        cause = f"12 months had passed with fewer than {TARGET} eligible matches"
-    baselines = ""
-    if result.table is not None:
+        cause = (
+            f"12 months had passed with fewer than {TARGET} eligible matches of side-out doubles"
+        )
+    baselines, others, by_group = "", [], []
+    if result.table is None:
+        by_group = [
+            paragraph("Singles and rally matches are counted by group, and have no result here."),
+            plain_counts(data),
+        ]
+    else:
+        many = sum(len(one.window) for one in data.groups)
+        others = [f'Singles and rally matches of the window: {many}, in the part "{TITLE}"']
         tuned = result.table.tuned["Elo"].fitted.tuned
         baselines = f". The baselines {'were' if tuned else 'were not'} tuned on them"
     return [
@@ -883,26 +882,27 @@ def _scored(result: CycleResult) -> list[str]:
                 f"{_time(result.export_due)}",
                 f"Matches of any kind up to the stopping date: {len(data.records)}. Matches after "
                 f"it, which nothing here has read: {data.rows_after_stop}",
+                f"Matches of any kind in the window: {len(data.window)}",
+                *others,
+                f"Tournaments in the window: {play.tournaments}, with "
+                f"{count(play.tournament_matches, 'match', 'matches')} of any kind",
             )
         ),
         paragraph(
-            "A match is eligible when it is doubles with side-out scoring and each of its four "
-            "players has at least 5 earlier matches in its rating format."
+            "The next counts are of side-out doubles alone. Such a match is eligible when each of "
+            f"its four players has at least {BURN_IN} earlier matches in doubles, under either "
+            "scoring."
         ),
         bullets(
             (
-                f"Matches of any kind in the window: {len(data.window)}",
                 f"Eligible matches in the window: {len(data.eligible_window)}",
                 "Flag: eligible matches of the window that the locked release declined: "
                 f"{data.disagreements}",
                 f"Scored matches: {len(data.scored)}",
-                f"Singles matches in the window, not scored: {play.singles}",
-                f"Rally matches in the window, not scored: {play.rally}",
-                f"Tournaments in the window: {play.tournaments}, with "
-                f"{count(play.tournament_matches, 'match', 'matches')}",
                 f"Eligible matches of the history: {data.history_eligible}{baselines}",
             )
         ),
+        *by_group,
     ]
 
 
@@ -1350,9 +1350,10 @@ def _limitations(result: CycleResult) -> list[str]:
         "A match with an open or expired dispute is not scored, and a match that nobody confirmed "
         "never counts. So a match can be missing for a reason that is tied to its result.",
     ]
-    untested = "Play between a stopping date and the next lock is history that no cycle tests."
+    between = "Play between a stopping date and the next lock is history that no cycle tests."
+    groups = [text] if (text := untested(result)) else []
     if result.data.too_few:
-        return [heading(2, "Limitations"), bullets([*about_data, untested])]
+        return [heading(2, "Limitations"), bullets([*about_data, between, *groups])]
     items = [
         *about_data,
         "Groups of players who rarely meet others are rated against each other only. A closed "
@@ -1360,22 +1361,21 @@ def _limitations(result: CycleResult) -> list[str]:
         f"Every player starts at the same rating, {result.data.cfg.default_rating} in this "
         "release, so the engine predicts worst for new players.",
         "The win probability treats every point as independent, which fits side-out scoring only "
-        "roughly. One calibration value corrects the overall sharpness and nothing else.",
+        "roughly. One calibration value for each scoring corrects the overall sharpness and "
+        "nothing else.",
         "Within a day, the order of play comes from what was submitted and can be wrong.",
         "The same players recur across dates, so matches are not independent. The two-way "
         "interval allows for this and errs wide. Neither interval is exact.",
         "This is a replay of the final list of matches. Players saw ratings from the matches that "
         "were submitted at the time, and those can differ.",
-        untested,
+        between,
+        *groups,
         f"A cycle of about {TARGET} matches cannot show a small difference. In an earlier "
         "simulation of that size, the interval of a Brier score difference reached about 0.014 to "
         "each side.",
     ]
-    if not result.table.tuned["Elo"].fitted.tuned:
-        items.append(
-            "The baselines ran at their default settings, because the history is too small to tune "
-            "them. A tuned baseline might do better."
-        )
+    if text := untuned(result):
+        items.append(text)
     if (ran := result.release.parameter_set) in result.like_v1:
         same = "" if ran == "v1" else f"have the rating settings of {code('v1')}, which "
         items.append(f"The settings {code(ran)} {same}{_FITTED}")
@@ -1384,6 +1384,12 @@ def _limitations(result: CycleResult) -> list[str]:
         items.append(
             f"The settings {code(ran)} {same} those of {code('v1')} in other rating units. "
             f"They {_FITTED}"
+        )
+    if ran in result.like_v1 | result.like_v2:
+        items.append(
+            f"The settings {code(ran)} were never fitted on singles or on rally matches. In "
+            "singles the calibration value is the one from doubles, and the one for rally scoring "
+            "is a chosen start and no fit."
         )
     if result.comparison is not None and not result.data.untested:
         items.append(

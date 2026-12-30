@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The demonstration of a whole cycle: what it leaves, and that it reaches no real repository."""
 
+import csv
 import io
 import os
 import subprocess
@@ -18,6 +19,7 @@ from open_evaluation import cli
 from open_evaluation.terms import read_pdf
 from score_repo import FEW, ScorePlace
 from stand_in_cycle import MARK, DemonstrationError, demonstrate, main, open_eval_at
+from test_cycle_report import headings, part
 
 # Only what a lock or a score could make, because other work can go on in the checkout.
 _MADE_BY_A_CYCLE = (
@@ -101,6 +103,31 @@ def test_the_plan_the_report_and_the_pdf_say_what_they_are(shown: Demonstration)
     assert report.split("\n\n")[1] == MARK
     words = "".join(read_pdf(shown.pdf.read_bytes())[0].split())
     assert "".join(MARK.strip("*").split()) in words
+
+
+def test_the_report_has_the_four_groups(shown: Demonstration) -> None:
+    folder = shown.pdf.parent
+    text = part((folder / "report.md").read_text(), "Singles and rally matches")
+    counts = {
+        cells[1]: int(cells[4])
+        for line in text.splitlines()
+        if len(cells := [cell.strip() for cell in line.split("|")]) == 6 and cells[4].isdigit()
+    }
+    assert counts.keys() == {
+        "Side-out doubles",
+        "Side-out singles",
+        "Rally doubles",
+        "Rally singles",
+    }
+    assert min(counts["Side-out singles"], counts["Rally doubles"]) >= 100
+    assert 0 < counts["Rally singles"] < 100
+    assert headings(text, 3) == ["Side-out singles", "Rally doubles"]
+    assert "This cycle has no result for rally singles" in text
+    with (folder / "groups.csv").open() as file:
+        rows = [row for row in csv.DictReader(file) if row["kind"] == "score"]
+    assert {row["group"] for row in rows} == {"side-out singles", "rally doubles"}
+    words = "".join(read_pdf(shown.pdf.read_bytes())[0].split())
+    assert "Thiscyclehasnoresultforrallysingles" in words
 
 
 def test_the_report_and_its_pdf_are_committed(shown: Demonstration) -> None:

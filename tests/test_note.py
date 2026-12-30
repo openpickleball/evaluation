@@ -21,7 +21,7 @@ from conftest import git, match_id
 from lock_repo import TERM, FakeClock, at
 from open_evaluation import OpenEvalError, note
 from open_evaluation.cli import build_parser, main
-from open_evaluation.count import CountRun, read_runs
+from open_evaluation.count import CountRun, GroupCounts, read_runs
 from open_evaluation.lock_correction import read_lock
 from open_evaluation.monitor_record import Checkpoint, MonitorRun
 from open_evaluation.note import NoteError, add_note
@@ -59,6 +59,7 @@ def add_count(place: ScorePlace, day: date, missed: Sequence[date]) -> None:
         matches_sha256=export.matches_sha256,
         rows_after_run_date=0,
         eligible_in_window=22,
+        eligible_by_group=GroupCounts(22, 0, 0, 0),
         missed_mondays=tuple(missed),
         stop=None,
     )

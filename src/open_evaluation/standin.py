@@ -7,6 +7,9 @@ doubles matches. The numbers it leads to say nothing about real play.
 
 An invented true skill is the only measure of how well a player plays. It takes
 a small random step between dates, and it decides the chance to win each rally.
+
+With every group there are singles and rally matches too, on the league nights. They are
+invented apart, so the other matches are the same with and without them.
 """
 
 import argparse
@@ -18,10 +21,17 @@ from datetime import date, timedelta
 from itertools import combinations
 from pathlib import Path
 
-from open_engine import GameFormat, Match, MatchType, RatingFormat
+from open_engine import GameFormat, Match, MatchType, RatingFormat, ScoringType, ledger_order
 
 from . import OpenEvalError
 from .dataset import MATCHES_FILE, MatchRecord, SubmittedVia, write_matches
+from .eligibility import (
+    RALLY_DOUBLES,
+    RALLY_SINGLES,
+    SIDE_OUT_SINGLES,
+    SINGLES_FAMILY,
+    Group,
+)
 from .output import say
 from .paths import private_path
 from .validate import validate
@@ -51,6 +61,13 @@ RALLY_SLOPE = 0.35
 # The share of a tournament's entrants who never play in the league.
 FIRST_TOURNAMENT_ONLY_SHARE = 0.25
 LATER_TOURNAMENT_ONLY_SHARE = 0.5
+
+# The other groups, on each league night. Few people play singles, so they meet often.
+SINGLES_PLAYERS = 24
+SINGLES_MATCHES = 16
+RALLY_DOUBLES_MATCHES = 14
+RALLY_SINGLES_MATCHES = 1
+RALLY_LENGTHS = (11, 15, 21)
 
 GAME = GameFormat()  # side-out to 11, win by 2, no cap
 CLUB = "C-TEST-0001"
@@ -84,11 +101,19 @@ def _league_nights(rng: random.Random) -> list[date]:
     return sorted([history[0], history[-1], *middle, *rng.sample(later, LATER_NIGHTS)])
 
 
-def side_out_game(rng: random.Random, rally_a: float) -> tuple[int, int]:
-    """The points of one doubles game, when team A wins each rally with chance rally_a.
+def rally_game(rng: random.Random, rally_a: float, points_to: int) -> tuple[int, int]:
+    """The points of one game in which every rally scores, won by 2."""
+    score = [0, 0]
+    while max(score) < points_to or abs(score[0] - score[1]) < GAME.win_by:
+        score[0 if rng.random() < rally_a else 1] += 1
+    return score[0], score[1]
+
+
+def side_out_game(rng: random.Random, rally_a: float, servers: int = 2) -> tuple[int, int]:
+    """The points of one game, when team A wins each rally with chance rally_a.
 
     Only the serving team scores. The first service turn has one server, and
-    every later one has two.
+    every later one has two, or one in singles.
     """
     score = [0, 0]
     serving = 0 if rng.random() < 0.5 else 1
@@ -102,15 +127,18 @@ def side_out_game(rng: random.Random, rally_a: float) -> tuple[int, int]:
         else:
             servers_left -= 1
             if servers_left == 0:
-                serving, servers_left = 1 - serving, 2
+                serving, servers_left = 1 - serving, servers
 
 
 class _Season:
     """The matches so far, and the true skills as they stand on the current day."""
 
-    def __init__(self, seed: int) -> None:
+    def __init__(self, seed: int, *, every_group: bool = False) -> None:
         self.rng = random.Random(seed)
         self.records: list[MatchRecord] = []
+        # The other groups draw from a generator of their own, and move nothing of the rest.
+        self.others = random.Random(f"every group {seed}") if every_group else None
+        self.other_records: list[MatchRecord] = []
 
     def play_all(self) -> list[MatchRecord]:
         nights = _league_nights(self.rng)
@@ -123,7 +151,11 @@ class _Season:
                 self._tournament(day)
             else:
                 self._league_night(day, (day - nights[0]) / (nights[-1] - nights[0]))
-        return self.records
+                if self.others is not None:
+                    self._other_groups(self.others, day)
+        return sorted(
+            [*self.records, *self.other_records], key=lambda record: ledger_order(record.match)
+        )
 
     def _invent_players(self, nights: Sequence[date]) -> None:
         rng = self.rng
@@ -221,6 +253,53 @@ class _Season:
                 self._play((a1, a2), (b1, b2), day=day, sequence=sequence)
                 sequence += 1
 
+    def _other_groups(self, rng: random.Random, day: date) -> None:
+        """Singles and rally matches after the league's own, by players of that night."""
+        tonight = [record.match for record in self.records if record.match.played_on == day]
+        players = sorted({code for match in tonight for code in (*match.team_a, *match.team_b)})
+        first = [player.code for player in self.league[:SINGLES_PLAYERS]]
+        in_singles = [code for code in players if code in first]
+        for group, many, among in (
+            (SIDE_OUT_SINGLES, SINGLES_MATCHES, in_singles),
+            (RALLY_DOUBLES, RALLY_DOUBLES_MATCHES, players),
+            (RALLY_SINGLES, RALLY_SINGLES_MATCHES, in_singles),
+        ):
+            for _ in range(many):
+                self._play_other(rng, group, day, among)
+
+    def _play_other(
+        self, rng: random.Random, group: Group, day: date, among: Sequence[str]
+    ) -> None:
+        size = 1 if group.formats == SINGLES_FAMILY else 2
+        if len(among) < 2 * size:
+            # Too few of them came that night. Nothing is drawn, so all else stays the same.
+            return
+        chosen = rng.sample(among, 2 * size)
+        team_a, team_b = sorted((tuple(sorted(chosen[:size])), tuple(sorted(chosen[size:]))))
+        gap = sum(self.skill[code] for code in team_a) - sum(self.skill[code] for code in team_b)
+        rally_a = 1 / (1 + math.exp(-RALLY_SLOPE * gap / size))
+        if group.scoring is ScoringType.RALLY:
+            rules = GameFormat(ScoringType.RALLY, rng.choice(RALLY_LENGTHS))
+            points = rally_game(rng, rally_a, rules.points_to)
+        else:
+            rules, points = GAME, side_out_game(rng, rally_a, servers=size)
+        number = len(self.other_records) + 1
+        match = Match(
+            match_id=f"M-TEST-0001-{number:04d}",
+            team_a=team_a,
+            team_b=team_b,
+            games=(points,),
+            played_on=day,
+            rating_format=RatingFormat.SINGLES if size == 1 else RatingFormat.DOUBLES,
+            match_type=MatchType.LEAGUE,
+            best_of=1,
+            game_format=rules,
+            sequence=len(self.records) + number,
+        )
+        self.other_records.append(
+            MatchRecord(match, None, CLUB, SubmittedVia.APP, LEAGUE_APP, None)
+        )
+
     def _tournament(self, day: date) -> None:
         """One day with two divisions, each of three or four pools of four fixed teams."""
         rng = self.rng
@@ -272,30 +351,34 @@ class _Season:
         return sequence
 
 
-def generate(seed: int) -> list[MatchRecord]:
-    """The stand-in's matches in order of play. The same seed always gives the same ones."""
-    return _Season(seed).play_all()
+def generate(seed: int, every_group: bool = False) -> list[MatchRecord]:
+    """The stand-in's matches in order of play. The same seed always gives the same ones.
+
+    They are side-out doubles, and with every group also singles and rally matches among them.
+    """
+    return _Season(seed, every_group=every_group).play_all()
 
 
-def write_stand_in(out: Path, seed: int) -> None:
+def write_stand_in(out: Path, seed: int, every_group: bool = False) -> None:
     """Write a stand-in's matches.csv to a new or empty folder outside every checkout."""
     # validate refuses a data folder inside a checkout, so none is written there.
     folder = private_path(out)
     if folder.exists() and any(folder.iterdir()):
         raise OpenEvalError(f"{out} is not empty. Choose a new folder.")
     folder.mkdir(parents=True, exist_ok=True)
-    write_matches(folder / MATCHES_FILE, generate(seed))
+    write_matches(folder / MATCHES_FILE, generate(seed, every_group))
 
 
 def register(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     parser = commands.add_parser("stand-in", help="write synthetic matches to try the package on")
     parser.add_argument("--out", type=Path, required=True, help="a new or empty folder")
     parser.add_argument("--seed", type=int, required=True, help="the seed of the generator")
+    parser.add_argument("--every-group", action="store_true", help="add singles and rally matches")
     parser.set_defaults(run=_run)
 
 
 def _run(args: argparse.Namespace) -> int:
-    write_stand_in(args.out, args.seed)
+    write_stand_in(args.out, args.seed, args.every_group)
     summary = validate(args.out)
     say(f"matches: {summary.matches}")
     say(f"data_version: {summary.data_version}")

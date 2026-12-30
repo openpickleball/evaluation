@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 
 import pytest
-from open_engine import Config, Match, RatingFormat
+from open_engine import Config, GameFormat, Match, RatingFormat, ScoringType
 
 from conftest import DAY, engine_match, match_id, player
 from open_evaluation.baselines import (
@@ -17,6 +17,7 @@ from open_evaluation.baselines import (
     probabilities,
     team_a_won,
 )
+from open_evaluation.eligibility import GROUPS, RALLY_SINGLES, SIDE_OUT_SINGLES
 
 CFG = Config.published("v1")
 LOST = ((5, 11),)
@@ -169,3 +170,47 @@ def test_the_elo_settings() -> None:
 def test_the_simple_rows() -> None:
     assert [higher_rated(share) for share in (0.51, 0.5, 0.49)] == [1.0, 0.5, 0.0]
     assert COIN_FLIP == 0.5
+
+
+def in_singles(matches: list[Match]) -> list[Match]:
+    """The same matches in singles, between the first players of the teams."""
+    return [
+        replace(
+            match,
+            team_a=match.team_a[:1],
+            team_b=match.team_b[:1],
+            rating_format=RatingFormat.SINGLES,
+        )
+        for match in matches
+    ]
+
+
+@pytest.mark.parametrize("scoring", ScoringType)
+def test_a_group_is_tuned_from_400_matches_of_its_own_on(scoring: ScoringType) -> None:
+    group = SIDE_OUT_SINGLES if scoring is ScoringType.SIDE_OUT else RALLY_SINGLES
+    rules = GameFormat(scoring)
+    few, enough = (
+        [replace(match, game_format=rules) for match in in_singles(history(many, wins=1))]
+        for many in (399, 400)
+    )
+    default = FittedBaseline(DEFAULT_ELO, a=1.0, tuned=False)
+    assert fit(few, CFG, ELO_GRID, DEFAULT_ELO, group) == default
+    assert fit(enough, CFG, ELO_GRID, DEFAULT_ELO, group).tuned
+    # They count toward no other group.
+    for other in GROUPS:
+        if other is not group:
+            assert fit(enough, CFG, ELO_GRID, DEFAULT_ELO, other) == default
+
+
+def test_the_pools_of_singles_start_on_the_first_day_of_singles() -> None:
+    system = Fixed(0.5)
+    singles = in_singles([engine_match(3, day=9), engine_match(4, day=12)])
+    found = probabilities([engine_match(1), *singles], system, SIDE_OUT_SINGLES.formats)
+    assert system.first_days == [singles[0].played_on]
+    assert list(found) == [match_id(3), match_id(4)]
+
+
+def test_both_scorings_move_one_rating_of_a_baseline() -> None:
+    rally = replace(engine_match(1), game_format=GameFormat(ScoringType.RALLY))
+    found = probabilities([rally, engine_match(2, day=1)], DEFAULT_ELO)
+    assert found[match_id(2)] == pytest.approx(AFTER_A_WIN)

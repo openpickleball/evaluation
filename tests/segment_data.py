@@ -52,7 +52,7 @@ def cycle(played: Sequence[Played], rule: Rule = "parameter-set") -> CycleData:
     ]
     window = [_match(number, one) for number, one in enumerate(played)]
     data = cycle_of([*history, *window])
-    records = [_record(one, match_of(played, one.match.match_id)) for one in data.records]
+    records = [record_as(one, match_of(played, one.match.match_id)) for one in data.records]
     sides = {
         "locked": {one.match_id: Prediction(one.match_id, 0.6, 0.6) for one in history},
         "default": {},
@@ -95,7 +95,7 @@ def _match(number: int, one: Played) -> Match:
     )
 
 
-def _record(record: MatchRecord, one: Played | None) -> MatchRecord:
+def record_as(record: MatchRecord, one: Played | None) -> MatchRecord:
     if one is None:
         return record
     if one.submitter is None:

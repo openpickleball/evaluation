@@ -11,7 +11,7 @@ from datetime import UTC, date, datetime
 import pytest
 
 from notes_repo import OFF, QUIET, deviations_part, items, monitor_run
-from open_evaluation.count import CountRun
+from open_evaluation.count import CountRun, GroupCounts
 from open_evaluation.cycle_result import CycleResult
 from open_evaluation.monitor_record import Checkpoint, MonitorRun
 from open_evaluation.monitoring_report import Look, Monitoring, monitoring_blocks, summarize
@@ -45,6 +45,7 @@ def count(day: date) -> CountRun:
         matches_sha256="a" * 64,
         rows_after_run_date=0,
         eligible_in_window=0,
+        eligible_by_group=GroupCounts(0, 0, 0, 0),
         missed_mondays=(),
         stop=None,
     )
