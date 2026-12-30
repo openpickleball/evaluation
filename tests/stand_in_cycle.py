@@ -126,7 +126,7 @@ def demonstrate(out: Path, resamples: int = RESAMPLES) -> Path:
 def _run_cycle(resamples: int) -> Path:
     """The steps, in the current folder."""
     step("Invent the matches, and check them")
-    open_eval("stand-in", "--out", "stand-in", "--seed", "1")
+    open_eval("stand-in", "--out", "stand-in", "--seed", "1", "--every-group")
     open_eval("validate", "--data", "stand-in")
     records = parse_matches(Path("stand-in", MATCHES_FILE).read_bytes())
 
