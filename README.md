@@ -112,6 +112,27 @@ There are 7 made-up worlds, with 200 leagues each for three true weights: 0.50 (
 - **The bias grew with the number of matches.** In that world, with a true weight of 0.50, the mean fit went from 0.02 too high at 400 to 0.08 at 6,400. We expect that it does not go away with more, but no larger size was studied. In such a league, 6,400 matches take longer than the 18 months that an export may hold.
 - **In most other worlds the fit was too low, not too high**, where the true weight was above 0.5. That is one reason why the rule misses so much. Another is that its interval is wide on purpose, to keep mistakes rare.
 
+## What a rating gap means, on simulated leagues
+
+OPEN takes a gap of one rating point between two teams to mean a game of about 11-4: the stronger team wins about 73% of the points. We chose that value, and it could be wrong. [`METHOD.md`](METHOD.md#what-would-reopen-the-meaning-of-a-rating-gap) now has a rule that will look for a large miss, with the ratings that players estimate for themselves. [This study](reports/rating-gap-2026-12/rating-gap.md) asks whether that rule can be trusted. **Every number comes from leagues that we made up.** No real estimate was read, so the study doesn't say whether 11-4 is right.
+
+**Both conditions hold, the second one narrowly.** They were fixed before the run. The first is that the calculation finds the true share of points where we know it. The second is that a check stops false alarms and rarely stops a sound result. Nothing changes by itself: the choice of 11-4 is reopened only when two cycle reports in a row are off on the same side. No code here reads real estimates yet.
+
+There are 20 kinds of league, with 200 leagues each. Each was read at 2,500 and at 7,500 usable matches. A match is usable when all four players have at least 5 earlier matches and each team has at least one player with an estimate. In the "sound" leagues, courts are mixed at random or players are in three groups by level or by rating.
+
+| | What the study found |
+| --- | --- |
+| Is the share right in sound leagues? | Yes at 7,500: the typical error (the median) was from 0.8 points too low to 0.1 too high in the nine kinds, in percentage points of share. At 2,500 only with mixed courts: 0.5 to 0.6 points too low |
+| Does the check stop false alarms when courts follow the players' own estimates? | Yes: a false alarm in 1 of 400 at 7,500 and 0 of 400 at 2,500. But only 19 of those 400 had enough data for a verdict at 2,500, so that size shows little |
+| Does the check leave sound leagues alone? | Of those that had enough data for a verdict, it blocked 45 of 681 at 2,500 (6.6%, 95% interval 4.97% to 8.7%) and 0 of 1,653 at 7,500 |
+
+- **The second condition was close to failing.** It fails when the whole interval is above 5%. With one more blocked league the condition would have failed. 44 of the 45 were in leagues with groups by rating. A blocked league gets no verdict, not a wrong one.
+- **The check misses much when half of the rounds follow the players' own estimates.** At 7,500 the calculation then read 8.0 points too high. The check stopped only 28.0% of these leagues, and 71.5% ended in "no large miss found". When every round was made that way, it read 23.0 points too high, and the check stopped every league that had enough data.
+- **A habit that all players share goes unnoticed.** When everybody understated how far they are from the average by 20%, the calculation read 4.3 points too high with mixed courts at 7,500, and every league ended in "no large miss found".
+- **Leagues with groups need more matches.** With three groups by level or by rating, the result was precise enough for a verdict in 82 of 1,200 leagues at 2,500, and in 1,053 of 1,200 at 7,500. When each court had four players of about the same level, it was precise enough in 26 of 600 leagues even at 7,500.
+- **Good and bad days pull the result down.** When a team's form changed from match to match, the calculation read 2.2 points too low with three groups at 7,500. The study did not settle whether that is within its limit of 2 points.
+- **The rule finds only large misses.** When the result is only just precise enough, the measured share has to be below about 63% or above about 86% before the rule says anything against 11-4.
+
 ## Layout
 
 | Path | What it holds |
@@ -128,8 +149,9 @@ There are 7 made-up worlds, with 200 leagues each for three true weights: 0.50 (
 | `reports/reliability-2026-12/` | A study of reliability against the error of a rating on simulated leagues, with CSV and figure files. Its results depend on leagues that we made up |
 | `reports/win-weight-and-bridges-2026-12/` | A study of `win_weight` and of extra weight for matches between groups on simulated leagues, with CSV and figure files. Its results depend on leagues that we made up |
 | `reports/team-weight-2026-12/` | A study of how often the fit of the team weight is right on simulated leagues, with CSV and figure files. Its results depend on leagues that we made up |
+| `reports/rating-gap-2026-12/` | A study of whether the share of points at a rating gap of one point is measured right on simulated leagues, with CSV and figure files. Its results depend on leagues that we made up |
 | `preregistration/` | The plan for a pre-registered test on play after 2026-11-24, and its lock record. Withdrawn on 2026-12-05 and never scored; see its README |
-| `src/open_evaluation/`, `tests/` | The code for the next evaluation: the input validation, the privacy and wording checks, the weekly count and the lock of a cycle, the correction of a wrong lock record, the monitoring of the open window, the check of an engine release that changes only a label, the deletion of exports that are due, a cycle's score, report, PDF and ship decision, the scoring core (predictions, metrics, baselines, intervals), the simulations and a synthetic stand-in for the match data. A report on a candidate also has how far its ratings move, its results by match type, club and rating band, and the check of its change caps. The one on `team-weight` also has the results of lopsided teams and the fit of its value again. One candidate is built here: `team-weight`, another weight for the weaker player of a doubles team, on hold since 2026-12-27 so that no plan can use it, with the command that fits it |
+| `src/open_evaluation/`, `tests/` | The code for the next evaluation: the input validation, the privacy and wording checks, the weekly count and the lock of a cycle, the correction of a wrong lock record, the monitoring of the open window, the check of an engine release that changes only a label, the deletion of exports that are due, a cycle's score, report, PDF and ship decision, the scoring core (predictions, metrics, baselines, intervals), the calculation and the rule for the meaning of a rating gap, which only the simulations use so far, the simulations and a synthetic stand-in for the match data. A report on a candidate also has how far its ratings move, its results by match type, club and rating band, and the check of its change caps. The one on `team-weight` also has the results of lopsided teams and the fit of its value again. One candidate is built here: `team-weight`, another weight for the weaker player of a doubles team, on hold since 2026-12-27 so that no plan can use it, with the command that fits it |
 | `cycles/` | The format of a cycle's plan and result, how a cycle is locked, monitored and scored, how its lock record is corrected, and how exports are deleted. Each cycle that locks gets a folder here |
 | `label-changes/` | A record for each engine release that changed only a label and shipped without a cycle. The folder comes with the first one |
 | `release.json` | The engine release that the next lock takes up |
@@ -187,6 +209,12 @@ uv run open-eval study --name win-weight-and-bridges --out ../win-weight-and-bri
 
 ```sh
 uv run open-eval study --name team-weight --out ../team-weight --compare reports/team-weight-2026-12
+```
+
+**The study in `reports/rating-gap-2026-12/`**, in the same way. It took about 23 minutes with 16 processes:
+
+```sh
+uv run open-eval study --name rating-gap --out ../rating-gap --compare reports/rating-gap-2026-12
 ```
 
 **The tests**, on as many processors as the computer has:
