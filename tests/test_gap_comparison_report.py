@@ -123,6 +123,16 @@ def test_hidden_ends_leave_the_result(plain: CycleResult) -> None:
     assert "above the range" in text
 
 
+def test_a_reading_says_that_its_numbers_are_in_no_other_file(plain: CycleResult) -> None:
+    """The introduction of the whole part names information.csv for its intervals."""
+    says = "The numbers of this comparison are only in this report, and not in `information.csv`."
+    main = Interval(0.7449, 0.7012, 0.7871)
+    for found in (reading(main, 0.74), reading(main, 0.74, players=85)):
+        assert says in shown(plain, found)
+    none = text_of(replace(plain, gap=GapComparison(why_none="no_file"), gap_series=GapSeries()))
+    assert says not in none
+
+
 def test_the_averages_have_one_decimal_whatever_the_result(plain: CycleResult) -> None:
     says = "The average estimate of these players is 3.9, and the average of their doubles ratings"
     wide = Interval(0.7449, 0.6612, 0.8123)
