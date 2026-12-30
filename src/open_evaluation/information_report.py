@@ -174,7 +174,9 @@ def bias(result: CycleResult) -> list[str]:
 _LIVE_WITHHELD = (
     "Withheld means that the live and the frozen chances differ in only a few matches of a group, "
     "or that the total less the other groups would give the result of a small group or of such a "
-    "few matches."
+    "few matches. It can also mean that these numbers, together with the other Brier scores of "
+    "this report, would give the results of a few matches. The live score less this difference is "
+    "the frozen one, and a frozen chance for four new players is exactly even."
 )
 
 

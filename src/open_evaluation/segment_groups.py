@@ -17,7 +17,7 @@ dates. On 30 dates or more an end is a mix of many, and the search does not cove
 The experience groups and the comparison with no burn-in add no row here. The group with 5 or
 more earlier matches is the common set of the baseline table. The other groups have no scored
 match, and no segment, bin or month divides them. The comparison with no burn-in is shown only
-when each of their parts has 20 matches or more (information._no_burn_in).
+when each of their parts has 20 matches or more (information._newer).
 """
 
 from collections import defaultdict

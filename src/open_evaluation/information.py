@@ -10,7 +10,7 @@ from collections import Counter, defaultdict
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
-from itertools import combinations, product
+from itertools import combinations
 from typing import Literal
 
 from open_engine import Config, Match, MatchType, Player, RatingFormat, ScoringType, replay
@@ -39,6 +39,7 @@ from .rows import (
     point_share,
     win_values,
 )
+from .score_sums import Score, ScoreSums, Terms, chance_terms
 from .segment_groups import ones, published_rows, segments_of
 from .stability import (
     Settling,
@@ -49,10 +50,8 @@ from .stability import (
     weekly_ratings,
 )
 from .stand_outs import (
-    LIMITS,
-    Side,
+    SAME,
     favourites,
-    few_stand_out,
     nearly_all_even,
     nearly_same_chances,
     nearly_same_shares,
@@ -63,6 +62,7 @@ from .withheld import (
     counts_only,
     favourites_hidden,
     hides_favourites,
+    locked_by_type,
     shown_kinds,
     shown_systems,
     withheld_group,
@@ -76,6 +76,8 @@ EXPERIENCE_GROUPS: Mapping[str, tuple[int, float]] = {
 SCORED_GROUP = "5 or more"
 ALL = "all"
 TUNED_ELO = "Elo, tuned and calibrated"
+# The field of the cycle with the predictions of each system.
+SYSTEMS: Mapping[str, str] = {DEFAULTS: "default", CANDIDATE: "candidate"}
 
 
 @dataclass(frozen=True)
@@ -168,15 +170,18 @@ def build_information(data: CycleData, table: Table, resamples: int = RESAMPLES)
     if settling is not None or stability != Stability(None, None):
         publishes(data.ledger)
     declined = _declined(data, every)
+    experience = _experience_groups(data, _in_experience(data, table, every), fewest)
+    newer = _newer(data, table, every, fewest, experience)
+    given = _published_scores(data, experience, newer)
     return Information(
         window=window_play(data),
         measures=(
             *_match_types(data, resamples),
-            *_experience(data, table, in_window, fewest, resamples),
-            *_live_against_frozen(data, tournament, fewest, resamples),
+            *_experience(data, table, experience, resamples),
+            *_live_against_frozen(data, tournament, fewest, given, resamples),
             *_months(data, resamples),
             *_exact_share(data, resamples),
-            *_no_burn_in(data, table, every, fewest, resamples),
+            *_no_burn_in(data, every, newer is not None, resamples),
             *_by_longest_break(data, resamples),
         ),
         tournament_days=len({match.played_on for match in tournament}),
@@ -377,15 +382,13 @@ def _in_experience(data: CycleData, table: Table, matches: Iterable[Match]) -> l
 def _experience(
     data: CycleData,
     table: Table,
-    in_window: Iterable[Match],
-    fewest: Mapping[str, int],
+    groups: Iterable[_ExperienceGroup],
     resamples: int,
 ) -> Iterator[Measure]:
     """The locked release against the defaults and tuned Elo, on what all three predict."""
     elo = table.tuned["Elo"].calibrated
-    common = _in_experience(data, table, in_window)
     # No total of these matches is published, so a small group hides no other one.
-    for one in _experience_groups(data, common, fewest):
+    for one in groups:
         group, matches = one.name, one.matches
         # With counts only, the defaults can have declined some, and have no value for those.
         predicted = [match for match in matches if match.match_id in data.default]
@@ -450,30 +453,112 @@ def frozen_chances(
     return found
 
 
-def _withheld_live(gaps: Mapping[str, Sequence[float]]) -> Collection[str]:
-    """The groups of 20 matches or more to hide, by how far apart live and frozen are in each.
+def _published_scores(
+    data: CycleData, experience: Iterable[_ExperienceGroup], newer: frozenset[str] | None
+) -> list[Score]:
+    """The Brier scores that live against frozen has to be read beside.
 
-    The difference of two scores is over the matches in which the chances differ, so 1 to 19 of
-    those tell how they ended. The total less the shown groups gives the hidden ones together.
-    When those have 1 to 19 such matches, the shown group with the fewest goes too. One in which
-    nothing differs tells nothing and takes nothing away, so it stays.
+    Those of the locked release are by match type, month and experience group, where they are
+    shown, and those of the engine's defaults and the candidate on the sets of the main tables and
+    the experience groups. newer are the matches of the comparison with no burn-in, less those of
+    the candidate's comparison, or None when it is withheld. The splits by longest break, segment
+    and lopsided team are not among them (METHOD.md, section 10).
     """
-    withheld = {*withheld_group(_sizes(gaps))}
-    large = {group for group, own in gaps.items() if len(own) >= MIN_MATCHES}
-    withheld |= {group for group in large if few_stand_out(gaps[group])}
-    if few_stand_out(gap for own in gaps.values() for gap in own):
-        # Without the total, nothing can be taken from it.
-        return withheld | ({ALL} if sum(map(len, gaps.values())) >= MIN_MATCHES else set())
-    for limit in LIMITS:
-        apart = {group: sum(gap > limit for gap in own) for group, own in gaps.items()}
-        shown = {group: apart[group] for group in gaps if group in large - withheld}
-        if 0 < sum(apart.values()) - sum(shown.values()) < MIN_MATCHES:
-            withheld.add(min((one for one in shown if shown[one]), key=lambda one: shown[one]))
-    return withheld
+    months, withheld = _by_month(data)
+    kept = {
+        month: frozenset(one.match_id for one in own)
+        for month, own in months.items()
+        if month not in withheld and len(own) >= MIN_MATCHES
+    }
+    scored = frozenset(match.match_id for match in data.scored)
+    sets = [*locked_by_type(data), *kept.values()]
+    if kept:
+        sets.append(scored.difference(*kept.values()))
+    found = [Score(own, {"locked": 1}) for own in sets if own]
+    systems = [(SYSTEMS[name], own) for name, own in shown_systems(data).items()]
+    if newer is not None:
+        systems.append(("candidate", newer))
+    for one in experience:
+        # The last group is the table of the baselines again.
+        if one.name == SCORED_GROUP or len(one.matches) < MIN_MATCHES or one.even:
+            continue
+        own = frozenset(match.match_id for match in one.matches)
+        found.append(Score(own, {"locked": 1}))
+        if one.defaults != "counts":
+            systems.append(("default", own))
+    for system, own in systems:
+        found.append(Score(own, {system: 1}))
+        # On all the scored matches, the match types have this one already.
+        if own != scored:
+            found.append(Score(own, {"locked": 1}))
+    return found
+
+
+def _withheld_live(
+    data: CycleData,
+    groups: Mapping[str, Sequence[Match]],
+    frozen: Mapping[str, float],
+    given: Iterable[Score],
+) -> Collection[str]:
+    """The groups of 20 matches or more to hide, and the total only when that is not enough.
+
+    What is left is tried together with the other scores of the report (score_sums). The live
+    score less this difference is the frozen one, which calls a match of four new players even.
+    Of two choices with as many groups, the one goes in which fewer live and frozen chances
+    differ, and then the one with fewer matches.
+    """
+    every = [match for own in groups.values() for match in own]
+    rows = {name: own for name, own in {**groups, ALL: every}.items() if len(own) >= MIN_MATCHES}
+    if not rows:
+        return ()
+    sums = ScoreSums(
+        _chances(data) | {"frozen": chance_terms(frozen)},
+        [
+            Score(frozenset(match.match_id for match in own), {"locked": 1, "frozen": -1})
+            for own in rows.values()
+        ],
+        given,
+    )
+    places = {name: place for place, name in enumerate(rows)}
+    always = {*withheld_group(_sizes(groups))}
+    large = [name for name in rows if name != ALL and name not in always]
+    apart = {
+        name: sum(
+            abs(data.locked[one.match_id].win_probability - frozen[one.match_id]) > SAME
+            for one in rows[name]
+        )
+        for name in large
+    }
+
+    def size(hidden: Collection[str]) -> tuple[int, int, int]:
+        by_group = [(apart[name], len(rows[name])) for name in hidden]
+        return len(hidden), sum(one for one, _ in by_group), sum(one for _, one in by_group)
+
+    choices = [one for count in range(len(large) + 1) for one in combinations(large, count)]
+    choices.sort(key=size)
+    for total in ((), (ALL,)):
+        for hidden in choices:
+            gone = always.union(hidden, total)
+            if not sums.leaves_a_few([places[name] for name in rows if name not in gone]):
+                return gone & {*rows}
+    return {*rows}
+
+
+def _chances(data: CycleData) -> dict[str, Terms]:
+    """The factors of the results in the Brier scores, by the field of each system."""
+    sides = {"locked": data.locked, "default": data.default, "candidate": data.candidate or {}}
+    return {
+        name: chance_terms({one: own.win_probability for one, own in side.items()})
+        for name, side in sides.items()
+    }
 
 
 def _live_against_frozen(
-    data: CycleData, tournament: Sequence[Match], fewest: Mapping[str, int], resamples: int
+    data: CycleData,
+    tournament: Sequence[Match],
+    fewest: Mapping[str, int],
+    given: Iterable[Score],
+    resamples: int,
 ) -> Iterator[Measure]:
     """Live minus frozen: positive means that updating within the day predicted worse.
 
@@ -481,13 +566,7 @@ def _live_against_frozen(
     """
     frozen = frozen_chances(data.ledger, tournament, data.cfg)
     groups = _by_experience(tournament, fewest)
-    gaps = {
-        group: [
-            abs(data.locked[one.match_id].win_probability - frozen[one.match_id]) for one in own
-        ]
-        for group, own in groups.items()
-    }
-    withheld = _withheld_live(gaps)
+    withheld = _withheld_live(data, groups, frozen, given)
     for group, matches in (groups | {ALL: tournament}).items():
         live = _only(engine_values(matches, data.locked), "brier")
         difference = minus(live, win_values(matches, frozen))
@@ -633,71 +712,43 @@ def _parts(
 
 
 def _tells_of_a_few(
-    data: CycleData,
-    candidate: Side,
-    every: Iterable[Match],
-    groups: Iterable[_ExperienceGroup],
-    fewest: Mapping[str, int],
+    data: CycleData, newer: frozenset[str], groups: Iterable[_ExperienceGroup]
 ) -> bool:
     """Whether a sum with the scores with no burn-in leaves 1 to 19 matches, by the predictions.
 
-    Less the comparison of the candidate, these scores are on the matches outside the scored set.
-    There each experience group has the scores of the locked release and of the engine's defaults,
-    where they are shown. So a match drops out when the candidate gives it the chance of one of
-    these two, or calls it even, and each group can have another of the three.
+    Less the comparison of the candidate, these scores are on newer, which are not scored. There
+    each experience group has the scores of the locked release and of the engine's defaults, where
+    they are shown. So a match drops out when the candidate gives it the chance of one of these
+    two, or calls it even, and each group can have another of the three.
     """
-    scored = {match.match_id for match in data.scored}
-    outside = [m for m in every if m.match_id in data.locked and m.match_id not in scored]
-    # The distances from an even call: the candidate and the locked release on the matches of both,
-    # and the locked release and the defaults on those of the group.
-    parts: list[tuple[_ExperienceGroup, list[tuple[float, float, float, float]]]] = []
-    by_name = _by_experience(outside, fewest)
-    for group in groups:
-        inside = {match.match_id for match in group.matches}
-        gaps = []
-        for name in (match.match_id for match in by_name[group.name]):
-            ours = data.locked[name].win_probability - 0.5
-            theirs = candidate[name].win_probability - 0.5 if name in candidate else None
-            own = data.default[name].win_probability - 0.5 if name in data.default else 0.0
-            gaps.append(
-                (
-                    0.0 if theirs is None else theirs,
-                    0.0 if theirs is None else ours,
-                    ours if name in inside else 0.0,
-                    own if name in inside else 0.0,
-                )
-            )
-        parts.append((group, gaps))
-    small = range(-2, 3)
-    for theirs, ours in product((0, 1), small):
-        for limit in LIMITS:
-            left = 0
-            for group, gaps in parts:
-                shown = len(group.matches) >= MIN_MATCHES and not group.even
-                choices = product(
-                    small if shown else (0,),
-                    (-1, 0, 1) if shown and group.defaults != "counts" else (0,),
-                )
-                left += min(
-                    sum(
-                        abs(theirs * a + ours * b + locked * c + default * d) > limit
-                        for a, b, c, d in gaps
-                    )
-                    for locked, default in choices
-                )
-            if 0 < left < MIN_MATCHES:
-                return True
-    return False
+    given = []
+    for one in groups:
+        if one.name == SCORED_GROUP or len(one.matches) < MIN_MATCHES or one.even:
+            continue
+        own = frozenset(match.match_id for match in one.matches)
+        given.append(Score(own, {"locked": 1}))
+        if one.defaults != "counts":
+            given.append(Score(own, {"default": 1}))
+    new = [Score(newer, {"candidate": 1}), Score(newer, {"locked": 1})]
+    return ScoreSums(_chances(data), new, given).leaves_a_few()
 
 
-def _no_burn_in(
+def _both_predicted(data: CycleData, every: Iterable[Match]) -> list[Match]:
+    """The matches of the comparison with no burn-in, if the cycle has one."""
+    candidate = data.candidate
+    if data.plan.rule != "parameter-set" or candidate is None:
+        return []
+    return [m for m in every if m.match_id in data.locked and m.match_id in candidate]
+
+
+def _newer(
     data: CycleData,
     table: Table,
     every: Sequence[Match],
     fewest: Mapping[str, int],
-    resamples: int,
-) -> Iterator[Measure]:
-    """A parameter set's comparison on the window with no burn-in.
+    groups: Iterable[_ExperienceGroup],
+) -> frozenset[str] | None:
+    """The matches that only the comparison with no burn-in has, or None when it is withheld.
 
     It is given only when every part of _parts has 20 matches or more. The scored set, the
     candidate's comparison, the common sets, the experience groups and this set are each
@@ -708,23 +759,31 @@ def _no_burn_in(
     The months and match types divide those parts further, and that adds nothing here. They
     are inside the scored set, of which this set holds just what the candidate's comparison
     holds. So this set tells something new only of the newer players, where none of them is.
-    Live against frozen and the submitting team's share are other quantities. A sum with
-    them holds one of their own groups, and none that is shown has fewer than 20 matches.
+    The submitting team's share is another quantity. Live against frozen has these matches
+    too, and gives way to this comparison when the two together tell of a few.
 
     It also needs that no few matches stand out in the predictions (_tells_of_a_few).
     """
+    common = _both_predicted(data, every)
+    if not common or CANDIDATE in counts_only(data):
+        return None
+    if any(len(one) < MIN_MATCHES for one in _parts(data, table, every, fewest)):
+        return None
+    scored = {match.match_id for match in data.scored}
+    newer = frozenset(one.match_id for one in common if one.match_id not in scored)
+    return None if _tells_of_a_few(data, newer, groups) else newer
+
+
+def _no_burn_in(
+    data: CycleData, every: Iterable[Match], shown: bool, resamples: int
+) -> Iterator[Measure]:
+    """A parameter set's comparison on the window with no burn-in. _newer says if it is shown."""
     candidate = data.candidate
     if data.plan.rule != "parameter-set" or candidate is None:
         return
-    common = [m for m in every if m.match_id in data.locked and m.match_id in candidate]
+    common = _both_predicted(data, every)
     # Without any match there is no number to withhold.
-    parts = [*_parts(data, table, every, fewest)]
-    groups = _experience_groups(data, _in_experience(data, table, every), fewest)
-    withheld = bool(common) and (
-        CANDIDATE in counts_only(data)
-        or any(len(one) < MIN_MATCHES for one in parts)
-        or _tells_of_a_few(data, candidate, every, groups, fewest)
-    )
+    withheld = bool(common) and not shown
     locked = _only(engine_values(common, data.locked), "brier", "log_loss")
     other = _only(engine_values(common, candidate), "brier", "log_loss")
     for side, values in (

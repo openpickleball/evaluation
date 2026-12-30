@@ -21,6 +21,7 @@ from open_evaluation.cycle_data import CycleData
 from open_evaluation.rows import compare_candidate
 from open_evaluation.withheld import counts_only, favourites_hidden, why_counts_only
 from score_repo import FEW, ScorePlace, copy_scoring
+from test_live_frozen_few import LAST, frozen, groups, published
 
 OURS = [varied(n) for n in range(MANY)]
 APART = [one + 0.02 for one in OURS]
@@ -113,6 +114,14 @@ def test_the_section_of_the_candidate_gives_the_reason(publisher: Publisher) -> 
             assert "The numbers of the candidate are withheld, because" in text
             assert WORDS[reason] in text
         assert "would give the results of those few matches" in part(found.text, COMPARED)
+
+
+def test_live_against_frozen_names_the_other_scores_too(publisher: Publisher) -> None:
+    few = {name: 0.5 for names in groups().values() for name in names}
+    few |= {name: 0.9 - n / 1000 for n, name in enumerate(groups()[LAST][:3])}
+    why = "It can also mean that these numbers, together with the other Brier scores of this report"
+    assert why in published(publisher, few).text
+    assert why not in published(publisher, frozen({LAST: 100})).text
 
 
 def test_the_first_reason_is_that_of_the_matches_it_predicted() -> None:

@@ -5,10 +5,8 @@ A mean and its count give a sum over a set of matches, and a reader can add and 
 the sums of all the tables. What is left must never be a sum over 1 to 19 matches.
 """
 
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
-from functools import cache
-from itertools import product
 from typing import Literal
 
 from open_engine import Match, MatchType
@@ -16,6 +14,7 @@ from open_engine import Match, MatchType
 from .cycle_data import MIN_MATCHES, CycleData
 from .few_sums import gives_a_few
 from .kept_answer import kept
+from .score_sums import Score, ScoreSums, chance_terms, share_terms
 from .stand_outs import (
     LIMITS,
     Side,
@@ -29,10 +28,6 @@ from .stand_outs import (
 
 DEFAULTS = "Engine defaults"
 CANDIDATE = "Candidate"
-
-# The factors that a sum of scores is tried with. A reader who adds and subtracts needs no larger
-# ones to make two systems, or an even call, cancel in every part of the matches.
-_FACTORS = range(-2, 3)
 
 # The predictions of a system, with the matches that a published number of it is on.
 type Shown = tuple[Iterable[Match], Side]
@@ -169,7 +164,7 @@ def _alone(data: CycleData, side: Side, parts: Sequence[Sequence[Match]]) -> Cou
         return "same_chance"
     if nearly_same_shares(predicted, data.locked, side):
         return "same_share"
-    return "sums" if _sums_leave_a_few(data, [side]) else None
+    return "sums" if _sums_leave_a_few(data, {"own": side}) else None
 
 
 def _beside_the_candidate(
@@ -195,7 +190,7 @@ def _beside_the_candidate(
         return "candidate_chance"
     if nearly_same_shares(data.scored, ours, theirs):
         return "candidate_share"
-    if _sums_leave_a_few(data, [default, candidate]):
+    if _sums_leave_a_few(data, {"default": default, "candidate": candidate}):
         return "sums"
     # Without the defaults, the table of the baselines is on all the scored matches. So the row of
     # the locked release on theirs goes with them, and the candidate keeps its two numbers.
@@ -211,71 +206,33 @@ def _beside_the_candidate(
     return None
 
 
-def _sums_leave_a_few(data: CycleData, sides: Sequence[Side]) -> bool:
-    """Whether a sum of the scores leaves 1 to 19 matches, with small whole factors.
+def _sums_leave_a_few(data: CycleData, sides: Mapping[str, Side]) -> bool:
+    """Whether a sum of the scores of these systems and of the locked release leaves 1 to 19.
 
-    The scores are those of these systems, and of the locked release on the matches of each, on all
-    the scored matches and on each shown match type. In a Brier score a result has the factor of
-    the distance from 0.5 to the chance, and in the squared error of the shares that of the
-    expected share, beside a term that only equal numbers of scores added and taken away cancel.
-    So a match can drop out of a sum because two systems agree on it, because a call is even, or
-    because the factors of its sets cancel, and each part of the matches can have another reason.
+    The scores are those of each system and of the locked release on its matches, beside those of
+    the locked release on each shown match type and on the rest (score_sums).
     """
+    systems = {"locked": data.locked, **sides}
+    new = []
+    for name, side in sides.items():
+        own = frozenset(match.match_id for match in data.scored if match.match_id in side)
+        new += [Score(own, {name: 1}), Score(own, {"locked": 1})]
+    given = [Score(own, {"locked": 1}) for own in locked_by_type(data)]
+    chances = {
+        name: chance_terms({one: own.win_probability for one, own in side.items()})
+        for name, side in systems.items()
+    }
+    shares = {name: share_terms(side) for name, side in systems.items()}
+    return any(ScoreSums(terms, new, given).leaves_a_few() for terms in (chances, shares))
+
+
+def locked_by_type(data: CycleData) -> list[frozenset[str]]:
+    """The scored matches of each shown match type, and those of the others together."""
     kinds = _shown_or_rest(data)
-    cells: dict[tuple[str, tuple[bool, ...]], list[Match]] = {}
+    found: defaultdict[str, set[str]] = defaultdict(set)
     for match in data.scored:
-        inside = tuple(match.match_id in side for side in sides)
-        cells.setdefault((kinds[match.match_type.value], inside), []).append(match)
-    by_kind: dict[str, list[tuple[bool, ...]]] = {}
-    for kind, inside in cells:
-        by_kind.setdefault(kind, []).append(inside)
-
-    @cache
-    def left(
-        kind: str, inside: tuple[bool, ...], own: tuple[int, ...], ours: int, limit: float
-    ) -> tuple[int, int]:
-        """How many matches of a cell stay: by the chances, and by the expected shares."""
-        there = [
-            (side, one) for side, one, here in zip(sides, own, inside, strict=True) if here and one
-        ]
-        # Each gap of a sum can be as large as the limit.
-        most = limit * max(1, len(there))
-        balanced = ours + sum(one for _, one in there) == 0
-        by_chance = by_share = 0
-        for match in cells[kind, inside]:
-            name = match.match_id
-            locked = data.locked[name]
-            chance = ours * (locked.win_probability - 0.5) + sum(
-                one * (side[name].win_probability - 0.5) for side, one in there
-            )
-            share = ours * locked.expected + sum(one * side[name].expected for side, one in there)
-            by_chance += abs(chance) > most
-            by_share += not balanced or abs(share) > most
-        return by_chance, by_share
-
-    # The opposite of a sum says the same, so the first factor is never negative.
-    for own in product((0, 1), *[(-1, 0, 1)] * (len(sides) - 1)):
-        for on_sets in product(_FACTORS, repeat=len(sides)):
-            for limit in LIMITS:
-                found = [0, 0]
-                for kind, insides in by_kind.items():
-                    # The factor of the locked release on this match type is free.
-                    totals = [
-                        [
-                            left(kind, inside, own, free + _factor_of(on_sets, inside), limit)
-                            for inside in insides
-                        ]
-                        for free in _FACTORS
-                    ]
-                    for place in (0, 1):
-                        found[place] += min(sum(one[place] for one in total) for total in totals)
-                if any(0 < one < MIN_MATCHES for one in found):
-                    return True
-    return False
-
-
-def _factor_of(on_sets: Sequence[int], inside: Sequence[bool]) -> int:
-    return sum(one for one, here in zip(on_sets, inside, strict=True) if here)
+        found[kinds[match.match_type.value]].add(match.match_id)
+    return [frozenset(own) for own in found.values()]
 
 
 def _shown_or_rest(data: CycleData) -> Mapping[str, str]:
