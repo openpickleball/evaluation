@@ -125,7 +125,7 @@ def test_the_accuracy_of_the_defaults_gives_way_to_that_of_the_locked_release(
     row = next(one for one in results(data)[RALLY_DOUBLES].table.rows if one.name == DEFAULTS)
     assert row.metrics["accuracy"].withheld is row.differences["accuracy"].withheld is hidden
     assert not row.metrics["brier"].withheld
-    assert ("accuracy is withheld" in row.note) is hidden
+    assert ("favourite-side bias are withheld" in row.note) is hidden
     assert len(published_results(data)) - len(published_results(grouped({}))) == 2 - hidden
 
 

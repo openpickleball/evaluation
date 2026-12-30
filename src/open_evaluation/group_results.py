@@ -8,23 +8,26 @@ one number over several groups is the share won by the submitting team (play_che
 What is left out never depends on who won a match.
 """
 
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 
 from open_engine import Match
 
 from .cycle_data import MIN_GROUP_MATCHES, MIN_MATCHES, CycleData, GroupMatches
 from .eligibility import SIDE_OUT_DOUBLES, Group
+from .engine_run import Prediction
 from .few_sums import Factors, gives_a_few
 from .intervals import RESAMPLES
-from .rows import Predicted, Row, Table, build_rows, withheld_estimate
+from .rows import Estimate, Predicted, Row, Table, build_rows, withheld_estimate
 from .segment_groups import favourites
 from .withheld import DEFAULTS
 
-ACCURACY_WITHHELD = (
-    "Its accuracy is withheld, because beside that of the locked release it would give the "
-    "results of a few matches."
+FAVOURITES_WITHHELD = (
+    "Its accuracy and its favourite-side bias are withheld, because beside those of the locked "
+    "release they would tell how a few matches ended."
 )
+# The numbers in which a match counts for or against the favourite of the row.
+_BY_FAVOURITE = ("accuracy", "favourite_bias")
 
 
 @dataclass(frozen=True)
@@ -59,7 +62,7 @@ def group_wins(data: CycleData) -> Iterator[Factors]:
     """
     for one in _shown(data):
         yield favourites(_common(one), one.locked)
-        if not _counts_only(one) and not _hides_accuracy(one):
+        if not _counts_only(one) and not _hides_favourites(one):
             yield favourites(_common(one), one.default)
 
 
@@ -83,15 +86,27 @@ def _common(one: GroupMatches) -> tuple[Match, ...]:
     return one.scored if _counts_only(one) else _by_default(one)
 
 
-def _hides_accuracy(one: GroupMatches) -> bool:
-    """Whether the accuracies of the two sides together give 1 to 19 matches.
+def _hides_favourites(one: GroupMatches) -> bool:
+    """Whether two numbers of the two sides together give those of 1 to 19 matches.
 
-    Their sum counts the matches in which both have one favourite, and their difference the
-    others. A group is small, so either can be a few matches.
+    The sum of the accuracies counts the matches in which both have one favourite, and their
+    difference the others. A group is small, so either can be a few matches. The two biases do
+    the same with the shares of the points. Both numbers go in either case.
     """
     common = _common(one)
     locked, default = favourites(common, one.locked), favourites(common, one.default)
-    return gives_a_few(default, [locked], wins=True)
+    if gives_a_few(default, [locked], wins=True):
+        return True
+    locked, default = _bias_signs(common, one.locked), _bias_signs(common, one.default)
+    return gives_a_few(default, [locked])
+
+
+def _bias_signs(matches: Iterable[Match], predictions: Mapping[str, Prediction]) -> Factors:
+    """The factors of team A's shares in metrics.favourite_bias, which has no even call."""
+    return {
+        match.match_id: 1 if predictions[match.match_id].expected >= 0.5 else -1
+        for match in matches
+    }
 
 
 def _result(data: CycleData, one: GroupMatches, resamples: int) -> GroupResult:
@@ -106,21 +121,26 @@ def _result(data: CycleData, one: GroupMatches, resamples: int) -> GroupResult:
         withheld=_counts_only(one),
     )
     table = build_rows(data, found, resamples)
-    if not found.withheld and _hides_accuracy(one):
-        rows = tuple(_no_accuracy(row) if row.name == DEFAULTS else row for row in table.rows)
+    if not found.withheld and _hides_favourites(one):
+        rows = tuple(_no_favourites(row) if row.name == DEFAULTS else row for row in table.rows)
         table = replace(table, rows=rows)
     chances = [one.locked[match.match_id].win_probability for match in table.common]
     mean = sum(max(chance, 1 - chance) for chance in chances) / len(chances)
     return GroupResult(one.group, table, mean)
 
 
-def _no_accuracy(row: Row) -> Row:
-    hidden = {"accuracy": withheld_estimate(row.metrics["accuracy"].matches)}
+def _no_favourites(row: Row) -> Row:
+    def hidden(estimates: Mapping[str, Estimate]) -> dict[str, Estimate]:
+        return {
+            name: withheld_estimate(one.matches) if name in _BY_FAVOURITE else one
+            for name, one in estimates.items()
+        }
+
     return replace(
         row,
-        note=ACCURACY_WITHHELD,
-        metrics={**row.metrics, **hidden},
-        differences={**row.differences, **hidden},
+        note=FAVOURITES_WITHHELD,
+        metrics=hidden(row.metrics),
+        differences=hidden(row.differences),
     )
 
 

@@ -12,7 +12,7 @@ from few_matches import Publisher, few_cycle
 from group_data import grouped, with_groups
 from open_evaluation.cycle_result import CycleResult
 from open_evaluation.eligibility import OTHER_GROUPS, RALLY_DOUBLES, SIDE_OUT_SINGLES
-from open_evaluation.group_results import ACCURACY_WITHHELD
+from open_evaluation.group_results import FAVOURITES_WITHHELD
 from open_evaluation.report_csv import csv_files
 from report_data import result_of
 from score_repo import ScorePlace, copy_scoring
@@ -89,7 +89,7 @@ def test_numbers_that_give_way_are_said_to(result: CycleResult) -> None:
     assert "| Engine defaults | withheld | withheld | withheld | withheld |" in singles
     assert "defaults predicted 115 of them and have counts only" in singles
     assert "\nMatches: 120. The locked" in doubles
-    assert ACCURACY_WITHHELD in doubles
+    assert FAVOURITES_WITHHELD in doubles
     assert doubles.count("| Engine defaults | withheld |") == 1
     [accuracy] = [
         one
