@@ -50,6 +50,7 @@ Changed:
 - `cycle_report.py`, `information_report.py`: the part at the end of "For information only", and one sentence in a report without a result.
 - `rating_gap.py`: only its comment "No report uses this yet". The rule and the calculation stay.
 - `validate.py`: `estimates: N` or `estimates: no estimates.csv`.
+- `.gitignore`: `estimates.csv`, a second net as for `matches.csv`.
 - `standin.py`: `--estimates`. A share of the players gives the invented skill at the start plus noise, cut to 2.00 to 8.00. It draws from a generator of its own, so the matches stay the same.
 - `tests/stand_in_cycle.py`: the scoring export gets the estimates of the players in it. The weekly exports never do.
 - `METHOD.md`: section 2 (decisions 1 to 3), section 11 (decisions 4 to 8, the check of criterion 6, no sentence that no code reads the file).

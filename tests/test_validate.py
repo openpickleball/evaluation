@@ -59,6 +59,7 @@ def test_summary_counts_the_input(data: Path) -> None:
         by_rating_format={"singles": 1, "doubles": 2},
         by_match_type={"league": 1, "self_reported": 2},
         chains=parse_counts(counts, Export(matches)),
+        estimates=None,
     )
 
 
@@ -80,6 +81,7 @@ def test_command_prints_the_counts_and_no_codes(
         "corrected chains: 0",
         "disputed chains: 0",
         "overdue matches: 0",
+        "estimates: no estimates.csv",
         f"data_version: {version}",
     ]
 

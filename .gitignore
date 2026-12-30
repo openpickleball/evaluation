@@ -8,3 +8,4 @@ dist/
 # Private exports. The folder guard refuses them inside a checkout; this is a second net.
 matches.csv
 withheld.csv
+estimates.csv
