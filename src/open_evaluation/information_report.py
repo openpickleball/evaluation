@@ -300,7 +300,8 @@ def _running_totals(result: CycleResult) -> list[str]:
             "far, also one with a higher number that was scored first. Each match counts as the "
             "release that its cycle locked predicted it, and nothing was predicted again. A "
             "deviation, a cycle that was declared ended and a cycle with fewer than "
-            f"{MIN_MATCHES} scored matches add nothing."
+            f"{MIN_MATCHES} scored matches add nothing. Neither does a cycle whose locked release "
+            "called nearly all of its scored matches even."
         ),
         _totals_table(found),
         paragraph("These cycles are in the totals, each with the release that it locked:"),

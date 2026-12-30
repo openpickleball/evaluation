@@ -140,7 +140,7 @@ class ReportError(OpenEvalError):
 
 def render(result: CycleResult) -> dict[str, str]:
     """Every file of the report by name. None is checked or written here."""
-    if result.data.too_few:
+    if result.data.no_result is not None:
         return {REPORT_FILE: document(_blocks_without_results(result))}
     chances = result.information.reliability[0]
     status = (
@@ -211,7 +211,7 @@ def _caps(result: CycleResult) -> CapResult | None:
 
 
 def _blocks_without_results(result: CycleResult) -> list[str]:
-    """The report of a cycle with too few scored matches (METHOD.md, section 3)."""
+    """The report of a cycle without a result (METHOD.md, section 3)."""
     return [
         *_status(result),
         *_privacy(result.compared),
@@ -301,7 +301,7 @@ def _only_one(result: CycleResult) -> Iterator[str]:
     that made its report too, or that was stopped, because nobody knows how that one ended.
     """
     others = [run for run in result.deviations.other_runs if run.kind in ("locked", "refused")]
-    if not result.data.too_few:
+    if result.data.no_result is None:
         yield "This is the cycle's one result."
     elif not others:
         yield "This is the cycle's one locked run."
@@ -369,7 +369,7 @@ def _summary(result: CycleResult) -> list[str]:
             "Where a part of this report does not say which matches it is about, they are doubles "
             "matches with side-out scoring, called side-out doubles.",
             "Singles and matches with rally scoring are only counted here."
-            if data.too_few
+            if data.no_result is not None
             else f'Singles and matches with rally scoring have the part "{TITLE}".',
         ),
     ]
@@ -377,12 +377,12 @@ def _summary(result: CycleResult) -> list[str]:
         blocks.append(
             paragraph(
                 "This was not the planned run of the cycle. It decides nothing."
-                if data.too_few
+                if data.no_result is not None
                 else "This was not the planned run of the cycle, so its numbers are evidence only. "
                 "They decide nothing."
             )
         )
-    if data.too_few:
+    if data.no_result is not None:
         return [*blocks, *_no_result(result)]
     accuracy = _row(result, LOCKED).metrics["accuracy"]
     return [*blocks, _favourites(result, accuracy), _against_elo(result), _tested(result)]
@@ -393,13 +393,19 @@ def _no_result(result: CycleResult) -> list[str]:
     scored = len(result.data.scored)
     one, more = "match of side-out doubles was", "matches of side-out doubles were"
     many = count(scored, one, more) if scored else f"No {one}"
-    blocks = [
-        paragraph(
-            f"{many} scored. That is fewer than {MIN_MATCHES}, so this report gives no result, "
-            "also not for other matches, and cannot say how good the predictions are. The "
+    nothing = "so this report gives no result, also not for other matches, and cannot say how good"
+    if result.data.too_few:
+        why = (
+            f"That is fewer than {MIN_MATCHES}, {nothing} the predictions are. The "
             "numbers of so few matches say little about the engine and much about single matches."
         )
-    ]
+    else:
+        why = (
+            "The locked release called nearly all of them even, which here means a chance within "
+            "one millionth of 50%. Its numbers would tell how the few others ended, "
+            f"{nothing} the predictions are."
+        )
+    blocks = [paragraph(f"{many} scored. {why}")]
     if result.data.plan.candidate is None:
         return [*blocks, _tested(result)]
     start = "The plan of this cycle has a change to the engine to test, called the candidate."
@@ -907,7 +913,7 @@ def _scored(result: CycleResult) -> list[str]:
 
 
 def _deviations(result: CycleResult) -> list[str]:
-    found = _found_deviations(result.deviations, tables=not result.data.too_few)
+    found = _found_deviations(result.deviations, tables=result.data.no_result is None)
     corrections = list(_corrections(result.deviations))
     present = [
         *(text for text in found.values() if text is not None),
@@ -1352,7 +1358,7 @@ def _limitations(result: CycleResult) -> list[str]:
     ]
     between = "Play between a stopping date and the next lock is history that no cycle tests."
     groups = [text] if (text := untested(result)) else []
-    if result.data.too_few:
+    if result.data.no_result is not None:
         return [heading(2, "Limitations"), bullets([*about_data, between, *groups])]
     items = [
         *about_data,

@@ -49,8 +49,8 @@ class GroupResult:
 
 
 def build_group_results(data: CycleData, resamples: int = RESAMPLES) -> tuple[GroupResult, ...]:
-    """The result of each group. There is none when side-out doubles have too few matches."""
-    if data.too_few:
+    """The result of each group. There is none when side-out doubles have no result."""
+    if data.no_result is not None:
         return ()
     return tuple(_result(data, one, resamples) for one in data.groups)
 
@@ -134,7 +134,7 @@ def group_wins(data: CycleData) -> Iterator[Factors]:
 
 
 def _shown(data: CycleData) -> list[tuple[GroupMatches, Basis]]:
-    if data.too_few:
+    if data.no_result is not None:
         return []
     return [(one, found) for one in data.groups if (found := basis(one)).shown]
 

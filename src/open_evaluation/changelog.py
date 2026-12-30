@@ -26,6 +26,7 @@ from .criteria import (
     GAIN_ON_BOTH,
     GAIN_ON_BRIER,
     GAIN_ON_LOG_LOSS,
+    NEARLY_ALL_EVEN,
     NO_GAIN,
     NOT_SHOWN_NOT_WORSE,
     NOT_WORSE,
@@ -87,6 +88,12 @@ _LEADS: Mapping[Outcome, tuple[str, str]] = {
     ),
 }
 
+_LEAD_NEARLY_ALL_EVEN = (
+    "This candidate was not tested, because the numbers of its cycle would tell how a few matches "
+    "ended. It does not ship.",
+    "Do not enter it as a released set.",
+)
+
 _NO_NEW_SET = (
     "This entry is for the engine. It changes code, and brings no new parameter set. So the "
     "engine decides where the entry goes."
@@ -142,8 +149,8 @@ def read_public(repo: Path, cycle: int) -> Public:
 
 
 def _tables_needed(plan: CyclePlan, record: ScoreRecord) -> Iterable[str]:
-    # A report on fewer matches has no part for the candidate.
-    if plan.candidate is None or record.scored_matches < MIN_MATCHES:
+    # A report without a result has no part for the candidate.
+    if plan.candidate is None or record.scored_matches < MIN_MATCHES or record.nearly_all_even:
         return
     yield SHIFTS_FILE
     # The caps are only checked for a parameter set that was tested.
@@ -181,7 +188,7 @@ def entry(public: Public) -> str:
                 )
             ]
         )
-    lead, then = _LEADS[record.outcome]
+    lead, then = _LEAD_NEARLY_ALL_EVEN if record.nearly_all_even else _LEADS[record.outcome]
     if record.outcome == "ships" and plan.rule == "feature":
         then = _NO_NEW_SET
     elif record.outcome == "ships" and (name := _published_set(plan)) is not None:
@@ -423,6 +430,8 @@ def _outcome(public: Public) -> str:
         case "superseded":
             return SUPERSEDED
         case "too_few_matches":
+            if public.record.nearly_all_even:
+                return NEARLY_ALL_EVEN
             few = public.record.scored_matches < MIN_MATCHES
             return TOO_FEW if few else TOO_FEW_BY_BOTH
         case _:
@@ -431,12 +440,13 @@ def _outcome(public: Public) -> str:
 
 def _shifts(public: Public) -> list[str]:
     if SHIFTS_FILE not in public.tables:
-        return [
-            paragraph(
-                f"The report has no rating shifts, because fewer than {MIN_MATCHES} matches were "
-                "scored."
-            )
-        ]
+        why = (
+            "the locked release called nearly all of the scored matches even, so the report has "
+            "counts only"
+            if public.record.nearly_all_even
+            else f"fewer than {MIN_MATCHES} matches were scored"
+        )
+        return [paragraph(f"The report has no rating shifts, because {why}.")]
     rows = _rows(public, SHIFTS_FILE, SHIFTS_COLUMNS)
     found = {(row["format"], row["measure"]): row for row in rows}
     lines = [

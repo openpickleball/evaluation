@@ -54,8 +54,16 @@ from .commits import (
     remote_refs,
 )
 from .compared_reports import SETS_FILE, compare_with_earlier, read_sets, sets_file
-from .criteria import TOO_FEW, TOO_FEW_BY_BOTH, Criterion, Decision, decide, not_tested
-from .cycle_data import CycleData, build_cycle_data
+from .criteria import (
+    NEARLY_ALL_EVEN,
+    TOO_FEW,
+    TOO_FEW_BY_BOTH,
+    Criterion,
+    Decision,
+    decide,
+    not_tested,
+)
+from .cycle_data import CycleData, NoResult, build_cycle_data
 from .cycle_report import REPORT_FILE, render
 from .cycle_result import CycleResult, ShownLabelChange, SubmitterCheck
 from .dataset import InputError
@@ -1146,7 +1154,7 @@ def _compute(
 ) -> tuple[CycleResult, MatchSets]:
     """Everything that the report says, and the matches behind it. A deviation has no decision.
 
-    With too few scored matches no result is computed, so that nothing can publish one.
+    In a cycle without a result none is computed, so that nothing can publish one.
     """
     resamples = run.resamples
     lock, plan, release = run.locks.lock, run.base.plan, run.base.engine.release
@@ -1163,15 +1171,15 @@ def _compute(
     with recorded_sets() as sets:
         table = information = comparison = None
         sections: tuple[Section, ...] = ()
-        # It is empty when there are too few scored matches of side-out doubles.
+        # It is empty in a cycle without a result.
         groups = build_group_results(data, resamples)
-        if not data.too_few:
+        if data.no_result is None:
             table = build_table(data, resamples)
             comparison = None if plan.candidate is None else compare_candidate(data, resamples)
             sections = build_sections(data)
             information = build_information(data, table, resamples)
             checks = build_play_checks(data, run.counts)
-    if data.too_few:
+    if data.no_result is not None:
         # The report shows only its counts of chains, so no set of matches is named.
         checks = build_play_checks(data, run.counts)
     label_changes = records_between(run.top, None, run.base.commit)
@@ -1190,7 +1198,7 @@ def _compute(
         comparison=None if comparison is None else comparison.shown(),
         decision=None if run.is_deviation else _decide(run, data, comparison, sections, ship),
         sections=sections,
-        missing=() if data.too_few else missing_for(plan, tested=not data.untested),
+        missing=() if data.no_result is not None else missing_for(plan, tested=not data.untested),
         information=information,
         checks=checks,
         submitter_check=submitter_check,
@@ -1216,7 +1224,7 @@ def _compute(
 
 
 def _adds_to_totals(run: _Run, data: CycleData) -> bool:
-    return not run.is_deviation and not data.too_few
+    return not run.is_deviation and data.no_result is None
 
 
 def _own_breaks(run: _Run, data: CycleData) -> BreakRecord:
@@ -1240,8 +1248,10 @@ def _published_breaks(run: _Run) -> tuple[list[BreakRecord], set[int]]:
     """The records of every other cycle with a result, and the cycles without a sound one."""
     found, unread = [], set()
     for cycle, scored in sorted(run.remote.scored.items()):
-        # With so few scored matches a cycle has no result, and nothing to add.
-        if cycle == run.names.cycle or scored.record.scored_matches < LEAST_IN_A_RECORD:
+        if cycle == run.names.cycle:
+            continue
+        # Such a cycle has no result, and nothing to add.
+        if scored.record.nearly_all_even or scored.record.scored_matches < LEAST_IN_A_RECORD:
             continue
         try:
             public = find_public_run(run.top, run.store, CycleNames(cycle), scored.commit)
@@ -1314,7 +1324,7 @@ def _is_own_deviation(run: _Run, number: int, public: Mapping[str, bytes]) -> bo
     """Whether a published deviation is a report of this machine's log.
 
     Its number alone does not show that. The words of the report can change before it is
-    published, and its numbers cannot. A report with too few scored matches has no numbers, and
+    published, and its numbers cannot. A report without a result has no numbers, and
     its number then is all that there is to go by.
     """
     numbers = {name: data for name, data in public.items() if name.endswith(".csv")}
@@ -1356,6 +1366,14 @@ def _numbers_withheld(result: CycleResult) -> bool:
     return comparison.withheld or comparison.ends_hidden
 
 
+# By CycleData.no_result. Without one of its reasons, both sides predicted too few matches.
+_WHY_NOT_TESTED: Mapping[NoResult | None, str] = {
+    "too_few": TOO_FEW,
+    "nearly_all_even": NEARLY_ALL_EVEN,
+    None: TOO_FEW_BY_BOTH,
+}
+
+
 def _decide(
     run: _Run,
     data: CycleData,
@@ -1367,8 +1385,8 @@ def _decide(
 
     comparison has the numbers also when the report withholds them, or only their intervals.
     """
-    if data.too_few or data.untested:
-        return not_tested(run.base.plan.rule, TOO_FEW if data.too_few else TOO_FEW_BY_BOTH)
+    if data.no_result is not None or data.untested:
+        return not_tested(run.base.plan.rule, _WHY_NOT_TESTED[data.no_result])
     brier, log_loss = _deciding_intervals(comparison)
     return decide(
         rule=run.base.plan.rule,
@@ -1494,6 +1512,7 @@ def _score_locked(
         ship=ship if decision.outcome == "ships" else None,
         files={name: _sha256(text.encode()) for name, text in texts.items()},
         numbers_withheld=_numbers_withheld(result),
+        nearly_all_even=result.data.no_result == "nearly_all_even",
     )
     data = score_record_bytes(record)
     with tempfile.TemporaryDirectory() as folder:

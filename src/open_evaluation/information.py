@@ -453,7 +453,7 @@ def published_results(data: CycleData) -> list[Factors]:
     These are the numbers of the locked release, the candidate and the engine's defaults, also on
     singles and rally matches. Those of the baselines are not among them (METHOD.md, section 13).
     """
-    if data.too_few:
+    if data.no_result is not None:
         return []
     rows = published_rows(data) if data.candidate is None else segments_of(data).rows
     months, withheld = _by_month(data)

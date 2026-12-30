@@ -8,7 +8,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from open_engine import Config, Match, ledger_order
 
@@ -26,12 +26,15 @@ from .engine_run import (
 )
 from .predict import Ratings, predict, predict_other_groups
 from .release import Release
-from .stand_outs import MIN_MATCHES
+from .stand_outs import MIN_MATCHES, nearly_all_even
 
 # With fewer scored matches of singles or of rally play, their metrics say almost nothing.
 MIN_GROUP_MATCHES = 100
 # And with fewer different players, they say more about a few of them than about the engine.
 MIN_GROUP_PLAYERS = 20
+
+# Why a report gives no result (METHOD.md section 3).
+type NoResult = Literal["too_few", "nearly_all_even"]
 
 
 @dataclass(frozen=True)
@@ -70,8 +73,8 @@ class CycleData:
 
     locked_ratings and candidate_ratings are what a full replay through the stop stores for each
     player under the release that runs and under the candidate. Both are None without a
-    candidate, and with too few matches for any part of the report that needs them: then nothing
-    of the candidate is replayed for its ratings, so one that fails there keeps its outcome.
+    candidate, and in a cycle without a result, whose report has no part that needs them: then
+    nothing of the candidate is replayed for its ratings, so one that fails there keeps its outcome.
     candidate_ratings is also None for code in this repository that gives none, and that never
     means that its ratings stay as they were.
 
@@ -128,10 +131,27 @@ class CycleData:
         return len(self.scored) < MIN_MATCHES
 
     @property
+    def nearly_all_even(self) -> bool:
+        """Whether the locked release called all but 1 to 19 of the scored matches even."""
+        return nearly_all_even(self.scored, self.locked)
+
+    @property
+    def no_result(self) -> NoResult | None:
+        """Why the report gives counts and no result, or None when it gives one."""
+        if self.too_few:
+            return "too_few"
+        return "nearly_all_even" if self.nearly_all_even else None
+
+    @property
     def untested(self) -> bool:
-        """Whether there is a candidate, and both sides predicted too few matches for a test."""
+        """Whether there is a candidate and no test of it.
+
+        That is so without any result, and when both sides predicted too few matches for a test.
+        """
         if self.candidate is None:
             return False
+        if self.no_result is not None:
+            return True
         return sum(match.match_id in self.candidate for match in self.scored) < MIN_MATCHES
 
     @property
@@ -161,7 +181,9 @@ def build_cycle_data(
     locked = by_id(predict(ledger, cfg))
     scored = tuple(match for match in in_window if match.match_id in locked)
     candidate = plan.candidate
-    rated = candidate is not None and len(scored) >= MIN_MATCHES
+    rated = (
+        candidate is not None and len(scored) >= MIN_MATCHES and not nearly_all_even(scored, locked)
+    )
     return CycleData(
         records=kept,
         rows_after_stop=len(rows) - len(kept),

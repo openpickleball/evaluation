@@ -121,7 +121,7 @@ def test_the_simple_rows_by_hand(data: CycleData) -> None:
 
 def test_only_the_engine_rows_have_a_point_share() -> None:
     data = cycle_of(wide_ledger())
-    numbers = [100 * group + number for group in range(4) for number in SCORED]
+    numbers = [100 * group + number for group in range(5) for number in SCORED]
     data = replace(data, default=predictions(dict.fromkeys(numbers, (0.5, 0.5))))
     with_share = [name for name, row in by_name(data).items() if "share_mse" in row.metrics]
     assert with_share == NAMES[:2]
