@@ -122,7 +122,7 @@ Every Monday, before 10:00 UTC. Start early, so that there is time to try again.
    uv run open-eval validate --data DATA
    ```
 
-   It stops at the first bad row. Correct nothing by hand: the export has to be mended in the backend and made again. **Delete an export that `count`, `lock` or `score` did not use**, because it was refused, replaced or too late for the session, from `incoming` and at once. No record names it, so no command will ever tell you to. Keep the printed `data_version` in mind, because deletions go by it.
+   It prints `estimates: no estimates.csv` for every weekly export. That is right, so add no such file. It stops at the first bad row. Correct nothing by hand: the export has to be mended in the backend and made again. **Delete an export that `count`, `lock` or `score` did not use**, because it was refused, replaced or too late for the session, from `incoming` and at once. No record names it, so no command will ever tell you to. Keep the printed `data_version` in mind, because deletions go by it.
 
 4. Count:
 

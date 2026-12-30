@@ -22,6 +22,10 @@ are no such sum:
   amount toward the lopsided team, or away from it, in every match of a shown bin, and in no other
   match but a few, the bin cancels and the sum gives those few
 - the fit: it is a quotient of sums in which each match has another factor as well
+- the main share and the check of the comparison with the players' own estimates (gap_comparison):
+  the main one is a quotient of two fits, and the check a quotient of products of fitted
+  strengths. Both need the private estimates and are shown as whole percentages. METHOD.md section
+  11 accepts what is left
 Who won, and every number that is made from it, is another quantity (segment_groups).
 
 As in every part of a report, there is no interval on fewer than 30 dates, also not for the repeated
