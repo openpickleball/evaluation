@@ -551,7 +551,7 @@ These are fixed here so that none is chosen after the fact. None is a criterion.
 
 ### What would reopen the meaning of a rating gap
 
-A gap of one point between two teams is taken to mean a side-out game of about 11-4, which is 73% of the points. That is a declared starting value ([openpickleball/engine#249](https://github.com/openpickleball/engine/issues/249)). The maintainer approved this rule on 2026-12-26, its cross-check on 2026-12-27 and its last details on 2026-12-29, before any estimate was read by this evaluation ([issue #47](https://github.com/openpickleball/evaluation/issues/47)).
+A gap of one point between two teams is taken to mean a side-out game of about 11-4, which is 73% of the points. That is a declared starting value ([openpickleball/engine#249](https://github.com/openpickleball/engine/issues/249)). The maintainer approved this rule on 2026-12-26, its cross-check on 2026-12-27, further details on 2026-12-29 and the order of the reports on 2026-12-30, before any estimate was read by this evaluation ([issue #47](https://github.com/openpickleball/evaluation/issues/47), [issue #72](https://github.com/openpickleball/evaluation/issues/72)).
 
 The comparison asks: when the players' own estimates of two teams differ by one point, what share of the points does the stronger team win? It uses every match of the scoring export through the cycle's stopping date, and the locked release's ratings just before each match. The calculation and its check are in `src/open_evaluation/rating_gap.py`.
 
@@ -567,7 +567,7 @@ The first line that applies is the result:
 | Below the range | The whole interval is below 69% of the points (about 11-5) |
 | No large miss found | Otherwise |
 
-**The decision is reopened only when two cycle reports in a row are above the range, or two in a row are below it.** Nothing changes by itself. Only official reports count, not the report of a deviation. The two have to be consecutive: any other result in between, also "not enough data" or a report without this comparison, starts the count again. A cycle that is declared ended without a result has no official report and is skipped.
+**The decision is reopened only when two cycle reports in a row are above the range, or two in a row are below it.** Nothing changes by itself. Only official reports count, not the report of a deviation. The two have to be consecutive by cycle number, not by the order in which the cycles were scored: any other result in between, also "not enough data" or a report without this comparison, starts the count again. A cycle that is declared ended without a result has no official report and is skipped. While a cycle between the two has neither an official report nor such a declaration, the rule waits for it. It never waits for a cycle with a lower number than both.
 
 - It finds only large misses. At the widest interval, the measured share has to be below about 63% or above about 86%. Every report with a result says so.
 - Two reports in a row share most of their matches, so the second is not an independent confirmation.
