@@ -86,7 +86,7 @@ class Measure:
 
 @dataclass(frozen=True)
 class WindowPlay:
-    """Matches of the window that are not scored, or that come from tournaments.
+    """Counts of all matches of the window: singles, rally matches and those of tournaments.
 
     A match can be in more than one of the counts.
     """

@@ -339,7 +339,7 @@ def parity_holds(candidate: InRepositoryCandidate, release: Release) -> bool:
 def with_singles(ledger: Iterable[Match]) -> list[Match]:
     """These matches, each with one of singles after it between the first players of its teams.
 
-    The stand-in has doubles only, and a report shows the ratings of both.
+    The stand-in for this check has doubles only, and a report shows the ratings of both.
     """
     both = []
     for match in ledger:

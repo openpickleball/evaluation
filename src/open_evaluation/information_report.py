@@ -205,7 +205,7 @@ def information_only(result: CycleResult) -> list[str]:
         ),
         heading(3, "By experience"),
         paragraph(
-            "These are the matches of the window with no minimum of earlier matches, grouped by "
+            "These are the side-out doubles of the window with no minimum of earlier matches, by "
             "the fewest earlier matches among the four players."
         ),
         *_experience(result),
@@ -213,8 +213,8 @@ def information_only(result: CycleResult) -> list[str]:
         paragraph(
             "Live ratings learn from each match of a day. Frozen ratings stay as they were on "
             "the day before. The table gives the Brier score of live minus frozen, so a positive "
-            "number means that learning within the day predicted worse. The tournament matches "
-            f"are from {found.tournament_days} "
+            "number means that learning within the day predicted worse. The tournament matches of "
+            f"side-out doubles are from {found.tournament_days} "
             f"{'date' if found.tournament_days == 1 else 'dates'}."
         ),
         _by_group(
@@ -240,9 +240,9 @@ def information_only(result: CycleResult) -> list[str]:
         blocks += [
             heading(3, "The candidate with no minimum of earlier matches"),
             paragraph(
-                "The comparison of the candidate on every match of the window that both "
-                "predicted, also of players with fewer than 5 earlier matches. A positive "
-                "difference favours the candidate."
+                "The comparison of the candidate on every match of side-out doubles in the "
+                "window that both predicted, also of players with fewer than 5 earlier matches. A "
+                "positive difference favours the candidate."
             ),
             _sides(no_burn_in, ("brier", "log_loss"), signed="Locked release minus candidate"),
         ]
@@ -375,7 +375,8 @@ def _totals_table(found: BreakTotals) -> str:
 def _declined(found: Declined) -> str:
     return bullets(
         (
-            "Matches of the window, with no minimum of earlier matches, that the locked release "
+            "Side-out doubles of the window, with no minimum of earlier matches, that the locked "
+            "release "
             f"predicted and that the candidate declined: {found.candidate}",
             "Matches of the same kind that the candidate predicted and the locked release "
             f"declined: {found.locked}",
@@ -469,9 +470,9 @@ def _settling(found: Settling | None) -> list[str]:
     blocks = [
         heading(3, "How fast ratings settle"),
         paragraph(
-            f"For players with at least {SETTLE_MIN_MATCHES} matches in overall doubles, this is "
-            "how far a rating is from its later level, which is the mean over the player's last "
-            f"{SETTLE_LAST} matches."
+            f"For players with at least {SETTLE_MIN_MATCHES} matches in overall doubles, under "
+            "either scoring, this is how far a rating is from its later level, which is the mean "
+            f"over the player's last {SETTLE_LAST} matches."
         ),
     ]
     if found is None:
@@ -507,9 +508,10 @@ def _stability(found: Stability) -> list[str]:
     return [
         heading(3, "How much ratings move"),
         paragraph(
-            f"For players with at least {STABLE_MIN_MATCHES} matches before the week: how much a "
-            "rating changed in a week in which the player played, and how alike the order of the "
-            "players was from one week to the next (1 is the same order)."
+            f"For players with at least {STABLE_MIN_MATCHES} doubles matches before the week, "
+            "under either scoring: how much a rating changed in a week in which the player "
+            "played, and how alike the order of the players was from one week to the next (1 is "
+            "the same order)."
         ),
         table(("Measure", "Players or weeks", "Median", "Quartiles"), rows),
     ]
@@ -579,8 +581,8 @@ def self_submitted(result: CycleResult) -> list[str]:
         ),
         bullets(
             (
-                f"Matches submitted by a user who played in them: {team.matches}. Share won by "
-                f"the submitting team: {_share_won(team)}.",
+                f"Matches submitted by a user who played in them: {team.matches}, of any kind. "
+                f"Share won by the submitting team: {_share_won(team)}.",
                 _submitters(result),
                 _submitter_look(result),
                 f"Players in all the matches so far: {groups.players}. Groups that no match "
@@ -653,8 +655,9 @@ def _share_won(team: SubmittingTeam) -> str:
         )
     if team.withheld == "few_apart":
         return (
-            "withheld, because these are almost the same matches as those of a table above. The "
-            "share and that table could then give away who won a few matches"
+            "withheld, because these are almost the same matches as those of a table above, or of "
+            "several tables together. The share and the tables could then give away who won a few "
+            "matches"
         )
     if team.withheld == "few_declined":
         return (

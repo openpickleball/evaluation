@@ -76,7 +76,8 @@ class Estimate:
     So both are None on fewer than 30 dates, where their ends could give away the results of single
     matches (intervals.LEAST_SHOWN_DATES). Only a private estimate has them from 4 dates on.
 
-    withheld says that there is no value because its rating system gets counts only.
+    withheld says that there is no value, because its rating system gets counts only, or because
+    this number would give the results of a few matches (group_results).
     """
 
     matches: int

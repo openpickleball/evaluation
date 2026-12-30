@@ -88,8 +88,9 @@ class CycleData:
     release, and cfg is then that one's. runs_instead is that release, and None when the one in
     the lock runs.
 
-    groups are the matches that are not side-out doubles. Every other field but records and the
-    counts of all matches is about side-out doubles alone.
+    groups are the matches that are not side-out doubles. history_eligible, eligible_window, scored
+    and the predictions are of side-out doubles alone. records, the ratings and what is made from
+    them have every match, singles too.
     """
 
     records: tuple[MatchRecord, ...]

@@ -6,9 +6,9 @@ None of it is a criterion, and no number is over two groups.
 
 from collections.abc import Sequence
 
-from .cycle_data import MIN_GROUP_MATCHES, MIN_GROUP_PLAYERS, CycleData
+from .cycle_data import MIN_GROUP_MATCHES, MIN_GROUP_PLAYERS, MIN_MATCHES, CycleData
 from .cycle_result import CycleResult
-from .eligibility import BURN_IN, OTHER_GROUPS, Group
+from .eligibility import BURN_IN, OTHER_GROUPS, SIDE_OUT_DOUBLES, Group
 from .group_results import GroupResult, basis, counts_by_group
 from .report_numbers import (
     FEW_DATES,
@@ -50,7 +50,8 @@ def singles_and_rally(result: CycleResult) -> list[str]:
             f"A match is eligible when each of its players has at least {BURN_IN} earlier matches "
             "in singles, or in doubles for a doubles match, under either scoring. A group has "
             f"numbers from {MIN_GROUP_MATCHES} scored matches on, because fewer say almost "
-            "nothing."
+            f"nothing. They also need at least {MIN_GROUP_PLAYERS} different players, because "
+            "the results of fewer could point to single players."
         ),
         group_counts(result.data),
     ]
@@ -92,21 +93,67 @@ def plain_counts(data: CycleData) -> str:
 
 
 def untested(result: CycleResult) -> str:
-    """Which groups have no result here, or nothing when each of them has one."""
-    tested = {one.group for one in result.groups if one.table is not None}
-    names = [group.name for group in OTHER_GROUPS if group not in tested]
+    """Which groups have no result here and why, or nothing when each of them has one."""
+    reasons = _without_result(result)
+    if not reasons:
+        return ""
+    starts = ("This cycle has no result for", "It has no result for")
+    said = [f"{start} {one}." for start, one in zip(starts, reasons, strict=False)]
+    return (
+        f"{' '.join(said)} So this report does not test how accurate the predictions are there. "
+        "The accuracy on such a group is untested until a cycle has scored at least "
+        f"{MIN_GROUP_MATCHES} real matches of it, with at least {MIN_GROUP_PLAYERS} different "
+        "players."
+    )
+
+
+def _without_result(result: CycleResult) -> list[str]:
+    """The groups without a result, those with the same reason together. Two at most."""
+    if result.data.too_few:
+        names = _either([group.name for group in OTHER_GROUPS])
+        return [
+            f"{names}, because fewer than {MIN_MATCHES} matches of side-out doubles were scored"
+        ]
+    without = [one for one in result.data.groups if not basis(one).shown]
+    few = [one.group.name for one in without if len(one.scored) < MIN_GROUP_MATCHES]
+    alone = [one.group.name for one in without if len(one.scored) >= MIN_GROUP_MATCHES]
+    reasons = []
+    if few:
+        each = "it" if len(few) == 1 else "each"
+        reasons.append(
+            f"{_either(few)}, because fewer than {MIN_GROUP_MATCHES} matches of {each} were scored"
+        )
+    if alone:
+        its = "its scored matches" if len(alone) == 1 else "the scored matches of each"
+        reasons.append(
+            f"{_either(alone)}, because fewer than {MIN_GROUP_PLAYERS} different players played "
+            f"{its}"
+        )
+    return reasons
+
+
+def untuned(result: CycleResult) -> str:
+    """For which tables the baselines ran at their defaults, or nothing when each was tuned."""
+    tables = [(SIDE_OUT_DOUBLES, result.table), *((one.group, one.table) for one in result.groups)]
+    names = [
+        group.name for group, one in tables if one is not None and not one.tuned["Elo"].fitted.tuned
+    ]
     if not names:
         return ""
     return (
-        f"This cycle has no result for {_either(names)}, so it does not test how accurate the "
-        "predictions are there. The accuracy on such a group is untested until a cycle has scored "
-        f"at least {MIN_GROUP_MATCHES} real matches of it."
+        f"The baselines ran at their default settings for {_and(names)}, because the history has "
+        "too few of these matches to tune them. A tuned baseline might do better."
     )
 
 
 def _either(names: Sequence[str]) -> str:
     *most, last = names
     return f"{', '.join(most)} or {last}" if most else last
+
+
+def _and(names: Sequence[str]) -> str:
+    *most, last = names
+    return f"{', '.join(most)} and {last}" if most else last
 
 
 def _title(group: Group) -> str:

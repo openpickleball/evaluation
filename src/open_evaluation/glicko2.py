@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Glicko-2 for doubles: METHOD.md section 6.
+"""Glicko-2 for singles and doubles: METHOD.md section 6.
 
 The update follows Glickman, "Example of the Glicko-2 system", steps 3 to 8. A
 team is one composite player with the mean mu and the mean phi of its players
-(Williams, "Abstracting Glicko-2 for Team Games").
+(Williams, "Abstracting Glicko-2 for Team Games"). In singles that is the player.
 """
 
 import math

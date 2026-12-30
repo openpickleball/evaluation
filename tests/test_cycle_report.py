@@ -273,7 +273,7 @@ def test_a_cycle_with_no_scored_match_has_a_report() -> None:
     result = replace(result_of(), data=cycle_of(history), table=None, information=None)
     for one in (result, deviation(result)):
         text = report(one)
-        assert "No match was scored" in part(text, "In plain language")
+        assert "No match of side-out doubles was scored" in part(text, "In plain language")
         assert "nan" not in text.lower().split()
         assert not re.search(r"\bNone\b(?! of these results)", text)
 
