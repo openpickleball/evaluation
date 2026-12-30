@@ -53,7 +53,14 @@ from .rows import Estimate, estimate, point_share
 from .segment_groups import FEW, WITHHELD, ones, player_ratings_before
 from .weight_fit import MIN_MATCHES as FEWEST_TO_FIT
 from .weight_fit import WARNINGS, Reason, WeightFit, fit_weight, shown
-from .withheld import CANDIDATE, DEFAULTS, counts_only, shown_kinds, shown_systems
+from .withheld import (
+    CANDIDATE,
+    DEFAULTS,
+    counts_only,
+    favourites_hidden,
+    shown_kinds,
+    shown_systems,
+)
 
 LOPSIDED_FILE = "lopsided-teams.csv"
 LOPSIDED_COLUMNS = (
@@ -193,15 +200,17 @@ def lopsided_of(data: CycleData) -> Lopsided:
 
 def _share_rows(data: CycleData) -> list[Factors]:
     """The factors of team A's shares of the points in each sum that the report already has."""
-    scored, systems = data.scored, shown_systems(data)
+    scored, systems, hidden = data.scored, shown_systems(data), favourites_hidden(data)
     common = [one for one in scored if one.match_id in systems.get(DEFAULTS, {one.match_id})]
     # The bias against the exact share of a game is on all scored matches.
     biases = [(common, data.locked), (scored, data.locked)]
-    if DEFAULTS in systems:
+    if DEFAULTS in systems and DEFAULTS not in hidden:
         biases.append((common, data.default))
     if CANDIDATE in systems and data.candidate is not None:
         compared = [one for one in scored if one.match_id in systems[CANDIDATE]]
-        biases += [(compared, data.locked), (compared, data.candidate)]
+        biases.append((compared, data.locked))
+        if CANDIDATE not in hidden:
+            biases.append((compared, data.candidate))
     biases += [
         ([one for one in scored if one.match_type is kind], data.locked)
         for kind in shown_kinds(scored)

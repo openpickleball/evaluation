@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The results of side-out doubles are those from before singles and rally matches had any.
 
-The hashes come from the code before that change (commit d4a6ab5), on the same matches.
+The hashes come from the code before that change (commit d4a6ab5), on the same matches. Those of
+the files in which issue #69 withholds a number come from the code before that issue (d05cf4f),
+with only these cells empty: hold_side_out.py makes them, and never from the code under test.
 """
 
 import csv
@@ -47,7 +49,7 @@ HELD: dict[str, dict[str, str]] = {
         "point-share.csv": "4defd294ae6201d0414d46c754ee128b4110cbe3e76de1cccb14110e15f6a08e",
         "rating-shifts.csv": "40f682e0257dcf1b2f1528cd77f40d114658befa7b99fac8ce19c06fe1e71c3a",
         "reliability.csv": "a578b59fba24fd3c9ed302da90556db97543ebd2fc25e02111c94c72c4fe557d",
-        "rows.csv": "a7491505537db4411ea3c10c4fddf46f9b95859787845dc2d60f76e690c08992",
+        "rows.csv": "ea1ff02e3114ca5db6eeb631da43636e201d2e72f639ddddb004f3b826b63210",
         "scored": "276",
         "segments.csv": "2006004f0638160efd14e979dafd86d0ec9857efecc52bfd3c560d15ae70e536",
     },

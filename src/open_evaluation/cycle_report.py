@@ -93,6 +93,10 @@ _TAKEN = (
 _CANDIDATE_METRICS = ("brier", "log_loss", "accuracy")
 # METHOD.md section 14 asks for a reason, and open-eval note keeps the one of each of these.
 _NO_REASON = "No reason is recorded"
+_NO_FAVOURITES = (
+    "The candidate's accuracy and favourite-side bias are withheld, because beside those of the "
+    "locked release they would tell how a few matches ended. No criterion uses these two numbers."
+)
 _JUDGED = (
     "The criteria were still judged by the rule, on all the matches that both sides predicted."
 )
@@ -701,6 +705,7 @@ def _candidate_numbers(result: CycleResult, comparison: Comparison) -> list[str]
                 else []
             ),
         ),
+        *([paragraph(_NO_FAVOURITES)] if comparison.favourites_withheld else []),
         table(
             ("Measure", "Locked release", "Candidate"),
             [

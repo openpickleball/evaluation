@@ -213,6 +213,29 @@ def hides_favourites(new: Shown, given: Collection[Shown]) -> bool:
     return gives_a_few(bias_signs(*new), [bias_signs(matches, side) for matches, side in given])
 
 
+@kept
+def favourites_hidden(data: CycleData) -> frozenset[str]:
+    """The systems with numbers on side-out doubles, but without the two by favourite.
+
+    These are the accuracy, with its difference, and the favourite-side bias. The candidate is
+    tested beside the locked release, and the defaults beside every one of these numbers that a
+    main table then has. So the defaults give way when the two together tell too much.
+    """
+    systems = shown_systems(data)
+    given: list[Shown] = [(data.scored, data.locked)]
+    hidden = set()
+    for name, side in ((CANDIDATE, data.candidate), (DEFAULTS, data.default)):
+        if side is None or name not in systems:
+            continue
+        own = [match for match in data.scored if match.match_id in systems[name]]
+        given.append((own, data.locked))
+        if hides_favourites((own, side), given):
+            hidden.add(name)
+        else:
+            given.append((own, side))
+    return frozenset(hidden)
+
+
 def shown_systems(data: CycleData) -> dict[str, frozenset[str]]:
     """The scored side-out doubles of each system that has numbers on them, by its name."""
     hidden = counts_only(data)

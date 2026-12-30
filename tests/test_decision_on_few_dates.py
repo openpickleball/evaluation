@@ -213,7 +213,9 @@ def test_both_parts_on_the_candidate_say_the_same_of_its_intervals(
     no_flush: None,
 ) -> None:
     publisher = few_matches.Publisher(copy_scoring(parameters_template, tmp_path))
-    text = publisher(candidate_cycle(dates, better=True), deviation=deviation).text
+    # In so many matches the two have another favourite in 20 or more, so its accuracy is there.
+    data = candidate_cycle(dates, better=True, matches=120)
+    text = publisher(data, deviation=deviation).text
     criteria = few_matches.part(text, "Criteria")
     numbers = few_matches.part(text, "The candidate against the locked release")
     for one in (criteria, numbers):

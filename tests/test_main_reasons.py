@@ -14,11 +14,13 @@ from main_data import (
     calls,
     main_cycle,
     near_to,
+    turned_in,
     varied,
 )
 from open_evaluation.cycle_data import CycleData
-from open_evaluation.withheld import counts_only, why_counts_only
-from score_repo import ScorePlace, copy_scoring
+from open_evaluation.rows import compare_candidate
+from open_evaluation.withheld import counts_only, favourites_hidden, why_counts_only
+from score_repo import FEW, ScorePlace, copy_scoring
 
 OURS = [varied(n) for n in range(MANY)]
 APART = [one + 0.02 for one in OURS]
@@ -135,3 +137,65 @@ def test_the_two_together_are_tested_without_the_even_matches_too() -> None:
     # With all of the matches that are apart called even, nothing is told.
     candidate = [None if n < 25 or 60 <= n < 84 else varied(n) + 0.01 for n in range(MANY)]
     assert why_counts_only(main_cycle(ours, default, candidate)) == {}
+
+
+# The numbers by favourite.
+
+
+def test_the_report_says_that_the_accuracy_of_the_defaults_is_withheld(
+    publisher: Publisher,
+) -> None:
+    text = publisher(main_cycle(OURS, turned_in(OURS, 3))).text
+    why = "because beside those of the locked release they would tell how a few matches ended"
+    said = f"Its accuracy and its favourite-side bias are withheld, {why}"
+    assert said in part(text, BASELINES)
+    bias = part(text, "Favourite-side bias")
+    row = f"| Engine defaults, against their expected share | {MANY} | withheld | withheld |"
+    assert row in bias
+    assert "The bias of the engine's defaults is withheld, because beside that of" in bias
+    # Nothing is said of it in a report that has these numbers.
+    shown = publisher(main_cycle(OURS, APART)).text
+    assert "withheld" not in part(shown, BASELINES) + part(shown, "Favourite-side bias")
+
+
+def test_it_names_the_candidate_when_the_defaults_give_way_to_it(publisher: Publisher) -> None:
+    candidate = [one + 0.005 for one in turned_in(OURS, 43)]
+    data = main_cycle(OURS, turned_in(OURS, 40), candidate)
+    assert favourites_hidden(data) == {DEFAULTS}
+    text = part(publisher(data).text, BASELINES)
+    assert "beside those of the locked release and of the candidate they would tell" in text
+
+
+@pytest.mark.parametrize("deviation", [False, True])
+def test_the_report_says_that_the_accuracy_of_the_candidate_is_withheld(
+    deviation: bool, publisher: Publisher
+) -> None:
+    data = main_cycle(OURS, APART, turned_in(OURS, 3))
+    found = publisher(data, deviation=deviation)
+    text = part(found.text, COMPARED)
+    assert (
+        "The candidate's accuracy and favourite-side bias are withheld, because beside those of "
+        "the locked release they would tell how a few matches ended." in text
+    )
+    [row] = [line for line in text.splitlines() if line.startswith("| Accuracy ")]
+    assert row.endswith("| withheld |") and row.count("withheld") == 1
+    # Its other numbers are there, and so is the test of it.
+    [row] = [line for line in text.splitlines() if line.startswith("| Brier score ")][:1]
+    assert "withheld" not in row
+    assert "The numbers of the candidate are withheld" not in found.text
+    if not deviation:
+        assert len(found.result.decision.criteria) == 3
+    plain = publisher(main_cycle(OURS, APART, [one + 0.01 for one in OURS]), deviation=deviation)
+    assert "accuracy and favourite-side bias are withheld" not in plain.text
+
+
+def test_a_comparison_keeps_what_only_the_criteria_may_read() -> None:
+    comparison = compare_candidate(main_cycle(OURS, APART, turned_in(OURS, 3)), FEW)
+    assert comparison.favourites_withheld and not comparison.withheld
+    assert comparison.candidate["accuracy"].value is not None
+    shown = comparison.shown()
+    assert shown == shown.shown()
+    names = {name for name, one in shown.candidate.items() if one.withheld}
+    assert names == {"accuracy", "favourite_bias"}
+    assert shown.locked == comparison.locked
+    assert shown.differences == comparison.differences

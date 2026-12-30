@@ -162,12 +162,29 @@ def bias(result: CycleResult) -> list[str]:
             f"{FEW_DATES}"
         ),
         _estimates("Prediction", rows),
+        *([paragraph(why)] if (why := _why_no_bias(result, defaults)) else []),
         paragraph(
             "The second row is a diagnostic. It takes the expected share as the chance to win "
             "each point and works out the exact share that the rules of the game then lead to, "
             "because a game stops when a team has won it."
         ),
     ]
+
+
+def _why_no_bias(result: CycleResult, defaults: Estimate) -> str:
+    """Why the table has no bias of the engine's defaults, or nothing when it has one."""
+    if not defaults.withheld:
+        return ""
+    row = next(row for row in result.table.rows if row.name == DEFAULTS)
+    if row.metrics["brier"].withheld:
+        return "The engine's defaults have counts only here, as in the tables of the baselines."
+    comparison = result.comparison
+    candidate = comparison is not None and not comparison.candidate["accuracy"].withheld
+    beside = "the locked release" + (" and of the candidate" if candidate else "")
+    return (
+        f"The bias of the engine's defaults is withheld, because beside that of {beside} it "
+        "would tell how a few matches ended."
+    )
 
 
 def _estimates(first: str, rows: Iterable[tuple[str, Estimate]]) -> str:

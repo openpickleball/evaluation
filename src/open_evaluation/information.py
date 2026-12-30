@@ -52,6 +52,7 @@ from .withheld import (
     CANDIDATE,
     DEFAULTS,
     counts_only,
+    favourites_hidden,
     shown_kinds,
     shown_systems,
     withheld_group,
@@ -465,9 +466,9 @@ def published_results(data: CycleData) -> list[Factors]:
     for month, matches in months.items():
         if month not in withheld and len(matches) >= MIN_MATCHES:
             add(matches, data.locked)
-    systems = shown_systems(data)
+    systems, hidden = shown_systems(data), favourites_hidden(data)
     for name, predictions in ((DEFAULTS, data.default), (CANDIDATE, data.candidate)):
-        if name in systems:
+        if name in systems and name not in hidden:
             add([one for one in data.scored if one.match_id in systems[name]], predictions)
     fewest = {match.match_id: count for match, count in with_fewest_earlier(data.ledger, data.cfg)}
     in_window = [match for match in _eligible_window(data) if match.match_id in data.locked]
