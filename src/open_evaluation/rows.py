@@ -96,8 +96,8 @@ class Estimate:
     matches (intervals.LEAST_SHOWN_DATES). Only a private estimate has them from 4 dates on.
 
     withheld says that there is no value, because its rating system gets counts only, or because
-    this number would give the results of a few matches (withheld.favourites_hidden and, for the
-    experience groups and the other groups of matches, withheld.hides_favourites).
+    this number would give the results of a few matches (withheld.favourites_hidden and, for
+    singles and rally matches, withheld.hides_favourites).
     """
 
     matches: int
