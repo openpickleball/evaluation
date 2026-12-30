@@ -9,6 +9,7 @@ from open_engine import Config, ScoringType
 
 from open_evaluation.cycle_data import MIN_GROUP_MATCHES, MIN_GROUP_PLAYERS, MIN_MATCHES
 from open_evaluation.eligibility import BURN_IN, GROUPS, SINGLES_FAMILY
+from open_evaluation.group_results import SAME
 
 METHOD = (Path(__file__).parent.parent / "METHOD.md").read_text(encoding="utf-8")
 
@@ -33,6 +34,11 @@ def test_the_numbers_of_the_rules_are_those_of_the_code() -> None:
     assert f"at least {MIN_GROUP_MATCHES} scored matches" in section(3)
     assert f"at least {MIN_GROUP_PLAYERS} different players" in section(3)
     assert f"fewer than {MIN_MATCHES} scored matches of side-out doubles" in section(3)
+
+
+def test_the_limit_for_equal_chances_is_that_of_the_code() -> None:
+    assert f"within one millionth ({SAME:f}) of each other" in section(3)
+    assert "within one millionth" in section(7)
 
 
 @pytest.mark.parametrize("name", ["v1", "v2"])

@@ -406,7 +406,7 @@ A scoring export writes this file beside `matches.csv`. It holds counts only.
 
 - `kind` is `count`, `score` or `row minus locked release`. A `count` has only its `measure` (`in_window`, `eligible`, `scored` or `history_eligible`) and its number in `matches`.
 - `measure` is otherwise a metric, or `mean_favourite_chance`: the mean chance that the locked release gave its favourite.
-- `hidden` says `withheld` when a number would give the results of 1 to 19 matches together with the others of the report, or when the matches that the engine's defaults predicted cannot have a table of their own, or when nearly all calls of these defaults were even (`METHOD.md`, section 7). The report gives the reason. When these defaults predicted none of the group's matches, their rows have 0 in `matches`, and `value` and `hidden` are empty.
+- `hidden` says `withheld` when a number would give the results of 1 to 19 matches together with the others of the report, or when the matches that the engine's defaults predicted cannot have a table of their own, or when nearly all calls of these defaults were even or equal to those of the locked release (`METHOD.md`, section 7). The report gives the reason. When these defaults predicted none of the group's matches, their rows have 0 in `matches`, and `value` and `hidden` are empty.
 - The numbers of side-out doubles are in the other files, and here are only its counts.
 
 ### The parts for a candidate

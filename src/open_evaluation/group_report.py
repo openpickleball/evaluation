@@ -28,10 +28,14 @@ _WHY_COUNTS_ONLY = {
     "few": "their numbers would give the results of the few that they declined",
     "matches": f"a table on these alone would have fewer than {MIN_GROUP_MATCHES} matches",
     "players": f"these alone have fewer than {MIN_GROUP_PLAYERS} different players",
-    "even": "the locked release called nearly all of these alone even, and its accuracy on them "
+    "even": "the locked release called nearly all of these alone even, and its numbers on them "
     "would tell how the few others ended",
     "own_even": "they called nearly all of these even, and their numbers would tell how the few "
     "others ended",
+    "same_chance": "they gave nearly all of these the same chance as the locked release, and the "
+    "numbers of both together would tell how the few others ended",
+    "same_share": "they gave nearly all of these the same share of the points as the locked "
+    "release, and the numbers of both together would tell how the few others ended",
 }
 
 
@@ -56,8 +60,9 @@ def singles_and_rally(result: CycleResult) -> list[str]:
             f"numbers from {MIN_GROUP_MATCHES} scored matches on, because fewer say almost "
             f"nothing. They also need at least {MIN_GROUP_PLAYERS} different players, because "
             "the results of fewer could point to single players. A group has no numbers either "
-            "when the locked release called nearly all of its matches even. An even call counts "
-            "half whoever won, so the accuracy would tell how the few others ended."
+            "when the locked release called nearly all of its matches even, which here means a "
+            "chance within one millionth of 50%. Such a match adds the same to a number whoever "
+            "won, so the numbers would tell how the few others ended."
         ),
         group_counts(result.data),
     ]
@@ -143,7 +148,7 @@ def _without_result(result: CycleResult) -> list[str]:
         its = "its matches" if len(even) == 1 else "the matches of each"
         reasons.append(
             f"{_either(even)}, because the locked release called nearly all of {its} even, and "
-            "its accuracy would tell how the few others ended"
+            "its numbers would tell how the few others ended"
         )
     return reasons
 

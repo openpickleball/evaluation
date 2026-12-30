@@ -2,9 +2,12 @@
 """The results of singles and of rally matches, for information only (METHOD.md section 11).
 
 No number here is over two groups, and none is over matches of side-out doubles. All numbers of a
-group are on one set of matches, its basis, so no total can be subtracted from another. What one
-system tells alone is tested in basis, and what two tell together in _hides_favourites. The one
-number over several groups is the share won by the submitting team (play_checks).
+group are on one set of matches, its basis, so no total can be subtracted from another.
+
+The scores use the chances themselves. So a few matches must not stand out in them, for one system
+alone or for two together, and chances within SAME of each other count as equal. basis tests that.
+What the favourites of two systems tell together is tested in _hides_favourites. The one number
+over several groups is the share won by the submitting team (play_checks).
 
 What is left out never depends on who won a match.
 """
@@ -28,6 +31,9 @@ FAVOURITES_WITHHELD = (
     "Its accuracy and its favourite-side bias are withheld, because beside those of the locked "
     "release they would tell how a few matches ended."
 )
+# Chances this near to each other, or to 0.5, count as equal. The engine's rounding errors are far
+# smaller, and an ordinary difference between two chances is far larger.
+SAME = 0.000001
 # The numbers in which a match counts for or against the favourite of the row.
 _BY_FAVOURITE = ("accuracy", "favourite_bias")
 
@@ -55,6 +61,10 @@ def build_group_results(data: CycleData, resamples: int = RESAMPLES) -> tuple[Gr
 # Why matches cannot have the numbers of a group: they are too few, their players are too few, or
 # the locked release called all but a few of them even.
 type Lacking = Literal["matches", "players", "even"]
+# Why the engine's defaults have only counts: they declined a few, they predicted none, they called
+# all but a few even, they gave all but a few the chance or the share of the locked release, or the
+# matches without the ones that they declined cannot have numbers.
+type CountsOnly = Lacking | Literal["few", "none", "own_even", "same_chance", "same_share"]
 
 
 @dataclass(frozen=True)
@@ -64,14 +74,12 @@ class Basis:
     lacking says why the group has none, or None when it has.
 
     counts_only says why the engine's defaults have only counts, or None when they have numbers.
-    Then the matches are all the scored ones: the defaults declined a few ("few"), or predicted
-    none ("none"), or called all but a few even ("own_even"), or the matches without the ones
-    that they declined cannot have numbers (Lacking).
+    Then the matches are all the scored ones.
     """
 
     matches: tuple[Match, ...]
     lacking: Lacking | None
-    counts_only: Lacking | Literal["few", "none", "own_even"] | None
+    counts_only: CountsOnly | None
 
     @property
     def shown(self) -> bool:
@@ -86,16 +94,21 @@ def basis(one: GroupMatches) -> Basis:
     return Basis(matches, _lacking(one, matches), why)
 
 
-def _counts_only(
-    one: GroupMatches, predicted: Sequence[Match]
-) -> Lacking | Literal["few", "none", "own_even"] | None:
+def _counts_only(one: GroupMatches, predicted: Sequence[Match]) -> CountsOnly | None:
     if 0 < len(one.scored) - len(predicted) < MIN_MATCHES:
         return "few"
     if one.scored and not predicted:
         return "none"
     if (lacking := _lacking(one, predicted)) is not None:
         return lacking
-    return "own_even" if _nearly_all_even(predicted, one.default) else None
+    if _nearly_all_even(predicted, one.default):
+        return "own_even"
+    sides = [(one.locked[match.match_id], one.default[match.match_id]) for match in predicted]
+    if _few_stand_out(a.win_probability - b.win_probability for a, b in sides):
+        return "same_chance"
+    if _few_stand_out(a.expected - b.expected for a, b in sides):
+        return "same_share"
+    return None
 
 
 def _lacking(one: GroupMatches, matches: Sequence[Match]) -> Lacking | None:
@@ -114,7 +127,17 @@ def _nearly_all_even(matches: Sequence[Match], predictions: Mapping[str, Predict
     An even call has the same accuracy, Brier score and log loss whoever won. So each of these
     numbers alone would tell how the few others ended.
     """
-    return gives_a_few(favourites(matches, predictions), [], wins=True)
+    return _few_stand_out(predictions[one.match_id].win_probability - 0.5 for one in matches)
+
+
+def _few_stand_out(gaps: Iterable[float]) -> bool:
+    """Whether 1 to 19 of these are not zero, with SAME as zero or exactly.
+
+    Both count. The accuracy tells an exact zero from any other gap, and when no gap is larger
+    than SAME, a difference of two scores is still over the matches with a gap.
+    """
+    found = [abs(gap) for gap in gaps]
+    return any(0 < sum(gap > limit for gap in found) < MIN_MATCHES for limit in (SAME, 0))
 
 
 def shown_matches(data: CycleData) -> list[tuple[Match, ...]]:
