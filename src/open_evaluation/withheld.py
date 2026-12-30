@@ -7,6 +7,8 @@ the sums of all the tables. What is left must never be a sum over 1 to 19 matche
 
 from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from functools import cache
+from itertools import product
 from typing import Literal
 
 from open_engine import Match, MatchType
@@ -27,6 +29,10 @@ from .stand_outs import (
 
 DEFAULTS = "Engine defaults"
 CANDIDATE = "Candidate"
+
+# The factors that a sum of scores is tried with. A reader who adds and subtracts needs no larger
+# ones to make two systems, or an even call, cancel in every part of the matches.
+_FACTORS = range(-2, 3)
 
 # The predictions of a system, with the matches that a published number of it is on.
 type Shown = tuple[Iterable[Match], Side]
@@ -61,8 +67,9 @@ def shown_kinds(matches: Iterable[Match]) -> list[MatchType]:
 
 # Why a system has counts only. The first three read only which matches it predicted: they are fewer
 # than 20, all but 1 to 19, or a few apart from another table. The fourth is any of these on the
-# matches that the locked release did not call even. The last three are of the defaults beside the
-# candidate, when each alone could have numbers.
+# matches that the locked release did not call even. "together" and the names with candidate are of
+# the defaults beside the candidate, when each alone could have numbers. "sums" is any other sum of
+# the scores (_sums_leave_a_few).
 type CountsOnly = Literal[
     "few_predicted",
     "few_declined",
@@ -74,6 +81,8 @@ type CountsOnly = Literal[
     "together",
     "candidate_chance",
     "candidate_share",
+    "sums",
+    "candidate_favourites",
 ]
 # The words of a report for each reason that its counts do not show.
 WHY_COUNTS_ONLY: Mapping[CountsOnly, str] = {
@@ -95,6 +104,14 @@ WHY_COUNTS_ONLY: Mapping[CountsOnly, str] = {
     "candidate_chance": "its chances and those of the candidate differ in only a few matches",
     "candidate_share": (
         "its expected shares of the points and those of the candidate differ in only a few matches"
+    ),
+    "sums": (
+        "sums of its scores and those of the other systems would be over only a few of these "
+        "matches"
+    ),
+    "candidate_favourites": (
+        "the accuracy or the favourite-side bias of the locked release on just the matches that it "
+        "predicted would, beside those of the candidate, tell how a few ended"
     ),
 }
 
@@ -152,7 +169,7 @@ def _alone(data: CycleData, side: Side, parts: Sequence[Sequence[Match]]) -> Cou
         return "same_chance"
     if nearly_same_shares(predicted, data.locked, side):
         return "same_share"
-    return None
+    return "sums" if _sums_leave_a_few(data, [side]) else None
 
 
 def _beside_the_candidate(
@@ -178,7 +195,95 @@ def _beside_the_candidate(
         return "candidate_chance"
     if nearly_same_shares(data.scored, ours, theirs):
         return "candidate_share"
+    if _sums_leave_a_few(data, [default, candidate]):
+        return "sums"
+    # Without the defaults, the table of the baselines is on all the scored matches. So the row of
+    # the locked release on theirs goes with them, and the candidate keeps its two numbers.
+    of_default, of_candidate = (
+        [match for match in data.scored if match.match_id in side] for side in (default, candidate)
+    )
+    given = [(data.scored, data.locked), (of_candidate, data.locked)]
+    new = (of_candidate, candidate)
+    if not hides_favourites(new, given) and hides_favourites(
+        new, [*given, (of_default, data.locked)]
+    ):
+        return "candidate_favourites"
     return None
+
+
+def _sums_leave_a_few(data: CycleData, sides: Sequence[Side]) -> bool:
+    """Whether a sum of the scores leaves 1 to 19 matches, with small whole factors.
+
+    The scores are those of these systems, and of the locked release on the matches of each, on all
+    the scored matches and on each shown match type. In a Brier score a result has the factor of
+    the distance from 0.5 to the chance, and in the squared error of the shares that of the
+    expected share, beside a term that only equal numbers of scores added and taken away cancel.
+    So a match can drop out of a sum because two systems agree on it, because a call is even, or
+    because the factors of its sets cancel, and each part of the matches can have another reason.
+    """
+    kinds = _shown_or_rest(data)
+    cells: dict[tuple[str, tuple[bool, ...]], list[Match]] = {}
+    for match in data.scored:
+        inside = tuple(match.match_id in side for side in sides)
+        cells.setdefault((kinds[match.match_type.value], inside), []).append(match)
+    by_kind: dict[str, list[tuple[bool, ...]]] = {}
+    for kind, inside in cells:
+        by_kind.setdefault(kind, []).append(inside)
+
+    @cache
+    def left(
+        kind: str, inside: tuple[bool, ...], own: tuple[int, ...], ours: int, limit: float
+    ) -> tuple[int, int]:
+        """How many matches of a cell stay: by the chances, and by the expected shares."""
+        there = [
+            (side, one) for side, one, here in zip(sides, own, inside, strict=True) if here and one
+        ]
+        # Each gap of a sum can be as large as the limit.
+        most = limit * max(1, len(there))
+        balanced = ours + sum(one for _, one in there) == 0
+        by_chance = by_share = 0
+        for match in cells[kind, inside]:
+            name = match.match_id
+            locked = data.locked[name]
+            chance = ours * (locked.win_probability - 0.5) + sum(
+                one * (side[name].win_probability - 0.5) for side, one in there
+            )
+            share = ours * locked.expected + sum(one * side[name].expected for side, one in there)
+            by_chance += abs(chance) > most
+            by_share += not balanced or abs(share) > most
+        return by_chance, by_share
+
+    # The opposite of a sum says the same, so the first factor is never negative.
+    for own in product((0, 1), *[(-1, 0, 1)] * (len(sides) - 1)):
+        for on_sets in product(_FACTORS, repeat=len(sides)):
+            for limit in LIMITS:
+                found = [0, 0]
+                for kind, insides in by_kind.items():
+                    # The factor of the locked release on this match type is free.
+                    totals = [
+                        [
+                            left(kind, inside, own, free + _factor_of(on_sets, inside), limit)
+                            for inside in insides
+                        ]
+                        for free in _FACTORS
+                    ]
+                    for place in (0, 1):
+                        found[place] += min(sum(one[place] for one in total) for total in totals)
+                if any(0 < one < MIN_MATCHES for one in found):
+                    return True
+    return False
+
+
+def _factor_of(on_sets: Sequence[int], inside: Sequence[bool]) -> int:
+    return sum(one for one, here in zip(on_sets, inside, strict=True) if here)
+
+
+def _shown_or_rest(data: CycleData) -> Mapping[str, str]:
+    """The match type of the scored matches of each type, or "" for the types without results."""
+    sizes = Counter(match.match_type.value for match in data.scored)
+    hidden = {kind for kind, count in sizes.items() if count < MIN_MATCHES}
+    hidden |= {*withheld_group(sizes)}
+    return {kind: "" if kind in hidden else kind for kind in sizes}
 
 
 def _gives_a_few(data: CycleData, factor: Callable[[Match], int], matches: Iterable[Match]) -> bool:
@@ -187,13 +292,10 @@ def _gives_a_few(data: CycleData, factor: Callable[[Match], int], matches: Itera
     The shown match types and the rest divide the scored matches, and the total of each is
     known. Taking a type away with the factor that most of its matches have leaves the fewest.
     """
-    sizes = Counter(match.match_type.value for match in data.scored)
-    hidden = {kind for kind, count in sizes.items() if count < MIN_MATCHES}
-    hidden |= {*withheld_group(sizes)}
+    kinds = _shown_or_rest(data)
     groups: dict[str, Counter[int]] = {}
     for match in matches:
-        kind = match.match_type.value
-        groups.setdefault("" if kind in hidden else kind, Counter())[factor(match)] += 1
+        groups.setdefault(kinds[match.match_type.value], Counter())[factor(match)] += 1
     left = sum(factors.total() - max(factors.values()) for factors in groups.values())
     return 0 < left < MIN_MATCHES
 
@@ -217,18 +319,21 @@ def hides_favourites(new: Shown, given: Collection[Shown]) -> bool:
 def favourites_hidden(data: CycleData) -> frozenset[str]:
     """The systems with numbers on side-out doubles, but without the two by favourite.
 
-    These are the accuracy, with its difference, and the favourite-side bias. The candidate is
-    tested beside the locked release, and the defaults beside every one of these numbers that a
-    main table then has. So the defaults give way when the two together tell too much.
+    These are the accuracy, with its difference, and the favourite-side bias. A main table has the
+    locked release on all the scored matches and on those of each system with numbers, and every
+    system is tested beside all of these rows. The candidate comes first, and the defaults are
+    tested beside its two numbers too, so they give way when the two together tell too much.
     """
-    systems = shown_systems(data)
-    given: list[Shown] = [(data.scored, data.locked)]
+    systems = {
+        name: [match for match in data.scored if match.match_id in names]
+        for name, names in shown_systems(data).items()
+    }
+    given: list[Shown] = [(own, data.locked) for own in (data.scored, *systems.values())]
     hidden = set()
     for name, side in ((CANDIDATE, data.candidate), (DEFAULTS, data.default)):
         if side is None or name not in systems:
             continue
-        own = [match for match in data.scored if match.match_id in systems[name]]
-        given.append((own, data.locked))
+        own = systems[name]
         if hides_favourites((own, side), given):
             hidden.add(name)
         else:
