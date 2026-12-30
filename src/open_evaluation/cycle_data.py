@@ -31,6 +31,8 @@ from .release import Release
 MIN_MATCHES = 20
 # With fewer scored matches of singles or of rally play, their metrics say almost nothing.
 MIN_GROUP_MATCHES = 100
+# And with fewer different players, they say more about a few of them than about the engine.
+MIN_GROUP_PLAYERS = 20
 
 
 @dataclass(frozen=True)

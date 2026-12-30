@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from open_engine import Config, ScoringType
 
-from open_evaluation.cycle_data import MIN_GROUP_MATCHES, MIN_MATCHES
+from open_evaluation.cycle_data import MIN_GROUP_MATCHES, MIN_GROUP_PLAYERS, MIN_MATCHES
 from open_evaluation.eligibility import BURN_IN, GROUPS, SINGLES_FAMILY
 
 METHOD = (Path(__file__).parent.parent / "METHOD.md").read_text(encoding="utf-8")
@@ -31,6 +31,7 @@ def test_section_3_has_the_groups_of_the_code() -> None:
 def test_the_numbers_of_the_rules_are_those_of_the_code() -> None:
     assert f"each of its players has at least {BURN_IN} earlier counted matches" in section(3)
     assert f"at least {MIN_GROUP_MATCHES} scored matches" in section(3)
+    assert f"at least {MIN_GROUP_PLAYERS} different players" in section(3)
     assert f"fewer than {MIN_MATCHES} scored matches of side-out doubles" in section(3)
 
 

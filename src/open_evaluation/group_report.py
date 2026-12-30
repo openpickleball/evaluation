@@ -6,10 +6,10 @@ None of it is a criterion, and no number is over two groups.
 
 from collections.abc import Sequence
 
-from .cycle_data import MIN_GROUP_MATCHES, CycleData
+from .cycle_data import MIN_GROUP_MATCHES, MIN_GROUP_PLAYERS, CycleData
 from .cycle_result import CycleResult
 from .eligibility import BURN_IN, OTHER_GROUPS, Group
-from .group_results import GroupResult, counts_by_group
+from .group_results import GroupResult, basis, counts_by_group
 from .report_numbers import (
     FEW_DATES,
     METRICS,
@@ -24,6 +24,11 @@ from .rows import LOCKED, SHARE_METRICS, WIN_METRICS
 from .withheld import DEFAULTS
 
 TITLE = "Singles and rally matches"
+_WHY_COUNTS_ONLY = {
+    "few": "their numbers would give the results of the few that they declined",
+    "matches": f"a table on these alone would have fewer than {MIN_GROUP_MATCHES} matches",
+    "players": f"these alone have fewer than {MIN_GROUP_PLAYERS} different players",
+}
 
 
 def singles_and_rally(result: CycleResult) -> list[str]:
@@ -111,19 +116,26 @@ def _title(group: Group) -> str:
 def _matches(result: CycleResult, one: GroupResult) -> str:
     """How many matches the table has, and what becomes of the engine's defaults."""
     many = len(one.table.common)
-    scored = next(each.scored for each in result.data.groups if each.group is one.group)
-    defaults = next(row for row in one.table.rows if row.name == DEFAULTS)
+    matches = next(each for each in result.data.groups if each.group is one.group)
+    scored = matches.scored
     if many < len(scored):
         return (
             f"Matches: {many} of the {len(scored)} scored ones, because the engine's defaults "
             "declined the others."
         )
-    if (brier := defaults.metrics["brier"]).withheld:
+    why = basis(matches).counts_only
+    if why is None:
+        return f"Matches: {many}."
+    if why == "none":
         return (
-            f"Matches: {many}. The engine's defaults predicted {brier.matches} of them and have "
-            "counts only, because their numbers would give the results of a few matches."
+            f"Matches: {many}. The engine's defaults predicted none of them, so they have no "
+            "numbers."
         )
-    return f"Matches: {many}."
+    predicted = sum(match.match_id in matches.default for match in scored)
+    return (
+        f"Matches: {many}. The engine's defaults predicted {predicted} of them and have counts "
+        f"only, because {_WHY_COUNTS_ONLY[why]}."
+    )
 
 
 def _group(result: CycleResult, one: GroupResult) -> list[str]:
