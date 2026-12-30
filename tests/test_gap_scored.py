@@ -5,8 +5,10 @@ import json
 import logging
 import re
 from copy import copy
+from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
+from typing import Literal
 
 import pytest
 
@@ -19,6 +21,7 @@ from open_evaluation.estimates import EstimatesError, estimates_csv
 from open_evaluation.gap_comparison_report import TITLE
 from open_evaluation.rating_gap import Outcome
 from open_evaluation.score import Scored
+from open_evaluation.score_sources import ScoreError
 from open_evaluation.standin import generate_estimates
 from score_repo import (
     AFTER,
@@ -39,6 +42,7 @@ from test_ended_cycles_scored import REASON
 from test_older_windows import row
 from test_score_candidate import built, parameters_template
 from test_score_command import Run, run
+from test_score_deviation import change_method
 from test_score_standin import to_its_score
 from test_times_of_deleted_exports import publish
 
@@ -107,8 +111,7 @@ def test_a_deviation_goes_on_with_a_broken_file(
     with pytest.raises(InputError, match="games must be"):
         scoring.score()
     assert [one.kind for one in scoring.runs().values()] == ["refused"]
-    (scoring.repo / "METHOD.md").write_text("Another method.\n")
-    git(scoring.repo, "commit", "-qam", "Change the method")
+    change_method(scoring)
     read_the_unreadable(monkeypatch)
     scoring.score(deviation="The locked code cannot read the export.")
     [*_, last] = scoring.runs().values()
@@ -121,6 +124,24 @@ def test_a_deviation_says_that_only_the_estimates_are_others(scored_place: Score
     text = scored_place.report(scored.commit, folder="cycles/01/deviation-1")
     assert "The estimates differ" in text
     assert "The counts" not in text.partition("What differs from the lock")[2].split("\n\n")[1]
+
+
+@pytest.mark.parametrize("counts", [False, True])
+def test_a_refused_deviation_says_what_differs_on_the_same_matches(
+    counts: bool, scoring: ScorePlace
+) -> None:
+    """The data version is that of both exports, so it alone tells nothing."""
+    give(scoring)
+    scoring.score(submitter_check=None)
+    scoring.merge(ended(1, REASON), pull=False)
+    give(scoring, estimates_csv(ESTIMATES | {player(1): 5.0}))
+    if counts:
+        scoring.write_export(corrected_window_chains=2)
+    says = "The counts and the estimates differ" if counts else "The estimates differ"
+    with pytest.raises(ScoreError, match="of the locked code read another export") as refused:
+        scoring.score(deviation="Another file.")
+    assert says in str(refused.value)
+    assert "the same matches" in str(refused.value)
 
 
 def test_an_error_in_the_calculation_ends_no_run(
@@ -163,6 +184,9 @@ def test_the_look_of_a_deviation_says_that_the_file_is_broken(
     code, out, _ = run(scored_place, "--deviation", "Another file.")
     assert code == 0
     assert "estimates.csv: line 10: player must" in out
+    # Another export would be refused where the deviation is bound to this one.
+    assert "Export again" not in out and "leave the file out" not in out
+    assert out.count("no comparison") == 1
     assert player(77) not in out and "6.66" not in out
 
 
@@ -245,19 +269,6 @@ def test_the_report_of_a_deviation_says_that_the_file_is_broken(scored_place: Sc
     text = scored_place.report(scored.commit, folder="cycles/01/deviation-1")
     assert "`estimates.csv` of the export could not be read" in comparison_in(text)
     assert player(77) not in text and "6.66" not in text
-
-
-def test_other_matches_behind_the_shares_carry_the_privacy_warning(
-    scored_place: ScorePlace, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Two deviations on the same matches: other estimates make other matches usable."""
-    finds(monkeypatch, Outcome.NO_LARGE_MISS)
-    texts = []
-    for number, players in enumerate((range(1, 9), range(1, 5)), start=1):
-        give(scored_place, estimates_csv({player(one): 3.0 + one / 4 for one in players}))
-        scored = scored_place.score(deviation="To see the comparison.")
-        texts.append(scored_place.report(scored.commit, folder=f"cycles/01/deviation-{number}"))
-    assert "Privacy warning." in texts[1]
 
 
 # Two reports in a row
@@ -358,3 +369,88 @@ def test_a_cycle_of_the_stand_in_has_each_result(
     assert f"**Result: {outcome}.**" in text
     assert ("The stronger team won" in text) == (outcome is not Outcome.NOT_ENOUGH)
     assert int(re.search(r"Usable matches: (\d+)", text)[1]) > 400
+
+
+# Two reports of one cycle, side by side. Only the stand-in has enough matches for a share.
+
+
+@dataclass(frozen=True)
+class Shown:
+    """What one of the two reports has: whose estimates, if any, and whether there is a share."""
+
+    players: Literal["all", "some"] | None
+    share: bool = True
+
+
+def report_beside(
+    template: ScorePlace,
+    options: dict[str, object],
+    folder: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    shown: tuple[Shown, Shown],
+) -> list[str]:
+    """The locked report and that of a deviation on the same matches and counts."""
+    place = copy_scoring(template, folder)
+    everyone = (place.data / "estimates.csv").read_bytes()
+    lines = everyone.splitlines(keepends=True)
+    files = {"all": everyone, "some": b"".join(lines[:1] + lines[1::2])}
+    texts = []
+    for one, reason in zip(shown, (None, "To see the comparison."), strict=True):
+        (place.data / "estimates.csv").unlink(missing_ok=True)
+        if one.players is not None:
+            give(place, files[one.players])
+        given = options | {"clock": copy(options["clock"])}
+        if reason is not None:
+            given["deviation"] = reason
+        with monkeypatch.context() as patch:
+            for name, value in LIMITS[Outcome.NO_LARGE_MISS].items() if one.share else ():
+                patch.setattr(rating_gap, name, value)
+            scored = (
+                place.score(**given) if reason is None else place.score(**given, deviation=reason)
+            )
+        where = "cycles/01" if reason is None else "cycles/01/deviation-1"
+        texts.append(place.report(scored.commit, folder=where))
+        has_share = "The stronger team won" in comparison_in(texts[-1])
+        assert has_share == (one.share and one.players is not None)
+    assert "Privacy warning." not in texts[0]
+    return texts
+
+
+def usable_in(text: str) -> int:
+    return int(re.search(r"Usable matches: (\d+)", text)[1])
+
+
+def test_other_matches_behind_the_shares_carry_the_privacy_warning(
+    stand_in: tuple[ScorePlace, dict[str, object]],
+    tmp_path: Path,
+    no_flush: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Both reports show a share on the same matches, and other estimates make others usable."""
+    shown = (Shown("all"), Shown("some"))
+    first, second = report_beside(*stand_in, tmp_path, monkeypatch, shown)
+    assert usable_in(first) > usable_in(second) > 0
+    assert "**Privacy warning.** This report and another one of this cycle are not built" in second
+
+
+@pytest.mark.parametrize(
+    "shown",
+    [
+        (Shown("all"), Shown("all")),
+        (Shown(None), Shown("all")),
+        (Shown("all"), Shown(None)),
+        (Shown("all", share=False), Shown("some")),
+        (Shown("all"), Shown("some", share=False)),
+        (Shown("all", share=False), Shown("some", share=False)),
+    ],
+)
+def test_no_warning_comes_from_a_comparison_whose_matches_are_the_same_or_not_shown_twice(
+    shown: tuple[Shown, Shown],
+    stand_in: tuple[ScorePlace, dict[str, object]],
+    tmp_path: Path,
+    no_flush: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Every other result of the two is built on the same matches."""
+    second = report_beside(*stand_in, tmp_path, monkeypatch, shown)[1]
+    assert "Privacy warning." not in second
