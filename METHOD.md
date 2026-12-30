@@ -585,7 +585,7 @@ On made-up leagues with 7,500 usable matches, the typical error (the median) was
 
 How a report gives the comparison:
 
-- The shares are whole percentages, and only in `report.md`. No other file and no output of a command has them. The unrounded numbers decide the result, and a report with a share says so.
+- The shares are whole percentages, and only in `report.md` and its PDF. No other file and no output of a command has them. The unrounded numbers decide the result, and a report with a share says so.
 - The ends of the interval are left out when the usable matches are on fewer than 30 dates (section 7). The result still stands.
 - `score.json` names the result in `rating_gap`, only when the report has the comparison. Later reports read there whether two reports in a row reopen the decision.
 - A cycle without a result (section 3) has no comparison either, and its report says so. When the comparison could not be worked out, the report says that and the rest of it stands. Both count as a report without this comparison.
