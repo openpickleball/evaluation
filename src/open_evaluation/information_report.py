@@ -4,7 +4,7 @@
 METHOD.md sections 5, 11 and 13. None of it is a criterion.
 """
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 
 from .break_totals import BreakTotals
 from .cycle_figures import DIFFERENCES_SVG, RELIABILITY_SVG
@@ -210,7 +210,7 @@ def information_only(result: CycleResult) -> list[str]:
             f"A group with 1 to {MIN_MEMBERS - 1} matches shows its count and no result, because "
             "the score of one match can point to that match. Where a table says that a "
             "result is withheld, it is left out so that a smaller group cannot be worked out from "
-            "it."
+            "it, or a few matches in which the predictions stand out."
         ),
         heading(3, "By match type"),
         paragraph("The locked release on the scored matches."),
@@ -460,7 +460,49 @@ def _experience(result: CycleResult) -> list[str]:
                 if "accuracy" not in line
             ],
         ),
+        *(paragraph(one) for one in _why_no_experience(result, lines)),
     ]
+
+
+def _why_no_experience(
+    result: CycleResult, lines: Mapping[tuple[str, str], Mapping[str, Measure]]
+) -> Iterator[str]:
+    """Why sides and accuracies of the experience groups are withheld."""
+    row = next(row for row in result.table.rows if row.name == DEFAULTS)
+    everywhere = row.metrics["brier"].value is None
+    if everywhere:
+        yield "The engine's defaults have counts only here, as in the tables of the baselines."
+    even, close, accuracy = [], [], []
+    for group in dict.fromkeys(group for group, _ in lines):
+        locked, defaults = lines[group, LOCKED], lines[group, DEFAULTS]
+        if locked["brier"].withheld:
+            even.append(group)
+        elif defaults["brier"].withheld and not everywhere:
+            close.append(group)
+        elif defaults["accuracy"].withheld and not everywhere:
+            accuracy.append(group)
+    if even:
+        yield (
+            f"{_in_groups(even)}, every number is withheld, because the locked release called "
+            "nearly all of these matches even. The numbers would tell how the few others ended."
+        )
+    if close:
+        yield (
+            f"{_in_groups(close)}, the numbers of the engine's defaults are withheld. The defaults "
+            "called nearly all of these matches even, or gave nearly all of them the same chance "
+            "or the same share of the points as the locked release, and their numbers would tell "
+            "how the few others ended."
+        )
+    if accuracy:
+        yield (
+            f"{_in_groups(accuracy)}, the accuracy of the engine's defaults is withheld, because "
+            "beside the other accuracies of this report it would tell how a few matches ended."
+        )
+
+
+def _in_groups(names: Sequence[str]) -> str:
+    *most, last = [f'"{name}"' for name in names]
+    return f"In the groups {', '.join(most)} and {last}" if most else f"In the group {last}"
 
 
 def _sides(found: Iterable[Measure], metrics: Sequence[str], *, signed: str) -> str:
