@@ -76,7 +76,7 @@ Not changed: `monitor.py` (its numbers are private), `few_sums.py`, `intervals.p
 - **Existing tests on small invented cycles.** With 20 to 100 matches and random predictions, two systems often have another favourite in 1 to 19 of them, so their accuracy is now withheld. Such a test may get other input values, or the new expectation where the accuracy is its subject. No check of anything else may change, and the implementer lists every edited test with its reason.
 - **Another cause of a crash:** `few_sums` answers yes when a search gets too long, so the worst case is a number too many withheld.
 
-Found during the work, and not part of the approved decision 5: live against frozen compares two runs of the locked release within its own groups, and its accuracies can tell the same way. The rule does not cover it, and `METHOD.md`, section 10, names it with the others.
+Found during the work, and not part of the approved decision 5: live against frozen compares two runs of the locked release within its own groups, and the difference of their Brier scores can be over a few matches in the same way as in case 3. The rule does not cover it, and `METHOD.md`, section 10, names it with the others.
 
 Not done: rounding (rejected in the issue), the accuracies of the baselines (not in this issue), and the finer tables of decision 5.
 
