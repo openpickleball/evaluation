@@ -602,7 +602,7 @@ def _read_estimates(
         return parse_estimates(found.export.estimates, players), None
     except EstimatesError as error:
         if is_deviation:
-            return None, str(error)
+            return None, error.problem
         raise
 
 

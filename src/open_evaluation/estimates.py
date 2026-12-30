@@ -21,15 +21,17 @@ _ESTIMATE = re.compile(r"[2-7]\.[0-9]{2}|8\.00")
 class EstimatesError(OpenEvalError):
     """An estimates.csv breaks a rule. No other file of the export is at fault.
 
-    It is no InputError, because a score logs one of those as an unreadable export.
+    It is no InputError, because a score logs one of those as an unreadable export. problem is the
+    line and the rule without the advice, for a deviation that is bound to its export.
     """
 
     exit_code = 1
 
     def __init__(self, line: int, reason: str) -> None:
+        self.problem = f"{ESTIMATES_FILE}: line {line}: {reason}"
         super().__init__(
-            f"{ESTIMATES_FILE}: line {line}: {reason}. Export again, or leave the file out, and "
-            "then the report has no comparison with the players' own estimates"
+            f"{self.problem}. Export again, or leave the file out, and then the report has no "
+            "comparison with the players' own estimates"
         )
 
 
