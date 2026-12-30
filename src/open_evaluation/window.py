@@ -7,7 +7,7 @@ from datetime import date, timedelta
 
 from open_engine import Config, Match
 
-from .eligibility import eligible
+from .eligibility import SIDE_OUT_DOUBLES, Group, eligible
 
 TARGET = 400
 _WEEK = timedelta(days=7)
@@ -35,9 +35,15 @@ def twelve_month_date(start: date) -> date:
         return date(start.year + 1, 2, 28)
 
 
-def eligible_dates(matches: Iterable[Match], cfg: Config, start: date) -> list[date]:
-    """The dates of the burn-in-eligible matches from start on, in order of play."""
-    return [match.played_on for match in eligible(matches, cfg) if match.played_on >= start]
+def eligible_dates(
+    matches: Iterable[Match], cfg: Config, start: date, group: Group = SIDE_OUT_DOUBLES
+) -> list[date]:
+    """The dates of the burn-in-eligible matches of a group from start on, in order of play.
+
+    Only those of side-out doubles can end a window.
+    """
+    found = eligible(matches, cfg, group=group)
+    return [match.played_on for match in found if match.played_on >= start]
 
 
 def find_stop(

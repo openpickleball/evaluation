@@ -10,7 +10,7 @@ from datetime import UTC, date, datetime
 
 from conftest import csv_bytes
 from lock_repo import at
-from open_evaluation.count import CountRun, read_runs
+from open_evaluation.count import CountRun, GroupCounts, read_runs
 from open_evaluation.monitor_record import (
     Checkpoint,
     MonitoredBin,
@@ -67,6 +67,7 @@ def add_early_count(place: ScorePlace, day: date = EARLY, matches: int = 4) -> C
         matches_sha256=export.matches_sha256,
         rows_after_run_date=0,
         eligible_in_window=matches,
+        eligible_by_group=GroupCounts(matches, 0, 0, 0),
         missed_mondays=(),
         stop=None,
     )

@@ -12,7 +12,7 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 from conftest import csv_bytes, git, match_row
-from open_evaluation.count import CountRun
+from open_evaluation.count import CountRun, GroupCounts
 from open_evaluation.lock import Locked, run_lock
 from open_evaluation.records import Records, read_export
 from open_evaluation.terms import HASH_LIST, term_hash
@@ -139,6 +139,7 @@ class Place:
             matches_sha256=export.matches_sha256,
             rows_after_run_date=0,
             eligible_in_window=400,
+            eligible_by_group=GroupCounts(400, 0, 0, 0),
             missed_mondays=(),
             stop=stop,
         )

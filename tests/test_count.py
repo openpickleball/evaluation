@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
@@ -10,7 +10,7 @@ from conftest import csv_bytes, match_row, player
 from open_evaluation import count
 from open_evaluation.cli import main
 from open_evaluation.clock import SessionError
-from open_evaluation.count import CountError, CountRun, read_runs, run_count
+from open_evaluation.count import CountError, CountRun, GroupCounts, read_runs, run_count
 from open_evaluation.dataset import InputError
 from open_evaluation.records import ExistingRecordError, Records, read_export
 from open_evaluation.typed_json import decode, encode
@@ -80,6 +80,7 @@ def test_a_run_counts_the_window_and_is_recorded(
         matches_sha256=export.matches_sha256,
         rows_after_run_date=0,
         eligible_in_window=3,
+        eligible_by_group=GroupCounts(3, 0, 0, 0),
         missed_mondays=(),
         stop=None,
     )
@@ -92,6 +93,81 @@ def test_the_scores_change_nothing(run: Callable[..., CountRun]) -> None:
     readable = run(week(1), [0, 1, 5])
     unreadable = run(week(2), [0, 1, 5], games="unreadable")
     assert unreadable.eligible_in_window == readable.eligible_in_window == 3
+
+
+SINGLES = {"rating_format": "singles", "team_a": player(1), "team_b": player(3)}
+RALLY = {"scoring": "rally", "points_to": "21"}
+
+
+def of_every_group(days: dict[str, int], start: date = START) -> list[dict[str, str]]:
+    """Five matches of doubles and five of singles, then so many of each group, one a day."""
+    changes = {
+        "side_out_doubles": {},
+        "side_out_singles": SINGLES,
+        "rally_doubles": RALLY,
+        "rally_singles": SINGLES | RALLY,
+    }
+    before = [(LOCK - timedelta(days=9), one) for one in ({}, SINGLES) for _ in range(5)]
+    window = [
+        (start + timedelta(days=day), changes[group])
+        for group, many in days.items()
+        for day in range(many)
+    ]
+    return [
+        match_row(number, played_on=str(day), sequence=str(number), **change)
+        for number, (day, change) in enumerate([*before, *window], start=1)
+    ]
+
+
+BY_GROUP = {"side_out_doubles": 1, "side_out_singles": 2, "rally_doubles": 3, "rally_singles": 4}
+
+
+def test_a_run_counts_every_group_and_never_reads_a_score(data: Path, folder: Path) -> None:
+    rows = of_every_group(BY_GROUP)
+    (data / "matches.csv").write_bytes(csv_bytes(*rows))
+    readable = run_count(data, folder, at(week(1)))
+    assert readable.eligible_by_group == GroupCounts(**BY_GROUP)
+    assert readable.eligible_in_window == 1
+    unreadable = [row | {"games": "unreadable"} for row in rows]
+    (data / "matches.csv").write_bytes(csv_bytes(*unreadable))
+    assert run_count(data, folder, at(week(2))).eligible_by_group == readable.eligible_by_group
+
+
+@pytest.mark.parametrize("changes", [SINGLES, RALLY, SINGLES | RALLY])
+def test_only_side_out_doubles_close_a_window(
+    run: Callable[..., CountRun], changes: dict[str, str]
+) -> None:
+    found = run(week(1), [0] * 450, **changes)
+    assert (found.stop, found.eligible_in_window) == (None, 0)
+    assert max(asdict(found.eligible_by_group).values()) == 450
+
+
+def test_every_group_is_counted_up_to_the_stopping_date(data: Path, folder: Path) -> None:
+    doubles = rows([0] * 399 + [2])
+    late = of_every_group({"side_out_singles": 5})[5:]
+    late = [row | {"match_id": f"M-TEST-0001-{n:04d}"} for n, row in enumerate(late)]
+    (data / "matches.csv").write_bytes(csv_bytes(*doubles, *late))
+    found = run_count(data, folder, at(week(1)))
+    assert found.stop.played_on == START + timedelta(days=2)
+    # The days 0, 1 and 2 of the five of singles.
+    assert found.eligible_by_group == GroupCounts(400, 3, 0, 0)
+
+
+def test_the_command_prints_a_line_for_each_group(
+    data: Path, folder: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (data / "matches.csv").write_bytes(csv_bytes(*of_every_group(BY_GROUP)))
+    monkeypatch.setattr(count, "run_count", lambda *args: run_count(*args, at(week(1))))
+    assert main(["count", "--data", str(data), "--records", str(folder)]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    place = lines.index("eligible matches in the window: 1")
+    assert lines[place + 1 : place + 6] == [
+        "eligible by group, of which only the first closes the window:",
+        "  side-out doubles: 1",
+        "  side-out singles: 2",
+        "  rally doubles: 3",
+        "  rally singles: 4",
+    ]
 
 
 def test_rows_after_the_run_date_are_left_out_and_reported(run: Callable[..., CountRun]) -> None:
@@ -213,6 +289,11 @@ def test_the_command_prints_counts_and_dates_only(
         "cycle: 1",
         f"data_version: {version}",
         "eligible matches in the window: 400",
+        "eligible by group, of which only the first closes the window:",
+        "  side-out doubles: 400",
+        "  side-out singles: 0",
+        "  rally doubles: 0",
+        "  rally singles: 0",
         "rows dated after today, left out: 1",
         "missed Mondays: 2027-03-08",
         "stopping date: 2027-03-02 (400 reached), "

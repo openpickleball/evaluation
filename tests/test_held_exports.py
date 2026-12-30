@@ -13,7 +13,7 @@ import pytest
 from conftest import csv_bytes, git, match_row
 from lock_repo import at
 from open_evaluation.cli import main
-from open_evaluation.count import CountRun
+from open_evaluation.count import CountRun, GroupCounts
 from open_evaluation.cycle_plan import CyclePlanError, standard_plan
 from open_evaluation.held_exports import Held, read_held
 from open_evaluation.paths import PrivatePathError
@@ -59,6 +59,7 @@ def add_count(records: Records, export: Export, day: date = MONDAY, cycle: int =
         **hashes(export),
         rows_after_run_date=0,
         eligible_in_window=400,
+        eligible_by_group=GroupCounts(400, 0, 0, 0),
         missed_mondays=(),
         stop=None,
     )
