@@ -48,6 +48,8 @@ Changed:
 - `cycle_result.py`: the comparison and the series, with the checks that a cycle without a result has no reading and a deviation has no series.
 - `score_record.py`: `rating_gap`, a `Literal` of the five words left out when `None`, refused with fewer than 20 scored matches or `nearly_all_even`. `typed_json.py` reads no `StrEnum`, and a test keeps the words equal to `Outcome`.
 - `cycle_report.py`, `information_report.py`: the part at the end of "For information only", and one sentence in a report without a result. An official one also names the pairs of criterion 5 if there are any, because a declaration can complete one meanwhile.
+- `compared_reports.py`: the matches behind the shares in a field of their own.
+- `report_numbers.py`: the function that names cycles in a sentence, which `information_report.py` had for itself.
 - `rating_gap.py`: only its comment "No report uses this yet". The rule and the calculation stay.
 - `validate.py`: `estimates: N` or `estimates: no estimates.csv`.
 - `.gitignore`: `estimates.csv`, a second net as for `matches.csv`.
@@ -60,7 +62,7 @@ Changed:
 
 - Ratings just before a match: `player_ratings_before(data)` in `segment_groups.py`, cut to the matches in `data.locked`.
 - The average rating: `rate(data.ledger, data.cfg, data.stop)["doubles"]` over the players that `GapReading.players` counts. `rating_gap.py` gives only their number, so `gap_comparison.py` builds the set from `counted_matches`, and a test keeps the two equal.
-- `compare_gap` runs inside `recorded_sets()`. When it shows a share, it names the usable and the counted matches with `publishes`, so that two reports of one cycle on other matches carry the privacy warning.
+- `compare_gap` runs inside a `recorded_sets()` of its own. When it shows a share, it names the usable and the counted matches with `publishes`. `published-sets.json` keeps them apart, as `gap_sets`, and they are compared only when both reports show a share. So a report without the file, or with "not enough data", causes no warning beside one with a share.
 - The series takes `remote.scored` and `ended`. `_check_nothing_changed` already refuses a push when either moved.
 
 ## Order of work

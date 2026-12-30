@@ -59,7 +59,8 @@ def compare_gap(data: CycleData, estimates: Mapping[str, float]) -> GapCompariso
     """The comparison on every match through the stopping date.
 
     It goes by the locked release's ratings just before each match, and leaves out each match
-    that the release declined.
+    that the release declined. The matches behind the shares are named with publishes. score.py
+    records them apart from those of the other results.
     """
     before = {
         match_id: ratings
@@ -75,16 +76,18 @@ def compare_gap(data: CycleData, estimates: Mapping[str, float]) -> GapCompariso
         ratings = rate(data.ledger, data.cfg, data.stop)["doubles"]
         average_estimate = _mean(estimates[player] for player in players)
         average_rating = _mean(ratings[player] for player in players)
-    if reading.outcome is not Outcome.NOT_ENOUGH:
-        # The main share is over the usable matches, and the check over the counted ones.
-        publishes(one.match for one in usable)
-        publishes(counted)
-    return GapComparison(
+    found = GapComparison(
         reading=reading,
         shows_ends=can_be_shown(usable),
         average_estimate=average_estimate,
         average_rating=average_rating,
     )
+    # Named last, so that an error before this leaves no set without its shares.
+    if reading.outcome is not Outcome.NOT_ENOUGH:
+        # The main share is over the usable matches, and the check over the counted ones.
+        publishes(one.match for one in usable)
+        publishes(counted)
+    return found
 
 
 def _with_enough(counted: Iterable[Match]) -> set[str]:
