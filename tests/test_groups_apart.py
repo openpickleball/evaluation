@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """No sum of the published numbers gives away 1 to 19 matches, also not across the groups.
 
-An attack: it takes the numbers of the locked release and of the engine's defaults, and the share
-won by the submitting team, from what a report shows, and looks for such a sum. METHOD.md,
-sections 7, 11 and 13.
+An attack: it takes the numbers of the locked release and of the engine's defaults, their
+favourite-side biases among them, and the share won by the submitting team, from what a report
+shows, and looks for such a sum. METHOD.md, sections 7, 11 and 13.
 """
 
 import random
@@ -14,7 +14,7 @@ from itertools import combinations
 
 import pytest
 
-from group_data import grouped, with_groups
+from group_data import grouped, with_expected, with_groups
 from open_evaluation.cycle_data import CycleData
 from open_evaluation.eligibility import OTHER_GROUPS, RALLY_DOUBLES, SIDE_OUT_SINGLES
 from open_evaluation.few_sums import gives_a_few
@@ -110,7 +110,14 @@ def random_cycle(rng: random.Random) -> CycleData:
     by_favourites = rng.random() < 0.3
     doubles, *others = (random_group(rng, by_favourites=by_favourites) for _ in range(4))
     data = cycle([replace(one, default=0.6) for one in doubles or [Played()] * 40], "none")
-    return with_groups(data, dict(zip(OTHER_GROUPS, others, strict=True)))
+    data = with_groups(data, dict(zip(OTHER_GROUPS, others, strict=True)))
+    for group, own in zip(OTHER_GROUPS, others, strict=True):
+        # The expected shares have favourites of their own, and sometimes an even call.
+        locked = [rng.choice((0.4, 0.5, 0.6)) for _ in own]
+        apart = rng.choice((0, 0.05, 0.5))
+        default = [1.01 - share if rng.random() < apart else share for share in locked]
+        data = with_expected(data, group, locked=locked, default=default)
+    return data
 
 
 def group_signs(data: CycleData) -> list[list[Signs]]:
@@ -124,6 +131,24 @@ def group_signs(data: CycleData) -> list[list[Signs]]:
                 if row.metrics["accuracy"].value is not None:
                     names = [match.match_id for match in result.table.common]
                     rows.append({n: 1 if side[n].win_probability > 0.5 else -1 for n in names})
+        found.append(rows)
+    return found
+
+
+def bias_signs(data: CycleData) -> list[list[Signs]]:
+    """The factors of the shares of the points in each bias of a group that it shows.
+
+    The bias takes the side with an expected share of 0.5 or more, so an even call is team A's.
+    """
+    found = []
+    for group, result in zip(data.groups, build_group_results(data, FEW), strict=True):
+        rows = []
+        if result.table is not None:
+            locked, default, *_ = result.table.rows
+            for row, side in ((locked, group.locked), (default, group.default)):
+                if row.metrics["favourite_bias"].value is not None:
+                    names = [match.match_id for match in result.table.common]
+                    rows.append({n: 1 if side[n].expected >= 0.5 else -1 for n in names})
         found.append(rows)
     return found
 
@@ -151,6 +176,10 @@ def test_no_sum_leaves_a_few_matches() -> None:
                 assert not gives_a_few(row, rows[:place], wins=True)
             seen["group"] += bool(rows)
             seen["both"] += len(rows) == 2
+        for rows in bias_signs(data):
+            for place, row in enumerate(rows):
+                assert not gives_a_few(row, rows[:place])
+            seen["both biases"] += len(rows) == 2
         share = team(data)
         seen[share.withheld] += 1
         if share.share_won is None:
@@ -172,9 +201,13 @@ def test_no_sum_leaves_a_few_matches() -> None:
         for many in range(1, len(own) + 1):
             for some in combinations(own, many):
                 assert not 0 < len(new.keys() ^ set().union(*some)) < 20
-    assert min(seen[one] for one in ("group", "both", "shown", "few_apart", "few_together")) > 4, (
-        seen
-    )
+    assert (
+        min(
+            seen[one]
+            for one in ("group", "both", "both biases", "shown", "few_apart", "few_together")
+        )
+        > 4
+    ), seen
 
 
 def test_the_factors_are_those_of_the_numbers_that_a_group_shows() -> None:
@@ -197,3 +230,4 @@ def test_who_won_decides_nothing_that_is_left_out() -> None:
         other = replace(turned(data), groups=groups)
         assert team(other).withheld == team(data).withheld
         assert group_signs(other) == group_signs(data)
+        assert bias_signs(other) == bias_signs(data)

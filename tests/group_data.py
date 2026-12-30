@@ -7,7 +7,7 @@ from dataclasses import replace
 from open_engine import GameFormat, Match, RatingFormat, ScoringType
 
 from conftest import engine_match
-from open_evaluation.cycle_data import CycleData
+from open_evaluation.cycle_data import CycleData, GroupMatches
 from open_evaluation.dataset import MatchRecord
 from open_evaluation.eligibility import GROUPS, OTHER_GROUPS, SINGLES_FAMILY, Group
 from open_evaluation.engine_run import Prediction
@@ -46,6 +46,30 @@ def grouped(
 ) -> CycleData:
     """A cycle without a candidate, with these scored matches of side-out doubles beside them."""
     return with_groups(cycle(doubles, "none"), played)
+
+
+def with_expected(
+    data: CycleData, group: Group, *, locked: Sequence[float], default: Sequence[float]
+) -> CycleData:
+    """The cycle with these expected shares for the scored matches of a group, in their order."""
+
+    def changed(one: GroupMatches) -> GroupMatches:
+        if one.group is not group:
+            return one
+        sides = {
+            name: {
+                match.match_id: replace(side[match.match_id], expected=share)
+                for match, share in zip(one.scored, shares, strict=True)
+                if match.match_id in side
+            }
+            for name, side, shares in (
+                ("locked", one.locked, locked),
+                ("default", one.default, default),
+            )
+        }
+        return replace(one, **sides)
+
+    return replace(data, groups=tuple(map(changed, data.groups)))
 
 
 def _match(group: Group, number: int, one: Played) -> Match:
