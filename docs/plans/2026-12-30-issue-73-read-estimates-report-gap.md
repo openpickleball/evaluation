@@ -50,6 +50,7 @@ Changed:
 - `cycle_report.py`, `information_report.py`: the part at the end of "For information only", and one sentence in a report without a result. An official one also names the pairs of criterion 5 if there are any, because a declaration can complete one meanwhile.
 - `compared_reports.py`: the matches behind the shares in a field of their own.
 - `report_numbers.py`: the function that names cycles in a sentence, which `information_report.py` had for itself.
+- `lopsided_teams.py`: only its docstring, which names the shares of the comparison as an exception.
 - `rating_gap.py`: only its comment "No report uses this yet". The rule and the calculation stay.
 - `validate.py`: `estimates: N` or `estimates: no estimates.csv`.
 - `.gitignore`: `estimates.csv`, a second net as for `matches.csv`.
@@ -94,7 +95,7 @@ Measured on the default branch (ee384ea):
 - A score with an invalid `estimates.csv` in the data folder and one without the file: every public file apart from `score.json` was the same, and the word "estimate" is not in `report.md`. So main ignores the file, and the tests for criterion 11 start from equal reports.
 - On the stand-in with seed 1 the matches that a live replay counted are those that the release predicted (1,600 of 1,600), so `data.locked` is the right cut.
 - `read_gap` took 0.1 s there. With invented estimates it had 85 players, 935 usable matches and "not enough data".
-- Turning the result of one of these 935 matches around moved the share by 0.07 points in the median and 0.5 points at most, in 150 tries. With 2,500 or more matches it is less. So whole percentages hide most single matches, and a reader would also need the private estimates.
+- Turning the result of one random counted match around and working out all ratings again, in 600 tries: six invented leagues of 800 players with mixed courts, each read at 2,500 usable matches and each with a verdict, under `v1`. The largest move was 0.15 points for the main share, 0.27 for an end of the interval and 0.14 for the check, and the mean was 0.02 to 0.03. A rounded number changed in some tries: the main share in 4, the check in 9, the low end in 35, the high end in 1. These are the largest moves of the tries and not a bound. A reader would also need the private estimates. This replaces a first measurement, which kept the later ratings as they were.
 
 Live drive (High): the demonstration cycle; a score without the file; one with a file that breaks a rule; `validate` on each; `delete-exports` on an export with estimates.
 
