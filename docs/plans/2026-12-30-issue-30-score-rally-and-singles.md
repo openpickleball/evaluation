@@ -23,7 +23,7 @@ Every commit is signed off (`git commit -s`).
 
 1. `METHOD.md` states the rules for all four groups, with the decisions above, and its wording on four players fits singles too (burn-in and two-way interval). The rating bands and experience groups stay on side-out doubles, and the text says so.
 2. A run on a stand-in with every group reports the four groups separately, each with its own metrics, intervals, paired differences and match count. Tests cover a group with no matches, one with 99 scored matches (counts only) and one with 100 (numbers).
-3. For the same input, every side-out doubles result is the same to the last digit: `rows.csv`, `differences.csv`, `reliability.csv`, `point-share.csv`, the candidate's comparison, the criteria and the stopping date. In `information.csv` only new rows are added. One exception: the share won by the submitting team can now be withheld where the new numbers would give a few matches away.
+3. For the same input, every side-out doubles result is the same to the last digit: `rows.csv`, `differences.csv`, `reliability.csv`, `point-share.csv`, the candidate's comparison, the criteria and the stopping date. `information.csv` stays the same too. (First this said that it gets new rows. The new numbers are in `groups.csv`.) One exception: the share won by the submitting team can now be withheld where the new numbers would give a few matches away.
 4. The report says that singles and rally accuracy is untested until a cycle has scored enough real matches, and names the groups for which that holds.
 5. `open-eval count` prints and records the eligible matches of each group and still never reads a score.
 6. With and without the new groups' numbers, no sum of published numbers for the locked release and `Config()` leaves 1 to 19 matches.
@@ -44,6 +44,7 @@ Every commit is signed off (`git commit -s`).
 - `src/open_evaluation/group_report.py` (new), `cycle_report.py`: a section "Singles and rally matches" after the information-only part. It has a table of the four groups (matches in the window, eligible, scored), then for each group its rows with intervals, or why it has counts only. It says that nothing here decides anything and that no figure pools the groups. "What was scored" loses its two lines "not scored" and points to the section, or gives the counts itself when there are no results. A group without a result has its own reason: fewer than 100 scored matches, fewer than 20 different players, nearly all calls even, or no result in the whole cycle. Near the top the report says that its parts are on side-out doubles unless they say otherwise. (Changed after the first review round.) The limitations name the untested groups, and say that the settings were never fitted on singles or rally play.
 - `src/open_evaluation/report_csv.py`: a new file `groups.csv`, so the present files keep their columns.
 - `src/open_evaluation/report_numbers.py`: takes the function that writes a metric table over from `cycle_report.py`, because both sections use it. (Added during the work.)
+- `src/open_evaluation/information_report.py`: words only. The parts on side-out doubles say so, and so do the ones on matches of every kind. `glicko2.py`, `withheld.py`, `candidate.py`: docstrings only. (Added after the first review round.)
 - `src/open_evaluation/window.py`, `count.py`: `CountRun.eligible_by_group`, with all four groups up to the stopping date, and one printed line for each. The fields of a count can never change once a cycle has locked. None has, so this is the time for it. The stop still reads side-out doubles alone.
 - `src/open_evaluation/standin.py`: `generate(seed, every_group=False)` and the option `--every-group`. The extra matches (side-out singles, rally doubles, a few rally singles on league nights) come from a random generator of their own, so the present matches stay the same. Rally games to 11, 15 or 21, where every rally scores a point. A match is left out on a night with too few players for it. Sized so that in the demonstration singles side-out and rally doubles pass 100 and rally singles stays below.
 - `tests/stand_in_cycle.py`: uses `--every-group`.
@@ -51,7 +52,7 @@ Every commit is signed off (`git commit -s`).
 - `cycles/README.md`: `groups.csv`, and the count's new field if the record is described there. `RUNBOOK.md` and `README.md`: only what became wrong.
 - Tests: see Proof. Edited because the behavior changes on purpose: `test_cycle_report.py` (the two "not scored" lines, the list of headings), `test_fixed_forms.py` and the helpers that build a `CountRun` (the new field), `test_count.py` (the printed lines of the command), `test_cli.py` (the list of options, for `--every-group`). No other expectation may change. The stand-ins for `fit` and `probabilities` in `test_rows.py` take the new argument, and expect the same. (Added during the work.)
 
-Not changed: `monitor.py`, `rating_gap.py`, `weight_fit.py`, `engine_release.py`, `label_change.py`, `candidate.py`, `engine_run.py`, published records.
+Not changed: `monitor.py`, `rating_gap.py`, `weight_fit.py`, `engine_release.py`, `label_change.py`, `engine_run.py`, published records.
 
 ## Order of work
 
@@ -92,7 +93,7 @@ tests/test_groups_apart.py:181: AssertionError
 
 Live drive: `uv run python tests/stand_in_cycle.py --out <new folder>`. Read `report.md`, the PDF and `groups.csv`: two groups with numbers, rally singles with counts only. Then the edge paths: a count on a ledger with unreadable scores, and a score with no singles or rally match and with a candidate.
 
-Gate, as in CI: `uv sync --locked`, `uv run ruff check`, `uv run ruff format --check`, `uv run pytest -n 4`, the stand-in cycle, `uv run open-eval check-terms --repo . --require-list`, and `check-cycles --base origin/main`. The checks other than the tests can run beside them.
+Gate, as in CI: `uv sync --locked`, `uv run ruff check`, `uv run ruff format --check`, `uv run pytest -n 4`, the stand-in cycle, `uv run open-eval check-terms --repo . --require-list`, and `uv run open-eval check-cycles --repo . --base origin/main`. The checks other than the tests can run beside them.
 
 Measured on `main` (d4a6ab5) on a stand-in with singles and rally rows added: 1,863 side-out and 591 rally matches (`measure.py`, a throwaway script):
 
