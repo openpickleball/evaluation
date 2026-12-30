@@ -61,8 +61,10 @@ def singles_and_rally(result: CycleResult) -> list[str]:
             f"nothing. They also need at least {MIN_GROUP_PLAYERS} different players, because "
             "the results of fewer could point to single players. A group has no numbers either "
             "when the locked release called nearly all of its matches even, which here means a "
-            "chance within one millionth of 50%. Such a match adds the same to a number whoever "
-            "won, so the numbers would tell how the few others ended."
+            "chance within one millionth of 50%. A call of exactly 50% adds the same to the "
+            "accuracy, the Brier score and the log loss, whoever won. One that is only that close "
+            "adds nearly the same to the last two. So the numbers could tell how the few others "
+            "ended."
         ),
         group_counts(result.data),
     ]

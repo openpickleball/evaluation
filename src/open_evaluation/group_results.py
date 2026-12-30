@@ -5,9 +5,12 @@ No number here is over two groups, and none is over matches of side-out doubles.
 group are on one set of matches, its basis, so no total can be subtracted from another.
 
 The scores use the chances themselves. So a few matches must not stand out in them, for one system
-alone or for two together, and chances within SAME of each other count as equal. basis tests that.
-What the favourites of two systems tell together is tested in _hides_favourites. The one number
-over several groups is the share won by the submitting team (play_checks).
+alone or for two together, and chances within SAME of each other count as equal. basis tests two
+relations: near 0.5, and near the other system. What the favourites of two systems tell together
+is tested in _hides_favourites. Other patterns in the predictions can still give a few matches
+away. METHOD.md section 3 accepts that and names examples.
+
+The one number over several groups is the share won by the submitting team (play_checks).
 
 What is left out never depends on who won a match.
 """
@@ -124,8 +127,9 @@ def _lacking(one: GroupMatches, matches: Sequence[Match]) -> Lacking | None:
 def _nearly_all_even(matches: Sequence[Match], predictions: Mapping[str, Prediction]) -> bool:
     """Whether all but 1 to 19 calls of one system are even.
 
-    An even call has the same accuracy, Brier score and log loss whoever won. So each of these
-    numbers alone would tell how the few others ended.
+    A call of exactly 0.5 has the same accuracy, Brier score and log loss whoever won, and one
+    within SAME nearly the same Brier score and log loss. So one of these numbers alone can tell
+    how the few others ended.
     """
     return _few_stand_out(predictions[one.match_id].win_probability - 0.5 for one in matches)
 
@@ -134,7 +138,8 @@ def _few_stand_out(gaps: Iterable[float]) -> bool:
     """Whether 1 to 19 of these are not zero, with SAME as zero or exactly.
 
     Both count. The accuracy tells an exact zero from any other gap, and when no gap is larger
-    than SAME, a difference of two scores is still over the matches with a gap.
+    than SAME, a difference of two scores is still over the matches with a gap. Gaps that are
+    all within SAME but of very different size are not found (METHOD.md section 3).
     """
     found = [abs(gap) for gap in gaps]
     return any(0 < sum(gap > limit for gap in found) < MIN_MATCHES for limit in (SAME, 0))
@@ -166,8 +171,9 @@ def _hides_favourites(one: GroupMatches, common: Sequence[Match]) -> bool:
     """Whether two numbers of the two sides together give those of 1 to 19 matches.
 
     The sum of the accuracies counts the matches in which both have one favourite, and their
-    difference the others. A group is small, so either can be a few matches. The two biases do
-    the same with the shares of the points. Both numbers go in either case.
+    difference the others. One that only one of them calls even is in both. A group
+    is small, so either can be a few matches. The two biases do the same with the shares of the
+    points, and have no even calls. Both numbers go in either case.
     """
     locked, default = favourites(common, one.locked), favourites(common, one.default)
     if gives_a_few(default, [locked], wins=True):
