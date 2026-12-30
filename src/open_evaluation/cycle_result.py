@@ -58,13 +58,14 @@ class CycleResult:
     ended_monitoring the same of each earlier cycle that ended without a result and has no
     public report, or None when its records cannot be read.
 
-    With too few scored matches there is no table, comparison, section or information. A
+    A cycle without a result (CycleData.no_result) has no table, comparison, section or
+    information. A
     comparison whose numbers are withheld is the one that its shown() gives. break_totals are the
     running totals by longest break, or None in a locked run when an error kept them from being
     worked out. A deviation never has them. like_v1 are the parameter sets with the rating settings
     of v1: itself, and those that differ from it by label changes only. like_v2 are the same for v2.
-    groups are the results of singles and of rally matches, which are not there either with too few
-    scored matches of side-out doubles.
+    groups are the results of singles and of rally matches, which are not there either in a cycle
+    without a result.
     """
 
     kind: Literal["locked", "deviation"]
@@ -102,15 +103,15 @@ class CycleResult:
 
     def __post_init__(self) -> None:
         has_candidate = self.data.plan.candidate is not None
-        if self.data.too_few:
+        if self.data.no_result is not None:
             groups = [one.table for one in self.groups if one.table is not None]
             results = (self.table, self.comparison, self.sections, self.information, groups)
             if any(results) or self.break_totals is not None:
-                raise ValueError("a cycle with too few scored matches has no results")
+                raise ValueError("too few matches or nearly all calls even gives no results")
             if self.decision is not None and self.decision.criteria:
-                raise ValueError("a cycle with too few scored matches has no criterion")
+                raise ValueError("too few matches or nearly all calls even gives no criterion")
         elif self.table is None or self.information is None:
-            raise ValueError("a cycle with enough scored matches needs its results")
+            raise ValueError("a cycle with a result needs its numbers")
         elif (self.comparison is not None) != has_candidate:
             raise ValueError("a comparison belongs to a cycle with a candidate, and to no other")
         if self.comparison is not None and self.comparison != self.comparison.shown():

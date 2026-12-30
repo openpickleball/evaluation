@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The results of side-out doubles are those from before singles and rally matches had any.
 
-The hashes come from the code before that change (commit d4a6ab5), on the same matches.
+The hashes come from the code before that change (commit d4a6ab5), on the same matches. Those of
+the files in which issue #69 withholds a number come from the code before that issue (d05cf4f),
+with only these cells empty: hold_side_out.py makes them, and never from the code under test.
 """
 
 import csv
@@ -33,7 +35,7 @@ HELD: dict[str, dict[str, str]] = {
     "none": {
         "chains.csv": "f717274154a074664e6a24ae829483c312c077a3417588ba9eeb28bc14da0f88",
         "differences.csv": "2ed9712b485b4bc1f504631b7a4e37b33c46f37b0a4f1d0ff447ba37e30d511b",
-        "information.csv": "13fee7ca05da5ed7fec4fb50bbd25caaef1f9de5faaa81443eeedf5e563366e4",
+        "information.csv": "3a0c45fa1aeb7cf5d5ca4a11d4595bdd093e6a56dab7fdb0696daf11e313faaf",
         "point-share.csv": "4defd294ae6201d0414d46c754ee128b4110cbe3e76de1cccb14110e15f6a08e",
         "reliability.csv": "a578b59fba24fd3c9ed302da90556db97543ebd2fc25e02111c94c72c4fe557d",
         "rows.csv": "edf4e7b0cffd4f188a4ae5f3c0a0d5107d524bd2ea899a3af5d1449fcaf3b54f",
@@ -43,11 +45,11 @@ HELD: dict[str, dict[str, str]] = {
         "chains.csv": "f717274154a074664e6a24ae829483c312c077a3417588ba9eeb28bc14da0f88",
         "change-caps.csv": "3cc7e56f741738c2cb790807b633ca712d89f2ccdf4b8fb42fa5e93a3045b6dd",
         "differences.csv": "8d2ec48e701f33c9eac084433d695435389570f78afc1f644bcf9ec2dbe68d2a",
-        "information.csv": "900b6297dfdce0a33e65a47eb909e36482cfc5c16b7fd37c7feb4fd298c96536",
+        "information.csv": "2edf270a42b9d4718537a1cfefc85c8451281d351f62985492e8dc27f78f8eb1",
         "point-share.csv": "4defd294ae6201d0414d46c754ee128b4110cbe3e76de1cccb14110e15f6a08e",
         "rating-shifts.csv": "40f682e0257dcf1b2f1528cd77f40d114658befa7b99fac8ce19c06fe1e71c3a",
         "reliability.csv": "a578b59fba24fd3c9ed302da90556db97543ebd2fc25e02111c94c72c4fe557d",
-        "rows.csv": "a7491505537db4411ea3c10c4fddf46f9b95859787845dc2d60f76e690c08992",
+        "rows.csv": "ea1ff02e3114ca5db6eeb631da43636e201d2e72f639ddddb004f3b826b63210",
         "scored": "276",
         "segments.csv": "2006004f0638160efd14e979dafd86d0ec9857efecc52bfd3c560d15ae70e536",
     },

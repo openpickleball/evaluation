@@ -64,9 +64,10 @@ def small_ledger() -> list[Match]:
 
 
 def wide_ledger() -> list[Match]:
-    """The small ledger played by four groups of four, who never meet: 24 matches are scored.
+    """The small ledger played by five groups of four, who never meet: 30 matches are scored.
 
-    A report gives results from 20 scored matches on. Every mean is that of the small ledger.
+    A report gives results from 20 scored matches on that the release does not call even. It calls
+    two matches of each group even. Every mean is that of the small ledger.
     """
     return [
         replace(
@@ -76,7 +77,7 @@ def wide_ledger() -> list[Match]:
             team_b=_in_group(match.team_b, group),
             confirmed_by=frozenset(_in_group(match.confirmed_by, group)),
         )
-        for group in range(4)
+        for group in range(5)
         for number, match in enumerate(small_ledger(), start=1)
     ]
 

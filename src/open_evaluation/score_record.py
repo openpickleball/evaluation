@@ -75,7 +75,9 @@ class ScoreRecord:
     to repeat. It is None when the cycle has no candidate, or did not test it. numbers_withheld
     says that the criteria were decided on numbers that the report does not give (METHOD.md
     section 7), so nobody can follow them from here. The candidate then gets counts only, or the
-    matches are on too few dates to show an interval. The file has it only when it is true.
+    matches are on too few dates to show an interval. nearly_all_even says that the locked release
+    called all but 1 to 19 of the scored matches even, so that the report has counts and no result
+    (section 3). The file has each of these two only when it is true.
     """
 
     format: int
@@ -92,6 +94,7 @@ class ScoreRecord:
     ship: Release | None
     files: dict[str, str]
     numbers_withheld: bool = field(default=False, metadata=LEFT_OUT)
+    nearly_all_even: bool = field(default=False, metadata=LEFT_OUT)
 
 
 def scored_criteria(
@@ -177,7 +180,8 @@ def check(record: ScoreRecord) -> None:
         check_release("ship", record.ship)
         if same_release(record.ship, record.locked_release):
             _refuse("ship must be another release than locked_release")
-    _check_files(record.files, record.scored_matches)
+    _check_nearly_all_even(record)
+    _check_files(record)
 
 
 def _refuse(problem: str) -> NoReturn:
@@ -197,10 +201,22 @@ def check_release(field: str, release: Release) -> None:
     _check_form(f"{field}.parameter_fingerprint", release.parameter_fingerprint, _FINGERPRINT)
 
 
-def _check_files(files: dict[str, str], scored_matches: int) -> None:
+def _check_nearly_all_even(record: ScoreRecord) -> None:
+    if not record.nearly_all_even:
+        return
+    if record.scored_matches < MIN_MATCHES:
+        _refuse(f"nearly_all_even must be false with fewer than {MIN_MATCHES} scored_matches")
+    if record.criteria:
+        _refuse("nearly_all_even is true, so there can be no criteria")
+
+
+def _check_files(record: ScoreRecord) -> None:
+    files = record.files
     if _REPORT_FILE not in files:
         _refuse(f"files must name {_REPORT_FILE}")
-    if scored_matches < MIN_MATCHES and len(files) > 1:
+    if record.nearly_all_even and len(files) > 1:
+        _refuse(f"files must name only {_REPORT_FILE}, because nearly_all_even is true")
+    if record.scored_matches < MIN_MATCHES and len(files) > 1:
         _refuse(f"files must name only {_REPORT_FILE} with fewer than {MIN_MATCHES} scored_matches")
     for name, digest in files.items():
         # No message repeats a name that is not plain.

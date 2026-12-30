@@ -4,7 +4,7 @@
 METHOD.md sections 5, 11 and 13. None of it is a criterion.
 """
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 
 from .break_totals import BreakTotals
 from .cycle_figures import DIFFERENCES_SVG, RELIABILITY_SVG
@@ -162,12 +162,39 @@ def bias(result: CycleResult) -> list[str]:
             f"{FEW_DATES}"
         ),
         _estimates("Prediction", rows),
+        *([paragraph(why)] if (why := _why_no_bias(result, defaults)) else []),
         paragraph(
             "The second row is a diagnostic. It takes the expected share as the chance to win "
             "each point and works out the exact share that the rules of the game then lead to, "
             "because a game stops when a team has won it."
         ),
     ]
+
+
+_LIVE_WITHHELD = (
+    "Withheld means that the live and the frozen chances differ in only a few matches of a group, "
+    "or that the total less the other groups would give the result of a small group or of such a "
+    "few matches. It can also mean that these numbers, together with the other Brier scores of "
+    "this report, would give the results of a few matches. The live score less this difference is "
+    "the frozen one, and a frozen chance for four new players is exactly even."
+)
+
+
+def _why_no_bias(result: CycleResult, defaults: Estimate) -> str:
+    """Why the table has no bias of the engine's defaults, or nothing when it has one."""
+    # A system that predicted none of the matches has no value either, and nothing is withheld.
+    if defaults.value is not None:
+        return ""
+    row = next(row for row in result.table.rows if row.name == DEFAULTS)
+    if row.metrics["brier"].value is None:
+        return "The engine's defaults have counts only here, as in the tables of the baselines."
+    comparison = result.comparison
+    candidate = comparison is not None and comparison.candidate["accuracy"].value is not None
+    beside = "the locked release" + (" and of the candidate" if candidate else "")
+    return (
+        f"The bias of the engine's defaults is withheld, because beside that of {beside} it "
+        "would tell how a few matches ended."
+    )
 
 
 def _estimates(first: str, rows: Iterable[tuple[str, Estimate]]) -> str:
@@ -182,6 +209,7 @@ def _estimates(first: str, rows: Iterable[tuple[str, Estimate]]) -> str:
 
 def information_only(result: CycleResult) -> list[str]:
     found = result.information
+    live = _of(result, "live_frozen")
     blocks = [
         heading(2, "For information only"),
         paragraph(
@@ -193,7 +221,7 @@ def information_only(result: CycleResult) -> list[str]:
             f"A group with 1 to {MIN_MEMBERS - 1} matches shows its count and no result, because "
             "the score of one match can point to that match. Where a table says that a "
             "result is withheld, it is left out so that a smaller group cannot be worked out from "
-            "it."
+            "it, or a few matches in which the predictions stand out."
         ),
         heading(3, "By match type"),
         paragraph("The locked release on the scored matches."),
@@ -218,12 +246,13 @@ def information_only(result: CycleResult) -> list[str]:
             f"{'date' if found.tournament_days == 1 else 'dates'}."
         ),
         _by_group(
-            _of(result, "live_frozen"),
+            live,
             "Fewest earlier matches",
             ("brier",),
             {ALL: "All tournament matches"},
             signed=True,
         ),
+        *([paragraph(_LIVE_WITHHELD)] if any(one.withheld for one in live) else []),
         heading(3, "By month"),
         paragraph(
             "The locked release on the scored matches. Months before the window are left out. "
@@ -300,7 +329,8 @@ def _running_totals(result: CycleResult) -> list[str]:
             "far, also one with a higher number that was scored first. Each match counts as the "
             "release that its cycle locked predicted it, and nothing was predicted again. A "
             "deviation, a cycle that was declared ended and a cycle with fewer than "
-            f"{MIN_MATCHES} scored matches add nothing."
+            f"{MIN_MATCHES} scored matches add nothing. Neither does a cycle whose locked release "
+            "called nearly all of its scored matches even."
         ),
         _totals_table(found),
         paragraph("These cycles are in the totals, each with the release that it locked:"),
@@ -442,7 +472,49 @@ def _experience(result: CycleResult) -> list[str]:
                 if "accuracy" not in line
             ],
         ),
+        *(paragraph(one) for one in _why_no_experience(result, lines)),
     ]
+
+
+def _why_no_experience(
+    result: CycleResult, lines: Mapping[tuple[str, str], Mapping[str, Measure]]
+) -> Iterator[str]:
+    """Why sides and accuracies of the experience groups are withheld."""
+    row = next(row for row in result.table.rows if row.name == DEFAULTS)
+    everywhere = row.metrics["brier"].value is None
+    if everywhere:
+        yield "The engine's defaults have counts only here, as in the tables of the baselines."
+    even, close, accuracy = [], [], []
+    for group in dict.fromkeys(group for group, _ in lines):
+        locked, defaults = lines[group, LOCKED], lines[group, DEFAULTS]
+        if locked["brier"].withheld:
+            even.append(group)
+        elif defaults["brier"].withheld and not everywhere:
+            close.append(group)
+        elif defaults["accuracy"].withheld and not everywhere:
+            accuracy.append(group)
+    if even:
+        yield (
+            f"{_in_groups(even)}, every number is withheld, because the locked release called "
+            "nearly all of these matches even. The numbers would tell how the few others ended."
+        )
+    if close:
+        yield (
+            f"{_in_groups(close)}, the numbers of the engine's defaults are withheld. The defaults "
+            "called nearly all of these matches even, or gave nearly all of them the same chance "
+            "or the same share of the points as the locked release, and their numbers would tell "
+            "how the few others ended."
+        )
+    if accuracy:
+        yield (
+            f"{_in_groups(accuracy)}, the accuracy of the engine's defaults is withheld, because "
+            "beside the other accuracies of this report it would tell how a few matches ended."
+        )
+
+
+def _in_groups(names: Sequence[str]) -> str:
+    *most, last = [f'"{name}"' for name in names]
+    return f"In the groups {', '.join(most)} and {last}" if most else f"In the group {last}"
 
 
 def _sides(found: Iterable[Measure], metrics: Sequence[str], *, signed: str) -> str:

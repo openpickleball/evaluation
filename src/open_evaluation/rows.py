@@ -50,7 +50,15 @@ from .metrics import (
 )
 from .published_sets import publishes, recorded_sets
 from .trueskill import DEFAULT_TRUESKILL, TRUESKILL_GRID, TrueSkillSettings
-from .withheld import CANDIDATE, DEFAULTS, counts_only
+from .withheld import (
+    CANDIDATE,
+    DEFAULTS,
+    WHY_COUNTS_ONLY,
+    counts_only,
+    favourites_hidden,
+    shown_systems,
+    why_counts_only,
+)
 
 WIN_METRICS: Mapping[str, Metric] = {"brier": brier, "log_loss": log_loss, "accuracy": accuracy}
 SHARE_METRICS: Mapping[str, Metric] = {
@@ -65,6 +73,17 @@ _SYSTEMS: Mapping[str, tuple[Sequence[Settings], Settings]] = {
 }
 
 LOCKED = "Locked release"
+FAVOURITES_WITHHELD = (
+    "Its accuracy and its favourite-side bias are withheld, because beside those of the locked "
+    "release they would tell how a few matches ended."
+)
+# When the candidate has these numbers too, they can be the ones that would tell it.
+_BESIDE_BOTH = (
+    "Its accuracy and its favourite-side bias are withheld, because beside those of the locked "
+    "release and of the candidate they would tell how a few matches ended."
+)
+# The numbers in which a match counts for or against the favourite of the row.
+_BY_FAVOURITE = ("accuracy", "favourite_bias")
 
 type Values = dict[str, list[float]]  # by metric, one value for each match
 
@@ -77,7 +96,8 @@ class Estimate:
     matches (intervals.LEAST_SHOWN_DATES). Only a private estimate has them from 4 dates on.
 
     withheld says that there is no value, because its rating system gets counts only, or because
-    this number would give the results of a few matches (group_results).
+    this number would give the results of a few matches (withheld.favourites_hidden and, for
+    singles and rally matches, withheld.hides_favourites).
     """
 
     matches: int
@@ -136,7 +156,9 @@ class Comparison:
     eligible matches of the window that only the candidate predicted.
 
     withheld says that the report gives counts only. compare_candidate still gives the
-    numbers then, because the criteria need them, and shown() takes them out.
+    numbers then, because the criteria need them, and shown() takes them out. favourites_withheld
+    says the same of the accuracy and the favourite-side bias of the candidate alone, which no
+    criterion reads.
 
     deciding has the two-way intervals of the differences as the criteria need them, also on dates
     that are too few to show one. No public file may have them, so shown() takes them out too.
@@ -150,13 +172,17 @@ class Comparison:
     candidate_declined: int
     locked_declined: int
     withheld: bool = False
+    favourites_withheld: bool = False
     deciding: Mapping[str, Interval | None] = field(default_factory=dict)
     ends_hidden: bool = False
 
     def shown(self) -> "Comparison":
         """The comparison as a report can have it."""
         if not self.withheld:
-            return replace(self, deciding={})
+            side = self.candidate
+            if self.favourites_withheld:
+                side = _without_favourites(side)
+            return replace(self, candidate=side, deciding={})
         locked, candidate, differences = (
             {name: withheld_estimate(one.matches) for name, one in side.items()}
             for side in (self.locked, self.candidate, self.differences)
@@ -242,12 +268,30 @@ def withheld_estimate(matches: int) -> Estimate:
     return Estimate(matches, None, None, None, withheld=matches > 0)
 
 
+def no_favourites(row: Row, note: str = FAVOURITES_WITHHELD) -> Row:
+    """The row without the numbers in which a match counts for or against its favourite."""
+    return replace(
+        row,
+        note=note,
+        metrics=_without_favourites(row.metrics),
+        differences=_without_favourites(row.differences),
+    )
+
+
+def _without_favourites(estimates: Mapping[str, Estimate]) -> dict[str, Estimate]:
+    return {
+        name: withheld_estimate(one.matches) if name in _BY_FAVOURITE else one
+        for name, one in estimates.items()
+    }
+
+
 @dataclass(frozen=True)
 class Predicted:
     """The scored matches of one group, and the predictions that the rows of a table need.
 
     history_eligible counts the matches of the group that the baselines can be tuned on. withheld
-    says that the engine's defaults get counts only.
+    says that the engine's defaults get counts only, and why has the words for the note of their
+    row, when the counts do not say it.
     """
 
     group: Group
@@ -256,19 +300,29 @@ class Predicted:
     default: Mapping[str, Prediction]
     history_eligible: int
     withheld: bool
+    why: str = ""
 
 
 def build_table(data: CycleData, resamples: int = RESAMPLES) -> Table:
     """Every row of section 6, on side-out doubles."""
+    reason = why_counts_only(data).get(DEFAULTS)
     found = Predicted(
         group=SIDE_OUT_DOUBLES,
         scored=data.scored,
         locked=data.locked,
         default=data.default,
         history_eligible=data.history_eligible,
-        withheld=DEFAULTS in counts_only(data),
+        withheld=reason is not None,
+        why="" if reason is None else WHY_COUNTS_ONLY.get(reason, ""),
     )
-    return build_rows(data, found, resamples)
+    table = build_rows(data, found, resamples)
+    hidden = favourites_hidden(data)
+    if DEFAULTS not in hidden:
+        return table
+    beside_both = CANDIDATE in shown_systems(data) and CANDIDATE not in hidden
+    note = _BESIDE_BOTH if beside_both else FAVOURITES_WITHHELD
+    rows = (no_favourites(row, note) if row.name == DEFAULTS else row for row in table.rows)
+    return replace(table, rows=tuple(rows))
 
 
 def build_rows(data: CycleData, found: Predicted, resamples: int = RESAMPLES) -> Table:
@@ -356,10 +410,11 @@ def build_rows(data: CycleData, found: Predicted, resamples: int = RESAMPLES) ->
 def _counts_row(found: Predicted, predicted: int, metrics: Collection[str]) -> Row:
     """The row of the engine's defaults when it gets counts only."""
     declined = len(found.scored) - predicted
+    why = f", because {found.why}" if found.why else ""
     return Row(
         name=DEFAULTS,
         settings="Config()",
-        note=f"Counts only: {predicted} scored matches predicted and {declined} declined.",
+        note=f"Counts only: {predicted} scored matches predicted and {declined} declined{why}.",
         metrics={name: withheld_estimate(predicted) for name in metrics},
         differences={name: withheld_estimate(predicted) for name in WIN_METRICS},
     )
@@ -396,6 +451,7 @@ def compare_candidate(data: CycleData, resamples: int = RESAMPLES) -> Comparison
         deciding=deciding,
         ends_hidden=hidden and any(one is not None for one in deciding.values()),
         withheld=withheld,
+        favourites_withheld=CANDIDATE in favourites_hidden(data),
         candidate_declined=len(data.scored) - len(common),
         locked_declined=sum(
             match.match_id in data.candidate and match.match_id not in data.locked

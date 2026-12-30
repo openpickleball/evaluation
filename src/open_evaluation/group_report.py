@@ -124,11 +124,15 @@ def untested(result: CycleResult) -> str:
 
 def _without_result(result: CycleResult) -> list[str]:
     """The groups without a result, those with the same reason together."""
-    if result.data.too_few:
+    if result.data.no_result is not None:
         names = _either([group.name for group in OTHER_GROUPS])
-        return [
-            f"{names}, because fewer than {MIN_MATCHES} matches of side-out doubles were scored"
-        ]
+        why = (
+            f"fewer than {MIN_MATCHES} matches of side-out doubles were scored"
+            if result.data.too_few
+            else "the locked release called nearly all of the scored side-out doubles even, and "
+            "then the report gives no result for any group"
+        )
+        return [f"{names}, because {why}"]
     lacking = {one.group.name: basis(one).lacking for one in result.data.groups}
     few, alone, even = (
         [name for name, why in lacking.items() if why == reason]

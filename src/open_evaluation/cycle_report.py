@@ -77,7 +77,7 @@ from .report_text import (
 from .rows import SHARE_METRICS, WIN_METRICS, Comparison, Estimate, Row
 from .score_record import SCORE_FILE
 from .window import TARGET
-from .withheld import DEFAULTS
+from .withheld import CANDIDATE, DEFAULTS, WHY_COUNTS_ONLY, why_counts_only
 
 REPORT_FILE = "report.md"
 # The other files that can be in a cycle's folder, beside the corrections of its lock.
@@ -93,6 +93,10 @@ _TAKEN = (
 _CANDIDATE_METRICS = ("brier", "log_loss", "accuracy")
 # METHOD.md section 14 asks for a reason, and open-eval note keeps the one of each of these.
 _NO_REASON = "No reason is recorded"
+_NO_FAVOURITES = (
+    "The candidate's accuracy and favourite-side bias are withheld, because beside those of the "
+    "locked release they would tell how a few matches ended. No criterion uses these two numbers."
+)
 _JUDGED = (
     "The criteria were still judged by the rule, on all the matches that both sides predicted."
 )
@@ -140,7 +144,7 @@ class ReportError(OpenEvalError):
 
 def render(result: CycleResult) -> dict[str, str]:
     """Every file of the report by name. None is checked or written here."""
-    if result.data.too_few:
+    if result.data.no_result is not None:
         return {REPORT_FILE: document(_blocks_without_results(result))}
     chances = result.information.reliability[0]
     status = (
@@ -211,7 +215,7 @@ def _caps(result: CycleResult) -> CapResult | None:
 
 
 def _blocks_without_results(result: CycleResult) -> list[str]:
-    """The report of a cycle with too few scored matches (METHOD.md, section 3)."""
+    """The report of a cycle without a result (METHOD.md, section 3)."""
     return [
         *_status(result),
         *_privacy(result.compared),
@@ -301,7 +305,7 @@ def _only_one(result: CycleResult) -> Iterator[str]:
     that made its report too, or that was stopped, because nobody knows how that one ended.
     """
     others = [run for run in result.deviations.other_runs if run.kind in ("locked", "refused")]
-    if not result.data.too_few:
+    if result.data.no_result is None:
         yield "This is the cycle's one result."
     elif not others:
         yield "This is the cycle's one locked run."
@@ -369,7 +373,7 @@ def _summary(result: CycleResult) -> list[str]:
             "Where a part of this report does not say which matches it is about, they are doubles "
             "matches with side-out scoring, called side-out doubles.",
             "Singles and matches with rally scoring are only counted here."
-            if data.too_few
+            if data.no_result is not None
             else f'Singles and matches with rally scoring have the part "{TITLE}".',
         ),
     ]
@@ -377,12 +381,12 @@ def _summary(result: CycleResult) -> list[str]:
         blocks.append(
             paragraph(
                 "This was not the planned run of the cycle. It decides nothing."
-                if data.too_few
+                if data.no_result is not None
                 else "This was not the planned run of the cycle, so its numbers are evidence only. "
                 "They decide nothing."
             )
         )
-    if data.too_few:
+    if data.no_result is not None:
         return [*blocks, *_no_result(result)]
     accuracy = _row(result, LOCKED).metrics["accuracy"]
     return [*blocks, _favourites(result, accuracy), _against_elo(result), _tested(result)]
@@ -393,13 +397,19 @@ def _no_result(result: CycleResult) -> list[str]:
     scored = len(result.data.scored)
     one, more = "match of side-out doubles was", "matches of side-out doubles were"
     many = count(scored, one, more) if scored else f"No {one}"
-    blocks = [
-        paragraph(
-            f"{many} scored. That is fewer than {MIN_MATCHES}, so this report gives no result, "
-            "also not for other matches, and cannot say how good the predictions are. The "
+    nothing = "so this report gives no result, also not for other matches, and cannot say how good"
+    if result.data.too_few:
+        why = (
+            f"That is fewer than {MIN_MATCHES}, {nothing} the predictions are. The "
             "numbers of so few matches say little about the engine and much about single matches."
         )
-    ]
+    else:
+        why = (
+            "The locked release called nearly all of them even, which here means a chance within "
+            "one millionth of 50%. Its numbers would tell how the few others ended, "
+            f"{nothing} the predictions are."
+        )
+    blocks = [paragraph(f"{many} scored. {why}")]
     if result.data.plan.candidate is None:
         return [*blocks, _tested(result)]
     start = "The plan of this cycle has a change to the engine to test, called the candidate."
@@ -498,7 +508,7 @@ def _row(result: CycleResult, name: str) -> Row:
     return next(row for row in result.table.rows if row.name == name)
 
 
-def _why_withheld(comparison: Comparison) -> str:
+def _why_withheld(result: CycleResult, comparison: Comparison) -> str:
     """Why a candidate gets counts only (METHOD.md, section 7)."""
     predicted, declined = len(comparison.common), comparison.candidate_declined
     if not predicted:
@@ -508,7 +518,7 @@ def _why_withheld(comparison: Comparison) -> str:
     elif 0 < declined < MIN_MATCHES:
         why = f"it declined 1 to {MIN_MATCHES - 1} of the scored matches"
     else:
-        why = "its matches and those of another table here are only a few apart"
+        why = WHY_COUNTS_ONLY[why_counts_only(result.data).get(CANDIDATE, "apart")]
     return (
         f"The numbers of the candidate are withheld, because {why}. Beside the other tables, "
         "they would give the results of those few matches."
@@ -578,7 +588,7 @@ def _criteria(result: CycleResult) -> list[str]:
         ]
     if comparison.withheld:
         judged = not (result.is_deviation or result.data.untested)
-        blocks.append(paragraph(_why_withheld(comparison), *([_JUDGED] if judged else [])))
+        blocks.append(paragraph(_why_withheld(result, comparison), *([_JUDGED] if judged else [])))
         facts = result.is_deviation and not result.data.untested
         return [*blocks, *(_plain_facts(result) if facts else ())]
     tests = [("Not worse, in Brier score", "brier", NON_INFERIORITY_BAR)]
@@ -664,7 +674,7 @@ def _candidate(result: CycleResult) -> list[str]:
         heading(2, "The candidate against the locked release"),
         bullets(_facts(result)),
         *(
-            [paragraph(_why_withheld(comparison))]
+            [paragraph(_why_withheld(result, comparison))]
             if comparison.withheld
             else _candidate_numbers(result, comparison)
         ),
@@ -695,6 +705,7 @@ def _candidate_numbers(result: CycleResult, comparison: Comparison) -> list[str]
                 else []
             ),
         ),
+        *([paragraph(_NO_FAVOURITES)] if comparison.favourites_withheld else []),
         table(
             ("Measure", "Locked release", "Candidate"),
             [
@@ -752,7 +763,7 @@ def _matches_of_the_rows(result: CycleResult) -> list[str]:
     """The matches of the table, and why the engine's defaults have counts only if they do."""
     row, many = _row(result, DEFAULTS), len(result.table.common)
     predicted = row.metrics["brier"].matches
-    if predicted == many:
+    if row.metrics["brier"].value is not None:
         return [
             paragraph(
                 f"Matches: {many}. Every row is scored on the same ones, which are "
@@ -907,7 +918,7 @@ def _scored(result: CycleResult) -> list[str]:
 
 
 def _deviations(result: CycleResult) -> list[str]:
-    found = _found_deviations(result.deviations, tables=not result.data.too_few)
+    found = _found_deviations(result.deviations, tables=result.data.no_result is None)
     corrections = list(_corrections(result.deviations))
     present = [
         *(text for text in found.values() if text is not None),
@@ -1352,7 +1363,7 @@ def _limitations(result: CycleResult) -> list[str]:
     ]
     between = "Play between a stopping date and the next lock is history that no cycle tests."
     groups = [text] if (text := untested(result)) else []
-    if result.data.too_few:
+    if result.data.no_result is not None:
         return [heading(2, "Limitations"), bullets([*about_data, between, *groups])]
     items = [
         *about_data,

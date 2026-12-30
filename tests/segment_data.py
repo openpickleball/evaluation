@@ -44,7 +44,11 @@ def club(number: int) -> str:
 
 
 def cycle(played: Sequence[Played], rule: Rule = "parameter-set") -> CycleData:
-    """A cycle in which exactly these matches are scored, in this order."""
+    """A cycle in which exactly these matches are scored, in this order.
+
+    The expected shares have the favourites of the chances. Those of the three systems always
+    differ, because one gets counts only when a few of its shares alone do.
+    """
     history = [
         engine_match(10 * group + n, day=n, a=_team(group, 0), b=_team(group, 1))
         for group in range(GROUPS)
@@ -60,13 +64,14 @@ def cycle(played: Sequence[Played], rule: Rule = "parameter-set") -> CycleData:
     }
     for number, one in enumerate(played):
         name = match_id(1000 + number)
-        for side, chance in (
-            ("locked", one.chance),
-            ("default", one.default),
-            ("candidate", one.candidate),
+        for side, chance, shift in (
+            ("locked", one.chance, 0),
+            ("default", one.default, 0.01),
+            ("candidate", one.candidate, 0.02),
         ):
             if chance is not None:
-                sides[side][name] = Prediction(name, 0.55 if chance > 0.5 else 0.45, chance)
+                share = (0.55 if chance > 0.5 else 0.45) + shift
+                sides[side][name] = Prediction(name, share, chance)
     data = replace(data, records=tuple(records), scored=data.eligible_window, plan=plan(rule))
     assert len(data.scored) == len(played)
     return replace(data, **sides | ({"candidate": None} if rule == "none" else {}))

@@ -34,8 +34,12 @@ START_RATING = 3.6
 
 @pytest.fixture(autouse=True)
 def enough_matches(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The cycles here are small, and one with too few matches needs no ratings."""
+    """The cycles here are small, and one without a result needs no ratings.
+
+    With 1 as the limit, no number of calls that are not even is too few either.
+    """
     monkeypatch.setattr("open_evaluation.cycle_data.MIN_MATCHES", 1)
+    monkeypatch.setattr("open_evaluation.stand_outs.MIN_MATCHES", 1)
 
 
 def ledger(*, later: bool = False) -> list[Match]:

@@ -226,7 +226,7 @@ def test_a_deviation_has_the_numbers_and_no_result_sentence(result: CycleResult)
 
 def test_the_paired_counts_stand_beside_the_comparison(result: CycleResult) -> None:
     text = part(report(with_candidate(result)), "The candidate against the locked release")
-    assert "Scored matches that both predicted: 24" in text
+    assert "Scored matches that both predicted: 30" in text
     assert "Scored matches that the candidate declined: 21" in text
     assert "declined: 22" in text
     assert "positive difference favours the candidate" in text
@@ -332,7 +332,8 @@ def test_numbers_that_cannot_be_given_are_said_in_words(result: CycleResult) -> 
 
 
 def test_a_small_group_of_players_is_only_said_to_be_small(result: CycleResult) -> None:
-    text = part(report(result), "For information only")
+    small = replace(result.information, stability=Stability(None, None))
+    text = part(report(replace(result, information=small)), "For information only")
     assert text.count("fewer than 20 players") >= 2
     spread = Quartiles(23, 0.1, 0.2, 0.3)
     full = replace(
@@ -447,9 +448,9 @@ def test_the_window_that_was_scored(result: CycleResult) -> None:
     for words in (
         "`dddddddddddd`",
         "2027-03-12 to 2027-04-10",
-        "Eligible matches in the window: 28",
-        "that the locked release declined: 4",
-        "Scored matches: 24",
+        "Eligible matches in the window: 35",
+        "that the locked release declined: 5",
+        "Scored matches: 30",
         'Singles and rally matches of the window: 0, in the part "Singles and rally matches"',
         "Tournaments in the window: 0",
         "`1.0.0`",

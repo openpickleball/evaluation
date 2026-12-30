@@ -50,7 +50,8 @@ __all__ = [
 # candidate, and candidate_cfg for one with parameters only: see CycleData. A part that
 # needs the ratings of another candidate has to refuse without them, never use cfg. A part
 # with results by match has to leave out the numbers of a system that withheld.counts_only
-# names, and those of the locked release on the matches of that system alone.
+# names, and those of the locked release on the matches of that system alone. It also has to leave
+# out the accuracy and the favourite-side bias of a system that withheld.favourites_hidden names.
 BUILDERS: dict[str, Callable[[CycleData], Section]] = {
     RATING_SHIFTS: build_rating_shifts,
     SEGMENTS: build_segments,

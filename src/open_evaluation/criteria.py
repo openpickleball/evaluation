@@ -13,6 +13,7 @@ from .intervals import Interval
 
 CapResult = Literal["within", "approved", "broken", "none"]
 CriterionName = Literal["gain", "non_inferiority", "change_caps", "stated_reason"]
+# With too_few_matches the candidate was not tested. The sentence says why.
 Outcome = Literal[
     "no_candidate", "too_few_matches", "does_not_ship", "superseded", "evidence", "ships"
 ]
@@ -67,6 +68,11 @@ TOO_FEW_BY_BOTH = (
     "release, so the candidate was not tested. It does not ship and can be tested again in a "
     "later cycle."
 )
+NEARLY_ALL_EVEN = (
+    "The locked release called nearly all of the scored matches even, so its numbers would tell "
+    "how the few others ended. The candidate was not tested. It does not ship and can be tested "
+    "again in a later cycle."
+)
 SUPERSEDED = (
     "The release this candidate was tested against is no longer the current release, so the "
     "candidate does not ship and will be retested."
@@ -97,7 +103,7 @@ class Decision:
 
 
 def not_tested(rule: Rule, sentence: str) -> Decision:
-    """The decision of a cycle with too few matches for a test (sections 3 and 7)."""
+    """The decision of a cycle that cannot test a candidate (sections 3 and 7)."""
     if rule == "none":
         return Decision((), "no_candidate", None)
     return Decision((), "too_few_matches", sentence)
