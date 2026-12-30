@@ -60,7 +60,30 @@ def test_the_table_has_every_outcome_with_the_values_of_the_code(rule: str) -> N
 
 
 def test_a_usable_match_needs_the_burn_in_of_the_code(rule: str) -> None:
-    assert f"every player has at least {BURN_IN} earlier matches" in rule
+    assert (
+        f"A usable match is a counted match in which every player has at least {BURN_IN} earlier "
+        "matches, counted as in section 3 in the match's rating format, with at least one "
+        "estimate on each team."
+    ) in rule
+
+
+def test_the_rule_says_what_a_counted_match_is(rule: str) -> None:
+    """Section 3 counts every match of the export, and the rule does not."""
+    assert (
+        "Here a counted match is side-out doubles in a game format of section 3 that the locked "
+        "release rated and did not decline, burn-in included. Rally and singles matches do not "
+        f"count toward the {LEAST_MATCHES}."
+    ) in rule
+
+
+def test_the_averages_need_as_many_players_as_a_verdict(rule: str) -> None:
+    """The average of fewer players could show the estimate of a single one."""
+    assert (
+        f"When at least {LEAST_PLAYERS} players have an estimate and at least {LEAST_MATCHES} "
+        "counted matches, the report gives the average estimate of these players beside their "
+        "average rating, for information only, each rounded to one decimal. With fewer it gives "
+        "neither,"
+    ) in rule
 
 
 def test_the_declared_share_is_that_of_a_game_of_11_4(rule: str) -> None:

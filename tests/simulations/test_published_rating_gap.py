@@ -14,7 +14,7 @@ import pytest
 
 from open_evaluation.intervals import Interval
 from open_evaluation.rating_gap import GapReading, Outcome, read_rule
-from open_evaluation.simulations.gap_leagues import CELLS, Courts
+from open_evaluation.simulations.gap_leagues import BASE, CELLS, Courts
 from open_evaluation.simulations.gap_report import (
     CSV_NAMES,
     FIGURE,
@@ -23,6 +23,7 @@ from open_evaluation.simulations.gap_report import (
     markdown,
 )
 from open_evaluation.simulations.gap_study import (
+    ERROR_BAR,
     RATE_BAR,
     SEED,
     SIZES,
@@ -44,6 +45,7 @@ from open_evaluation.simulations.weight_study import Rate
 REPOSITORY = Path(__file__).parents[2]
 PUBLISHED = REPOSITORY / "reports" / "rating-gap-2026-12"
 SMALL, LARGE = SIZES.matches
+HABITS = ("understated", "form", "changing level")
 
 type Row = dict[str, str]
 
@@ -122,8 +124,12 @@ def readme() -> str:
 
 
 @pytest.fixture(scope="module")
-def method() -> str:
-    return (REPOSITORY / "METHOD.md").read_text(encoding="utf-8")
+def rule() -> str:
+    """The part of METHOD.md, section 11, with the rule."""
+    text = (REPOSITORY / "METHOD.md").read_text(encoding="utf-8")
+    _, found, rest = text.partition("\n### What would reopen the meaning of a rating gap\n")
+    assert found, "the method has no rule on a rating gap"
+    return rest.partition("\n## ")[0]
 
 
 def points(value: float | None) -> str:
@@ -232,23 +238,104 @@ def test_the_readme_has_the_weak_spots(readme: str) -> None:
     assert f"{points(form.error)} points too low with three groups" in readme
 
 
-def test_the_method_has_what_the_study_found(method: str) -> None:
-    half, own = row_of(Courts.HALF_OWN, LARGE), row_of(Courts.OWN, LARGE)
+def blocked_by_rating(size: int) -> Rate:
+    """How often the check blocks a ready league with groups by rating, over all three results."""
+    rows = [
+        row
+        for row in blocked_by_cell(published())
+        if row.size == size and row.cell is not None and row.cell.courts is Courts.RATING
+    ]
+    assert len(rows) == 3
+    return Rate(sum(row.rate.count for row in rows), sum(row.rate.of for row in rows))
+
+
+def test_the_readme_has_the_blocked_leagues_with_groups_by_rating(readme: str) -> None:
+    small, large = blocked_by_rating(SMALL), blocked_by_rating(LARGE)
+    assert small.share is not None
+    assert (
+        f"With groups by rating it blocked {total([small])} at {SMALL:,} ({small.share:.0%}) "
+        f"and {total([large])} at {LARGE:,}"
+    ) in readme
+
+
+def test_the_readme_does_not_call_a_blocked_sound_league_rare(readme: str) -> None:
+    assert f"does not clearly stop more than {RATE_BAR:.0%} of the sound results" in readme
+    assert "rarely" not in readme
+
+
+def test_the_readme_has_the_understated_leagues_with_groups(readme: str) -> None:
+    row = row_of(Courts.LEVEL, LARGE, "understated")
+    assert row.recovery is Recovery.NOT_PRECISE and row.error is not None and row.error > 0
+    assert (
+        f"With three groups by level it also read {points(row.error)} points too high, but was "
+        f"precise enough for a verdict in only {total([row.narrow])} leagues."
+    ) in readme
+
+
+def test_the_readme_has_the_form_with_mixed_courts(readme: str) -> None:
+    small, large = (row_of(Courts.MIXED, size, "form") for size in SIZES.matches)
+    assert (small.recovery, large.recovery) == (Recovery.NOT_SETTLED, Recovery.RECOVERS)
+    assert small.error is not None and small.error < 0
+    assert f"{points(small.error)} points too low with mixed courts at {SMALL:,}" in readme
+
+
+def test_the_readme_has_the_unusual_leagues_with_groups(readme: str) -> None:
+    rows = [row_of(Courts.LEVEL, SMALL, habit) for habit in HABITS]
+    assert {row.recovery for row in rows} == {Recovery.NOT_PRECISE}
+    assert f"precise enough in only {total(row.narrow for row in rows)} leagues at {SMALL:,}" in (
+        readme
+    )
+
+
+def test_the_study_ran_with_the_settings_that_the_texts_name(readme: str, rule: str) -> None:
+    assert BASE.cfg.params_version == "v1"
+    for text in (readme, rule):
+        assert "The study used `v1`." in text
+        assert "the study was not run with `v2`" in text
+
+
+def test_the_method_has_the_leagues_by_own_estimates(rule: str) -> None:
+    half = row_of(Courts.HALF_OWN, LARGE)
     stopped = half.outcomes[Outcome.DISAGREE].share
     assert half.error is not None and stopped is not None
     assert (
-        f"the calculation read {100 * half.error:.0f} points too high, "
-        f"and the check stopped only {stopped:.0%} of the leagues."
-    ) in method
-    assert not own.outcomes[Outcome.ABOVE].count and not own.outcomes[Outcome.NO_LARGE_MISS].count
+        f"When half of the rounds were, the calculation read {100 * half.error:.0f} points too "
+        f"high at {LARGE:,} usable matches, and the check stopped only {stopped:.0%} of the "
+        "leagues."
+    ) in rule
+    for size in SIZES.matches:
+        own = row_of(Courts.OWN, size).outcomes
+        assert own[Outcome.DISAGREE].count > 0
+        assert not any(
+            own[one].count for one in (Outcome.ABOVE, Outcome.BELOW, Outcome.NO_LARGE_MISS)
+        )
+    assert (
+        "In the study the check stopped every league that was made this way in every round and "
+        "had enough data for a verdict."
+    ) in rule
+
+
+def test_the_method_limits_what_was_found_to_the_sound_leagues(rule: str) -> None:
+    sound = {cell.courts for cell in CELLS if is_sound(cell)}
+    assert sound == {Courts.MIXED, Courts.LEVEL, Courts.RATING}
     for row in cell_rows(published()):
-        if not is_sound(row.cell):
-            continue
-        mixed = row.cell.courts is Courts.MIXED
-        precise = Recovery.RECOVERS if row.size == LARGE or mixed else Recovery.NOT_PRECISE
-        assert row.recovery is precise, row
+        if is_sound(row.cell):
+            holds = row.size == LARGE or row.cell.courts is Courts.MIXED
+            assert row.recovery is (Recovery.RECOVERS if holds else Recovery.NOT_PRECISE), row
     assert (
         f"On made-up leagues with {LARGE:,} usable matches, the calculation found true results "
-        "of 11-3, 11-4 and 11-5 within 2 points of share"
-    ) in method
-    assert f"At {SMALL:,} it did so with mixed courts" in method
+        f"of 11-3, 11-4 and 11-5 within {100 * ERROR_BAR:.0f} points of share "
+        "([the study](reports/rating-gap-2026-12/rating-gap.md)). That holds for mixed courts and "
+        "for three groups by level or by current rating, where nothing else was unusual. "
+        f"At {SMALL:,} it did so with mixed courts, while with three groups the interval was "
+        "mostly too wide for a verdict."
+    ) in rule
+
+
+def test_the_method_has_the_blocked_leagues_with_groups_by_rating(rule: str) -> None:
+    small, large = blocked_by_rating(SMALL), blocked_by_rating(LARGE)
+    assert large.count == 0
+    assert (
+        f"At {SMALL:,} the check also blocked {small.count} of the {small.of} leagues with groups "
+        f"by rating that were ready for a verdict, and at {LARGE:,} none of {large.of}."
+    ) in rule
