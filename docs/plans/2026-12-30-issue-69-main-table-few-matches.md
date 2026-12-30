@@ -144,6 +144,7 @@ Existing tests that this change edited, each because of the rule:
 | `tests/segment_data.py` | The expected shares of the three systems differ by 0.01 and 0.02, because equal shares are case 3 |
 | `tests/test_candidate_ratings.py` | The smallest table of 1 match also holds in `stand_outs.py`. Its small cycles are case 2 otherwise |
 | `tests/test_decision_on_few_dates.py` | One test has 120 matches and not 60, so that the accuracy of the candidate is there. The test looks for the word "withheld" |
+| `tests/test_hidden_groups.py` | In one test of live against frozen the group "1 to 4" is withheld too. The rule on sizes hides the group "0", but all its frozen calls are even, so its live score in the experience groups gives its result back, and the total less "1 to 4" would give the results of the 3 matches of the small group |
 | `tests/test_side_out_unchanged.py` | Three held hashes, made as said above, and the docstring |
 
 Measured on `origin/main` (d05cf4f), with a throwaway script, on 20 invented seasons (`stand-in`, seeds 1 to 20, the first 400 scored matches after a lock on 2026-02-02):

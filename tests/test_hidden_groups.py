@@ -105,15 +105,16 @@ def experience_ledger(turns: Mapping[int, int]) -> list[Match]:
     ]
 
 
-def test_a_small_experience_group_of_tournaments_takes_the_smallest_other_with_it() -> None:
+def test_a_small_experience_group_of_tournaments_takes_the_two_others_with_it() -> None:
     # The groups have 23, 24 and 3 matches.
     found = informed(cycle_with(experience_ledger({6: 3, 2: 12, 1: 8})))
     measures = of_table(found, "live_frozen")
     counts = {one.group: one.estimate.matches for one in measures}
     assert counts == {"0": 23, "1 to 4": 24, "5 or more": 3, "all": 50}
-    # The total stays, and so does the largest group.
-    assert shown_groups(measures) == {"1 to 4", "all"}
-    assert {one.group for one in measures if one.withheld} == {"0"}
+    # The smallest other goes by its size. That is not enough: every frozen call in it is even, so
+    # its live score gives its result back, and the total less "1 to 4" would give the 3 matches.
+    assert shown_groups(measures) == {"all"}
+    assert {one.group for one in measures if one.withheld} == {"0", "1 to 4"}
 
 
 def test_two_small_experience_groups_take_the_last_one_with_them() -> None:
