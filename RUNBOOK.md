@@ -222,7 +222,7 @@ date -d "2027-03-12 + 32 days" +%F
 
 Before that day, record every reason and finding that is missing, and run `monitor` once more. "Scoring a cycle" has each step below in full.
 
-1. **Export at 12:00 UTC** on export day, with `window_counts.json`, into a new folder `DATA`, and check it with `validate`. An earlier export is refused. A later one is a reported deviation, and needs its reason:
+1. **Export at 12:00 UTC** on export day, with `window_counts.json` and `estimates.csv`, into a new folder `DATA`, and check it with `validate`. When it prints `estimates: no estimates.csv`, add the file now: the first `score` command fixes the export, and without the file the report has no comparison with the players' own estimates. An earlier export is refused. A later one is a reported deviation, and needs its reason:
 
    ```sh
    uv run open-eval note --records RECORDS --repo . --cycle 1 --about late-export --text "The export job started late."

@@ -8,6 +8,7 @@ import pytest
 from open_engine import Config
 
 from open_evaluation.eligibility import BURN_IN
+from open_evaluation.intervals import LEAST_SHOWN_DATES
 from open_evaluation.rating_gap import (
     LARGEST_DIFFERENCE,
     LEAST_MATCHES,
@@ -155,3 +156,34 @@ def test_the_average_rating_is_that_of_the_locked_release(rule: str) -> None:
         "beside the average of their doubles ratings under the locked release at the cycle's "
         "stopping date, for information only, each rounded to one decimal."
     ) in rule
+
+
+def test_no_sentence_says_that_the_file_is_not_read() -> None:
+    for name in ("METHOD.md", "README.md"):
+        text = (ROOT / name).read_text(encoding="utf-8")
+        assert "reads `estimates.csv` yet" not in text
+        assert "reads real estimates yet" not in text
+
+
+def test_the_method_says_how_the_shares_are_published(rule: str) -> None:
+    assert "whole percentages, and only in `report.md`" in rule
+    assert "The unrounded numbers decide the result" in rule
+    assert f"fewer than {LEAST_SHOWN_DATES} dates" in rule
+    assert "`rating_gap`" in rule
+
+
+def test_the_method_says_what_the_shares_can_give_away(rule: str) -> None:
+    """What was measured, and what is accepted without a check of every combination."""
+    assert "0.07 points in the median and 0.5 points at most, in 150 tries" in rule
+    assert "935 usable matches" in rule
+    assert "We accept" in rule
+
+
+def test_the_method_says_what_happens_without_a_good_file() -> None:
+    method = (ROOT / "METHOD.md").read_text(encoding="utf-8")
+    _, found, rest = method.partition("\n### The file `estimates.csv`\n")
+    part = rest.partition("\n### ")[0]
+    assert found
+    assert "A missing file does not stop a score" in part
+    assert "A file that breaks a rule of this section stops" in part
+    assert "The first logged run of a cycle fixes the file" in part

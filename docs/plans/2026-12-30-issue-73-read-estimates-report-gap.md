@@ -47,7 +47,7 @@ Changed:
 - `score.py`: read the file after `read_export_for` and before any refusal is logged; `_record`; the text of `_other_export`, which says "The counts differ"; `_compute`; `_say_listed`; the field of `ScoreRecord`.
 - `cycle_result.py`: the comparison and the series, with the checks that a cycle without a result has no reading and a deviation has no series.
 - `score_record.py`: `rating_gap`, a `Literal` of the five words left out when `None`, refused with fewer than 20 scored matches or `nearly_all_even`. `typed_json.py` reads no `StrEnum`, and a test keeps the words equal to `Outcome`.
-- `cycle_report.py`, `information_report.py`: the part at the end of "For information only", and one sentence in a report without a result.
+- `cycle_report.py`, `information_report.py`: the part at the end of "For information only", and one sentence in a report without a result. An official one also names the pairs of criterion 5 if there are any, because a declaration can complete one meanwhile.
 - `rating_gap.py`: only its comment "No report uses this yet". The rule and the calculation stay.
 - `validate.py`: `estimates: N` or `estimates: no estimates.csv`.
 - `.gitignore`: `estimates.csv`, a second net as for `matches.csv`.

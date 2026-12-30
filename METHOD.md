@@ -108,6 +108,10 @@ Only players who gave an estimate, have not removed it, and play in at least one
 
 An estimate that is removed is missing from every later scoring export. The copies in earlier scoring exports are not changed, and are deleted with their export (section 14). The file is private in full. Only totals are published, never the estimate of a player.
 
+- **A missing file does not stop a score.** The report then says that the export had no `estimates.csv`, and it has no comparison. A file with only its header row is not missing: it gives "not enough data".
+- **A file that breaks a rule of this section stops a locked run before the run is logged.** It is no reason for a deviation: export again, or leave the file out and have no comparison. A deviation goes on without the comparison and says that the file could not be read, because it can be bound to an export that nobody can change any more.
+- **The first logged run of a cycle fixes the file**, as it fixes the matches and the chain counts. The same matches with another file, with one added or with it left out are another export. The look at the submitters (section 13) is such a run, so a forgotten file has to be added before it.
+
 ### The chain counts
 
 Each scoring export also writes a few counts, in `window_counts.json`. All of them are built on one rule: **every figure counts correction chains, not rows.** The reason is that one played match should count once, however many times it was edited.
@@ -579,7 +583,14 @@ The first line that applies is the result:
 
 On made-up leagues with 7,500 usable matches, the typical error (the median) was within 2 points of share for each of the nine kinds of league with mixed courts, or with three groups by level or by current rating, where nothing else was unusual, with true results of 11-3, 11-4 and 11-5 ([the study](reports/rating-gap-2026-12/rating-gap.md)). At 2,500 it was so with mixed courts, while with three groups the interval was mostly too wide for a verdict. At 2,500 the check also blocked 44 of the 63 leagues with groups by rating that were ready for a verdict, and at 7,500 none of 491. The study used `v1`. `v2` is `v1` in other rating units, which cancel in the calculation except where a rating is cut off at an end of the scale, but the study was not run with `v2`.
 
-No code in this repository reads `estimates.csv` yet, and no report has this result until it does.
+How a report gives the comparison:
+
+- The shares are whole percentages, and only in `report.md`. No other file and no output of a command has them. The unrounded numbers decide the result, and the report says so.
+- The ends of the interval are left out when the usable matches are on fewer than 30 dates (section 7). The result still stands.
+- `score.json` names the result in `rating_gap`, only when the report has the comparison. Later reports read there whether two reports in a row reopen the decision.
+- A cycle without a result (section 3) has no comparison either, and its report says so. When the comparison could not be worked out, the report says that and the rest of it stands. Both count as a report without this comparison.
+
+**What the numbers can give away.** Two reports on one cycle that rest on other usable or counted matches carry the same privacy warning as for the other results. The tests for 1 to 19 matches that other numbers of a report go through are not made for the shares, the averages and the two counts. In place of that we measured, on invented matches, how much one match can move the share: turning around the result of one of 935 usable matches moved it by 0.07 points in the median and 0.5 points at most, in 150 tries. A verdict needs 2,500 usable matches, so there it is less. A whole percentage hides most of that, and a reader would also need the estimates, which are private. We accept that a share which happens to be close to a rounding limit, or the result itself when it is close to a limit of the rule, can still tell something of a single match to somebody who knows all the rest.
 
 Any analysis not named here or in a cycle's plan is exploratory and is labelled so.
 
