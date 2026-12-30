@@ -19,6 +19,10 @@ Approved by the maintainer with this plan on 2026-12-30:
 4. **The experience groups** ("0", "1 to 4", "5 or more") compare the locked release with `Config()` in the same way, so they follow the rule too, each on its own matches. "5 or more" is the main table's set, so there it is needed in any case. In "1 to 4" the accuracy of `Config()` is then withheld in nearly every report (20 of 20 invented seasons).
 5. **What stays accepted.** The rule covers the tables on all matches of a system and the experience groups. It does not cover the split of the locked release's or the candidate's numbers by match type, month, club, rating band, break or lopsided team, nor the reliability tables, which show every bin whatever its size (`METHOD.md`, section 10, accepts that today). `METHOD.md` will say so.
 
+Made by the maintainer during the review on 2026-12-30:
+
+6. **Live against frozen follows the rule too.** Its number is a difference of two scores, so a group is withheld when the live and the frozen chances differ in only 1 to 19 of its matches, and so is the total. When the hidden groups together have 1 to 19 such matches, the shown group with the fewest goes too. A group in which nothing differs stays. The rule on group sizes stays as it is.
+
 ## Acceptance criteria
 
 1. **Case 1.** When the locked release and `Config()` have another favourite, or the same one, in only 1 to 19 matches of the main table, by the chances or by the expected shares, or when exactly one match is called exactly 0.5 by only one of the two, the accuracy, its difference and the favourite-side bias of `Config()` are withheld. Its other numbers stay.
@@ -41,13 +45,17 @@ Approved by the maintainer with this plan on 2026-12-30:
   - `why_counts_only(data)`: a reason for each system with counts only, kept with `kept`. `counts_only` gives its names, so its callers do not change.
   - The reasons, for the candidate first and then for `Config()`: those of today (too few predicted, 1 to 19 declined, sets a few apart); the tests of today again on only the matches that the locked release did not call even, at both limits, where a system with none of them left has no problem; its own calls nearly all even; the same chance or the same share as the locked release in all but 1 to 19 of the matches it predicted.
   - Then, when both still have numbers: the tests of today for both together, also on only the matches that are not even; and the two against each other. For that, a match that only one of them predicted takes the locked release's prediction for the other, because the two published differences to the locked release add up to just that. 1 to 19 matches that stand out give `Config()` counts only.
+  - Last, every sum of the scores of these systems and of the locked release, on the set of each and on each shown match type, with whole factors from -2 to 2 (`_sums_leave_a_few`). The tests above compare one pair at a time, and missed a system that is near the locked release in one part of the matches and even in another. They stay because they give the reason.
+  - `Config()` also gets counts only when the candidate's accuracy or bias would tell of a few matches only because of the locked release's row on the matches of `Config()`. That row then goes with it.
   - `hides_favourites(new, given)`: the rule of `group_results._hides_favourites` for any number of given systems, by the chances (`wins=True`) and by the bias signs. `group_results` uses it too.
-  - `favourites_hidden(data)`: the systems whose accuracy and bias are withheld. The candidate is tested against the locked release on the scored set and on their common set. `Config()` is tested against the locked release on the scored set, on their common set and on the candidate's, and against the candidate when its accuracy is shown.
+  - `favourites_hidden(data)`: the systems whose accuracy and bias are withheld. Every system is tested beside every row of the locked release that a main table has: on the scored set, and on the set of each system with numbers. The candidate comes first, and `Config()` is also tested beside the candidate's two numbers when they are shown.
 - `src/open_evaluation/rows.py`: `build_table` withholds the accuracy, its difference and the bias of `Config()`, with a note. `_no_favourites` moves here from `group_results.py`. `_counts_row` gets the reason, because "0 declined" explains nothing. `Comparison` gets `favourites_withheld`, and `shown()` takes the candidate's two numbers out. `compare_candidate` keeps them private. The criteria read none of them.
 - `src/open_evaluation/information.py`:
   - `_experience` follows the rule for each group on its own matches: all rows of a group are withheld when the locked release called nearly all of it even, those of `Config()` when it is counts only there, and only its accuracy when the favourites would tell.
-  - `_no_burn_in` is also withheld when, among its matches outside the scored set, 1 to 19 stand out by the calls of either side or by the chances of the two. The calls of the locked release are tested in each part of these matches too: when nearly all of its calls in one experience group are even, that group is withheld, and the total less the group that is shown would give its numbers back.
+  - `_no_burn_in` is also withheld when, among its matches outside the scored set, 1 to 19 stand out. In each experience group a match can drop out of a sum because the candidate has the chance of the locked release or of `Config()`, where their Brier scores are shown there, or because a call is even, and every choice of one of these for each group is tried. That includes the calls of the locked release alone: when nearly all of them in one group are even, that group is withheld, and the total less the group that is shown would give its numbers back.
+  - `_live_against_frozen` withholds by decision 6.
   - `published_results` leaves out every accuracy that is not shown, so the check of the submitting team's share stays exact.
+- `src/open_evaluation/lopsided_teams.py`: the biases that are withheld are not among the numbers that its bins are tested beside.
 - `src/open_evaluation/segment_groups.py`: takes `favourites` from its new place. No rule changes.
 - `src/open_evaluation/cycle_report.py`: the reasons for counts only and for withheld accuracies, in the sections of the baselines and of the candidate. `_matches_of_the_rows` decides by whether the row is withheld, and no longer by whether `Config()` predicted every match, because it can now have counts only without declining any. `_no_result` and the limitations give the right reason. `information_report.py`: why an accuracy of an experience group is withheld, and the bias table when that of `Config()` is.
 - `src/open_evaluation/score_record.py`: a field `nearly_all_even`, there only when true, like `numbers_withheld`. A record with it must have 20 or more `scored_matches`, no criteria, `report.md` as its only file, and the outcome `no_candidate` or `too_few_matches`.
@@ -76,8 +84,6 @@ Not changed: `monitor.py` (its numbers are private), `few_sums.py`, `intervals.p
 - **Existing tests on small invented cycles.** With 20 to 100 matches and random predictions, two systems often have another favourite in 1 to 19 of them, so their accuracy is now withheld. Such a test may get other input values, or the new expectation where the accuracy is its subject. No check of anything else may change, and the implementer lists every edited test with its reason.
 - **Another cause of a crash:** `few_sums` answers yes when a search gets too long, so the worst case is a number too many withheld.
 
-Found during the work, and not part of the approved decision 5: live against frozen compares two runs of the locked release within its own groups, and the difference of their Brier scores can be over a few matches in the same way as in case 3. The rule does not cover it, and `METHOD.md`, section 10, names it with the others.
-
 Not done: rounding (rejected in the issue), the accuracies of the baselines (not in this issue), and the finer tables of decision 5.
 
 ## Proof
@@ -88,7 +94,7 @@ Not done: rounding (rejected in the issue), the accuracies of the baselines (not
 | 2, 7 | `tests/test_nearly_all_even.py`: 0, 1, 19 and 20 calls that are not even, exactly and just inside and outside the limit; without and with a candidate; locked and deviation. One score through the real command: `score.json`, its reader, the changelog, and a later cycle's totals |
 | 3, 7 | `tests/test_main_close_chances.py`: 0, 1, 19 and 20 matches that stand out by chance and by share, with the others exactly equal and a rounding error apart |
 | 4 | The same three files, with the candidate in the place of `Config()`, and `Config()` against the candidate. A withheld candidate is still judged |
-| 5 | `tests/test_experience_few.py`: the experience groups and the result with no burn-in. `tests/test_main_apart.py`: an attack test over random cycles that reads the public CSV files, builds the factor row of every count of wins that is there for the locked release, `Config()` and the candidate on the sets of the main tables, and asks `gives_a_few` for each. A test of the share beside a withheld accuracy |
+| 5 | `tests/test_experience_few.py`: the experience groups and the result with no burn-in. `tests/test_main_apart.py`: an attack test over random cycles that reads the public CSV files, builds the factor row of every count of wins that is there for the locked release, `Config()` and the candidate on the sets of the main tables, and asks `gives_a_few` for each. It does the same with the biases, and tries every sum of the Brier scores, those of the experience groups and of the result with no burn-in among them. `tests/test_every_locked_row.py` and `tests/test_no_burn_in_few.py`: the gaps that the review found, and those next to them. `tests/test_live_frozen_few.py`: decision 6. `tests/test_no_value_reasons.py`: a system without any prediction. A test of the share beside a withheld accuracy |
 | 6 | The withheld cells are the same after every result of the window is turned around. The reason in the report for each case: `tests/test_main_reasons.py` |
 | 8 | `tests/test_side_out_unchanged.py`: see below |
 | 9 | `tests/test_method_groups.py`: the numbers and the new sentence in `METHOD.md` are those of the code |
@@ -102,6 +108,21 @@ git archive d05cf4f | tar x -C "$OLD" && PYTHONPATH="$OLD/src:$OLD/tests" uv run
 ```
 
 Its first line names the package that it ran, which has to be in that folder. The hashes that changed are those of `information.csv` ("none" and "candidate", because the group "1 to 4" and the group "0" have another favourite in 8 matches each) and of `rows.csv` ("candidate").
+
+Existing tests that this change edited, each because of the rule:
+
+| File | What changed, and why |
+| --- | --- |
+| `tests/test_group_report.py` | An import, because `FAVOURITES_WITHHELD` moved to `rows.py` |
+| `tests/test_method_groups.py` | An import, because `SAME` moved to `stand_outs.py`, and two new tests |
+| `tests/score_data.py` | `wide_ledger` has five groups of players and not four. The release called all but 16 of the 24 scored matches even, which is case 2 |
+| `tests/test_cycle_report.py` | The counts of that ledger (24 to 30 scored, 28 to 35 eligible, 4 to 5 declined). One test sets the stability to none, because the ledger now has 20 players |
+| `tests/test_rows.py` | `range(4)` to `range(5)`, for the same ledger |
+| `tests/test_criteria.py` | 17 to 18 sentences, for the new one |
+| `tests/segment_data.py` | The expected shares of the three systems differ by 0.01 and 0.02, because equal shares are case 3 |
+| `tests/test_candidate_ratings.py` | The smallest table of 1 match also holds in `stand_outs.py`. Its small cycles are case 2 otherwise |
+| `tests/test_decision_on_few_dates.py` | One test has 120 matches and not 60, so that the accuracy of the candidate is there. The test looks for the word "withheld" |
+| `tests/test_side_out_unchanged.py` | Three held hashes, made as said above, and the docstring |
 
 Measured on `origin/main` (d05cf4f), with a throwaway script, on 20 invented seasons (`stand-in`, seeds 1 to 20, the first 400 scored matches after a lock on 2026-02-02):
 
