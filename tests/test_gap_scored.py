@@ -3,6 +3,8 @@
 
 import json
 import logging
+import re
+from copy import copy
 from datetime import timedelta
 from pathlib import Path
 
@@ -10,13 +12,14 @@ import pytest
 
 from conftest import git, player
 from cycle_ends import ended
-from lock_repo import FakeClock
+from lock_repo import FakeClock, Place
 from open_evaluation import rating_gap
-from open_evaluation.dataset import InputError
+from open_evaluation.dataset import InputError, parse_matches
 from open_evaluation.estimates import EstimatesError, estimates_csv
 from open_evaluation.gap_comparison_report import TITLE
 from open_evaluation.rating_gap import Outcome
 from open_evaluation.score import Scored
+from open_evaluation.standin import generate_estimates
 from score_repo import (
     AFTER,
     HISTORY,
@@ -36,6 +39,7 @@ from test_ended_cycles_scored import REASON
 from test_older_windows import row
 from test_score_candidate import built, parameters_template
 from test_score_command import Run, run
+from test_score_standin import to_its_score
 from test_times_of_deleted_exports import publish
 
 __all__ = ["built", "parameters_template", "run"]  # fixtures
@@ -302,3 +306,55 @@ def test_a_cycle_that_ended_has_no_result_of_its_deviation(
     assert "Only official reports count for this" in comparison_in(text)
     scoring.merge({f"{folder}/report.md": text}, pull=False)
     assert "So far no two official reports in a row" in second_report(scoring)
+
+
+# A whole cycle of the stand-in, whose 189 players are too few for a verdict
+
+
+@pytest.fixture(scope="module")
+def stand_in(
+    lock_template: Place, tmp_path_factory: pytest.TempPathFactory
+) -> tuple[ScorePlace, dict[str, object]]:
+    """The stand-in with its made-up estimates, once cycle 1 can be scored."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr("os.fsync", lambda handle: None)
+        place, _, options = to_its_score(lock_template, tmp_path_factory.mktemp("stand-in"))
+    players = {
+        code
+        for one in parse_matches((place.data / "matches.csv").read_bytes())
+        for code in one.match.team_a + one.match.team_b
+    }
+    estimates = {code: one for code, one in generate_estimates(1).items() if code in players}
+    give(place, estimates_csv(estimates))
+    return place, options
+
+
+# Limits under which each result comes from the calculation itself.
+WITHIN_REACH = {"LEAST_PLAYERS": 1, "LEAST_USABLE": 1, "WIDEST": 1.0, "LARGEST_DIFFERENCE": 1.0}
+LIMITS = {
+    Outcome.NOT_ENOUGH: {},
+    Outcome.DISAGREE: WITHIN_REACH | {"LARGEST_DIFFERENCE": -1.0},
+    Outcome.ABOVE: WITHIN_REACH | {"RANGE": (0.0, 0.01)},
+    Outcome.BELOW: WITHIN_REACH | {"RANGE": (0.99, 1.0)},
+    Outcome.NO_LARGE_MISS: WITHIN_REACH | {"RANGE": (0.01, 0.99)},
+}
+
+
+@pytest.mark.parametrize("outcome", Outcome)
+def test_a_cycle_of_the_stand_in_has_each_result(
+    outcome: Outcome,
+    stand_in: tuple[ScorePlace, dict[str, object]],
+    tmp_path: Path,
+    no_flush: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    template, options = stand_in
+    for name, value in LIMITS[outcome].items():
+        monkeypatch.setattr(rating_gap, name, value)
+    place = copy_scoring(template, tmp_path)
+    scored = place.score(**options | {"clock": copy(options["clock"])})
+    assert place.public_record().rating_gap == outcome
+    text = comparison_in(place.report(scored.commit))
+    assert f"**Result: {outcome}.**" in text
+    assert ("The stronger team won" in text) == (outcome is not Outcome.NOT_ENOUGH)
+    assert int(re.search(r"Usable matches: (\d+)", text)[1]) > 400

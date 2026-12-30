@@ -9,7 +9,8 @@ An invented true skill is the only measure of how well a player plays. It takes
 a small random step between dates, and it decides the chance to win each rally.
 
 With every group there are singles and rally matches too, on the league nights. They are
-invented apart, so the other matches are the same with and without them.
+invented apart, so the other matches are the same with and without them. The same goes for the
+players' own estimates of their rating, which are made from their skill at the start.
 """
 
 import argparse
@@ -32,6 +33,7 @@ from .eligibility import (
     SINGLES_FAMILY,
     Group,
 )
+from .estimates import ESTIMATES_FILE, estimates_csv
 from .output import say
 from .paths import private_path
 from .validate import validate
@@ -68,6 +70,11 @@ SINGLES_MATCHES = 16
 RALLY_DOUBLES_MATCHES = 14
 RALLY_SINGLES_MATCHES = 1
 RALLY_LENGTHS = (11, 15, 21)
+
+# How many of the players give an estimate, and how far it is from their skill at the start.
+ESTIMATE_SHARE = 0.6
+ESTIMATE_SD = 0.4
+ESTIMATE_RANGE = (2.0, 8.0)
 
 GAME = GameFormat()  # side-out to 11, win by 2, no cap
 CLUB = "C-TEST-0001"
@@ -163,6 +170,7 @@ class _Season:
         numbers = rng.sample(range(10_000), league_size + TOURNAMENT_ONLY_PLAYERS)
         codes = [f"P-TEST-{number:04d}" for number in numbers]
         self.skill = {code: _clip_skill(rng.gauss(SKILL_MEAN, SKILL_SD)) for code in codes}
+        self.first_skill = dict(self.skill)
         self.league = [
             _LeaguePlayer(
                 code=code,
@@ -359,14 +367,40 @@ def generate(seed: int, every_group: bool = False) -> list[MatchRecord]:
     return _Season(seed, every_group=every_group).play_all()
 
 
-def write_stand_in(out: Path, seed: int, every_group: bool = False) -> None:
-    """Write a stand-in's matches.csv to a new or empty folder outside every checkout."""
+def generate_estimates(seed: int) -> dict[str, float]:
+    """What a share of the stand-in's players say of their own rating.
+
+    They draw from a generator of their own, so the matches of the seed stay the same.
+    """
+    season = _Season(seed)
+    matches = [record.match for record in season.play_all()]
+    playing = {code for match in matches for code in (*match.team_a, *match.team_b)}
+    rng = random.Random(f"estimates {seed}")
+    low, high = ESTIMATE_RANGE
+    estimates = {}
+    for code, skill in season.first_skill.items():
+        gives, error = rng.random() < ESTIMATE_SHARE, rng.gauss(0, ESTIMATE_SD)
+        # Only a player with a match has a row.
+        if gives and code in playing:
+            estimates[code] = round(max(low, min(high, skill + error)), 2)
+    return estimates
+
+
+def write_stand_in(
+    out: Path, seed: int, every_group: bool = False, estimates: bool = False
+) -> None:
+    """Write a stand-in to a new or empty folder outside every checkout.
+
+    That is its matches.csv, and with estimates its estimates.csv too.
+    """
     # validate refuses a data folder inside a checkout, so none is written there.
     folder = private_path(out)
     if folder.exists() and any(folder.iterdir()):
         raise OpenEvalError(f"{out} is not empty. Choose a new folder.")
     folder.mkdir(parents=True, exist_ok=True)
     write_matches(folder / MATCHES_FILE, generate(seed, every_group))
+    if estimates:
+        (folder / ESTIMATES_FILE).write_bytes(estimates_csv(generate_estimates(seed)))
 
 
 def register(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -374,12 +408,17 @@ def register(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") ->
     parser.add_argument("--out", type=Path, required=True, help="a new or empty folder")
     parser.add_argument("--seed", type=int, required=True, help="the seed of the generator")
     parser.add_argument("--every-group", action="store_true", help="add singles and rally matches")
+    parser.add_argument(
+        "--estimates", action="store_true", help="add the players' own estimates of their rating"
+    )
     parser.set_defaults(run=_run)
 
 
 def _run(args: argparse.Namespace) -> int:
-    write_stand_in(args.out, args.seed, args.every_group)
+    write_stand_in(args.out, args.seed, args.every_group, args.estimates)
     summary = validate(args.out)
     say(f"matches: {summary.matches}")
+    if summary.estimates is not None:
+        say(f"estimates: {summary.estimates}")
     say(f"data_version: {summary.data_version}")
     return 0
