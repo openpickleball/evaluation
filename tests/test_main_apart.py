@@ -1,17 +1,18 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """No sum of the numbers in the main tables of a report gives away 1 to 19 matches.
 
-An attack: it reads the public files of random cycles, takes every count of wins and every bias
-that is there of the locked release, the engine's defaults and the candidate, and looks for such
-a sum. METHOD.md, sections 7, 11 and 13.
+An attack: it reads the public files of random cycles, takes every count of wins, every bias and
+every Brier score that is there of the locked release, the engine's defaults and the candidate, and
+looks for such a sum. METHOD.md, sections 7, 11 and 13.
 """
 
 import random
 from collections import Counter
 from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
-from itertools import combinations
+from itertools import combinations, product
 
+import numpy as np
 import pytest
 from open_engine import Match
 
@@ -29,6 +30,7 @@ from main_data import (
     with_new_players,
 )
 from open_evaluation.cycle_data import CycleData
+from open_evaluation.eligibility import with_fewest_earlier
 from open_evaluation.engine_run import Prediction
 from open_evaluation.few_sums import gives_a_few
 from open_evaluation.play_checks import build_play_checks
@@ -38,12 +40,14 @@ from report_data import COUNTS
 from score_repo import ScorePlace, copy_scoring
 from segment_data import many_submitters
 from signed_sums import light_sum, odd_ones
+from test_experience_few import with_candidate_chances, with_earlier
 from test_share_beside_tables import turned
 
 NEWER = 60
 FIELDS = {LOCKED: "locked", DEFAULTS: "default", CANDIDATE: "candidate"}
 
 type Signs = dict[str, int]
+type Factors = dict[str, float]
 
 
 @pytest.fixture(scope="module")
@@ -83,23 +87,60 @@ def random_cycle(rng: random.Random) -> CycleData:
     # Half of the candidates are near the defaults, which can be far from the locked release.
     near = rng.random() < 0.5
     other = close_to(rng, own if near else ours)
+    other_shares = close_to(rng, own_shares if near else shares, even=False)
     declined = [rng.sample(range(MANY), rng.choice((0, 0, 0, 20, 40, 101))) for _ in range(2)]
+    if rng.random() < 0.3:
+        # The favourites of the candidate go by which matches the defaults declined.
+        gone = declined[0] = rng.sample(range(MANY), rng.choice((20, 40)))
+        kept = [n for n in range(MANY) if n not in declined[0]]
+        same = rng.choice((0, 0, 1, 10, 15))
+        others = {*gone[same:], *rng.sample(kept, rng.choice((0, 0, 1, 5, 9)))}
+        if by_share := rng.random() < 0.5:
+            other_shares = [1 - one if n in others else one for n, one in enumerate(shares)]
+        turned_too = () if by_share else others
+        other = [0.987 - one if n in turned_too else one + 0.017 for n, one in enumerate(ours)]
+        declined[1] = []
+    elif rng.random() < 0.15:
+        # The defaults are near the locked release in one part, and even where the candidate has
+        # no prediction.
+        gone = declined[1] = rng.sample(range(MANY), 40)
+        declined[0] = []
+        own = [0.5 if n in gone else one for n, one in enumerate(ours)]
+        for n in rng.sample([n for n in range(MANY) if n not in gone], rng.choice((1, 19, 25))):
+            own[n] = 0.2 + n / 1000
     default, candidate = (
         [None if n in gone else one for n, one in enumerate(numbers)]
         for numbers, gone in zip((own, other), declined, strict=True)
     )
-    data = main_cycle(
-        ours,
-        default,
-        candidate if rng.random() < 0.7 else None,
-        shares={
-            "locked": shares,
-            "default": own_shares,
-            "candidate": close_to(rng, own_shares if near else shares, even=False),
-        },
-    )
+    data = main_cycle(ours, default, candidate if rng.random() < 0.7 else None)
+    # The expected shares go by the number of the match, as the chances and the declined ones do.
+    names = sorted(match.match_id for match in data.scored)
+    for field, given in (
+        ("locked", shares),
+        ("default", own_shares),
+        ("candidate", other_shares),
+    ):
+        if (side := getattr(data, field)) is not None:
+            expected = dict(zip(names, given, strict=True))
+            side = {
+                name: replace(one, expected=expected.get(name, one.expected))
+                for name, one in side.items()
+            }
+            data = replace(data, **{field: side})
     newer = [varied(n) if rng.random() < 0.8 else 0.5 for n in range(rng.choice((0, NEWER)))]
-    return with_new_players(data, newer, close_to(rng, newer)) if newer else data
+    if not newer:
+        return data
+    own = close_to(rng, newer)
+    data = with_new_players(data, newer, own)
+    if data.candidate is not None:
+        # In each group near the locked release, the defaults or an even call.
+        nears = [rng.choice((newer, own, [0.5] * NEWER)) for _ in range(2)]
+        apart = rng.sample(range(NEWER), rng.choice((0, 1, 5, 19, 20, 60)))
+        chances = [nears[n >= NEWER // 2][n] for n in range(NEWER)]
+        for n in apart:
+            chances[n] = 0.15 + n / 1000
+        data = with_candidate_chances(data, chances)
+    return with_earlier(data, range(NEWER // 2, NEWER)) if rng.random() < 0.6 else data
 
 
 # What a reader has.
@@ -112,6 +153,8 @@ class Shown:
     wins: list[Signs]
     biases: list[Signs]
     scores: Mapping[str, Collection[str]]  # the matches of each side with a Brier score
+    scored: list[Factors]  # the factor of who won in each Brier score, on the scored matches
+    newer: list[Factors]  # the same on the others
 
 
 def matches_of(data: CycleData, name: str, both: Collection[str]) -> list[Match]:
@@ -132,6 +175,7 @@ def shown(data: CycleData, found: Published) -> Shown:
         "both predicted": matches_of(data, "both", [LOCKED, CANDIDATE] if data.candidate else []),
     }
     wins, biases, of_scores = [], [], {}
+    scored, newer = [brier_factors(data.scored, data.locked)], []
     for line in rows:
         if not line["value"]:
             continue
@@ -143,17 +187,31 @@ def shown(data: CycleData, found: Published) -> Shown:
             biases.append(share_signs(matches, side))
         elif line["metric"] == "brier":
             of_scores[line["row"]] = [one.match_id for one in matches]
-    # The matches that are not scored are all of new players here.
+            scored.append(brier_factors(matches, side))
+    # Every side predicted every match that is not scored.
     known = {one.match_id for one in data.scored}
+    others = [one for one in data.window if one.match_id not in known]
+    earlier = {one.match_id: count for one, count in with_fewest_earlier(data.ledger, data.cfg)}
     groups = {
-        "0": [one for one in data.window if one.match_id not in known],
+        "0": [one for one in others if earlier[one.match_id] == 0],
+        "1 to 4": [one for one in others if earlier[one.match_id] > 0],
         "5 or more": sets["common"],
     }
     for line in lines(found, "information.csv"):
-        if (line["table"], line["measure"]) == ("experience", "accuracy") and line["value"]:
-            if line["side"] in FIELDS:
-                side = getattr(data, FIELDS[line["side"]])
-                wins.append(win_signs(groups[line["group"]], side))
+        if not line["value"] or line["side"] not in FIELDS:
+            continue
+        side = getattr(data, FIELDS[line["side"]])
+        if line["table"] == "experience":
+            matches = groups[line["group"]]
+            assert int(line["count"]) == len(matches)
+            if line["measure"] == "accuracy":
+                wins.append(win_signs(matches, side))
+            elif line["group"] != "5 or more":
+                newer.append(brier_factors(matches, side))
+        elif line["table"] == "no_burn_in" and line["measure"] == "brier":
+            # Less the comparison of the candidate, it is on the other matches.
+            assert int(line["count"]) == len(sets["both predicted"]) + len(others)
+            newer.append(brier_factors(others, side))
     for line in lines(found, "differences.csv"):
         if line["metric"] == "accuracy" and line["value"] and line["row"] in FIELDS:
             side = getattr(data, FIELDS[line["row"]])
@@ -161,12 +219,30 @@ def shown(data: CycleData, found: Published) -> Shown:
             assert line["row"] != CANDIDATE
             wins.append(win_signs(sets["common"], side))
     wins.append(win_signs(data.scored, data.locked))
-    return Shown(wins, biases, of_scores)
+    return Shown(wins, biases, of_scores, scored, newer)
 
 
 def win_signs(matches: Sequence[Match], side: Mapping[str, Prediction]) -> Signs:
     chances = {one.match_id: side[one.match_id].win_probability for one in matches}
     return {name: 1 if chance > 0.5 else -1 for name, chance in chances.items() if chance != 0.5}
+
+
+def brier_factors(matches: Sequence[Match], side: Mapping[str, Prediction]) -> Factors:
+    return {one.match_id: side[one.match_id].win_probability - 0.5 for one in matches}
+
+
+def few_left(rows: Sequence[Factors]) -> list[int] | None:
+    """The factors of a sum of these scores that leaves 1 to 19 matches, or nothing."""
+    names = sorted(set().union(*rows))
+    table = np.array([[row.get(name, 0.0) for name in names] for row in rows])
+    chosen = np.array([*product((-1, 0, 1), repeat=len(rows))], dtype=float)
+    left = np.abs(chosen @ table)
+    # Adding up makes rounding errors of its own, so the exact limit is a little above zero.
+    for limit in (SAME * 5, 1e-14):
+        many = (left > limit).sum(axis=1)
+        if (found := np.flatnonzero((many > 0) & (many < 20))).size:
+            return [int(one) for one in chosen[found[0]]]
+    return None
 
 
 def share_signs(matches: Sequence[Match], side: Mapping[str, Prediction]) -> Signs:
@@ -199,6 +275,10 @@ def test_no_sum_of_the_main_tables_leaves_a_few_matches(publisher: Publisher) ->
         for place in range(1, len(table)):
             assert light_sum(table[place : place + 1], table[:place], rng, tries=5) is None
             assert odd_ones(table[place : place + 1], table[:place]) == set()
+        for rows, kind in ((there.scored, "scored"), (there.newer, "newer")):
+            if rows:
+                assert few_left(rows) is None, kind
+                seen[kind, len(rows)] += 1
         for one, other in combinations(there.scores, 2):
             names = {*there.scores[one], *there.scores[other]}
             sides = [
@@ -224,12 +304,14 @@ def test_no_sum_of_the_main_tables_leaves_a_few_matches(publisher: Publisher) ->
             seen[system, "accuracy"] += system in there.scores and system not in hidden
     wanted = ["no result", LOCKED, DEFAULTS, CANDIDATE]
     wanted += [(one, what) for one in wanted[2:] for what in ("accuracy", "accuracy hidden")]
+    # The most rows are five on the scored matches, and six on the others.
+    wanted += [("scored", 5), ("newer", 6), ("newer", 4)]
     assert min(seen[one] for one in wanted) >= 5, seen
 
 
 def test_who_won_decides_nothing(publisher: Publisher) -> None:
     rng, seen = random.Random(70), Counter()
-    for _ in range(40):
+    for _ in range(80):
         data = random_cycle(rng)
         first, second = publisher(data), publisher(turned(data))
         assert first.files.keys() == second.files.keys()
