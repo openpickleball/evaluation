@@ -72,6 +72,29 @@ def with_expected(
     return replace(data, groups=tuple(map(changed, data.groups)))
 
 
+def with_players(data: CycleData, group: Group, many: int) -> CycleData:
+    """The cycle in which exactly so many players have the scored matches of a group."""
+    codes = [f"P-TEST-{number:04d}" for number in range(8001, 8001 + many)]
+    size = 1 if group.formats == SINGLES_FAMILY else 2
+
+    def turned(number: int, match: Match) -> Match:
+        """The players take turns, so all of them play when there are enough matches."""
+        four = [codes[(2 * size * number + place) % many] for place in range(2 * size)]
+        return replace(match, team_a=tuple(four[:size]), team_b=tuple(four[size:]))
+
+    groups, new = [], {}
+    for one in data.groups:
+        if one.group is group:
+            scored = tuple(turned(number, match) for number, match in enumerate(one.scored))
+            new = {match.match_id: match for match in scored}
+            one = replace(one, window=scored, eligible=scored, scored=scored)
+        groups.append(one)
+    records = tuple(
+        replace(one, match=new.get(one.match.match_id, one.match)) for one in data.records
+    )
+    return replace(data, records=records, groups=tuple(groups))
+
+
 def _match(group: Group, number: int, one: Played) -> Match:
     """The players of ten foursomes, or of ten pairs in singles, meet again and again."""
     singles, first = group.formats == SINGLES_FAMILY, 4 * (number % 10)
