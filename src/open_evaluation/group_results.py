@@ -171,9 +171,10 @@ def _hides_favourites(one: GroupMatches, common: Sequence[Match]) -> bool:
     """Whether two numbers of the two sides together give those of 1 to 19 matches.
 
     The sum of the accuracies counts the matches in which both have one favourite, and their
-    difference the others. One that only one of them calls even is in both. A group
-    is small, so either can be a few matches. The two biases do the same with the shares of the
-    points, and have no even calls. Both numbers go in either case.
+    difference the others. One that only one of them calls even is in both. A group is small, so
+    either can be a few matches. When there is exactly one such match, whether the wins are odd
+    or even tells who won it. The two biases do the same as the accuracies with the shares of the
+    points, and have no even calls. Both numbers go in every case.
     """
     locked, default = favourites(common, one.locked), favourites(common, one.default)
     if gives_a_few(default, [locked], wins=True):
