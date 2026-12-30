@@ -845,11 +845,28 @@ def _check_no_other_export(
         read = run.kind in ("submitters", "locked") and not run.is_deviation_look
         if read and run.commit == locked and not run.is_of(export):
             gone = store.deleted(run.data_version)
+            differ = _beside_the_matches(run, export)
+            other = (
+                f"The other export has the data version {run.data_version}"
+                if differ is None
+                else f"The other export has the same matches. {differ}"
+            )
             raise ScoreError(
                 f"run {number} of the locked code read another export, and cycle {names.cycle} "
-                f"{why}. The other export has the data version {run.data_version}"
-                f"{'' if gone is None else f'. But {gone}'}"
+                f"{why}. {other}{'' if gone is None else f'. But {gone}'}"
             )
+
+
+def _beside_the_matches(run: RunRecord, export: Export) -> str | None:
+    """What differs between two exports with the same matches, or None when the matches do."""
+    if run.matches_sha256 != export.matches_sha256:
+        return None
+    pairs = {
+        "counts": (run.counts_sha256, export.counts_sha256),
+        "estimates": (run.estimates_sha256, export.estimates_sha256),
+    }
+    differ = [name for name, (theirs, ours) in pairs.items() if theirs != ours]
+    return f"The {' and the '.join(differ)} differ"
 
 
 def _failed_attempt(
@@ -940,23 +957,19 @@ def _other_export(
     """What to say when a deviation reads another export than the cycle's result or first run."""
     export = found.export
     result, first = remote.scored.get(names.cycle), first_run(log)
-    differ = []
+    differ = None
     if result is not None and result.record.matches_sha256 != export.matches_sha256:
         other, version = "result", result.record.data_version
     elif first is not None and not first[1].is_of(export):
         other, version = "first run", first[1].data_version
-        if first[1].counts_sha256 != export.counts_sha256:
-            differ.append("counts")
-        if first[1].estimates_sha256 != export.estimates_sha256:
-            differ.append("estimates")
+        differ = _beside_the_matches(first[1], export)
     else:
         return None
     text = (
         f"The export is another one than that of the cycle's {other}: its data version is "
         f"{export.data_version}, and that one's is {version}"
     )
-    same_matches = version == export.data_version
-    return f"{text}. The {' and the '.join(differ)} differ" if same_matches else text
+    return text if differ is None else f"{text}. {differ}"
 
 
 def _check_outside_texts(run: _Run) -> None:
