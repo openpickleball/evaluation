@@ -10,7 +10,7 @@ from collections import Counter, defaultdict
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
-from itertools import combinations
+from itertools import combinations, product
 from typing import Literal
 
 from open_engine import Config, Match, MatchType, Player, RatingFormat, ScoringType, replay
@@ -48,7 +48,14 @@ from .stability import (
     trajectories,
     weekly_ratings,
 )
-from .stand_outs import Side, favourites, nearly_all_even, nearly_same_chances, nearly_same_shares
+from .stand_outs import (
+    LIMITS,
+    Side,
+    favourites,
+    nearly_all_even,
+    nearly_same_chances,
+    nearly_same_shares,
+)
 from .withheld import (
     CANDIDATE,
     DEFAULTS,
@@ -359,6 +366,13 @@ def _experience_group(data: CycleData, name: str, matches: Sequence[Match]) -> _
     return found
 
 
+def _in_experience(data: CycleData, table: Table, matches: Iterable[Match]) -> list[Match]:
+    """The matches of the experience groups, which all the systems there predicted."""
+    elo = table.tuned["Elo"].calibrated
+    ours = [match for match in matches if match.match_id in data.locked]
+    return [match for match in _by_both_releases(data, ours) if match.match_id in elo]
+
+
 def _experience(
     data: CycleData,
     table: Table,
@@ -368,7 +382,7 @@ def _experience(
 ) -> Iterator[Measure]:
     """The locked release against the defaults and tuned Elo, on what all three predict."""
     elo = table.tuned["Elo"].calibrated
-    common = [match for match in _by_both_releases(data, in_window) if match.match_id in elo]
+    common = _in_experience(data, table, in_window)
     # No total of these matches is published, so a small group hides no other one.
     for one in _experience_groups(data, common, fewest):
         group, matches = one.name, one.matches
@@ -586,25 +600,62 @@ def _parts(
             yield from found
 
 
-def _tells_of_a_few(data: CycleData, candidate: Side, parts: Iterable[Sequence[Match]]) -> bool:
-    """Whether a few matches stand out in the result with no burn-in, by its predictions.
+def _tells_of_a_few(
+    data: CycleData,
+    candidate: Side,
+    every: Iterable[Match],
+    groups: Iterable[_ExperienceGroup],
+    fewest: Mapping[str, int],
+) -> bool:
+    """Whether a sum with the scores with no burn-in leaves 1 to 19 matches, by the predictions.
 
-    Less the comparison of the candidate, it is on the matches outside the scored set. The locked
-    release has numbers on each part of those too, so none may have only a few calls that are not
-    even.
+    Less the comparison of the candidate, these scores are on the matches outside the scored set.
+    There each experience group has the scores of the locked release and of the engine's defaults,
+    where they are shown. So a match drops out when the candidate gives it the chance of one of
+    these two, or calls it even, and each group can have another of the three.
     """
     scored = {match.match_id for match in data.scored}
-    outside = [
-        [match for match in part if match.match_id in data.locked and match.match_id not in scored]
-        for part in parts
-    ]
-    both = [match for part in outside for match in part if match.match_id in candidate]
-    return (
-        any(nearly_all_even(part, data.locked) for part in outside)
-        or nearly_all_even(both, data.locked)
-        or nearly_all_even(both, candidate)
-        or nearly_same_chances(both, data.locked, candidate)
-    )
+    outside = [m for m in every if m.match_id in data.locked and m.match_id not in scored]
+    # The distances from an even call: the candidate and the locked release on the matches of both,
+    # and the locked release and the defaults on those of the group.
+    parts: list[tuple[_ExperienceGroup, list[tuple[float, float, float, float]]]] = []
+    by_name = _by_experience(outside, fewest)
+    for group in groups:
+        inside = {match.match_id for match in group.matches}
+        gaps = []
+        for name in (match.match_id for match in by_name[group.name]):
+            ours = data.locked[name].win_probability - 0.5
+            theirs = candidate[name].win_probability - 0.5 if name in candidate else None
+            own = data.default[name].win_probability - 0.5 if name in data.default else 0.0
+            gaps.append(
+                (
+                    0.0 if theirs is None else theirs,
+                    0.0 if theirs is None else ours,
+                    ours if name in inside else 0.0,
+                    own if name in inside else 0.0,
+                )
+            )
+        parts.append((group, gaps))
+    small = range(-2, 3)
+    for theirs, ours in product((0, 1), small):
+        for limit in LIMITS:
+            left = 0
+            for group, gaps in parts:
+                shown = len(group.matches) >= MIN_MATCHES and not group.even
+                choices = product(
+                    small if shown else (0,),
+                    (-1, 0, 1) if shown and group.defaults != "counts" else (0,),
+                )
+                left += min(
+                    sum(
+                        abs(theirs * a + ours * b + locked * c + default * d) > limit
+                        for a, b, c, d in gaps
+                    )
+                    for locked, default in choices
+                )
+            if 0 < left < MIN_MATCHES:
+                return True
+    return False
 
 
 def _no_burn_in(
@@ -636,10 +687,11 @@ def _no_burn_in(
     common = [m for m in every if m.match_id in data.locked and m.match_id in candidate]
     # Without any match there is no number to withhold.
     parts = [*_parts(data, table, every, fewest)]
+    groups = _experience_groups(data, _in_experience(data, table, every), fewest)
     withheld = bool(common) and (
         CANDIDATE in counts_only(data)
         or any(len(one) < MIN_MATCHES for one in parts)
-        or _tells_of_a_few(data, candidate, parts)
+        or _tells_of_a_few(data, candidate, every, groups, fewest)
     )
     locked = _only(engine_values(common, data.locked), "brier", "log_loss")
     other = _only(engine_values(common, candidate), "brier", "log_loss")
