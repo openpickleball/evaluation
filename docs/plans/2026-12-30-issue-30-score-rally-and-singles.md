@@ -1,0 +1,88 @@
+# Plan: Support scoring rally and singles matches (issue #30)
+
+Risk tier: High. The change adds numbers to every public report, and a miss could publish the result of a single match, which cannot be taken back. It also changes the method, more than a few files and the record of the weekly count.
+
+Domain skills: `superpowers:test-driven-development`: invoke. `superpowers:subagent-driven-development`: invoke, because there are more than 5 tasks. `superpowers:systematic-debugging`: invoke if a test fails for a reason that this plan does not name. `dataviz`: not applicable, because no figure is added or changed. Django, React, Expo, email, Sentry and the others: not applicable, because this is a command-line Python package.
+
+Every commit is signed off (`git commit -s`).
+
+## Decisions (approved by the maintainer on 2026-12-30)
+
+1. **Window.** Side-out doubles alone closes it, at 400, as today. The other groups have no target.
+2. **Minimum to report.** 100 scored matches of the group in the window. Below that the report gives the group's counts only. 100 is the size of the first monitoring checkpoint. At 400 matches the half-width of a Brier difference is about 0.014, so at 100 it is about 0.028, and with fewer the numbers say almost nothing. It is far above the 20 of the privacy rules. The minimum counts scored matches and not eligible ones, because the metrics are over those.
+3. **Role in shipping.** Information only: no criterion, no alarm, no effect on a stopping date. A later change of the method, merged before a lock, can make a group a criterion for the cycles after it. It needs at least one earlier cycle that scored 400 matches of that group, and it has to state the group's own target and bar.
+4. **Burn-in.** 5 earlier matches for each player in the rating format, under either scoring, because side-out and rally move the same rating. This is what the code counts today.
+5. **Calibration.** The settings are tested as they are: side-out `a` for singles, though it was fitted on doubles, and the declared rally `a` of 1.0. If a report suggests that singles needs its own `a`, that is an engine issue.
+6. **Never pooled.** No figure, count of matches apart, is over two groups.
+7. **Candidates.** A candidate is not scored on the new groups. Its predictions, its comparison and its criteria stay on side-out doubles. The rating shifts already cover singles.
+8. **A cycle with fewer than 20 scored side-out doubles** still gives no result, also for the other groups, only their counts.
+
+## Acceptance criteria
+
+1. `METHOD.md` states the rules for all four groups, with the decisions above, and its wording on four players fits singles too (burn-in and two-way interval). The rating bands and experience groups stay on side-out doubles, and the text says so.
+2. A run on a stand-in with every group reports the four groups separately, each with its own metrics, intervals, paired differences and match count. Tests cover a group with no matches, one with 99 scored matches (counts only) and one with 100 (numbers).
+3. For the same input, every side-out doubles result is the same to the last digit: `rows.csv`, `differences.csv`, `reliability.csv`, `point-share.csv`, the candidate's comparison, the criteria and the stopping date. In `information.csv` only new rows are added. One exception: the share won by the submitting team can now be withheld where the new numbers would give a few matches away.
+4. The report says that singles and rally accuracy is untested until a cycle has scored enough real matches, and names the groups for which that holds.
+5. `open-eval count` prints and records the eligible matches of each group and still never reads a score.
+6. With and without the new groups' numbers, no sum of published numbers for the locked release and `Config()` leaves 1 to 19 matches.
+7. Each group's baselines are tuned on its own history at 400 eligible matches or more, and otherwise run at their defaults with `a` 1.0, and the report says which.
+8. `open-eval stand-in` without the new option writes the same bytes as before for a seed.
+
+## Files that change
+
+- `src/open_evaluation/eligibility.py`: a frozen `Group` (name, rating formats, scoring), the four of them, `SIDE_OUT_DOUBLES`, `OTHER_GROUPS` and `group_of(match)`. `eligible` takes `group: Group = SIDE_OUT_DOUBLES`, so every present caller is unchanged. `with_fewest_earlier` stays as it is.
+- `src/open_evaluation/predict.py`: `predict` is unchanged, because the wheel script, parity and label checks use it. New `predict_other_groups(ledger, cfg, score_from)`: one pass of the engine with `scoring=None`, less side-out doubles.
+- `src/open_evaluation/cycle_data.py`: a `GroupMatches` for each other group (matches in the window, eligible, scored, eligible in the history, locked and `Config()` predictions) in a new field `groups`, empty by default. `MIN_GROUP_MATCHES = 100` beside `MIN_MATCHES`. `data.ledger`, `scored`, `locked` and `default` keep their meaning.
+- `src/open_evaluation/baselines.py`: `probabilities` takes the family of rating formats (doubles by default) and `fit` takes the group. A pool starts at the first match of its own family. **The doubles pools must not start at an earlier singles match**, which would move Glicko-2's rating periods.
+- `src/open_evaluation/rows.py`: the part of `build_table` that builds the rows from a scored set, two engines' predictions and tuned baselines becomes a function that both the main table and a group use. The main table's output does not change.
+- `src/open_evaluation/group_results.py` (new): for each other group its counts and, from 100 scored matches on, its table, and the mean chance that the locked release gave its favourite beside how often the favourite won. That pair is the check of the calibration. A ten-bin table is left out, because 100 matches in ten bins is noise. `Config()` gets counts only when it declined 1 to 19 of the group's scored matches or predicted fewer than 20.
+- `src/open_evaluation/information.py`: `published_results` adds the rows of wins of each shown group, for the locked release and `Config()`.
+- `src/open_evaluation/play_checks.py`: the share won by the submitting team covers matches of every format, so its check has to know the new numbers. `few_apart` compares its matches with every union of the scored set and the shown groups, and not with the scored set alone. `few_together` follows from `published_results`.
+- `src/open_evaluation/cycle_result.py`, `score.py`: carry the group results. They are computed inside `recorded_sets()`, so the comparison between two reports of a cycle covers them. With too few scored matches there are none.
+- `src/open_evaluation/group_report.py` (new), `cycle_report.py`: a section "Singles and rally matches" after the information-only part. It has a table of the four groups (matches in the window, eligible, scored), then for each group its rows with intervals, or why it has counts only. It says that nothing here decides anything and that no figure pools the groups. "What was scored" loses its two lines "not scored" and points to the section, or gives the counts itself when there are no results. The limitations name the untested groups, and say that the settings were never fitted on singles or rally play.
+- `src/open_evaluation/report_csv.py`: a new file `groups.csv`, so the present files keep their columns.
+- `src/open_evaluation/window.py`, `count.py`: `CountRun.eligible_by_group`, with all four groups up to the stopping date, and one printed line for each. The fields of a count can never change once a cycle has locked. None has, so this is the time for it. The stop still reads side-out doubles alone.
+- `src/open_evaluation/standin.py`: `generate(seed, every_group=False)` and the option `--every-group`. The extra matches (side-out singles, rally doubles, a few rally singles on league nights) come from a random generator of their own, so the present matches stay the same. Rally games to 11, 15 or 21, where every rally scores a point. Sized so that in the demonstration singles side-out and rally doubles pass 100 and rally singles stays below.
+- `tests/stand_in_cycle.py`: uses `--every-group`.
+- `METHOD.md`: plain language, limitations, sections 3 (a table of the groups, burn-in, minimum), 4 (which `a`), 6 (tuning by group), 7 (each of its players), 8 (the count, and what closes a window), 9 (information only, and what would change that), 11 (the new item in place of the two counts), 12 (monitoring stays on side-out doubles). It also states that the export cannot mark a rally game whose last point must be won on serve, so such a game is predicted as an ordinary rally game.
+- `cycles/README.md`: `groups.csv`, and the count's new field if the record is described there. `RUNBOOK.md` and `README.md`: only what became wrong.
+- Tests: see Proof. Edited because the behavior changes on purpose: `test_cycle_report.py` (the two "not scored" lines, the list of files), `test_fixed_forms.py` and the helpers that build a `CountRun` (the new field), `test_report_csv.py` (the new file). No other expectation may change.
+
+Not changed: `monitor.py`, `rating_gap.py`, `weight_fit.py`, `engine_release.py`, `label_change.py`, `candidate.py`, `engine_run.py`, published records.
+
+## Order of work
+
+1. Before any change, save the public files of a score of `main` on a mixed ledger as the expected values of criterion 3 (a test that holds the numbers or their sha256).
+2. `Group` and `eligible`. 3. Predictions and `CycleData`. 4. Baselines and the shared rows. 5. Group results and the privacy checks. 6. The count. 7. Report and `groups.csv`. 8. The stand-in and the demonstration. 9. `METHOD.md` and `cycles/README.md`.
+
+## Risks
+
+- **Privacy, the riskiest step (5).** The groups have no match in common with each other or with side-out doubles, so within a group only the total and `Config()`'s part can be subtracted. The one number across groups is the submitting team's share. An attack test tries it.
+- **Side-out numbers move by accident**, through the start of a pool, the shared rows, or a mixed list. Step 1 guards it.
+- **A second engine pass** makes a score slower, by about a second on 2,500 matches. Tuning a group with 400 history matches repeats the grids for it.
+- **Two reports of a cycle** where a group is on both sides of 100: the existing comparison of match sets then warns, as it does for other tables.
+
+## Proof
+
+| Criterion | Test |
+| --- | --- |
+| 1 | `test_method_groups.py`: the numbers and group names in `METHOD.md` are those of the code |
+| 2 | `test_group_results.py`: 0, 99 and 100 scored matches, tables by group, two players in an interval. `test_stand_in_cycle.py`: the report has the four groups |
+| 3 | The saved numbers of step 1, and a case with singles before the first doubles match |
+| 4 | `test_group_report.py` |
+| 5 | `test_count.py`: counts by group, the same with unreadable scores, and rally or singles never closing a window |
+| 6 | An attack test on the public files with `few_sums`, among others 19 matches between the share and a union of groups |
+| 7 | `test_baselines.py`: 399 and 400 matches of a group in the history |
+| 8 | `test_standin.py`: the data version of a seed, saved from `main` |
+
+Live drive: `uv run python tests/stand_in_cycle.py --out <new folder>`. Read `report.md`, the PDF and `groups.csv`: two groups with numbers, rally singles with counts only. Then the edge paths: a count on a ledger with unreadable scores, and a score with no singles or rally match and with a candidate.
+
+Gate, as in CI: `uv sync --locked`, `uv run ruff check`, `uv run ruff format --check`, `uv run pytest -n 4`, the stand-in cycle, `uv run open-eval check-terms --repo . --require-list`, and `check-cycles --base origin/main`. The checks other than the tests can run beside them.
+
+Measured on `main` (d4a6ab5) on a stand-in with singles and rally rows added: 1,863 side-out and 591 rally matches (`measure.py`, a throwaway script):
+
+- `prequential_predictions(scoring=None)` gives exactly the union of the side-out and the rally pass: equal.
+- `predict()` on side-out doubles, with and without singles in the ledger: equal, also with a singles match 3 days before the first doubles match.
+- Baselines on doubles, with that earlier singles match: equal for Elo, Glicko-2 and TrueSkill, because singles are skipped.
+- The same pools started 3 days earlier: Elo and TrueSkill equal, **Glicko-2 different**. Hence the rule on where a pool starts.
+- `v2` has the scale 2.28 for both scorings, `a` 0.476 for side-out and 1.0 for rally.
