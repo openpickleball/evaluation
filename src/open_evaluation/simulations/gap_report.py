@@ -354,8 +354,9 @@ def _limits(results: GapResults) -> list[str]:
                 "**A shared habit cannot be corrected.** If players understate how far they are "
                 "from the average as a group, neither the calculation nor the check can tell.",
                 f"**Only `{BASE.name}` was studied,** and `v2` was not tested. The scale of the "
-                "engine cancels in the calculation, so `v2` should change little except where "
-                f"`{BASE.name}` cuts ratings off at {BASE.cfg.min_rating:g}.",
+                "engine cancels in the calculation, so `v2` should change little except where a "
+                "rating is cut off at an end of the scale. `v2` cuts ratings off sooner than "
+                f"`{BASE.name}` at both ends.",
                 f"**The sizes are nested.** The {_largest(results)} usable matches of a league "
                 f"hold its first {_smallest(results)}, so the {count} sizes are not separate "
                 "confirmations.",
@@ -385,6 +386,10 @@ def _run(results: GapResults) -> list[str]:
                 "usable matches.",
                 "The seed, the sizes, the cells, the bars and the rules were fixed before the "
                 "study was run. Unrounded numbers decide every reading.",
+                "After the first run, one text was corrected: what `v2` changes where a rating is "
+                "cut off. The report was then built again from the leagues of that run. No "
+                "number, cell, bar or rule of the study changed. The first output is in commit "
+                "a602af0.",
             ]
         ),
         heading(3, "How a league is played"),

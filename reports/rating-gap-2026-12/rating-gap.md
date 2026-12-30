@@ -28,7 +28,7 @@ The rule, with its check, is added to `METHOD.md` in the pull request that publi
 - **Only large misses are found.** At the widest interval that the rule allows, the measured share has to be below about 63% or above about 86% before the rule says anything against 11-4.
 - **Groups need more data.** In the pilots before this study, three groups needed about three times the least data of the rule before the interval was narrow enough.
 - **A shared habit cannot be corrected.** If players understate how far they are from the average as a group, neither the calculation nor the check can tell.
-- **Only `v1` was studied,** and `v2` was not tested. The scale of the engine cancels in the calculation, so `v2` should change little except where `v1` cuts ratings off at 2.
+- **Only `v1` was studied,** and `v2` was not tested. The scale of the engine cancels in the calculation, so `v2` should change little except where a rating is cut off at an end of the scale. `v2` cuts ratings off sooner than `v1` at both ends.
 - **The sizes are nested.** The 7,500 usable matches of a league hold its first 2,500, so the 2 sizes are not separate confirmations.
 - **The intervals are not corrected** for their number. There are 20 cells at 2 sizes, and 6 rates that the second condition compares with 5%.
 - **The bars are our assumptions.**
@@ -40,6 +40,7 @@ The rule, with its check, is added to `METHOD.md` in the pull request that publi
 - Leagues: 200 in each of 20 cells, so 4,000 leagues. Each is independent of every other.
 - Each league is read at 2,500 and 7,500 usable matches.
 - The seed, the sizes, the cells, the bars and the rules were fixed before the study was run. Unrounded numbers decide every reading.
+- After the first run, one text was corrected: what `v2` changes where a rating is cut off. The report was then built again from the leagues of that run. No number, cell, bar or rule of the study changed. The first output is in commit a602af0.
 
 ### How a league is played
 

@@ -19,18 +19,18 @@ Nothing else of the design changes. The report names the engine from the install
 
 ## Acceptance criteria
 
-1. `reports/rating-gap-2026-12/` holds the untouched output of `open-eval study --name rating-gap` with its fixed seed: `rating-gap.md`, `cells.csv`, `leagues.csv` (8,000 rows) and `errors.png`. The first output is saved, and committed when commits are allowed, before anybody reads it.
+1. `reports/rating-gap-2026-12/` holds the output of `open-eval study --name rating-gap` with its fixed seed: `rating-gap.md`, `cells.csv`, `leagues.csv` (8,000 rows) and `errors.png`. The first output is saved, and committed when commits are allowed, before anybody reads it. It stays untouched in commit a602af0. The CSV files and the figure are still those files. `rating-gap.md` was built again from the same `leagues.csv` to correct one text, and says so.
 2. A second run with another number of processes and `--compare` finds 0 differences.
 3. A test works out `cells.csv` and `rating-gap.md` again from `leagues.csv` and compares them exactly, without simulating a league.
 4. `README.md` tells the outcome, both what held and what did not, says that every number comes from made-up leagues, and has the layout row and the command with the measured time.
 5. Only when the report says "Both conditions hold": `METHOD.md` has the rule in section 11 and the file `estimates.csv` in section 2, with the values that `rating_gap.py` has. A test pins the values in the text to the constants of the code.
 6. When a condition fails: `METHOD.md` does not change, the README says so, and the work goes back to the maintainer.
-7. Nothing in `src/` changes, no test on main changes, and no real estimate is read. A fault in a text of the report stops the work and goes to the maintainer, because the report's code was fixed before the run.
+7. In `src/` only two texts of `simulations/gap_report.py` change, as the maintainer decided after the run: the sentence on `v2`, and a line that says what was corrected. No calculation, cell, bar or rule changes, no test on main changes, and no real estimate is read. Any other fault in a text of the report stops the work and goes to the maintainer, because the report's code was fixed before the run.
 
 ## Files that change
 
 - New: `reports/rating-gap-2026-12/` (4 files), `tests/simulations/test_published_rating_gap.py`, this plan.
-- Edited: `README.md`. When both conditions hold, also `METHOD.md`, and a new `tests/test_method_rating_gap.py`.
+- Edited: `README.md`, and the two texts of `src/open_evaluation/simulations/gap_report.py` that criterion 7 names. When both conditions hold, also `METHOD.md`, and a new `tests/test_method_rating_gap.py`.
 
 ## Order of work
 
@@ -90,11 +90,11 @@ Section 11, after the list and before "Any analysis not named here":
 > - Two reports in a row share most of their matches, so the second is not an independent confirmation.
 > - It cannot correct a habit that players share, such as understating how far they are from the average. Players choose whether to answer, and may give a number that they know from elsewhere. When courts follow the players' own estimates, the calculation reads too high. In the study the check stopped every league that was made this way in every round and had enough data for a verdict. When half of the rounds were, the calculation read 8 points too high at 7,500 usable matches, and the check stopped only 28% of the leagues.
 > - It says nothing about whether the engine predicts better, and is never a criterion.
-> - When at least 400 players have an estimate and at least 10 counted matches, the report gives the average estimate of these players beside the average of their ratings under the locked release at the cycle's stopping date, for information only, each rounded to one decimal. With fewer it gives neither, so that no two reports show the estimate of a single player. The averages cannot show that the start of 3.0 is wrong, because players may misjudge themselves as a group.
+> - When at least 400 players have an estimate and at least 10 counted matches, the report gives the average estimate of these players beside the average of their doubles ratings under the locked release at the cycle's stopping date, for information only, each rounded to one decimal. With fewer it gives neither, so that no two reports show the estimate of a single player. The averages cannot show that the start of 3.0 is wrong, because players may misjudge themselves as a group.
 > - With not enough data the report gives the two counts and no share.
 > - Rally games are left out.
 >
-> On made-up leagues with 7,500 usable matches, the typical error (the median) was within 2 points of share for each kind of league with a true result of 11-3, 11-4 or 11-5 ([the study](reports/rating-gap-2026-12/rating-gap.md)). That holds for mixed courts and for three groups by level or by current rating, where nothing else was unusual. At 2,500 it was so with mixed courts, while with three groups the interval was mostly too wide for a verdict. At 2,500 the check also blocked 44 of the 63 leagues with groups by rating that were ready for a verdict, and at 7,500 none of 491. The study used `v1`. `v2` is `v1` in other rating units, which cancel in the calculation except where a rating is cut off at an end of the scale, but the study was not run with `v2`.
+> On made-up leagues with 7,500 usable matches, the typical error (the median) was within 2 points of share for each of the nine kinds of league with mixed courts, or with three groups by level or by current rating, where nothing else was unusual, with true results of 11-3, 11-4 and 11-5 ([the study](reports/rating-gap-2026-12/rating-gap.md)). At 2,500 it was so with mixed courts, while with three groups the interval was mostly too wide for a verdict. At 2,500 the check also blocked 44 of the 63 leagues with groups by rating that were ready for a verdict, and at 7,500 none of 491. The study used `v1`. `v2` is `v1` in other rating units, which cancel in the calculation except where a rating is cut off at an end of the scale, but the study was not run with `v2`.
 >
 > No code in this repository reads `estimates.csv` yet, and no report has this result until it does.
 
@@ -128,10 +128,11 @@ Baseline before any change, at 487e6dc: 7,615 tests passed. No planned test asse
 - 2026-12-29: the report gives the average estimate and the average rating only for at least 400 players with an estimate and 10 counted matches, each rounded to one decimal, so that no report and no two reports show the estimate of a single player.
 - 2026-12-29: two reports in a row are two consecutive official reports. Any other result in between starts the count again. The report of a deviation does not count, and a cycle that is declared ended without a result is skipped.
 - 2026-12-29: only scoring exports have `estimates.csv`, and the weekly exports never do.
+- 2026-12-29: one sentence of the published report is corrected. It said that `v2` should change little except where `v1` cuts ratings off at 2, but `v2` cuts ratings off at both ends of the scale, and sooner than `v1`. The report says what was corrected and where the first output is.
 
 ## After the first output (a602af0)
 
-Both conditions hold, so `METHOD.md` gets the text above. Two of its sentences were made more exact with numbers of the study. After a review it also got the three later decisions above, its own meaning of a counted match, the limits of what the study found, and the settings that the study used. The text above is the final one. The README has to name these weak spots beside the outcome:
+Both conditions hold, so `METHOD.md` gets the text above. Two of its sentences were made more exact with numbers of the study. After a review it also got the three later decisions on that text, its own meaning of a counted match, the limits of what the study found, and the settings that the study used. The text above is the final one. The README has to name these weak spots beside the outcome:
 
 - The second condition held narrowly at 2,500 usable matches: the check blocked 45 of 681 sound leagues that were ready (6.6%), with an interval from 4.97% to 8.7% against a bar of 5%. With 46 blocked leagues the condition would have failed. The README says this too. Nearly all were in the cells with three groups by rating.
 - With courts by own estimates in half of the rounds, the calculation read 8 points too high at 7,500, and 71.5% of the leagues ended in "no large miss found".
