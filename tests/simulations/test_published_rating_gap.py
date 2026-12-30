@@ -323,11 +323,12 @@ def test_the_method_limits_what_was_found_to_the_sound_leagues(rule: str) -> Non
             holds = row.size == LARGE or row.cell.courts is Courts.MIXED
             assert row.recovery is (Recovery.RECOVERS if holds else Recovery.NOT_PRECISE), row
     assert (
-        f"On made-up leagues with {LARGE:,} usable matches, the calculation found true results "
-        f"of 11-3, 11-4 and 11-5 within {100 * ERROR_BAR:.0f} points of share "
+        f"On made-up leagues with {LARGE:,} usable matches, the typical error (the median) was "
+        f"within {100 * ERROR_BAR:.0f} points of share for each kind of league with a true "
+        "result of 11-3, 11-4 or 11-5 "
         "([the study](reports/rating-gap-2026-12/rating-gap.md)). That holds for mixed courts and "
         "for three groups by level or by current rating, where nothing else was unusual. "
-        f"At {SMALL:,} it did so with mixed courts, while with three groups the interval was "
+        f"At {SMALL:,} it was so with mixed courts, while with three groups the interval was "
         "mostly too wide for a verdict."
     ) in rule
 

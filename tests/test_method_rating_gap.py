@@ -5,6 +5,7 @@ import math
 from pathlib import Path
 
 import pytest
+from open_engine import Config
 
 from open_evaluation.eligibility import BURN_IN
 from open_evaluation.rating_gap import (
@@ -80,9 +81,11 @@ def test_the_averages_need_as_many_players_as_a_verdict(rule: str) -> None:
     """The average of fewer players could show the estimate of a single one."""
     assert (
         f"When at least {LEAST_PLAYERS} players have an estimate and at least {LEAST_MATCHES} "
-        "counted matches, the report gives the average estimate of these players beside their "
-        "average rating, for information only, each rounded to one decimal. With fewer it gives "
-        "neither,"
+        "counted matches, the report gives the average estimate of these players beside "
+    ) in rule
+    assert (
+        "each rounded to one decimal. With fewer it gives neither, so that no two reports show "
+        "the estimate of a single player."
     ) in rule
 
 
@@ -99,3 +102,41 @@ def test_the_shares_that_the_widest_interval_can_find(rule: str) -> None:
 
     unseen = f"below about {middle(low - WIDEST, low):.0%} or above about "
     assert f"{unseen}{middle(high, high + WIDEST):.0%}." in rule
+
+
+def test_the_units_cancel_except_at_both_ends_of_the_scale(rule: str) -> None:
+    """The parameter set v2 moves both ends of the scale, and not only the lowest rating."""
+    old, new = Config.published("v1"), Config.published("v2")
+    [factor] = {
+        new.scale_by_scoring[scoring] / scale for scoring, scale in old.scale_by_scoring.items()
+    }
+
+    def in_new_units(rating: float) -> float:
+        return new.default_rating + factor * (rating - old.default_rating)
+
+    assert in_new_units(old.min_rating) < new.min_rating
+    assert in_new_units(old.max_rating) > new.max_rating
+    assert (
+        "which cancel in the calculation except where a rating is cut off at an end of the scale,"
+    ) in rule
+
+
+def test_a_cycle_that_ended_without_a_result_has_no_official_report(rule: str) -> None:
+    """It can still have the report of a deviation (section 14)."""
+    assert (
+        "A cycle that is declared ended without a result has no official report and is skipped."
+    ) in rule
+
+
+def test_what_the_study_found_is_the_typical_error(rule: str) -> None:
+    assert (
+        "the typical error (the median) was within 2 points of share for each kind of league "
+        "with a true result of 11-3, 11-4 or 11-5"
+    ) in rule
+
+
+def test_the_average_rating_is_that_of_the_locked_release(rule: str) -> None:
+    assert (
+        "beside the average of their ratings under the locked release at the cycle's stopping "
+        "date, for information only, each rounded to one decimal."
+    ) in rule
