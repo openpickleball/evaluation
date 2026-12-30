@@ -130,13 +130,15 @@ def test_a_cycle_that_ended_without_a_result_has_no_official_report(rule: str) -
 
 def test_what_the_study_found_is_the_typical_error(rule: str) -> None:
     assert (
-        "the typical error (the median) was within 2 points of share for each kind of league "
-        "with a true result of 11-3, 11-4 or 11-5"
+        "the typical error (the median) was within 2 points of share for each of the nine kinds "
+        "of league with mixed courts, or with three groups by level or by current rating, where "
+        "nothing else was unusual, with true results of 11-3, 11-4 and 11-5 ("
     ) in rule
+    assert "That holds for" not in rule
 
 
 def test_the_average_rating_is_that_of_the_locked_release(rule: str) -> None:
     assert (
-        "beside the average of their ratings under the locked release at the cycle's stopping "
-        "date, for information only, each rounded to one decimal."
+        "beside the average of their doubles ratings under the locked release at the cycle's "
+        "stopping date, for information only, each rounded to one decimal."
     ) in rule

@@ -11,6 +11,7 @@ from functools import cache
 from pathlib import Path
 
 import pytest
+from open_engine import Config
 
 from open_evaluation.intervals import Interval
 from open_evaluation.rating_gap import GapReading, Outcome, read_rule
@@ -110,6 +111,38 @@ def test_every_csv_file_follows_from_the_leagues() -> None:
 
 def test_the_whole_report_follows_from_the_leagues() -> None:
     assert markdown(published()).encode() == (PUBLISHED / REPORT_NAME).read_bytes()
+
+
+# What was corrected in the report after the first run
+
+
+def test_the_report_says_where_other_units_could_change_the_study() -> None:
+    """The parameter set v2 cuts ratings off at both ends, and each sooner than v1 does."""
+    old, new = BASE.cfg, Config.published("v2")
+    [factor] = {
+        new.scale_by_scoring[scoring] / scale for scoring, scale in old.scale_by_scoring.items()
+    }
+    below = (old.default_rating - old.min_rating) * factor
+    above = (old.max_rating - old.default_rating) * factor
+    assert new.default_rating - new.min_rating < below
+    assert new.max_rating - new.default_rating < above
+    report = (PUBLISHED / REPORT_NAME).read_text(encoding="utf-8")
+    for text in (markdown(published()), report):
+        assert (
+            "The scale of the engine cancels in the calculation, so `v2` should change little "
+            "except where a rating is cut off at an end of the scale. `v2` cuts ratings off "
+            "sooner than `v1` at both ends.\n"
+        ) in text
+
+
+def test_the_report_says_what_was_corrected() -> None:
+    report = (PUBLISHED / REPORT_NAME).read_text(encoding="utf-8")
+    for text in (markdown(published()), report):
+        assert (
+            "\n- After the first run, one text was corrected: what `v2` changes where a rating is "
+            "cut off. The report was then built again from the leagues of that run. No number, "
+            "cell, bar or rule of the study changed. The first output is in commit a602af0.\n"
+        ) in text
 
 
 # What the README and the method say about the study
@@ -318,16 +351,17 @@ def test_the_method_has_the_leagues_by_own_estimates(rule: str) -> None:
 def test_the_method_limits_what_was_found_to_the_sound_leagues(rule: str) -> None:
     sound = {cell.courts for cell in CELLS if is_sound(cell)}
     assert sound == {Courts.MIXED, Courts.LEVEL, Courts.RATING}
+    assert sum(is_sound(cell) for cell in CELLS) == 9
     for row in cell_rows(published()):
         if is_sound(row.cell):
             holds = row.size == LARGE or row.cell.courts is Courts.MIXED
             assert row.recovery is (Recovery.RECOVERS if holds else Recovery.NOT_PRECISE), row
     assert (
         f"On made-up leagues with {LARGE:,} usable matches, the typical error (the median) was "
-        f"within {100 * ERROR_BAR:.0f} points of share for each kind of league with a true "
-        "result of 11-3, 11-4 or 11-5 "
-        "([the study](reports/rating-gap-2026-12/rating-gap.md)). That holds for mixed courts and "
-        "for three groups by level or by current rating, where nothing else was unusual. "
+        f"within {100 * ERROR_BAR:.0f} points of share for each of the nine kinds of league with "
+        "mixed courts, or with three groups by level or by current rating, where nothing else "
+        "was unusual, with true results of 11-3, 11-4 and 11-5 "
+        "([the study](reports/rating-gap-2026-12/rating-gap.md)). "
         f"At {SMALL:,} it was so with mixed courts, while with three groups the interval was "
         "mostly too wide for a verdict."
     ) in rule
