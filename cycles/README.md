@@ -12,7 +12,7 @@ Each cycle of [`METHOD.md`](../METHOD.md) has a folder here, named with its numb
 | `score.json` | The one result of the cycle: its criteria, its outcome and the hashes of its report | `open-eval score` |
 | `report.md` | The report, for readers. Its figures are `reliability.svg` and `differences.svg` | The same |
 | `report.pdf` | The same report as a PDF, with the same words and figures | `open-eval pdf` |
-| `rows.csv`, `differences.csv`, `reliability.csv`, `point-share.csv`, `information.csv`, `chains.csv` | The numbers of the report, unrounded. With fewer than 20 scored matches there are none of these files and no figure | The same |
+| `rows.csv`, `differences.csv`, `reliability.csv`, `point-share.csv`, `information.csv`, `chains.csv`, `groups.csv` | The numbers of the report, unrounded. With fewer than 20 scored matches there are none of these files and no figure | The same |
 | `rating-shifts.csv`, `segments.csv`, `change-caps.csv`, `lopsided-teams.csv` | For a cycle with a candidate: how far the ratings move, rounded as in the report, the results by match type, club and rating band, and for a parameter set each setting that the candidate moves, and for the candidate `team-weight` the results of lopsided teams ("The parts for a candidate" below) | The same |
 | `deviation-1/`, `deviation-2/` and so on | The report of a run that is not the locked one. It is evidence only and decides nothing | `open-eval score --deviation` |
 | `engine-release.json` | That a published engine release repeats the candidate that this cycle tested | `open-eval check-engine-release` |
@@ -399,6 +399,15 @@ A scoring export writes this file beside `matches.csv`. It holds counts only.
 ### What a report is written in
 
 `report.md` uses a small part of Markdown, so that other tools can read it: headings from `#` to `###`, paragraphs, lists with `- `, tables with `|`, images on a line of their own, and bold and code inside a line. Text from a plan or from a deviation's reason is put on one line and escaped, so it can only be text. An address in it is broken with a space, and `@` becomes `(at)`.
+
+### The numbers of singles and rally matches
+
+`groups.csv` has the counts of the four groups of `METHOD.md`, section 3, and the numbers of singles and rally matches from 100 scored matches of a group on. Its columns are `run`, `group`, `row`, `settings`, `note`, `kind`, `measure`, `matches`, `value`, `two_way_low`, `two_way_high`, `by_date_low`, `by_date_high` and `hidden`.
+
+- `kind` is `count`, `score` or `row minus locked release`. A `count` has only its `measure` (`in_window`, `eligible`, `scored` or `history_eligible`) and its number in `matches`.
+- `measure` is otherwise a metric, or `mean_favourite_chance`: the mean chance that the locked release gave its favourite.
+- `hidden` says `withheld` when a number would give the results of 1 to 19 matches together with the others of the report.
+- The numbers of side-out doubles are in the other files, and here are only its counts.
 
 ### The parts for a candidate
 

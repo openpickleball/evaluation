@@ -37,8 +37,8 @@ def singles_and_rally(result: CycleResult) -> list[str]:
         heading(2, TITLE),
         paragraph(
             "These results are for information only. They decide nothing: no criterion, no alarm "
-            "and no stopping date. No number is over two groups, because each group is another "
-            "kind of game.",
+            "and no stopping date. No number here is over two groups, because each group is "
+            "another kind of game.",
             *candidate,
         ),
         paragraph(

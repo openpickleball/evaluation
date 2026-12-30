@@ -44,7 +44,7 @@ def test_the_report_counts_the_four_groups(result: CycleResult) -> None:
     ):
         assert f"\n{line}\n" in text
     assert "decide nothing" in text
-    assert "No number is over two groups" in text
+    assert "No number here is over two groups" in text
 
 
 def test_only_a_group_with_100_matches_has_a_part_with_numbers(result: CycleResult) -> None:
