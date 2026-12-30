@@ -128,6 +128,19 @@ def test_a_cycle_that_ended_without_a_result_has_no_official_report(rule: str) -
     ) in rule
 
 
+def test_two_reports_are_in_a_row_by_cycle_number(rule: str) -> None:
+    """A later cycle can be scored first, and that must not change which reports are neighbours."""
+    assert (
+        "The two have to be consecutive by cycle number, not by the order in which the cycles "
+        "were scored: any other result in between,"
+    ) in rule
+    assert (
+        "While a cycle between the two has neither an official report nor such a declaration, "
+        "the rule waits for it."
+    ) in rule
+    assert "It never waits for a cycle with a lower number than both." in rule
+
+
 def test_what_the_study_found_is_the_typical_error(rule: str) -> None:
     assert (
         "the typical error (the median) was within 2 points of share for each of the nine kinds "
