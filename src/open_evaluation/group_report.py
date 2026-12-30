@@ -28,6 +28,10 @@ _WHY_COUNTS_ONLY = {
     "few": "their numbers would give the results of the few that they declined",
     "matches": f"a table on these alone would have fewer than {MIN_GROUP_MATCHES} matches",
     "players": f"these alone have fewer than {MIN_GROUP_PLAYERS} different players",
+    "even": "the locked release called nearly all of these alone even, and its accuracy on them "
+    "would tell how the few others ended",
+    "own_even": "they called nearly all of these even, and their numbers would tell how the few "
+    "others ended",
 }
 
 
@@ -51,7 +55,9 @@ def singles_and_rally(result: CycleResult) -> list[str]:
             "in singles, or in doubles for a doubles match, under either scoring. A group has "
             f"numbers from {MIN_GROUP_MATCHES} scored matches on, because fewer say almost "
             f"nothing. They also need at least {MIN_GROUP_PLAYERS} different players, because "
-            "the results of fewer could point to single players."
+            "the results of fewer could point to single players. A group has no numbers either "
+            "when the locked release called nearly all of its matches even. An even call counts "
+            "half whoever won, so the accuracy would tell how the few others ended."
         ),
         group_counts(result.data),
     ]
@@ -97,26 +103,30 @@ def untested(result: CycleResult) -> str:
     reasons = _without_result(result)
     if not reasons:
         return ""
-    starts = ("This cycle has no result for", "It has no result for")
-    said = [f"{start} {one}." for start, one in zip(starts, reasons, strict=False)]
+    said = [
+        f"{'It' if place else 'This cycle'} has no result for {one}."
+        for place, one in enumerate(reasons)
+    ]
     return (
         f"{' '.join(said)} So this report does not test how accurate the predictions are there. "
         "The accuracy on such a group is untested until a cycle has scored at least "
         f"{MIN_GROUP_MATCHES} real matches of it, with at least {MIN_GROUP_PLAYERS} different "
-        "players."
+        "players, and its numbers give away no single results."
     )
 
 
 def _without_result(result: CycleResult) -> list[str]:
-    """The groups without a result, those with the same reason together. Two at most."""
+    """The groups without a result, those with the same reason together."""
     if result.data.too_few:
         names = _either([group.name for group in OTHER_GROUPS])
         return [
             f"{names}, because fewer than {MIN_MATCHES} matches of side-out doubles were scored"
         ]
-    without = [one for one in result.data.groups if not basis(one).shown]
-    few = [one.group.name for one in without if len(one.scored) < MIN_GROUP_MATCHES]
-    alone = [one.group.name for one in without if len(one.scored) >= MIN_GROUP_MATCHES]
+    lacking = {one.group.name: basis(one).lacking for one in result.data.groups}
+    few, alone, even = (
+        [name for name, why in lacking.items() if why == reason]
+        for reason in ("matches", "players", "even")
+    )
     reasons = []
     if few:
         each = "it" if len(few) == 1 else "each"
@@ -128,6 +138,12 @@ def _without_result(result: CycleResult) -> list[str]:
         reasons.append(
             f"{_either(alone)}, because fewer than {MIN_GROUP_PLAYERS} different players played "
             f"{its}"
+        )
+    if even:
+        its = "its matches" if len(even) == 1 else "the matches of each"
+        reasons.append(
+            f"{_either(even)}, because the locked release called nearly all of {its} even, and "
+            "its accuracy would tell how the few others ended"
         )
     return reasons
 

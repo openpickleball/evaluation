@@ -2,9 +2,9 @@
 """The results of singles and of rally matches, for information only (METHOD.md section 11).
 
 No number here is over two groups, and none is over matches of side-out doubles. All numbers of a
-group are on one set of matches, its basis, so no total can be subtracted from another. What two
-systems tell together is tested in _hides_favourites. The one number over several groups is the
-share won by the submitting team (play_checks).
+group are on one set of matches, its basis, so no total can be subtracted from another. What one
+system tells alone is tested in basis, and what two tell together in _hides_favourites. The one
+number over several groups is the share won by the submitting team (play_checks).
 
 What is left out never depends on who won a match.
 """
@@ -34,7 +34,7 @@ _BY_FAVOURITE = ("accuracy", "favourite_bias")
 
 @dataclass(frozen=True)
 class GroupResult:
-    """The rows of one group, or None when it has too few matches or players for numbers.
+    """The rows of one group, or None when it cannot have numbers (Basis.lacking).
 
     favourite_chance is the mean chance that the locked release gave its favourite, on the
     matches of the table. The accuracy of the locked release says how often that one won.
@@ -52,41 +52,69 @@ def build_group_results(data: CycleData, resamples: int = RESAMPLES) -> tuple[Gr
     return tuple(_result(data, one, resamples) for one in data.groups)
 
 
+# Why matches cannot have the numbers of a group: they are too few, their players are too few, or
+# the locked release called all but a few of them even.
+type Lacking = Literal["matches", "players", "even"]
+
+
 @dataclass(frozen=True)
 class Basis:
     """The matches that every number of a group is on, and whether it has numbers at all.
 
+    lacking says why the group has none, or None when it has.
+
     counts_only says why the engine's defaults have only counts, or None when they have numbers.
-    Then the matches are all the scored ones: the defaults declined a few, or predicted none, or
-    too few matches or too few players are left without the ones that they declined.
+    Then the matches are all the scored ones: the defaults declined a few ("few"), or predicted
+    none ("none"), or called all but a few even ("own_even"), or the matches without the ones
+    that they declined cannot have numbers (Lacking).
     """
 
     matches: tuple[Match, ...]
-    counts_only: Literal["few", "none", "matches", "players"] | None
+    lacking: Lacking | None
+    counts_only: Lacking | Literal["few", "none", "own_even"] | None
 
     @property
     def shown(self) -> bool:
-        return _enough(self.matches) is None
+        return self.lacking is None
 
 
 def basis(one: GroupMatches) -> Basis:
     """The one place that chooses the matches of a group. It never reads who won."""
     predicted = tuple(match for match in one.scored if match.match_id in one.default)
+    why = _counts_only(one, predicted)
+    matches = predicted if why is None else one.scored
+    return Basis(matches, _lacking(one, matches), why)
+
+
+def _counts_only(
+    one: GroupMatches, predicted: Sequence[Match]
+) -> Lacking | Literal["few", "none", "own_even"] | None:
     if 0 < len(one.scored) - len(predicted) < MIN_MATCHES:
-        return Basis(one.scored, "few")
+        return "few"
     if one.scored and not predicted:
-        return Basis(one.scored, "none")
-    if (missing := _enough(predicted)) is not None:
-        return Basis(one.scored, missing)
-    return Basis(predicted, None)
+        return "none"
+    if (lacking := _lacking(one, predicted)) is not None:
+        return lacking
+    return "own_even" if _nearly_all_even(predicted, one.default) else None
 
 
-def _enough(matches: Sequence[Match]) -> Literal["matches", "players"] | None:
-    """What there are too few of for numbers (METHOD.md section 3), or None."""
+def _lacking(one: GroupMatches, matches: Sequence[Match]) -> Lacking | None:
+    """Why these matches cannot have numbers (METHOD.md section 3), or None."""
     if len(matches) < MIN_GROUP_MATCHES:
         return "matches"
     players = {player for match in matches for player in match.team_a + match.team_b}
-    return "players" if len(players) < MIN_GROUP_PLAYERS else None
+    if len(players) < MIN_GROUP_PLAYERS:
+        return "players"
+    return "even" if _nearly_all_even(matches, one.locked) else None
+
+
+def _nearly_all_even(matches: Sequence[Match], predictions: Mapping[str, Prediction]) -> bool:
+    """Whether all but 1 to 19 calls of one system are even.
+
+    An even call has the same accuracy, Brier score and log loss whoever won. So each of these
+    numbers alone would tell how the few others ended.
+    """
+    return gives_a_few(favourites(matches, predictions), [], wins=True)
 
 
 def shown_matches(data: CycleData) -> list[tuple[Match, ...]]:

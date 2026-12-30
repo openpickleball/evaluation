@@ -402,11 +402,11 @@ A scoring export writes this file beside `matches.csv`. It holds counts only.
 
 ### The numbers of singles and rally matches
 
-`groups.csv` has the counts of the four groups of `METHOD.md`, section 3, and the numbers of each group of singles or rally matches that has at least 100 scored matches with at least 20 different players. Its columns are `run`, `group`, `row`, `settings`, `note`, `kind`, `measure`, `matches`, `value`, `two_way_low`, `two_way_high`, `by_date_low`, `by_date_high` and `hidden`.
+`groups.csv` has the counts of the four groups of `METHOD.md`, section 3, and the numbers of each group of singles or rally matches that can have them by the rules of that section. Its columns are `run`, `group`, `row`, `settings`, `note`, `kind`, `measure`, `matches`, `value`, `two_way_low`, `two_way_high`, `by_date_low`, `by_date_high` and `hidden`.
 
 - `kind` is `count`, `score` or `row minus locked release`. A `count` has only its `measure` (`in_window`, `eligible`, `scored` or `history_eligible`) and its number in `matches`.
 - `measure` is otherwise a metric, or `mean_favourite_chance`: the mean chance that the locked release gave its favourite.
-- `hidden` says `withheld` when a number would give the results of 1 to 19 matches together with the others of the report, or when the matches that the engine's defaults predicted are too few, or have too few players, for a table (`METHOD.md`, section 7). The report gives the reason.
+- `hidden` says `withheld` when a number would give the results of 1 to 19 matches together with the others of the report, or when the matches that the engine's defaults predicted cannot have a table of their own, or when nearly all calls of these defaults were even (`METHOD.md`, section 7). The report gives the reason.
 - The numbers of side-out doubles are in the other files, and here are only its counts.
 
 ### The parts for a candidate
