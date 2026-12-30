@@ -17,7 +17,7 @@ Approved by the maintainer with this plan on 2026-12-30:
 
 3. **The candidate's accuracy and favourite-side bias** follow the same rule as those of `Config()`. In practice they are then withheld in most reports: in 20 of 20 invented seasons a candidate with another `k_min` had another favourite than the locked release in only 2 to 15 of about 400 matches. No criterion uses these two numbers. The Brier score, the log loss and all criteria stay.
 4. **The experience groups** ("0", "1 to 4", "5 or more") compare the locked release with `Config()` in the same way, so they follow the rule too, each on its own matches. "5 or more" is the main table's set, so there it is needed in any case. In "1 to 4" the accuracy of `Config()` is then withheld in nearly every report (20 of 20 invented seasons).
-5. **What stays accepted.** The rule covers the tables on all matches of a system and the experience groups. It does not cover the split of the locked release's or the candidate's numbers by match type, month, club, rating band, break or lopsided team, nor the reliability tables, which show every bin whatever its size (`METHOD.md`, section 10, accepts that today). `METHOD.md` will say so. It also names live against frozen there, which compares two runs of the locked release within its own groups and which this list had left out.
+5. **What stays accepted.** The rule covers the tables on all matches of a system and the experience groups. It does not cover the split of the locked release's or the candidate's numbers by match type, month, club, rating band, break or lopsided team, nor the reliability tables, which show every bin whatever its size (`METHOD.md`, section 10, accepts that today). `METHOD.md` will say so.
 
 ## Acceptance criteria
 
@@ -75,6 +75,8 @@ Not changed: `monitor.py` (its numbers are private), `few_sums.py`, `intervals.p
 - **A place that still asks `too_few`.** A cycle of case 2 would then compute results or crash. `CycleResult` refuses results in such a cycle, and a test scores one through the real command.
 - **Existing tests on small invented cycles.** With 20 to 100 matches and random predictions, two systems often have another favourite in 1 to 19 of them, so their accuracy is now withheld. Such a test may get other input values, or the new expectation where the accuracy is its subject. No check of anything else may change, and the implementer lists every edited test with its reason.
 - **Another cause of a crash:** `few_sums` answers yes when a search gets too long, so the worst case is a number too many withheld.
+
+Found during the work, and not part of the approved decision 5: live against frozen compares two runs of the locked release within its own groups, and its accuracies can tell the same way. The rule does not cover it, and `METHOD.md`, section 10, names it with the others.
 
 Not done: rounding (rejected in the issue), the accuracies of the baselines (not in this issue), and the finer tables of decision 5.
 
