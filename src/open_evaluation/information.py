@@ -502,7 +502,9 @@ def _withheld_live(
 ) -> Collection[str]:
     """The groups of 20 matches or more to hide, and the total only when that is not enough.
 
-    What is left is tried together with the other scores of the report (score_sums). The live
+    What is left is tried alone, and together with the other scores of the report (score_sums).
+    Alone too, because the search takes the factors of the others that leave the fewest matches,
+    and when those leave none, it does not see the few that this table gives by itself. The live
     score less this difference is the frozen one, which calls a match of four new players even.
     Of two choices with as many groups, the one goes in which fewer live and frozen chances
     differ, and then the one with fewer matches.
@@ -511,14 +513,12 @@ def _withheld_live(
     rows = {name: own for name, own in {**groups, ALL: every}.items() if len(own) >= MIN_MATCHES}
     if not rows:
         return ()
-    sums = ScoreSums(
-        _chances(data) | {"frozen": chance_terms(frozen)},
-        [
-            Score(frozenset(match.match_id for match in own), {"locked": 1, "frozen": -1})
-            for own in rows.values()
-        ],
-        given,
-    )
+    terms = _chances(data) | {"frozen": chance_terms(frozen)}
+    new = [
+        Score(frozenset(match.match_id for match in own), {"locked": 1, "frozen": -1})
+        for own in rows.values()
+    ]
+    searches = (ScoreSums(terms, new, []), ScoreSums(terms, new, given))
     places = {name: place for place, name in enumerate(rows)}
     always = {*withheld_group(_sizes(groups))}
     large = [name for name in rows if name != ALL and name not in always]
@@ -539,7 +539,8 @@ def _withheld_live(
     for total in ((), (ALL,)):
         for hidden in choices:
             gone = always.union(hidden, total)
-            if not sums.leaves_a_few([places[name] for name in rows if name not in gone]):
+            shown = [places[name] for name in rows if name not in gone]
+            if not any(sums.leaves_a_few(shown) for sums in searches):
                 return gone & {*rows}
     return {*rows}
 

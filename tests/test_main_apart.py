@@ -352,6 +352,28 @@ def with_tournaments(rng: random.Random, data: CycleData) -> tuple[CycleData, di
     return data, chances
 
 
+def nearly_even_tournaments(rng: random.Random, data: CycleData, many: int) -> CycleData:
+    """The cycle with 60 scored tournament matches, of which so many live calls are not even."""
+    names = rng.sample(sorted(match.match_id for match in data.scored), 60)
+
+    def typed(match: Match) -> Match:
+        kind = MatchType.TOURNAMENT if match.match_id in names else MatchType.LEAGUE
+        return replace(match, match_type=kind)
+
+    calls = {name: varied(n) if n < many else 0.5 for n, name in enumerate(names)}
+    locked = {
+        name: replace(one, win_probability=calls.get(name, one.win_probability))
+        for name, one in data.locked.items()
+    }
+    return replace(
+        data,
+        locked=locked,
+        records=tuple(replace(one, match=typed(one.match)) for one in data.records),
+        scored=tuple(map(typed, data.scored)),
+        eligible_window=tuple(map(typed, data.eligible_window)),
+    )
+
+
 def live_rows(
     data: CycleData, found: Published, chances: Mapping[str, float]
 ) -> tuple[list[Factors], list[Factors]]:
@@ -393,10 +415,16 @@ def live_rows(
 
 
 def few_with_live(live: Sequence[Factors], blocks: Sequence[Sequence[Factors]]) -> list[int] | None:
-    """The factors of the live rows in a sum with these others that leaves 1 to 19 matches.
+    """The factors of the live rows in a sum that leaves 1 to 19 matches, or nothing.
 
-    The blocks share no match. In each one the others take the factors that leave the fewest.
+    The live rows are tried alone, and with these others. The blocks share no match. In each one
+    the others take the factors that leave the fewest.
     """
+    alone = [[dict.fromkeys(set().union(*live), 0.0)]]
+    return _few_beside(live, alone) or _few_beside(live, blocks)
+
+
+def _few_beside(live: Sequence[Factors], blocks: Sequence[Sequence[Factors]]) -> list[int] | None:
     chosen = np.array([*product((-1, 0, 1), repeat=len(live))], dtype=float)[: 3 ** len(live) // 2]
     left = np.zeros((2, len(chosen)), dtype=int)
     for rows in blocks:
@@ -414,25 +442,50 @@ def few_with_live(live: Sequence[Factors], blocks: Sequence[Sequence[Factors]]) 
     return [int(one) for one in chosen[hits[0]]] if hits.size else None
 
 
+def attacked(
+    publisher: Publisher, data: CycleData, chances: Mapping[str, float]
+) -> tuple[list[Factors], list[Factors], Shown] | None:
+    """The live rows, those of a split and the others, after the attack, or None without results."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(information, "frozen_chances", lambda *_: chances)
+        found, other = publisher(data), publisher(turned(data))
+    assert empty_cells(found) == empty_cells(other)
+    if "rows.csv" not in found.files:
+        return None
+    live, split = live_rows(data, found, chances)
+    there = shown(data, found)
+    if live:
+        # The same row twice only makes the search longer.
+        scored = [*{str(sorted(row.items())): row for row in (*there.scored, *split)}.values()]
+        blocks = [scored, *([there.newer] if there.newer else [])]
+        known = set().union(*map(set, blocks[0]), *map(set, there.newer))
+        blocks += [[{name: 0.0 for name in {*chances} - known}]]
+        assert few_with_live(live, blocks) is None
+    return live, split, there
+
+
+def test_no_sum_with_live_against_frozen_leaves_a_few_when_a_match_type_is_nearly_all_even(
+    publisher: Publisher,
+) -> None:
+    rng, seen = random.Random(72), Counter()
+    for turn in range(40):
+        many = (1, 10, 19, 20)[turn % 4]
+        data = nearly_even_tournaments(rng, random_cycle(rng), many)
+        found = attacked(publisher, data, dict.fromkeys(data.locked, 0.5))
+        if found is not None:
+            seen[many, len(found[0])] += 1
+    # The group and the total are there with 20, and neither with fewer.
+    assert {many for many, live in seen if live} == {20}, seen
+    assert min(seen[20, 2], seen[1, 0], seen[10, 0], seen[19, 0]) >= 3, seen
+
+
 def test_no_sum_with_live_against_frozen_leaves_a_few_matches(publisher: Publisher) -> None:
     rng, seen = random.Random(71), Counter()
     for _ in range(100):
-        data, chances = with_tournaments(rng, random_cycle(rng))
-        with pytest.MonkeyPatch.context() as patch:
-            patch.setattr(information, "frozen_chances", lambda *_, own=chances: own)
-            found, other = publisher(data), publisher(turned(data))
-        assert empty_cells(found) == empty_cells(other)
-        if "rows.csv" not in found.files:
+        found = attacked(publisher, *with_tournaments(rng, random_cycle(rng)))
+        if found is None:
             continue
-        live, split = live_rows(data, found, chances)
-        there = shown(data, found)
-        if live:
-            # The same row twice only makes the search longer.
-            scored = [*{str(sorted(row.items())): row for row in (*there.scored, *split)}.values()]
-            blocks = [scored, *([there.newer] if there.newer else [])]
-            known = set().union(*map(set, blocks[0]), *map(set, there.newer))
-            blocks += [[{name: 0.0 for name in {*chances} - known}]]
-            assert few_with_live(live, blocks) is None
+        live, split, there = found
         seen[len(live)] += 1
         seen["split"] += bool(live) and len(split) > 1
         seen["newer"] += len(live) > 1 and bool(there.newer)
