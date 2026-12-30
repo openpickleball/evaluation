@@ -11,7 +11,13 @@ from open_engine import GameFormat, Match, MatchType, RatingFormat
 
 from open_evaluation import OpenEvalError
 from open_evaluation.cli import main
-from open_evaluation.dataset import MATCHES_FILE, MatchRecord, SubmittedVia, data_version
+from open_evaluation.dataset import (
+    MATCHES_FILE,
+    MatchRecord,
+    SubmittedVia,
+    data_version,
+    matches_csv,
+)
 from open_evaluation.paths import PrivatePathError
 from open_evaluation.standin import (
     TOURNAMENT_DATES,
@@ -162,6 +168,11 @@ def test_only_the_serving_team_scores() -> None:
     for a, b in (side_out_game(rng, 0.5) for _ in range(200)):
         assert max(a, b) >= 11
         assert abs(a - b) == 2 if max(a, b) > 11 else abs(a - b) >= 2
+
+
+@pytest.mark.parametrize(("seed", "version"), [(1, "5c9cc59ea2ae"), (7, "b8c50841b7e3")])
+def test_a_seed_gives_the_same_bytes_as_ever(seed: int, version: str) -> None:
+    assert data_version(matches_csv(generate(seed))) == version
 
 
 def test_the_seed_decides_the_file(tmp_path: Path) -> None:
