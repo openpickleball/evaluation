@@ -5,17 +5,17 @@ No number here is over two groups, and none is over matches of side-out doubles.
 group are on one set of matches, its basis, so no total can be subtracted from another.
 
 The scores use the chances themselves. So a few matches must not stand out in them, for one system
-alone or for two together, and chances within SAME of each other count as equal. basis tests two
-relations: near 0.5, and near the other system. What the favourites of two systems tell together
-is tested in _hides_favourites. Other patterns in the predictions can still give a few matches
-away. METHOD.md section 3 accepts that and names examples.
+alone or for two together, and chances within stand_outs.SAME of each other count as equal. basis
+tests two relations: near 0.5, and near the other system. What the favourites of two systems tell
+together is tested in withheld.hides_favourites. Other patterns in the predictions can still give
+a few matches away. METHOD.md section 3 accepts that and names examples.
 
 The one number over several groups is the share won by the submitting team (play_checks).
 
 What is left out never depends on who won a match.
 """
 
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
 from typing import Literal
 
@@ -23,22 +23,16 @@ from open_engine import Match
 
 from .cycle_data import MIN_GROUP_MATCHES, MIN_GROUP_PLAYERS, MIN_MATCHES, CycleData, GroupMatches
 from .eligibility import SIDE_OUT_DOUBLES, Group
-from .engine_run import Prediction
-from .few_sums import Factors, gives_a_few
+from .few_sums import Factors
 from .intervals import RESAMPLES
-from .rows import Estimate, Predicted, Row, Table, build_rows, withheld_estimate
-from .segment_groups import favourites
-from .withheld import DEFAULTS
-
-FAVOURITES_WITHHELD = (
-    "Its accuracy and its favourite-side bias are withheld, because beside those of the locked "
-    "release they would tell how a few matches ended."
+from .rows import Predicted, Table, build_rows, no_favourites
+from .stand_outs import (
+    favourites,
+    nearly_all_even,
+    nearly_same_chances,
+    nearly_same_shares,
 )
-# Chances this near to each other, or to 0.5, count as equal. The engine's rounding errors are far
-# smaller, and an ordinary difference between two chances is far larger.
-SAME = 0.000001
-# The numbers in which a match counts for or against the favourite of the row.
-_BY_FAVOURITE = ("accuracy", "favourite_bias")
+from .withheld import DEFAULTS, hides_favourites
 
 
 @dataclass(frozen=True)
@@ -104,12 +98,11 @@ def _counts_only(one: GroupMatches, predicted: Sequence[Match]) -> CountsOnly | 
         return "none"
     if (lacking := _lacking(one, predicted)) is not None:
         return lacking
-    if _nearly_all_even(predicted, one.default):
+    if nearly_all_even(predicted, one.default):
         return "own_even"
-    sides = [(one.locked[match.match_id], one.default[match.match_id]) for match in predicted]
-    if _few_stand_out(a.win_probability - b.win_probability for a, b in sides):
+    if nearly_same_chances(predicted, one.locked, one.default):
         return "same_chance"
-    if _few_stand_out(a.expected - b.expected for a, b in sides):
+    if nearly_same_shares(predicted, one.locked, one.default):
         return "same_share"
     return None
 
@@ -121,28 +114,7 @@ def _lacking(one: GroupMatches, matches: Sequence[Match]) -> Lacking | None:
     players = {player for match in matches for player in match.team_a + match.team_b}
     if len(players) < MIN_GROUP_PLAYERS:
         return "players"
-    return "even" if _nearly_all_even(matches, one.locked) else None
-
-
-def _nearly_all_even(matches: Sequence[Match], predictions: Mapping[str, Prediction]) -> bool:
-    """Whether all but 1 to 19 calls of one system are even.
-
-    A call of exactly 0.5 has the same accuracy, Brier score and log loss whoever won, and one
-    within SAME nearly the same Brier score and log loss. So one of these numbers alone can tell
-    how the few others ended.
-    """
-    return _few_stand_out(predictions[one.match_id].win_probability - 0.5 for one in matches)
-
-
-def _few_stand_out(gaps: Iterable[float]) -> bool:
-    """Whether 1 to 19 of these are not zero, with SAME as zero or exactly.
-
-    Both count. The accuracy tells an exact zero from any other gap, and when no gap is larger
-    than SAME, a difference of two scores is still over the matches with a gap. Gaps that are
-    all within SAME but of very different size are not found (METHOD.md section 3).
-    """
-    found = [abs(gap) for gap in gaps]
-    return any(0 < sum(gap > limit for gap in found) < MIN_MATCHES for limit in (SAME, 0))
+    return "even" if nearly_all_even(matches, one.locked) else None
 
 
 def shown_matches(data: CycleData) -> list[tuple[Match, ...]]:
@@ -168,27 +140,8 @@ def _shown(data: CycleData) -> list[tuple[GroupMatches, Basis]]:
 
 
 def _hides_favourites(one: GroupMatches, common: Sequence[Match]) -> bool:
-    """Whether two numbers of the two sides together give those of 1 to 19 matches.
-
-    The sum of the accuracies counts the matches in which both have one favourite, and their
-    difference the others. One that only one of them calls even is in both. A group is small, so
-    either can be a few matches. When there is exactly one such match, whether the wins are odd
-    or even tells who won it. The two biases do the same as the accuracies with the shares of the
-    points, and have no even calls. Both numbers go in every case.
-    """
-    locked, default = favourites(common, one.locked), favourites(common, one.default)
-    if gives_a_few(default, [locked], wins=True):
-        return True
-    locked, default = _bias_signs(common, one.locked), _bias_signs(common, one.default)
-    return gives_a_few(default, [locked])
-
-
-def _bias_signs(matches: Iterable[Match], predictions: Mapping[str, Prediction]) -> Factors:
-    """The factors of team A's shares in metrics.favourite_bias, which has no even call."""
-    return {
-        match.match_id: 1 if predictions[match.match_id].expected >= 0.5 else -1
-        for match in matches
-    }
+    """Whether two numbers of the two sides together give those of 1 to 19 matches."""
+    return hides_favourites((common, one.default), [(common, one.locked)])
 
 
 def _result(data: CycleData, one: GroupMatches, resamples: int) -> GroupResult:
@@ -205,26 +158,11 @@ def _result(data: CycleData, one: GroupMatches, resamples: int) -> GroupResult:
     )
     table = build_rows(data, found, resamples)
     if not found.withheld and _hides_favourites(one, chosen.matches):
-        rows = tuple(_no_favourites(row) if row.name == DEFAULTS else row for row in table.rows)
+        rows = tuple(no_favourites(row) if row.name == DEFAULTS else row for row in table.rows)
         table = replace(table, rows=rows)
     chances = [one.locked[match.match_id].win_probability for match in table.common]
     mean = sum(max(chance, 1 - chance) for chance in chances) / len(chances)
     return GroupResult(one.group, table, mean)
-
-
-def _no_favourites(row: Row) -> Row:
-    def hidden(estimates: Mapping[str, Estimate]) -> dict[str, Estimate]:
-        return {
-            name: withheld_estimate(one.matches) if name in _BY_FAVOURITE else one
-            for name, one in estimates.items()
-        }
-
-    return replace(
-        row,
-        note=FAVOURITES_WITHHELD,
-        metrics=hidden(row.metrics),
-        differences=hidden(row.differences),
-    )
 
 
 @dataclass(frozen=True)

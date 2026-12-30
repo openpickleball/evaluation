@@ -12,8 +12,8 @@ from few_matches import Publisher, few_cycle
 from group_data import grouped, with_groups
 from open_evaluation.cycle_result import CycleResult
 from open_evaluation.eligibility import OTHER_GROUPS, RALLY_DOUBLES, SIDE_OUT_SINGLES
-from open_evaluation.group_results import FAVOURITES_WITHHELD
 from open_evaluation.report_csv import csv_files
+from open_evaluation.rows import FAVOURITES_WITHHELD
 from report_data import result_of
 from score_repo import ScorePlace, copy_scoring
 from segment_data import Played

@@ -9,7 +9,7 @@ from open_engine import Config, ScoringType
 
 from open_evaluation.cycle_data import MIN_GROUP_MATCHES, MIN_GROUP_PLAYERS, MIN_MATCHES
 from open_evaluation.eligibility import BURN_IN, GROUPS, SINGLES_FAMILY
-from open_evaluation.group_results import SAME
+from open_evaluation.stand_outs import SAME
 
 METHOD = (Path(__file__).parent.parent / "METHOD.md").read_text(encoding="utf-8")
 

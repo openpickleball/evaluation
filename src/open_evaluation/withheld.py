@@ -11,9 +11,14 @@ from collections.abc import Callable, Collection, Iterable, Mapping
 from open_engine import Match, MatchType
 
 from .cycle_data import MIN_MATCHES, CycleData
+from .few_sums import gives_a_few
+from .stand_outs import Side, bias_signs, favourites
 
 DEFAULTS = "Engine defaults"
 CANDIDATE = "Candidate"
+
+# The predictions of a system, with the matches that a published number of it is on.
+type Shown = tuple[Iterable[Match], Side]
 
 
 def withheld_group(counts: Mapping[str, int]) -> Collection[str]:
@@ -90,6 +95,21 @@ def _gives_a_few(data: CycleData, factor: Callable[[Match], int]) -> bool:
         groups.setdefault("" if kind in hidden else kind, Counter())[factor(match)] += 1
     left = sum(factors.total() - max(factors.values()) for factors in groups.values())
     return 0 < left < MIN_MATCHES
+
+
+def hides_favourites(new: Shown, given: Collection[Shown]) -> bool:
+    """Whether the accuracy or the bias of new, with those given, tells of 1 to 19 matches.
+
+    The sum of the accuracies of two systems counts the matches in which both have one favourite,
+    and their difference the others. One that only one of them calls even is in both. Either can
+    be a few matches. When there is exactly one even call of only one, whether the wins are odd or
+    even tells who won that match. The two biases do the same as the accuracies with the shares of
+    the points, and have no even calls. Both numbers go in every case.
+    """
+    wins = [favourites(matches, side) for matches, side in given]
+    if gives_a_few(favourites(*new), wins, wins=True):
+        return True
+    return gives_a_few(bias_signs(*new), [bias_signs(matches, side) for matches, side in given])
 
 
 def shown_systems(data: CycleData) -> dict[str, frozenset[str]]:

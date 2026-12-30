@@ -32,6 +32,7 @@ from .engine_run import Prediction
 from .few_sums import Factors, gives_a_few
 from .kept_answer import kept
 from .metrics import bin_index
+from .stand_outs import favourites
 from .withheld import CANDIDATE, DEFAULTS, shown_kinds, shown_systems
 
 # In the rating units of v2. They are the bands 3.0, 3.5, 4.0 and 4.5 of v1, rounded, so the start
@@ -159,16 +160,6 @@ def published_rows(data: CycleData) -> Rows:
         # The mean chance of a bin has no interval.
         locked_chances=[_unknown_chances(one, data) for one in bins],
     )
-
-
-def favourites(matches: Iterable[Match], predictions: Mapping[str, Prediction]) -> Factors:
-    """The factors of the results in a count of the wins of the favourites.
-
-    It is 1 when team A is the favourite and -1 when team B is. An even call always counts half,
-    so it says nothing of the result.
-    """
-    chances = {match.match_id: predictions[match.match_id].win_probability for match in matches}
-    return {name: 1 if chance > 0.5 else -1 for name, chance in chances.items() if chance != 0.5}
 
 
 def ratings_before(data: CycleData) -> dict[str, float]:

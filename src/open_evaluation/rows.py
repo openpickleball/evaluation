@@ -65,6 +65,12 @@ _SYSTEMS: Mapping[str, tuple[Sequence[Settings], Settings]] = {
 }
 
 LOCKED = "Locked release"
+FAVOURITES_WITHHELD = (
+    "Its accuracy and its favourite-side bias are withheld, because beside those of the locked "
+    "release they would tell how a few matches ended."
+)
+# The numbers in which a match counts for or against the favourite of the row.
+_BY_FAVOURITE = ("accuracy", "favourite_bias")
 
 type Values = dict[str, list[float]]  # by metric, one value for each match
 
@@ -240,6 +246,23 @@ def _or_none(
 def withheld_estimate(matches: int) -> Estimate:
     """The count alone, for a system that gets counts only. No matches have no number to hide."""
     return Estimate(matches, None, None, None, withheld=matches > 0)
+
+
+def no_favourites(row: Row) -> Row:
+    """The row without the numbers in which a match counts for or against its favourite."""
+    return replace(
+        row,
+        note=FAVOURITES_WITHHELD,
+        metrics=_without_favourites(row.metrics),
+        differences=_without_favourites(row.differences),
+    )
+
+
+def _without_favourites(estimates: Mapping[str, Estimate]) -> dict[str, Estimate]:
+    return {
+        name: withheld_estimate(one.matches) if name in _BY_FAVOURITE else one
+        for name, one in estimates.items()
+    }
 
 
 @dataclass(frozen=True)
