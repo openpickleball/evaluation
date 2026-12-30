@@ -18,7 +18,11 @@ RALLY = GameFormat(ScoringType.RALLY, 15)
 
 
 def with_groups(data: CycleData, played: Mapping[Group, Sequence[Played]]) -> CycleData:
-    """The cycle with exactly these scored matches of the other groups."""
+    """The cycle with exactly these scored matches of the other groups.
+
+    The expected shares have the favourites of the chances. Those of the two systems always differ,
+    because the defaults get counts only when a few of them alone do.
+    """
     records, groups = [*data.records], []
     for group in OTHER_GROUPS:
         own = played.get(group, ())
@@ -26,11 +30,16 @@ def with_groups(data: CycleData, played: Mapping[Group, Sequence[Played]]) -> Cy
         records += [_as_record(match, one) for match, one in zip(matches, own, strict=True)]
         locked, default = (
             {
-                match.match_id: Prediction(match.match_id, 0.55 if chance > 0.5 else 0.45, chance)
+                match.match_id: Prediction(
+                    match.match_id, (0.55 if chance > 0.5 else 0.45) + shift, chance
+                )
                 for match, chance in zip(matches, chances, strict=True)
                 if chance is not None
             }
-            for chances in ([one.chance for one in own], [one.default for one in own])
+            for shift, chances in (
+                (0, [one.chance for one in own]),
+                (0.01, [one.default for one in own]),
+            )
         )
         old = next(one for one in data.groups if one.group is group)
         every = tuple(matches)
