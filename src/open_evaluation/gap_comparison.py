@@ -41,7 +41,8 @@ class GapComparison:
 
     shows_ends says whether the report can have the ends of the interval (section 7). The two
     averages are over the players that the reading counts, and None when those are too few. The
-    numbers are not rounded, and a report shows them as gap_comparison_report.py does.
+    numbers are not rounded, and a report shows them as gap_comparison_report.py does. sets are
+    the matches behind the shares, which stay private. score.py fills them in.
     """
 
     reading: GapReading | None = None
@@ -49,6 +50,7 @@ class GapComparison:
     shows_ends: bool = False
     average_estimate: float | None = None
     average_rating: float | None = None
+    sets: frozenset[frozenset[str]] = frozenset()
 
     def __post_init__(self) -> None:
         if (self.reading is None) == (self.why_none is None):
@@ -76,18 +78,16 @@ def compare_gap(data: CycleData, estimates: Mapping[str, float]) -> GapCompariso
         ratings = rate(data.ledger, data.cfg, data.stop)["doubles"]
         average_estimate = _mean(estimates[player] for player in players)
         average_rating = _mean(ratings[player] for player in players)
-    found = GapComparison(
+    if reading.outcome is not Outcome.NOT_ENOUGH:
+        # The main share is over the usable matches, and the check over the counted ones.
+        publishes(one.match for one in usable)
+        publishes(counted)
+    return GapComparison(
         reading=reading,
         shows_ends=can_be_shown(usable),
         average_estimate=average_estimate,
         average_rating=average_rating,
     )
-    # Named last, so that an error before this leaves no set without its shares.
-    if reading.outcome is not Outcome.NOT_ENOUGH:
-        # The main share is over the usable matches, and the check over the counted ones.
-        publishes(one.match for one in usable)
-        publishes(counted)
-    return found
 
 
 def _with_enough(counted: Iterable[Match]) -> set[str]:

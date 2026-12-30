@@ -1204,10 +1204,8 @@ def _compute(
     *,
     deviation: int | None = None,
     ship: Release | None = None,
-) -> tuple[CycleResult, bytes]:
-    """Everything that the report says, and its private file with the matches behind it.
-
-    A deviation has no decision.
+) -> tuple[CycleResult, MatchSets]:
+    """Everything that the report says, and the matches behind it. A deviation has no decision.
 
     In a cycle without a result none is computed, so that nothing can publish one.
     """
@@ -1223,7 +1221,7 @@ def _compute(
         locked_version=lock.locked_release.version,
         runs_instead=release if release_lock(run.base.engine) != lock.locked_release else None,
     )
-    gap, gap_sets = GapComparison(why_none="no_result"), set()
+    gap = GapComparison(why_none="no_result")
     with recorded_sets() as sets:
         table = information = comparison = None
         sections: tuple[Section, ...] = ()
@@ -1234,9 +1232,7 @@ def _compute(
             comparison = None if plan.candidate is None else compare_candidate(data, resamples)
             sections = build_sections(data)
             information = build_information(data, table, resamples)
-            # Apart, because another report of the cycle can lack these shares and no more.
-            with recorded_sets() as gap_sets:
-                gap = _compare_gap(run, data)
+            gap = _compare_gap(run, data)
             checks = build_play_checks(data, run.counts)
     if data.no_result is not None:
         # The report shows only its counts of chains, so no set of matches is named.
@@ -1266,7 +1262,7 @@ def _compute(
         deviations=run.deviations,
         run_date=run.started_at.date(),
         previous_corrected=run.locks.previous_corrected,
-        compared=_compare_reports(run, sets, gap_sets),
+        compared=_compare_reports(run, sets, gap.sets),
         failed_attempt=run.failed_attempt,
         monitoring=run.monitoring,
         ended_monitoring=run.ended_monitoring,
@@ -1278,7 +1274,7 @@ def _compute(
         gap=gap,
         gap_series=None if run.is_deviation else _gap_series(run, gap),
     )
-    return result, sets_file(sets, result.compared, gap_sets)
+    return result, sets
 
 
 # The comparison with the players' own estimates. It only informs too.
@@ -1289,7 +1285,10 @@ def _compare_gap(run: _Run, data: CycleData) -> GapComparison:
         missing = run.found.export.estimates is None
         return GapComparison(why_none="no_file" if missing else "unreadable")
     try:
-        return compare_gap(data, run.estimates)
+        # Apart, because another report of the cycle can lack these shares and no more.
+        with recorded_sets() as sets:
+            found = compare_gap(data, run.estimates)
+        return replace(found, sets=frozenset(sets))
     except Exception as error:  # noqa: BLE001  (whatever it is, the result is worth more)
         # Its message can quote a code.
         kind = type(error).__name__
@@ -1490,10 +1489,12 @@ def _decide(
 
 
 def _make_files(
-    run: _Run, number: int, result: CycleResult, sets: bytes
+    run: _Run, number: int, result: CycleResult, sets: MatchSets
 ) -> tuple[dict[str, str], dict[str, bytes]]:
     """The public files of the run and its private ones, by name. Nothing is written yet."""
-    private = _private_files(result) | {SETS_FILE: sets}
+    private = _private_files(result) | {
+        SETS_FILE: sets_file(sets, result.compared, result.gap.sets)
+    }
     if _adds_to_totals(run, result.data):
         result, breaks = _keep_breaks(run, number, result)
         private |= breaks
