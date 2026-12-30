@@ -36,6 +36,7 @@ from .deviations import (
 )
 from .eligibility import BURN_IN
 from .ended import ENDED_FILE, ended_file
+from .gap_comparison_report import no_gap_comparison
 from .group_report import TITLE, plain_counts, singles_and_rally, untested, untuned
 from .information import LOCKED, MIN_MATCHES, TUNED_ELO, window_play
 from .information_report import (
@@ -220,6 +221,7 @@ def _blocks_without_results(result: CycleResult) -> list[str]:
         *_status(result),
         *_privacy(result.compared),
         *_summary(result),
+        *no_gap_comparison(result),
         *_unchecked_moves(result),
         *self_submitted_counts(result),
         *_scored(result),

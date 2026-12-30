@@ -9,6 +9,7 @@ from collections.abc import Iterable, Iterator, Mapping, Sequence
 from .break_totals import BreakTotals
 from .cycle_figures import DIFFERENCES_SVG, RELIABILITY_SVG
 from .cycle_result import CycleResult
+from .gap_comparison_report import gap_comparison
 from .information import (
     ALL,
     DEFAULTS,
@@ -31,6 +32,7 @@ from .report_numbers import (
     by_date,
     interval,
     measure,
+    named_cycles,
     number,
     percent,
     two_way,
@@ -277,7 +279,12 @@ def information_only(result: CycleResult) -> list[str]:
         ]
     if no_burn_in and found.no_burn_in_declined is not None:
         blocks.append(_declined(found.no_burn_in_declined))
-    return [*blocks, *_settling(found.settling), *_stability(found.stability)]
+    return [
+        *blocks,
+        *_settling(found.settling),
+        *_stability(found.stability),
+        *gap_comparison(result),
+    ]
 
 
 def _longest_break(result: CycleResult) -> list[str]:
@@ -367,17 +374,10 @@ def _why_none(found: BreakTotals) -> list[str]:
     one = {"record": "record", "be": "is", "do": "does", "have": "has"}
     more = {"record": "records", "be": "are", "do": "do", "have": "have"}
     return [
-        text.format(cycles=_named(cycles), **(one if len(cycles) == 1 else more))
+        text.format(cycles=named_cycles(cycles), **(one if len(cycles) == 1 else more))
         for cycles, text in reasons
         if cycles
     ]
-
-
-def _named(cycles: Sequence[int]) -> str:
-    if len(cycles) == 1:
-        return f"cycle {cycles[0]}"
-    *most, last = map(str, cycles)
-    return f"cycles {', '.join(most)} and {last}"
 
 
 def _totals_table(found: BreakTotals) -> str:
