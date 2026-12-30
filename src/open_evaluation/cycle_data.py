@@ -15,7 +15,7 @@ from open_engine import Config, Match, ledger_order
 from .candidate import engine_settings, registered, start_settings, without_labels
 from .cycle_plan import CyclePlan, EngineCandidate, InRepositoryCandidate, ParametersCandidate
 from .dataset import MatchRecord
-from .eligibility import eligible
+from .eligibility import OTHER_GROUPS, Group, eligible
 from .engine_run import (
     Prediction,
     by_id,
@@ -24,11 +24,30 @@ from .engine_run import (
     rate_candidate,
     rate_release,
 )
-from .predict import Ratings, predict
+from .predict import Ratings, predict, predict_other_groups
 from .release import Release
 
 # The value of a small group, next to its matches' predictions, points at single matches.
 MIN_MATCHES = 20
+# With fewer scored matches of singles or of rally play, their metrics say almost nothing.
+MIN_GROUP_MATCHES = 100
+
+
+@dataclass(frozen=True)
+class GroupMatches:
+    """The matches of a group other than side-out doubles, and what is predicted of them.
+
+    window has every one of them in the window. locked and default start with the window, and
+    default is for the engine's own defaults.
+    """
+
+    group: Group
+    window: tuple[Match, ...]
+    eligible: tuple[Match, ...]
+    scored: tuple[Match, ...]
+    history_eligible: int
+    locked: Mapping[str, Prediction]
+    default: Mapping[str, Prediction]
 
 
 @dataclass(frozen=True)
@@ -66,6 +85,9 @@ class CycleData:
     locked_version is the engine version in the cycle's lock. A deviation can run on another
     release, and cfg is then that one's. runs_instead is that release, and None when the one in
     the lock runs.
+
+    groups are the matches that are not side-out doubles. Every other field but records and the
+    counts of all matches is about side-out doubles alone.
     """
 
     records: tuple[MatchRecord, ...]
@@ -87,6 +109,7 @@ class CycleData:
     candidate_settings: Mapping[str, Any] | None = None
     locked_ratings: Ratings | None = None
     candidate_ratings: Ratings | None = None
+    groups: tuple[GroupMatches, ...] = ()
 
     @property
     def ledger(self) -> tuple[Match, ...]:
@@ -161,7 +184,33 @@ def build_cycle_data(
         history_eligible=len(counted) - len(in_window),
         eligible_window=in_window,
         scored=scored,
+        groups=_other_groups(ledger, cfg, window_start),
     )
+
+
+def _other_groups(ledger: list[Match], cfg: Config, start: date) -> tuple[GroupMatches, ...]:
+    """The groups in their order, each with its own matches alone."""
+    locked, default = (
+        by_id(predict_other_groups(ledger, settings, start)) for settings in (cfg, Config())
+    )
+    found = []
+    for group in OTHER_GROUPS:
+        window = tuple(one for one in ledger if group.has(one) and one.played_on >= start)
+        own = {match.match_id for match in window}
+        counted = eligible(ledger, cfg, group=group)
+        in_window = tuple(match for match in counted if match.played_on >= start)
+        found.append(
+            GroupMatches(
+                group=group,
+                window=window,
+                eligible=in_window,
+                scored=tuple(match for match in in_window if match.match_id in locked),
+                history_eligible=len(counted) - len(in_window),
+                locked={name: one for name, one in locked.items() if name in own},
+                default={name: one for name, one in default.items() if name in own},
+            )
+        )
+    return tuple(found)
 
 
 def candidate_settings(plan: CyclePlan, cfg: Config, wheel: Path | None) -> dict[str, Any] | None:
