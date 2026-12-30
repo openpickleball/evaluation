@@ -14,7 +14,7 @@ from itertools import combinations, product
 
 import numpy as np
 import pytest
-from open_engine import Match
+from open_engine import Match, MatchType
 
 from few_matches import Published, Publisher, make_parts
 from main_data import (
@@ -29,6 +29,7 @@ from main_data import (
     varied,
     with_new_players,
 )
+from open_evaluation import information
 from open_evaluation.cycle_data import CycleData
 from open_evaluation.eligibility import with_fewest_earlier
 from open_evaluation.engine_run import Prediction
@@ -44,6 +45,7 @@ from test_experience_few import with_candidate_chances, with_earlier
 from test_share_beside_tables import turned
 
 NEWER = 60
+GROUP = ("0", "1 to 4")
 FIELDS = {LOCKED: "locked", DEFAULTS: "default", CANDIDATE: "candidate"}
 
 type Signs = dict[str, int]
@@ -307,6 +309,134 @@ def test_no_sum_of_the_main_tables_leaves_a_few_matches(publisher: Publisher) ->
     # The most rows are five on the scored matches, and six on the others.
     wanted += [("scored", 5), ("newer", 6), ("newer", 4)]
     assert min(seen[one] for one in wanted) >= 5, seen
+
+
+# Live against frozen, beside all of these.
+
+
+def with_tournaments(rng: random.Random, data: CycleData) -> tuple[CycleData, dict[str, float]]:
+    """The cycle with tournaments, and the frozen chances of its matches.
+
+    In each experience group and month the frozen chances are mostly those of one system or even,
+    as they are for four new players.
+    """
+    scored = {match.match_id for match in data.scored}
+    league = {*rng.sample(sorted(scored), rng.choice((0, 0, 1, 19, 20, 40)))}
+    newer = sorted(match.match_id for match in data.window if match.match_id not in scored)
+    league |= {*rng.sample(newer, min(len(newer), rng.choice((0, 0, 1, 10, 25))))}
+
+    def typed(match: Match) -> Match:
+        kind = MatchType.LEAGUE if match.match_id in league else MatchType.TOURNAMENT
+        return replace(match, match_type=kind)
+
+    data = replace(
+        data,
+        records=tuple(replace(one, match=typed(one.match)) for one in data.records),
+        scored=tuple(map(typed, data.scored)),
+        eligible_window=tuple(map(typed, data.eligible_window)),
+    )
+    sides = [{}, {}, data.locked, data.default, data.candidate or {}]
+    one_for_all = rng.random() < 0.3
+    nears: dict[tuple[str, int], Mapping[str, Prediction]] = {}
+    chances = {}
+    earlier = {one.match_id: count for one, count in with_fewest_earlier(data.ledger, data.cfg)}
+    for match in data.window:
+        name = match.match_id
+        group = "scored" if name in scored else str(min(earlier[name], 1))
+        month = 0 if one_for_all else match.played_on.month
+        near = nears.setdefault((group, month), rng.choice(sides))
+        chances[name] = near[name].win_probability if name in near else 0.5
+    for names in (sorted(scored), newer[: NEWER // 2], newer[NEWER // 2 :]):
+        apart = rng.sample(names, min(len(names), rng.choice((0, 0, 1, 10, 19, 20, 28, 60))))
+        chances |= {name: 0.02 + n / 1000 for n, name in enumerate(apart)}
+    return data, chances
+
+
+def live_rows(
+    data: CycleData, found: Published, chances: Mapping[str, float]
+) -> tuple[list[Factors], list[Factors]]:
+    """Each number of live against frozen, and the scores by match type and month."""
+    known = {one.match_id for one in data.scored}
+    earlier = {one.match_id: count for one, count in with_fewest_earlier(data.ledger, data.cfg)}
+    live, others = [], []
+    for line in lines(found, "information.csv"):
+        if line["measure"] != "brier" or not line["value"]:
+            continue
+        group = line["group"]
+        if line["table"] == "live_frozen":
+            matches = [
+                one
+                for one in data.window
+                if one.match_type is MatchType.TOURNAMENT
+                and group
+                in (
+                    "all",
+                    "5 or more" if one.match_id in known else GROUP[earlier[one.match_id] > 0],
+                )
+            ]
+            row = {
+                one.match_id: data.locked[one.match_id].win_probability - chances[one.match_id]
+                for one in matches
+            }
+            live.append(row)
+        elif line["table"] in ("match_type", "month"):
+            matches = [
+                one
+                for one in data.scored
+                if group in (one.match_type.value, f"{one.played_on:%Y-%m}")
+            ]
+            others.append(brier_factors(matches, data.locked))
+        else:
+            continue
+        assert int(line["count"]) == len(matches)
+    return live, others
+
+
+def few_with_live(live: Sequence[Factors], blocks: Sequence[Sequence[Factors]]) -> list[int] | None:
+    """The factors of the live rows in a sum with these others that leaves 1 to 19 matches.
+
+    The blocks share no match. In each one the others take the factors that leave the fewest.
+    """
+    chosen = np.array([*product((-1, 0, 1), repeat=len(live))], dtype=float)[: 3 ** len(live) // 2]
+    left = np.zeros((2, len(chosen)), dtype=int)
+    for rows in blocks:
+        names = sorted(set().union(*rows))
+        own, given = (
+            np.array([[row.get(name, 0.0) for name in names] for row in some])
+            for some in (live, rows)
+        )
+        free = np.array([*product((-1, 0, 1), repeat=len(rows))], dtype=float) @ given
+        new, place = np.unique((chosen @ own).round(12), axis=0, return_inverse=True)
+        for n, limit in enumerate((SAME * 5, 1e-11)):
+            fewest = [(np.abs(free + one) > limit).sum(axis=1).min() for one in new]
+            left[n] += np.array(fewest)[place.reshape(-1)]
+    hits = np.flatnonzero(((left > 0) & (left < 20)).any(axis=0))
+    return [int(one) for one in chosen[hits[0]]] if hits.size else None
+
+
+def test_no_sum_with_live_against_frozen_leaves_a_few_matches(publisher: Publisher) -> None:
+    rng, seen = random.Random(71), Counter()
+    for _ in range(100):
+        data, chances = with_tournaments(rng, random_cycle(rng))
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(information, "frozen_chances", lambda *_, own=chances: own)
+            found, other = publisher(data), publisher(turned(data))
+        assert empty_cells(found) == empty_cells(other)
+        if "rows.csv" not in found.files:
+            continue
+        live, split = live_rows(data, found, chances)
+        there = shown(data, found)
+        if live:
+            # The same row twice only makes the search longer.
+            scored = [*{str(sorted(row.items())): row for row in (*there.scored, *split)}.values()]
+            blocks = [scored, *([there.newer] if there.newer else [])]
+            known = set().union(*map(set, blocks[0]), *map(set, there.newer))
+            blocks += [[{name: 0.0 for name in {*chances} - known}]]
+            assert few_with_live(live, blocks) is None
+        seen[len(live)] += 1
+        seen["split"] += bool(live) and len(split) > 1
+        seen["newer"] += len(live) > 1 and bool(there.newer)
+    assert min(seen[one] for one in (0, 1, 2, 3, 4, "split", "newer")) >= 5, seen
 
 
 def test_who_won_decides_nothing(publisher: Publisher) -> None:
