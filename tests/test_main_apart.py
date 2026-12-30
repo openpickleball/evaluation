@@ -1,0 +1,271 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""No sum of the numbers in the main tables of a report gives away 1 to 19 matches.
+
+An attack: it reads the public files of random cycles, takes every count of wins and every bias
+that is there of the locked release, the engine's defaults and the candidate, and looks for such
+a sum. METHOD.md, sections 7, 11 and 13.
+"""
+
+import random
+from collections import Counter
+from collections.abc import Collection, Iterator, Mapping, Sequence
+from dataclasses import dataclass, replace
+from itertools import combinations
+
+import pytest
+from open_engine import Match
+
+from few_matches import Published, Publisher, make_parts
+from main_data import (
+    CANDIDATE,
+    DEFAULTS,
+    LOCKED,
+    MANY,
+    empty_cells,
+    lines,
+    main_cycle,
+    turned_in,
+    varied,
+    with_new_players,
+)
+from open_evaluation.cycle_data import CycleData
+from open_evaluation.engine_run import Prediction
+from open_evaluation.few_sums import gives_a_few
+from open_evaluation.play_checks import build_play_checks
+from open_evaluation.stand_outs import SAME
+from open_evaluation.withheld import favourites_hidden
+from report_data import COUNTS
+from score_repo import ScorePlace, copy_scoring
+from segment_data import many_submitters
+from signed_sums import light_sum, odd_ones
+from test_share_beside_tables import turned
+
+NEWER = 60
+FIELDS = {LOCKED: "locked", DEFAULTS: "default", CANDIDATE: "candidate"}
+
+type Signs = dict[str, int]
+
+
+@pytest.fixture(scope="module")
+def publisher(
+    scoring_template: ScorePlace, tmp_path_factory: pytest.TempPathFactory
+) -> Iterator[Publisher]:
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr("os.fsync", lambda handle: None)
+        make_parts(patch)
+        yield Publisher(copy_scoring(scoring_template, tmp_path_factory.mktemp("apart")))
+
+
+# The cycles.
+
+
+def close_to(rng: random.Random, ours: Sequence[float], *, even: bool = True) -> list[float]:
+    """Numbers with another favourite in some, an even call in some, and maybe nearly equal."""
+    others, evens = rng.choice((0, 1, 19, 20, 40, 60)), rng.choice((0, 0, 0, 1, 2, 19, 25))
+    shift = rng.choice((0, 1e-12, 0.013, 0.013, 0.013, 0.013))
+    places = rng.sample(range(len(ours)), len(ours))
+    found = [one + shift if one != 0.5 else 0.5 + shift for one in ours]
+    for n in places[:others]:
+        found[n] = 0.987 - ours[n]
+    for n in places[others : others + evens] if even else ():
+        found[n] = 0.5
+    return found
+
+
+def random_cycle(rng: random.Random) -> CycleData:
+    evens = rng.choice((0, 0, 0, 1, 15, 60, MANY - 19, MANY - 20))
+    ours = [0.5 if n < evens else rng.choice((1 - varied(n), varied(n))) for n in range(MANY)]
+    shares = [rng.choice((0.4, 0.45, 0.6)) for _ in ours]
+    own_shares, own = close_to(rng, shares, even=False), close_to(rng, ours)
+    if rng.random() < 0.1:
+        most = rng.choice((1, 19, 20))
+        own = [one if n < most else 0.5 for n, one in enumerate(own)]
+    # Half of the candidates are near the defaults, which can be far from the locked release.
+    near = rng.random() < 0.5
+    other = close_to(rng, own if near else ours)
+    declined = [rng.sample(range(MANY), rng.choice((0, 0, 0, 20, 40, 101))) for _ in range(2)]
+    default, candidate = (
+        [None if n in gone else one for n, one in enumerate(numbers)]
+        for numbers, gone in zip((own, other), declined, strict=True)
+    )
+    data = main_cycle(
+        ours,
+        default,
+        candidate if rng.random() < 0.7 else None,
+        shares={
+            "locked": shares,
+            "default": own_shares,
+            "candidate": close_to(rng, own_shares if near else shares, even=False),
+        },
+    )
+    newer = [varied(n) if rng.random() < 0.8 else 0.5 for n in range(rng.choice((0, NEWER)))]
+    return with_new_players(data, newer, close_to(rng, newer)) if newer else data
+
+
+# What a reader has.
+
+
+@dataclass(frozen=True)
+class Shown:
+    """The factors of the matches in each number that is there, and the sides of each set."""
+
+    wins: list[Signs]
+    biases: list[Signs]
+    scores: Mapping[str, Collection[str]]  # the matches of each side with a Brier score
+
+
+def matches_of(data: CycleData, name: str, both: Collection[str]) -> list[Match]:
+    """The scored matches that all of these sides predicted."""
+    sides = [getattr(data, FIELDS[one]) for one in both if one in FIELDS]
+    found = [one for one in data.scored if all(one.match_id in side for side in sides)]
+    assert found, name
+    return found
+
+
+def shown(data: CycleData, found: Published) -> Shown:
+    """What rows.csv and information.csv have, with the sets that METHOD.md gives them."""
+    rows = [one for one in lines(found, "rows.csv") if one["row"] in FIELDS]
+    scores = {one["row"] for one in rows if one["metric"] == "brier" and one["value"]}
+    # The defaults take no match out of the other rows when they have counts only.
+    sets = {
+        "common": matches_of(data, "common", [LOCKED, *({DEFAULTS} & scores)]),
+        "both predicted": matches_of(data, "both", [LOCKED, CANDIDATE] if data.candidate else []),
+    }
+    wins, biases, of_scores = [], [], {}
+    for line in rows:
+        if not line["value"]:
+            continue
+        side, matches = getattr(data, FIELDS[line["row"]]), sets[line["set"]]
+        assert int(line["matches"]) == len(matches)
+        if line["metric"] == "accuracy":
+            wins.append(win_signs(matches, side))
+        elif line["metric"] == "favourite_bias":
+            biases.append(share_signs(matches, side))
+        elif line["metric"] == "brier":
+            of_scores[line["row"]] = [one.match_id for one in matches]
+    # The matches that are not scored are all of new players here.
+    known = {one.match_id for one in data.scored}
+    groups = {
+        "0": [one for one in data.window if one.match_id not in known],
+        "5 or more": sets["common"],
+    }
+    for line in lines(found, "information.csv"):
+        if (line["table"], line["measure"]) == ("experience", "accuracy") and line["value"]:
+            if line["side"] in FIELDS:
+                side = getattr(data, FIELDS[line["side"]])
+                wins.append(win_signs(groups[line["group"]], side))
+    for line in lines(found, "differences.csv"):
+        if line["metric"] == "accuracy" and line["value"] and line["row"] in FIELDS:
+            side = getattr(data, FIELDS[line["row"]])
+            # With the accuracy of the locked release, the difference gives the other one.
+            assert line["row"] != CANDIDATE
+            wins.append(win_signs(sets["common"], side))
+    wins.append(win_signs(data.scored, data.locked))
+    return Shown(wins, biases, of_scores)
+
+
+def win_signs(matches: Sequence[Match], side: Mapping[str, Prediction]) -> Signs:
+    chances = {one.match_id: side[one.match_id].win_probability for one in matches}
+    return {name: 1 if chance > 0.5 else -1 for name, chance in chances.items() if chance != 0.5}
+
+
+def share_signs(matches: Sequence[Match], side: Mapping[str, Prediction]) -> Signs:
+    return {one.match_id: 1 if side[one.match_id].expected >= 0.5 else -1 for one in matches}
+
+
+def as_rows(signs: Sequence[Signs]) -> list[tuple[int, ...]]:
+    names = sorted(set().union(*signs))
+    return [tuple(one.get(name, 0) for name in names) for one in signs]
+
+
+def stands_out(gaps: Sequence[float]) -> bool:
+    return any(0 < sum(abs(gap) > limit for gap in gaps) < 20 for limit in (0, SAME))
+
+
+def test_no_sum_of_the_main_tables_leaves_a_few_matches(publisher: Publisher) -> None:
+    rng, seen = random.Random(69), Counter()
+    for _ in range(300):
+        data = random_cycle(rng)
+        found = publisher(data)
+        if "rows.csv" not in found.files:
+            seen["no result"] += 1
+            continue
+        there = shown(data, found)
+        for signs, wins in ((there.wins, True), (there.biases, False)):
+            for place, row in enumerate(signs):
+                assert not gives_a_few(row, signs[:place], wins=wins)
+        # The same with code that shares nothing with the package.
+        table = as_rows(there.wins)
+        for place in range(1, len(table)):
+            assert light_sum(table[place : place + 1], table[:place], rng, tries=5) is None
+            assert odd_ones(table[place : place + 1], table[:place]) == set()
+        for one, other in combinations(there.scores, 2):
+            names = {*there.scores[one], *there.scores[other]}
+            sides = [
+                {**data.locked, **getattr(data, FIELDS[system])}
+                if system != LOCKED
+                else data.locked
+                for system in (one, other)
+            ]
+            for number in ("win_probability", "expected"):
+                gaps = [
+                    getattr(sides[0][name], number) - getattr(sides[1][name], number)
+                    for name in names
+                ]
+                assert not stands_out(gaps)
+        for system, names in there.scores.items():
+            side = getattr(data, FIELDS[system])
+            assert not stands_out([side[name].win_probability - 0.5 for name in names])
+            seen[system] += 1
+        own = {line["row"] for line in lines(found, "rows.csv") if line["metric"] == "accuracy"}
+        hidden = favourites_hidden(data)
+        for system in own & {DEFAULTS, CANDIDATE}:
+            seen[system, "accuracy hidden"] += system in hidden
+            seen[system, "accuracy"] += system in there.scores and system not in hidden
+    wanted = ["no result", LOCKED, DEFAULTS, CANDIDATE]
+    wanted += [(one, what) for one in wanted[2:] for what in ("accuracy", "accuracy hidden")]
+    assert min(seen[one] for one in wanted) >= 5, seen
+
+
+def test_who_won_decides_nothing(publisher: Publisher) -> None:
+    rng, seen = random.Random(70), Counter()
+    for _ in range(40):
+        data = random_cycle(rng)
+        first, second = publisher(data), publisher(turned(data))
+        assert first.files.keys() == second.files.keys()
+        assert empty_cells(first) == empty_cells(second)
+        assert first.text != second.text or "rows.csv" not in first.files
+        seen["rows.csv" in first.files] += 1
+    assert min(seen.values()) >= 3 and len(seen) == 2, seen
+
+
+# The share of the submitting team.
+
+
+@pytest.mark.parametrize(
+    ("others", "expected"),
+    [
+        # The share is 17 matches apart from the defaults in both cases. In the first, their
+        # accuracy is not there to subtract, and the locked release is 20 apart.
+        (3, None),
+        (23, "few_together"),
+    ],
+)
+def test_the_share_goes_by_the_accuracies_that_are_there(others: int, expected: str | None) -> None:
+    ours = [varied(n) for n in range(MANY)]
+    data = main_cycle(ours, turned_in(ours, others))
+    assert (DEFAULTS in favourites_hidden(data)) is (others == 3)
+    # The chances go by the numbers of the matches, and the scored matches by their dates.
+    names = sorted(match.match_id for match in data.scored)
+    # The 17 are spread over the window, so that no month has more of them than of the rest.
+    apart = {*names[:others], *names[others::5][:17]}
+    data = replace(
+        data,
+        records=tuple(
+            replace(one, submitter_team="B" if one.match.match_id in apart else "A")
+            for one in data.records
+        ),
+    )
+    found = build_play_checks(many_submitters(data), COUNTS).submitting_team
+    assert (found.matches, found.withheld) == (MANY, expected)
+    assert (found.share_won is None) is (expected is not None)

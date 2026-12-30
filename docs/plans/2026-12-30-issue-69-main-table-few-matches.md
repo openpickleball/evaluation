@@ -86,8 +86,8 @@ Not done: rounding (rejected in the issue), the accuracies of the baselines (not
 | 2, 7 | `tests/test_nearly_all_even.py`: 0, 1, 19 and 20 calls that are not even, exactly and just inside and outside the limit; without and with a candidate; locked and deviation. One score through the real command: `score.json`, its reader, the changelog, and a later cycle's totals |
 | 3, 7 | `tests/test_main_close_chances.py`: 0, 1, 19 and 20 matches that stand out by chance and by share, with the others exactly equal and a rounding error apart |
 | 4 | The same three files, with the candidate in the place of `Config()`, and `Config()` against the candidate. A withheld candidate is still judged |
-| 5 | An attack test over random cycles that reads the public CSV files, builds the factor row of every count of wins that is there for the locked release, `Config()` and the candidate on the sets of the main tables, and asks `gives_a_few` for each. A test of the share beside a withheld accuracy |
-| 6 | The withheld cells are the same after every result of the window is turned around. The reason in the report for each case |
+| 5 | `tests/test_experience_few.py`: the experience groups and the result with no burn-in. `tests/test_main_apart.py`: an attack test over random cycles that reads the public CSV files, builds the factor row of every count of wins that is there for the locked release, `Config()` and the candidate on the sets of the main tables, and asks `gives_a_few` for each. A test of the share beside a withheld accuracy |
+| 6 | The withheld cells are the same after every result of the window is turned around. The reason in the report for each case: `tests/test_main_reasons.py` |
 | 8 | `tests/test_side_out_unchanged.py`: see below |
 | 9 | `tests/test_method_groups.py`: the numbers and the new sentence in `METHOD.md` are those of the code |
 
