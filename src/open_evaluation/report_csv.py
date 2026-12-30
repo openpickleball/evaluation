@@ -6,6 +6,7 @@ import io
 from collections.abc import Iterable, Iterator
 
 from .cycle_result import CycleResult
+from .group_results import counts_by_group
 from .information import CANDIDATE, LOCKED, BinTable
 from .intervals import Interval
 from .quartiles import MIN_MEMBERS, Quartiles
@@ -18,6 +19,7 @@ CSV_FILES = (
     "point-share.csv",
     "information.csv",
     "chains.csv",
+    "groups.csv",
 )
 FEW = f"fewer than {MIN_MEMBERS}"
 WITHHELD = "withheld"
@@ -30,6 +32,7 @@ _INFORMATION = (
     *("table", "group", "side", "measure", "count", "value", *_INTERVALS),
     *("q1", "median", "q3", "hidden"),
 )
+_GROUPS = ("group", "row", "settings", "note", "kind", "measure", "matches", "value")
 _CHAINS = ("kind", "state", "submitted_via", "has_event", "chains")
 
 type Cells = tuple[str | int | float | None, ...]
@@ -50,6 +53,7 @@ def csv_files(result: CycleResult) -> dict[str, str]:
         _csv(run, _BINS, _bins(one for one in tables if one.predicts == "point_share")),
         _csv(run, _INFORMATION, _information(result)),
         _csv(run, _CHAINS, _chains(result)),
+        _csv(run, (*_GROUPS, *_INTERVALS, "hidden"), _groups(result)),
     )
     return dict(zip(CSV_FILES, texts, strict=True))
 
@@ -191,3 +195,26 @@ def _chains(result: CycleResult) -> Iterator[Cells]:
     yield ("corrected", None, None, None, counts.corrected_window_chains)
     for one in counts.disputed_window_chains:
         yield ("disputed", one.state, None, None, one.chains)
+
+
+def _groups(result: CycleResult) -> Iterator[Cells]:
+    """The counts of all four groups, and the numbers of each group that has them."""
+    for one in counts_by_group(result.data):
+        for name in ("in_window", "eligible", "scored", "history_eligible"):
+            many = getattr(one, name)
+            yield (one.group.name, None, None, None, "count", name, many, *[None] * 6)
+    for found in result.groups:
+        if found.table is None:
+            continue
+        for row in found.table.rows:
+            about = (found.group.name, row.name, row.settings, row.note)
+            for kind, estimates in (
+                ("score", row.metrics),
+                ("row minus locked release", row.differences),
+            ):
+                for metric, one in estimates.items():
+                    hidden = WITHHELD if one.withheld else None
+                    yield (*about, kind, metric, *_estimate(one), hidden)
+        many, mean = len(found.table.common), found.favourite_chance
+        about = (found.group.name, LOCKED, found.table.rows[0].settings, None)
+        yield (*about, "score", "mean_favourite_chance", many, mean, *[None] * 5)

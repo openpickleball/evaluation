@@ -1,9 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """How a report shows numbers and match types, and what it says where it has no number."""
 
+from collections.abc import Iterable
+
 from .information import MIN_MATCHES, Measure
 from .intervals import LEAST_SHOWN_DATES, Interval
-from .rows import Estimate
+from .report_text import table
+from .rows import Estimate, Row
 
 NO_INTERVAL = "no interval"
 NO_MATCHES = "no matches"
@@ -78,3 +81,27 @@ def measure(found: Measure, *, signed: bool = False) -> str:
 def count(many: int, one: str, more: str | None = None) -> str:
     """A number with its noun, for example "1 match" and "2 matches"."""
     return f"{many} {one if many == 1 else more or f'{one}s'}"
+
+
+def metric_table(rows: Iterable[Row], metric: str) -> str:
+    """A metric of each row, and its difference to the locked release, with both intervals."""
+    return table(
+        (
+            "Row",
+            f"{METRICS[metric]}, two-way interval",
+            "Date interval",
+            "Row minus locked release, two-way interval",
+            "Date interval",
+        ),
+        [(row.name, *_metric_cells(row, metric)) for row in rows],
+    )
+
+
+def _metric_cells(row: Row, metric: str) -> tuple[str, ...]:
+    if metric not in row.metrics:
+        return ("not defined",) * 4
+    score = (two_way(row.metrics[metric]), by_date(row.metrics[metric]))
+    if metric not in row.differences:
+        return (*score, "reference", "reference")
+    found = row.differences[metric]
+    return (*score, two_way(found, signed=True), by_date(found, signed=True))

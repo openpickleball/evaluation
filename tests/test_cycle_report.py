@@ -37,6 +37,7 @@ HEADINGS = [
     "Calibration",
     "Favourite-side bias",
     "For information only",
+    "Singles and rally matches",
     "Self-submitted play",
     "What was scored",
     "Deviations",
@@ -449,8 +450,7 @@ def test_the_window_that_was_scored(result: CycleResult) -> None:
         "Eligible matches in the window: 28",
         "that the locked release declined: 4",
         "Scored matches: 24",
-        "Singles matches in the window, not scored: 0",
-        "Rally matches in the window, not scored: 0",
+        'Singles and rally matches of the window: 0, in the part "Singles and rally matches"',
         "Tournaments in the window: 0",
         "`1.0.0`",
     ):

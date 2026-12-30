@@ -35,6 +35,7 @@ from .deviations import (
     UnpublishedDeviation,
 )
 from .ended import ENDED_FILE, ended_file
+from .group_report import TITLE, plain_counts, singles_and_rally, untested
 from .information import LOCKED, MIN_MATCHES, TUNED_ELO, window_play
 from .information_report import (
     bias,
@@ -57,6 +58,7 @@ from .report_numbers import (
     by_date,
     count,
     interval,
+    metric_table,
     percent,
     two_way,
     value,
@@ -178,6 +180,7 @@ def _blocks(result: CycleResult) -> list[str]:
     return [
         *blocks,
         *information_only(result),
+        *singles_and_rally(result),
         *self_submitted(result),
         *_scored(result),
         *_deviations(result),
@@ -805,7 +808,7 @@ def _baselines(result: CycleResult) -> list[str]:
         ),
     ]
     for metric in WIN_METRICS:
-        blocks += [heading(3, METRICS[metric]), _metric_table(rows, metric)]
+        blocks += [heading(3, METRICS[metric]), metric_table(rows, metric)]
         if metric == "log_loss":
             blocks.append(
                 paragraph("Log loss is not defined for a call of 1 or 0, which can be fully wrong.")
@@ -829,29 +832,6 @@ def _baselines(result: CycleResult) -> list[str]:
     ]
 
 
-def _metric_table(rows: Iterable[Row], metric: str) -> str:
-    return table(
-        (
-            "Row",
-            f"{METRICS[metric]}, two-way interval",
-            "Date interval",
-            "Row minus locked release, two-way interval",
-            "Date interval",
-        ),
-        [(row.name, *_metric_cells(row, metric)) for row in rows],
-    )
-
-
-def _metric_cells(row: Row, metric: str) -> tuple[str, ...]:
-    if metric not in row.metrics:
-        return ("not defined",) * 4
-    score = (two_way(row.metrics[metric]), by_date(row.metrics[metric]))
-    if metric not in row.differences:
-        return (*score, "reference", "reference")
-    found = row.differences[metric]
-    return (*score, two_way(found, signed=True), by_date(found, signed=True))
-
-
 def _time(moment: datetime) -> str:
     return f"{moment.astimezone(UTC):%Y-%m-%d %H:%M} UTC"
 
@@ -863,8 +843,15 @@ def _scored(result: CycleResult) -> list[str]:
         cause = f"the count reached {TARGET} eligible matches on that date"
     else:
         cause = f"12 months had passed with fewer than {TARGET} eligible matches"
-    baselines = ""
-    if result.table is not None:
+    baselines, others, by_group = "", [], []
+    if result.table is None:
+        by_group = [
+            paragraph("Singles and rally matches are counted by group, and have no result here."),
+            plain_counts(data),
+        ]
+    else:
+        many = sum(len(one.window) for one in data.groups)
+        others = [f'Singles and rally matches of the window: {many}, in the part "{TITLE}"']
         tuned = result.table.tuned["Elo"].fitted.tuned
         baselines = f". The baselines {'were' if tuned else 'were not'} tuned on them"
     return [
@@ -896,13 +883,13 @@ def _scored(result: CycleResult) -> list[str]:
                 "Flag: eligible matches of the window that the locked release declined: "
                 f"{data.disagreements}",
                 f"Scored matches: {len(data.scored)}",
-                f"Singles matches in the window, not scored: {play.singles}",
-                f"Rally matches in the window, not scored: {play.rally}",
+                *others,
                 f"Tournaments in the window: {play.tournaments}, with "
                 f"{count(play.tournament_matches, 'match', 'matches')}",
                 f"Eligible matches of the history: {data.history_eligible}{baselines}",
             )
         ),
+        *by_group,
     ]
 
 
@@ -1350,9 +1337,10 @@ def _limitations(result: CycleResult) -> list[str]:
         "A match with an open or expired dispute is not scored, and a match that nobody confirmed "
         "never counts. So a match can be missing for a reason that is tied to its result.",
     ]
-    untested = "Play between a stopping date and the next lock is history that no cycle tests."
+    between = "Play between a stopping date and the next lock is history that no cycle tests."
+    groups = [text] if (text := untested(result)) else []
     if result.data.too_few:
-        return [heading(2, "Limitations"), bullets([*about_data, untested])]
+        return [heading(2, "Limitations"), bullets([*about_data, between, *groups])]
     items = [
         *about_data,
         "Groups of players who rarely meet others are rated against each other only. A closed "
@@ -1366,7 +1354,8 @@ def _limitations(result: CycleResult) -> list[str]:
         "interval allows for this and errs wide. Neither interval is exact.",
         "This is a replay of the final list of matches. Players saw ratings from the matches that "
         "were submitted at the time, and those can differ.",
-        untested,
+        between,
+        *groups,
         f"A cycle of about {TARGET} matches cannot show a small difference. In an earlier "
         "simulation of that size, the interval of a Brier score difference reached about 0.014 to "
         "each side.",
@@ -1384,6 +1373,12 @@ def _limitations(result: CycleResult) -> list[str]:
         items.append(
             f"The settings {code(ran)} {same} those of {code('v1')} in other rating units. "
             f"They {_FITTED}"
+        )
+    if ran in result.like_v1 | result.like_v2:
+        items.append(
+            f"The settings {code(ran)} were never fitted on singles or on rally matches. In "
+            "singles the calibration value is the one from doubles, and the one for rally scoring "
+            "is a chosen start and no fit."
         )
     if result.comparison is not None and not result.data.untested:
         items.append(

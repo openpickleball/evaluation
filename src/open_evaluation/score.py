@@ -73,6 +73,7 @@ from .deviations import (
 )
 from .ended import LOCKED_LATE, EndedCycle, ended_file, finished_run, late_cycles, read_ended
 from .engine_run import CANDIDATE_PREDICTIONS, predictions_csv
+from .group_results import build_group_results
 from .information import breaks_of, build_information
 from .intervals import RESAMPLES, Interval
 from .label_change import LabelChangeRecord, records_between, sets_like
@@ -1162,6 +1163,8 @@ def _compute(
     with recorded_sets() as sets:
         table = information = comparison = None
         sections: tuple[Section, ...] = ()
+        # It is empty when there are too few scored matches of side-out doubles.
+        groups = build_group_results(data, resamples)
         if not data.too_few:
             table = build_table(data, resamples)
             comparison = None if plan.candidate is None else compare_candidate(data, resamples)
@@ -1204,6 +1207,7 @@ def _compute(
         label_changes=tuple(_shown_label_changes(run)),
         like_v1=sets_like("v1", label_changes),
         like_v2=sets_like("v2", label_changes),
+        groups=groups,
     )
     return result, sets
 

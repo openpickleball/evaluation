@@ -10,6 +10,7 @@ from open_evaluation.cycle_plan import CyclePlan, ParametersCandidate, Rule
 from open_evaluation.cycle_result import CycleResult
 from open_evaluation.deviations import find_deviations
 from open_evaluation.export_day import export_time
+from open_evaluation.group_results import build_group_results
 from open_evaluation.information import build_information
 from open_evaluation.intervals import Interval
 from open_evaluation.lock_record import EngineLock, History, LockRecord
@@ -102,6 +103,7 @@ def result_of(data: CycleData | None = None, **changes: object) -> CycleResult:
         missing=(),
         information=build_information(data, table, FEW),
         checks=build_play_checks(data, COUNTS),
+        groups=build_group_results(data, FEW),
         submitter_check="nothing-found",
         stopped=STOPPED,
         export_due=DUE,

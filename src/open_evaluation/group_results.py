@@ -14,7 +14,7 @@ from dataclasses import dataclass, replace
 from open_engine import Match
 
 from .cycle_data import MIN_GROUP_MATCHES, MIN_MATCHES, CycleData, GroupMatches
-from .eligibility import Group
+from .eligibility import SIDE_OUT_DOUBLES, Group
 from .few_sums import Factors, gives_a_few
 from .intervals import RESAMPLES
 from .rows import Predicted, Row, Table, build_rows, withheld_estimate
@@ -122,3 +122,34 @@ def _no_accuracy(row: Row) -> Row:
         metrics={**row.metrics, **hidden},
         differences={**row.differences, **hidden},
     )
+
+
+@dataclass(frozen=True)
+class MatchCounts:
+    """The plain counts of a group, which tell nothing of any result."""
+
+    group: Group
+    in_window: int
+    eligible: int
+    scored: int
+    history_eligible: int
+
+
+def counts_by_group(data: CycleData) -> list[MatchCounts]:
+    """The counts of all four groups, side-out doubles first."""
+    doubles = MatchCounts(
+        SIDE_OUT_DOUBLES,
+        sum(SIDE_OUT_DOUBLES.has(match) for match in data.window),
+        len(data.eligible_window),
+        len(data.scored),
+        data.history_eligible,
+    )
+    return [
+        doubles,
+        *(
+            MatchCounts(
+                one.group, len(one.window), len(one.eligible), len(one.scored), one.history_eligible
+            )
+            for one in data.groups
+        ),
+    ]
