@@ -20,7 +20,7 @@ from .dataset import MATCHES_FILE
 from .lock_record import LockRecord
 from .output import say
 from .paths import checkout_top, git
-from .records import Export, Records, RecordsError, counts_file, open_records
+from .records import Export, Records, RecordsError, counts_file, estimates_file, open_records
 from .run_record import read_run_records
 from .source import files_at
 from .typed_json import decode
@@ -93,7 +93,7 @@ def _uses(records: Records) -> Iterator[_Use]:
             yield _Use(f"{name} of cycle {cycle}", lock.data_version, _files())
         for number, run in read_run_records(records, cycle).items():
             name = f"run {number} of cycle {cycle} ({run.kind}), {run.started_at.date()}"
-            yield _Use(name, run.data_version, _files(run.counts_sha256))
+            yield _Use(name, run.data_version, _files(run.counts_sha256, run.estimates_sha256))
 
 
 def export_times(store: Records, version: str) -> Iterator[datetime]:
@@ -124,9 +124,13 @@ def locks_of(records: Records, cycle: int) -> Iterator[tuple[bool, Path, bytes]]
             yield False, records.lock_folder(cycle, commit), data
 
 
-def _files(counts_sha256: str | None = None) -> tuple[str, ...]:
-    """The files of an export whose record has this hash of its counts."""
-    return (MATCHES_FILE,) if counts_sha256 is None else (MATCHES_FILE, counts_file(counts_sha256))
+def _files(
+    counts_sha256: str | None = None, estimates_sha256: str | None = None
+) -> tuple[str, ...]:
+    """The files of an export whose record has these hashes of what is beside its matches."""
+    counts = () if counts_sha256 is None else (counts_file(counts_sha256),)
+    estimates = () if estimates_sha256 is None else (estimates_file(estimates_sha256),)
+    return (MATCHES_FILE, *counts, *estimates)
 
 
 def _locked_plans(top: Path) -> dict[int, bytes | None]:

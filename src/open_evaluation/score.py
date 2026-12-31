@@ -81,6 +81,8 @@ from .deviations import (
 )
 from .ended import LOCKED_LATE, EndedCycle, ended_file, finished_run, late_cycles, read_ended
 from .engine_run import CANDIDATE_PREDICTIONS, predictions_csv
+from .estimates import ESTIMATES_FILE, EstimatesError, parse_estimates
+from .gap_comparison import GapComparison, GapSeries, compare_gap, gap_series
 from .group_results import build_group_results
 from .information import breaks_of, build_information
 from .intervals import RESAMPLES, Interval
@@ -138,6 +140,7 @@ from .score_export import (
 from .score_record import (
     FORMAT,
     SCORE_FILE,
+    RatingGap,
     ScoreRecord,
     check_release,
     parse_score_record,
@@ -182,7 +185,9 @@ class SubmittersListed:
     """A run that only wrote the private list of matches per submitter.
 
     missing_notes are what the report needs a note for and has none, and to_monitor the
-    dates of the counts that open-eval monitor can still do.
+    dates of the counts that open-eval monitor can still do. no_estimates is why the report will
+    have no comparison with the players' own estimates. is_deviation says that the look was for a
+    deviation, which does not fix the export of the cycle.
     """
 
     cycle: int
@@ -190,6 +195,8 @@ class SubmittersListed:
     path: Path
     missing_notes: tuple[NoteSubject, ...] = ()
     to_monitor: tuple[date, ...] = ()
+    no_estimates: str | None = None
+    is_deviation: bool = False
 
 
 @dataclass(frozen=True)
@@ -248,7 +255,7 @@ class _Run:
     deviation only. changes are the commits since the previous lock that touched the
     method or the code, and label_changes the releases since then that changed only a label.
     older_label_changes are those before that lock that no public report of an earlier cycle
-    has named.
+    has named. estimates are the players' own. Without any, no_estimates says why.
     """
 
     top: Path
@@ -273,6 +280,8 @@ class _Run:
     failed_attempt: FailedAttempt | None
     resamples: int
     ended: Mapping[int, EndedCycle]
+    estimates: Mapping[str, float] | None
+    no_estimates: str | None
 
     @property
     def is_deviation(self) -> bool:
@@ -509,6 +518,7 @@ def _prepare(
         if reason is None:
             _log_refusal(store, names, base, export, now, log, "unreadable-export")
         raise
+    estimates, no_estimates = _read_estimates(found, is_deviation=reason is not None)
     if reason is None:
         if parts := with_lacking(base.plan, missing(base.plan.rule)):
             _log_refusal(store, names, base, export, now, log, "missing-parts")
@@ -552,6 +562,8 @@ def _prepare(
         failed_attempt=attempt,
         resamples=resamples,
         ended=ended,
+        estimates=estimates,
+        no_estimates=no_estimates,
     )
     _check_outside_texts(run)
     # After a declaration no result can come, so a deviation cannot come before it.
@@ -572,6 +584,26 @@ def _prepare(
     if run.is_deviation and not run.result_exists:
         _check_no_other_export(store, names, log, locks.commit, export, names.cycle in ended)
     return run
+
+
+def _read_estimates(
+    found: ScoringExport, *, is_deviation: bool
+) -> tuple[Mapping[str, float] | None, str | None]:
+    """The players' own estimates in the export, or None and why.
+
+    A file that breaks a rule stops a run for the cycle's result before anything is logged, so
+    that another one can still take its place. A deviation can be bound to an export that nobody
+    can change any more, so it goes on without them.
+    """
+    if found.export.estimates is None:
+        return None, f"The export has no {ESTIMATES_FILE}"
+    players = {player for one in found.records for player in (*one.match.team_a, *one.match.team_b)}
+    try:
+        return parse_estimates(found.export.estimates, players), None
+    except EstimatesError as error:
+        if is_deviation:
+            return None, error.problem
+        raise
 
 
 def _read_kept(store: Records, cycle: int, leave_out: int | None = None) -> _Kept:
@@ -813,11 +845,28 @@ def _check_no_other_export(
         read = run.kind in ("submitters", "locked") and not run.is_deviation_look
         if read and run.commit == locked and not run.is_of(export):
             gone = store.deleted(run.data_version)
+            differ = _beside_the_matches(run, export)
+            other = (
+                f"The other export has the data version {run.data_version}"
+                if differ is None
+                else f"The other export has the same matches. {differ}"
+            )
             raise ScoreError(
                 f"run {number} of the locked code read another export, and cycle {names.cycle} "
-                f"{why}. The other export has the data version {run.data_version}"
-                f"{'' if gone is None else f'. But {gone}'}"
+                f"{why}. {other}{'' if gone is None else f'. But {gone}'}"
             )
+
+
+def _beside_the_matches(run: RunRecord, export: Export) -> str | None:
+    """What differs between two exports with the same matches, or None when the matches do."""
+    if run.matches_sha256 != export.matches_sha256:
+        return None
+    pairs = {
+        "counts": (run.counts_sha256, export.counts_sha256),
+        "estimates": (run.estimates_sha256, export.estimates_sha256),
+    }
+    differ = [name for name, (theirs, ours) in pairs.items() if theirs != ours]
+    return f"The {' and the '.join(differ)} differ"
 
 
 def _failed_attempt(
@@ -908,18 +957,19 @@ def _other_export(
     """What to say when a deviation reads another export than the cycle's result or first run."""
     export = found.export
     result, first = remote.scored.get(names.cycle), first_run(log)
+    differ = None
     if result is not None and result.record.matches_sha256 != export.matches_sha256:
         other, version = "result", result.record.data_version
     elif first is not None and not first[1].is_of(export):
         other, version = "first run", first[1].data_version
+        differ = _beside_the_matches(first[1], export)
     else:
         return None
     text = (
         f"The export is another one than that of the cycle's {other}: its data version is "
         f"{export.data_version}, and that one's is {version}"
     )
-    same_matches = version == export.data_version
-    return f"{text}. The counts differ" if same_matches else text
+    return text if differ is None else f"{text}. {differ}"
 
 
 def _check_outside_texts(run: _Run) -> None:
@@ -982,6 +1032,7 @@ def _record(
         data_version=export.data_version,
         matches_sha256=export.matches_sha256,
         counts_sha256=export.counts_sha256 or "",
+        estimates_sha256=export.estimates_sha256,
         submitter_check=None,
         resamples=None,
     )
@@ -1034,6 +1085,8 @@ def _list_submitters(run: _Run) -> SubmittersListed:
         path=folder / SUBMITTERS_FILE,
         missing_notes=run.missing_notes,
         to_monitor=_to_monitor(run),
+        no_estimates=run.no_estimates,
+        is_deviation=run.is_deviation,
     )
 
 
@@ -1168,6 +1221,7 @@ def _compute(
         locked_version=lock.locked_release.version,
         runs_instead=release if release_lock(run.base.engine) != lock.locked_release else None,
     )
+    gap = GapComparison(why_none="no_result")
     with recorded_sets() as sets:
         table = information = comparison = None
         sections: tuple[Section, ...] = ()
@@ -1178,6 +1232,7 @@ def _compute(
             comparison = None if plan.candidate is None else compare_candidate(data, resamples)
             sections = build_sections(data)
             information = build_information(data, table, resamples)
+            gap = _compare_gap(run, data)
             checks = build_play_checks(data, run.counts)
     if data.no_result is not None:
         # The report shows only its counts of chains, so no set of matches is named.
@@ -1207,7 +1262,7 @@ def _compute(
         deviations=run.deviations,
         run_date=run.started_at.date(),
         previous_corrected=run.locks.previous_corrected,
-        compared=_compare_reports(run, sets),
+        compared=_compare_reports(run, sets, gap.sets),
         failed_attempt=run.failed_attempt,
         monitoring=run.monitoring,
         ended_monitoring=run.ended_monitoring,
@@ -1216,8 +1271,40 @@ def _compute(
         like_v1=sets_like("v1", label_changes),
         like_v2=sets_like("v2", label_changes),
         groups=groups,
+        gap=gap,
+        gap_series=None if run.is_deviation else _gap_series(run, gap),
     )
     return result, sets
+
+
+# The comparison with the players' own estimates. It only informs too.
+
+
+def _compare_gap(run: _Run, data: CycleData) -> GapComparison:
+    if run.estimates is None:
+        missing = run.found.export.estimates is None
+        return GapComparison(why_none="no_file" if missing else "unreadable")
+    try:
+        # Apart, because another report of the cycle can lack these shares and no more.
+        with recorded_sets() as sets:
+            found = compare_gap(data, run.estimates)
+        return replace(found, sets=frozenset(sets))
+    except Exception as error:  # noqa: BLE001  (whatever it is, the result is worth more)
+        # Its message can quote a code.
+        kind = type(error).__name__
+        _log.warning("The comparison with the players' own estimates failed: %s", kind)
+        return GapComparison(why_none="failed")
+
+
+def _gap_series(run: _Run, gap: GapComparison) -> GapSeries:
+    """Which official reports in a row reopen the decision, this one included."""
+    results = {cycle: scored.record.rating_gap for cycle, scored in run.remote.scored.items()}
+    return gap_series(results | {run.names.cycle: _gap_word(gap)}, run.ended)
+
+
+def _gap_word(gap: GapComparison) -> RatingGap | None:
+    """The result of the comparison as score.json has it."""
+    return None if gap.reading is None else gap.reading.outcome.value
 
 
 # The running totals by longest break. They only inform, so no error in them ends a locked run.
@@ -1306,10 +1393,12 @@ def _log_no_totals(error: Exception) -> None:
     _log.warning("The totals by longest break failed: %s", type(error).__name__)
 
 
-def _compare_reports(run: _Run, sets: MatchSets) -> Compared:
+def _compare_reports(run: _Run, sets: MatchSets, gap_sets: MatchSets) -> Compared:
     """Compare with every other report of the cycle. One of another machine cannot be."""
     names, refs = run.names, run.remote.refs
-    found = compare_with_earlier(run.store, names.cycle, run.log, sets, f"{_REPORT}/{REPORT_FILE}")
+    found = compare_with_earlier(
+        run.store, names.cycle, run.log, sets, f"{_REPORT}/{REPORT_FILE}", gap_sets
+    )
     elsewhere = any(
         not _is_own_deviation(run, number, files)
         for number, files in published_deviations(run.top, refs, run.remote.main_files, names)
@@ -1403,7 +1492,9 @@ def _make_files(
     run: _Run, number: int, result: CycleResult, sets: MatchSets
 ) -> tuple[dict[str, str], dict[str, bytes]]:
     """The public files of the run and its private ones, by name. Nothing is written yet."""
-    private = _private_files(result) | {SETS_FILE: sets_file(sets, result.compared)}
+    private = _private_files(result) | {
+        SETS_FILE: sets_file(sets, result.compared, result.gap.sets)
+    }
     if _adds_to_totals(run, result.data):
         result, breaks = _keep_breaks(run, number, result)
         private |= breaks
@@ -1513,6 +1604,7 @@ def _score_locked(
         files={name: _sha256(text.encode()) for name, text in texts.items()},
         numbers_withheld=_numbers_withheld(result),
         nearly_all_even=result.data.no_result == "nearly_all_even",
+        rating_gap=_gap_word(result.gap),
     )
     data = score_record_bytes(record)
     with tempfile.TemporaryDirectory() as folder:
@@ -1922,6 +2014,16 @@ def _note_command(subject: NoteSubject, repo: Path, records: Path, cycle: int) -
 def _say_listed(listed: SubmittersListed, repo: Path, records: Path) -> Iterator[str]:
     yield f"The matches per submitter of cycle {listed.cycle} are in {listed.path}"
     yield "No result was computed."
+    if listed.no_estimates is not None:
+        yield (
+            f"{listed.no_estimates}. So the report will have no comparison with the players' own "
+            "estimates (METHOD.md, section 11)."
+        )
+        if not listed.is_deviation:
+            yield (
+                "This run fixed the export of the cycle, so the file cannot be added to it any "
+                "more. open-eval validate says before that whether it is there."
+            )
     if listed.to_monitor:
         yield (
             "Counts of the cycle that are not monitored yet: "

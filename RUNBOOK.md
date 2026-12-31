@@ -122,7 +122,7 @@ Every Monday, before 10:00 UTC. Start early, so that there is time to try again.
    uv run open-eval validate --data DATA
    ```
 
-   It stops at the first bad row. Correct nothing by hand: the export has to be mended in the backend and made again. **Delete an export that `count`, `lock` or `score` did not use**, because it was refused, replaced or too late for the session, from `incoming` and at once. No record names it, so no command will ever tell you to. Keep the printed `data_version` in mind, because deletions go by it.
+   It prints `estimates: no estimates.csv` for every weekly export. That is right, so add no such file. It stops at the first bad row. Correct nothing by hand: the export has to be mended in the backend and made again. **Delete an export that `count`, `lock` or `score` did not use**, because it was refused, replaced or too late for the session, from `incoming` and at once. No record names it, so no command will ever tell you to. Keep the printed `data_version` in mind, because deletions go by it.
 
 4. Count:
 
@@ -222,7 +222,7 @@ date -d "2027-03-12 + 32 days" +%F
 
 Before that day, record every reason and finding that is missing, and run `monitor` once more. "Scoring a cycle" has each step below in full.
 
-1. **Export at 12:00 UTC** on export day, with `window_counts.json`, into a new folder `DATA`, and check it with `validate`. An earlier export is refused. A later one is a reported deviation, and needs its reason:
+1. **Export at 12:00 UTC** on export day, with `window_counts.json` and `estimates.csv`, into a new folder `DATA`, and check it with `validate`. When it prints `estimates: no estimates.csv`, add the file now: the first `score` command fixes the export, and without the file the report has no comparison with the players' own estimates. An earlier export is refused. A later one is a reported deviation, and needs its reason:
 
    ```sh
    uv run open-eval note --records RECORDS --repo . --cycle 1 --about late-export --text "The export job started late."

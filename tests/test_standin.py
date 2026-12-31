@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import os
 import random
+import statistics
 import subprocess
 from collections import Counter, defaultdict
 from datetime import date
@@ -26,11 +27,13 @@ from open_evaluation.eligibility import (
     SIDE_OUT_SINGLES,
     group_of,
 )
+from open_evaluation.estimates import ESTIMATES_FILE, parse_estimates
 from open_evaluation.paths import PrivatePathError
 from open_evaluation.standin import (
     TOURNAMENT_DATES,
     _Season,
     generate,
+    generate_estimates,
     rally_game,
     side_out_game,
     write_stand_in,
@@ -283,3 +286,45 @@ def test_a_folder_inside_a_checkout_is_refused(repo: Path) -> None:
     with pytest.raises(PrivatePathError):
         write_stand_in(repo / "stand-in", 1)
     assert not (repo / "stand-in").exists()
+
+
+# The players' own estimates
+
+
+def test_a_share_of_the_players_gives_an_estimate(records: list[MatchRecord]) -> None:
+    estimates = generate_estimates(1)
+    players = {player for record in records for player in players_of(record.match)}
+    assert estimates.keys() < players
+    assert 0.5 < len(estimates) / len(players) < 0.7
+    assert all(2 <= one <= 8 for one in estimates.values())
+    assert estimates == generate_estimates(1) != generate_estimates(2)
+
+
+def test_the_estimates_follow_the_skill_at_the_start() -> None:
+    season = _Season(1)
+    season.play_all()
+    estimates = generate_estimates(1)
+    first = [season.first_skill[code] for code in estimates]
+    assert first != [season.skill[code] for code in estimates]
+    assert 0.5 < statistics.correlation(first, list(estimates.values())) < 0.9
+
+
+def test_the_estimates_change_no_match(tmp_path: Path) -> None:
+    write_stand_in(tmp_path / "plain", 1, every_group=True)
+    write_stand_in(tmp_path / "more", 1, every_group=True, estimates=True)
+    plain, more = (tmp_path / name / MATCHES_FILE for name in ("plain", "more"))
+    assert plain.read_bytes() == more.read_bytes()
+    assert not plain.with_name(ESTIMATES_FILE).exists()
+    data = more.with_name(ESTIMATES_FILE).read_bytes()
+    assert parse_estimates(data, generate_estimates(1)) == generate_estimates(1)
+    assert validate(tmp_path / "more").estimates == len(generate_estimates(1))
+
+
+def test_the_command_writes_estimates_when_it_is_asked(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    args = ["stand-in", "--seed", "1", "--out"]
+    assert main([*args, str(tmp_path / "plain")]) == 0
+    assert "estimates" not in capsys.readouterr().out
+    assert main([*args, str(tmp_path / "more"), "--estimates"]) == 0
+    assert f"estimates: {len(generate_estimates(1))}" in capsys.readouterr().out.splitlines()

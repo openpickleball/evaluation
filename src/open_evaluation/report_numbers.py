@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """How a report shows numbers and match types, and what it says where it has no number."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 
 from .information import MIN_MATCHES, Measure
 from .intervals import LEAST_SHOWN_DATES, Interval
@@ -81,6 +81,14 @@ def measure(found: Measure, *, signed: bool = False) -> str:
 def count(many: int, one: str, more: str | None = None) -> str:
     """A number with its noun, for example "1 match" and "2 matches"."""
     return f"{many} {one if many == 1 else more or f'{one}s'}"
+
+
+def named_cycles(cycles: Sequence[int]) -> str:
+    """For example "cycle 1" and "cycles 1, 2 and 3"."""
+    if len(cycles) == 1:
+        return f"cycle {cycles[0]}"
+    *most, last = map(str, cycles)
+    return f"cycles {', '.join(most)} and {last}"
 
 
 def metric_table(rows: Iterable[Row], metric: str) -> str:

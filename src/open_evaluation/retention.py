@@ -39,6 +39,7 @@ from .records import (
     RecordsError,
     Rule,
     counts_file,
+    estimates_file,
     is_there,
     open_records,
 )
@@ -112,7 +113,7 @@ class _Named:
     cycles are those that use it, each with the last day on which a run of it read the
     export. A count uses it only until the next one, unless why gives the reason for which
     a cycle needs the export of a count for longer. moments are the times of all that read
-    it, and counts_files the chain counts that the runs name.
+    it, and run_files the chain counts and the estimates that the runs name.
     """
 
     hashes: set[str] = field(default_factory=set)
@@ -123,7 +124,7 @@ class _Named:
     waiting: list[CountRun] = field(default_factory=list)
     unfinished: list[int] = field(default_factory=list)
     folders: set[Path] = field(default_factory=set)
-    counts_files: set[str] = field(default_factory=set)
+    run_files: set[str] = field(default_factory=set)
 
     def use(self, cycle: int, run_day: date | None = None) -> None:
         days = [day for day in (self.cycles.get(cycle), run_day) if day is not None]
@@ -539,7 +540,9 @@ def _read_named(store: Records, origin: _Origin) -> dict[str, _Named]:
         for number, run in runs.items():
             one = of(run.data_version, run.matches_sha256, run.started_at)
             one.folders.add(store.run_folder(cycle, number))
-            one.counts_files.add(counts_file(run.counts_sha256))
+            one.run_files.add(counts_file(run.counts_sha256))
+            if run.estimates_sha256 is not None:
+                one.run_files.add(estimates_file(run.estimates_sha256))
             one.use(cycle, _day(run.started_at))
         # The report of the next cycle whose lock counts compares this window with one of them.
         following = next(one for one in count_from(cycle + 1) if one not in origin.late)
@@ -654,9 +657,10 @@ def _rule_that_is_due(
         return Kept(version, "the last count read it")
     if one.waiting:
         return Kept(version, _not_monitored(one.waiting[0]), waits=True)
-    counts = [path.name for path in store.counts_of(version) if path.name not in one.counts_files]
-    if counts:
-        return Kept(version, f"no score run names its {counts[0]}, so a run may be missing here")
+    beside = [path.name for path in store.beside_matches(version)]
+    unnamed = [name for name in beside if name not in one.run_files]
+    if unnamed:
+        return Kept(version, f"no score run names its {unnamed[0]}, so a run may be missing here")
     if not one.hashes and not one.cycles and not _counted_since(store, version, newest):
         return Kept(version, "no record names it, and no count came after it")
     return "after-report" if one.cycles else "next-count"

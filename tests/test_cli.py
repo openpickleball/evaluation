@@ -43,7 +43,7 @@ OPTIONS = {
         "--deviation",
     },
     "simulate": {"--out", "--seed", "--replicates", "--jobs", "--compare", "--hashes"},
-    "stand-in": {"--out", "--seed", "--every-group"},
+    "stand-in": {"--out", "--seed", "--every-group", "--estimates"},
     "study": {"--name", "--out", "--jobs", "--compare"},
     "validate": {"--data"},
 }

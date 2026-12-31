@@ -9,7 +9,7 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import NoReturn
+from typing import Literal, NoReturn, get_args
 
 from . import OpenEvalError
 from .criteria import GAIN_BAR, NON_INFERIORITY_BAR, Criterion, CriterionName, Outcome
@@ -36,6 +36,17 @@ _RULES: tuple[tuple[CriterionName, ...], ...] = (
     ("non_inferiority", "stated_reason"),
     ("gain", "non_inferiority", "change_caps"),
 )
+
+
+# What the comparison with the players' own estimates found (section 11): the words of
+# rating_gap.Outcome, which is an enum that typed_json does not read.
+RatingGap = Literal[
+    "not enough data",
+    "the calculations disagree",
+    "above the range",
+    "below the range",
+    "no large miss found",
+]
 
 
 class ScoreRecordError(OpenEvalError):
@@ -77,7 +88,10 @@ class ScoreRecord:
     section 7), so nobody can follow them from here. The candidate then gets counts only, or the
     matches are on too few dates to show an interval. nearly_all_even says that the locked release
     called all but 1 to 19 of the scored matches even, so that the report has counts and no result
-    (section 3). The file has each of these two only when it is true.
+    (section 3). The file has each of these two only when it is true. rating_gap is the result of
+    the comparison with the players' own estimates (section 11), by which later reports tell
+    whether two in a row reopen the decision. The file has it only when the report has the
+    comparison.
     """
 
     format: int
@@ -95,6 +109,7 @@ class ScoreRecord:
     files: dict[str, str]
     numbers_withheld: bool = field(default=False, metadata=LEFT_OUT)
     nearly_all_even: bool = field(default=False, metadata=LEFT_OUT)
+    rating_gap: RatingGap | None = field(default=None, metadata=LEFT_OUT)
 
 
 def scored_criteria(
@@ -181,6 +196,7 @@ def check(record: ScoreRecord) -> None:
         if same_release(record.ship, record.locked_release):
             _refuse("ship must be another release than locked_release")
     _check_nearly_all_even(record)
+    _check_rating_gap(record)
     _check_files(record)
 
 
@@ -208,6 +224,18 @@ def _check_nearly_all_even(record: ScoreRecord) -> None:
         _refuse(f"nearly_all_even must be false with fewer than {MIN_MATCHES} scored_matches")
     if record.criteria:
         _refuse("nearly_all_even is true, so there can be no criteria")
+
+
+def _check_rating_gap(record: ScoreRecord) -> None:
+    """A cycle without a result has no comparison. encode does not check the word itself."""
+    if record.rating_gap is None:
+        return
+    if record.rating_gap not in get_args(RatingGap):
+        _refuse(f"rating_gap must be one of {', '.join(get_args(RatingGap))}")
+    if record.scored_matches < MIN_MATCHES:
+        _refuse(f"rating_gap must be left out with fewer than {MIN_MATCHES} scored_matches")
+    if record.nearly_all_even:
+        _refuse("rating_gap must be left out, because nearly_all_even is true")
 
 
 def _check_files(record: ScoreRecord) -> None:

@@ -16,6 +16,7 @@ import stand_in_cycle
 from conftest import git
 from lock_repo import FIRST_LOCK, ROOT, Place, at
 from open_evaluation import cli
+from open_evaluation.gap_comparison_report import TITLE
 from open_evaluation.terms import read_pdf
 from score_repo import FEW, ScorePlace
 from stand_in_cycle import MARK, DemonstrationError, demonstrate, main, open_eval_at
@@ -128,6 +129,25 @@ def test_the_report_has_the_four_groups(shown: Demonstration) -> None:
     assert {row["group"] for row in rows} == {"side-out singles", "rally doubles"}
     words = "".join(read_pdf(shown.pdf.read_bytes())[0].split())
     assert "Thiscyclehasnoresultforrallysingles" in words
+
+
+def test_the_report_compares_the_made_up_estimates(shown: Demonstration) -> None:
+    text = part(shown.pdf.with_name("report.md").read_text(), "For information only")
+    _, found, text = text.partition(f"### {TITLE}\n")
+    assert found and "**Result: not enough data.**" in text
+    words = "".join(read_pdf(shown.pdf.read_bytes())[0].split())
+    assert "Result:notenoughdata." in words
+
+
+def test_only_the_scoring_export_has_estimates(shown: Demonstration) -> None:
+    """The backend writes none with a weekly export."""
+    exports = shown.place.store.exports()
+    named = {version for version, names in exports.items() if any("estimates" in n for n in names)}
+    assert named == {run.data_version for run in shown.place.runs().values()}
+    assert len(exports) > 10
+    lines = shown.output.splitlines()
+    given = [line for line in lines if line.startswith("estimates: ")]
+    assert len(given) == 3 and not any("no estimates.csv" in line for line in given)
 
 
 def test_the_report_and_its_pdf_are_committed(shown: Demonstration) -> None:

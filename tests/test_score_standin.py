@@ -13,16 +13,16 @@ from open_evaluation.eligibility import eligible
 from open_evaluation.export_day import export_time
 from open_evaluation.score_sources import ScoreError
 from open_evaluation.standin import generate
+from open_evaluation.window import Stop
 from score_repo import FEW, SCORE_TAG, ScorePlace
 from test_release import RELEASE
 from test_two_cycles import FIRST, count_weekly, export
 
 
-def test_a_cycle_of_the_stand_in_from_its_lock_to_its_result(
-    lock_template: Place, tmp_path: Path
-) -> None:
-    copy_place(lock_template, tmp_path)
-    place, records = ScorePlace(tmp_path), generate(1)
+def to_its_score(template: Place, folder: Path) -> tuple[ScorePlace, Stop, dict[str, object]]:
+    """Cycle 1 of the stand-in on its export day: the place, its stop and how to score it."""
+    copy_place(template, folder)
+    place, records = ScorePlace(folder), generate(1)
     export(place, records, FIRST)
     place.lock(1, FakeClock(at(FIRST)))
     place.merge_lock(1)
@@ -36,8 +36,14 @@ def test_a_cycle_of_the_stand_in_from_its_lock_to_its_result(
     rows = [dict(zip(text[0].split(","), line.split(","), strict=True)) for line in text[1:]]
     place.write_export(rows, window=(FIRST + timedelta(days=1), stop.played_on), exported_at=due)
     place.to_tag()
-    options = {"clock": FakeClock(due + timedelta(hours=1)), "resamples": FEW}
+    return place, stop, {"clock": FakeClock(due + timedelta(hours=1)), "resamples": FEW}
 
+
+def test_a_cycle_of_the_stand_in_from_its_lock_to_its_result(
+    lock_template: Place, tmp_path: Path
+) -> None:
+    place, stop, options = to_its_score(lock_template, tmp_path)
+    records = generate(1)
     scored = place.score(**options)
     window = [
         match

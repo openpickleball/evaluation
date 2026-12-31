@@ -19,6 +19,7 @@ from .dataset import (
     parse_schedule_cells,
 )
 from .deviations import PreviousWindow
+from .estimates import ESTIMATES_FILE
 from .lock_correction import read_lock
 from .lock_record import LockRecord
 from .play_checks import SUBMITTERS_FILE
@@ -31,6 +32,8 @@ from .records import (
     MissingExportError,
     Records,
     counts_file,
+    estimates_file,
+    is_estimates_file,
 )
 from .run_record import (
     RunRecord,
@@ -44,6 +47,7 @@ from .score_record import ScoreRecord
 from .score_sources import CycleLocks, OlderWindow, ScoreError, previous_cycle
 from .typed_json import decode
 from .window_counts import (
+    COUNTS_FILE,
     UnreadableCountsError,
     WindowCounts,
     WindowCountsError,
@@ -172,10 +176,15 @@ def check_same_export(store: Records, runs: Mapping[int, RunRecord], export: Exp
         if (gone := store.deleted(first.data_version)) is not None:
             raise ScoreError(f"{told}. But {gone}")
         kept = store.root / "exports" / first.data_version
-        raise ScoreError(
-            f"{told}. Copy its files from {kept} into an empty data folder: matches.csv, and "
-            f"window_counts-{first.counts_sha256[:12]}.json as window_counts.json"
-        )
+        counts = f"{counts_file(first.counts_sha256)} as {COUNTS_FILE}"
+        if first.estimates_sha256 is not None:
+            estimates = f"{estimates_file(first.estimates_sha256)} as {ESTIMATES_FILE}"
+            files = f"{MATCHES_FILE}, {counts}, and {estimates}"
+        else:
+            files = f"{MATCHES_FILE}, and {counts}"
+            if export.estimates is not None:
+                files += f". That export had no {ESTIMATES_FILE}, so leave that file out"
+        raise ScoreError(f"{told}. Copy its files from {kept} into an empty data folder: {files}")
 
 
 def check_looked(store: Records, cycle: int, runs: Mapping[int, RunRecord], export: Export) -> None:
@@ -348,10 +357,15 @@ def _made_and_deleted(store: Records, read: _Read) -> tuple[datetime, datetime]:
         return _NO_TIME, read.by
     start = datetime.combine(min(one.first_day for one in records), time.min, UTC)
     # Exports with the same rows share a folder, and a record has the day of the first of them.
-    # So this one can be of a later day, unless the record has no other file of counts.
-    folder = f"exports/{run.data_version}"
-    alone = {f"{folder}/{MATCHES_FILE}", f"{folder}/{counts_file(run.counts_sha256)}"}
-    if any({name for name in one.files if name.startswith(folder)} != alone for one in records):
+    # So this one can be of a later day, unless the record has no other file of counts. The counts
+    # say when an export was made, so files of estimates beside them do not matter.
+    folder = f"exports/{run.data_version}/"
+    alone = {MATCHES_FILE, counts_file(run.counts_sha256)}
+    named = (
+        {name.removeprefix(folder) for name in one.files if name.startswith(folder)}
+        for one in records
+    )
+    if any({one for one in names if not is_estimates_file(one)} != alone for names in named):
         return start, read.by
     return start, min(start + timedelta(days=1, microseconds=-1), read.by)
 
@@ -364,14 +378,14 @@ def known_codes(store: Records, cycle: int) -> frozenset[str]:
     deleted, and then its history and the form of a code have to do. A score asks for more.
     """
     lock = read_lock(store, cycle)
-    named = {(lock.data_version, lock.matches_sha256, None)}
+    named = {(lock.data_version, lock.matches_sha256, None, None)}
     for count in read_runs(store, cycle):
-        named.add((count.data_version, count.matches_sha256, None))
+        named.add((count.data_version, count.matches_sha256, None, None))
     # Also of the cycles before the last one: after a cycle that ended without a report, the
     # next report compares with their exports.
     for one in range(1, cycle + 1):
         for run in read_run_records(store, one).values():
-            named.add((run.data_version, run.matches_sha256, run.counts_sha256))
+            named.add(_hashes(run))
     deleted = store.deleted_history(cycle, lock.data_version)
     codes = _history_codes(() if deleted is not None else _locked_history(store, lock))
     for hashes in named:
@@ -449,9 +463,12 @@ def _kept_codes(store: Records, run: RunRecord) -> frozenset[str]:
         return _codes_of(run.kept_export(store))
     except DeletedExportError:
         # A deletion that stopped halfway can have left the matches, which go last.
-        return _codes_of_file(
-            store.kept_files(run.data_version, run.matches_sha256, run.counts_sha256)
-        )
+        return _codes_of_file(store.kept_files(*_hashes(run)))
+
+
+def _hashes(run: RunRecord) -> tuple[str, str, str, str | None]:
+    """What names the files of the export that a run read, as Records.kept_files takes it."""
+    return run.data_version, run.matches_sha256, run.counts_sha256, run.estimates_sha256
 
 
 def history_changes(

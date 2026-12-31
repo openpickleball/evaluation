@@ -150,6 +150,7 @@ def test_validate_prints_the_counts_of_both_files(
         "corrected chains: 4",
         "disputed chains: 4",
         "overdue matches: 0",
+        "estimates: no estimates.csv",
         f"data_version: {EXPORT.data_version}",
     ]
 

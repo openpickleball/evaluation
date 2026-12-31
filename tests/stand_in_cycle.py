@@ -13,6 +13,7 @@ import argparse
 import os
 import subprocess
 import sys
+from collections.abc import Iterable
 from contextlib import chdir
 from datetime import date, datetime, timedelta
 from functools import partial
@@ -23,7 +24,8 @@ from conftest import git
 from lock_repo import ROOT, FakeClock, Place, at, build_template
 from open_evaluation import OpenEvalError, cli, count, lock, score
 from open_evaluation.count import read_runs
-from open_evaluation.dataset import MATCHES_FILE, parse_matches
+from open_evaluation.dataset import MATCHES_FILE, MatchRecord, parse_matches
+from open_evaluation.estimates import ESTIMATES_FILE, estimates_csv, parse_estimates
 from open_evaluation.export_day import export_time
 from open_evaluation.intervals import RESAMPLES
 from open_evaluation.output import complain, say
@@ -123,12 +125,17 @@ def demonstrate(out: Path, resamples: int = RESAMPLES) -> Path:
         return folder / _run_cycle(resamples)
 
 
+def _players(records: Iterable[MatchRecord]) -> set[str]:
+    return {player for one in records for player in (*one.match.team_a, *one.match.team_b)}
+
+
 def _run_cycle(resamples: int) -> Path:
     """The steps, in the current folder."""
     step("Invent the matches, and check them")
-    open_eval("stand-in", "--out", "stand-in", "--seed", "1", "--every-group")
+    open_eval("stand-in", "--out", "stand-in", "--seed", "1", "--every-group", "--estimates")
     open_eval("validate", "--data", "stand-in")
     records = parse_matches(Path("stand-in", MATCHES_FILE).read_bytes())
+    estimates = parse_estimates(Path("stand-in", ESTIMATES_FILE).read_bytes(), _players(records))
 
     step("Make a throwaway repository with a folder as its origin, and merge the cycle's plan")
     place = ScorePlace(build_template(Path.cwd()).folder)
@@ -171,6 +178,10 @@ def _run_cycle(resamples: int) -> Path:
         window=(FIRST_LOCK + timedelta(days=1), stop.played_on),
         exported_at=due,
     )
+    # As the backend does: only with a scoring export, and only for the players in it.
+    playing = _players(parse_matches(text.encode()))
+    given = {player: one for player, one in estimates.items() if player in playing}
+    (place.data / ESTIMATES_FILE).write_bytes(estimates_csv(given))
     open_eval("validate", "--data", "data")
     place.to_tag(1)
     scoring = ("score", "--repo", "repo", *data, "--cycle", "1")

@@ -181,7 +181,7 @@ def main_share(usable: Sequence[Usable]) -> Interval | None:
         )
         for row, chance in zip(usable, chances, strict=True)
     ]
-    # No report uses this yet. One that shows the interval must follow intervals.LEAST_SHOWN_DATES.
+    # A report shows the ends only by intervals.LEAST_SHOWN_DATES (GapComparison.shows_ends).
     try:
         found = two_way_interval(usable, [theta + len(usable) * one for one in added])
     except IntervalError:

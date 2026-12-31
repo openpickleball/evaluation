@@ -4,15 +4,17 @@
 import json
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta, timezone
-from typing import Any
+from typing import Any, get_args
 
 import pytest
 
 from open_evaluation.criteria import decide
 from open_evaluation.intervals import Interval
+from open_evaluation.rating_gap import Outcome
 from open_evaluation.release import Release
 from open_evaluation.score_record import (
     Bound,
+    RatingGap,
     ScoredCriterion,
     ScoreRecord,
     ScoreRecordError,
@@ -64,7 +66,10 @@ EVIDENCE = replace(SHIPPED, outcome="evidence", ship=None)
 SUPERSEDED = replace(SHIPPED, outcome="superseded", ship=None)
 
 
-@pytest.mark.parametrize("record", [SHIPPED, NO_CANDIDATE, FAILING, EVIDENCE, SUPERSEDED])
+WITH_GAP = replace(NO_CANDIDATE, rating_gap="above the range")
+
+
+@pytest.mark.parametrize("record", [SHIPPED, NO_CANDIDATE, FAILING, EVIDENCE, SUPERSEDED, WITH_GAP])
 def test_a_record_is_read_back_the_same(record: ScoreRecord) -> None:
     data = score_record_bytes(record)
     assert parse_score_record(data, 2) == record
@@ -202,6 +207,9 @@ def gain(passed: bool | None, low: float) -> ScoredCriterion:
             {"locked_release": replace(LOCKED, parameter_set="see [this](x)")},
             "locked_release.parameter_set",
         ),
+        (WITH_GAP, {"scored_matches": 19, "files": {"report.md": "7" * 64}}, "rating_gap"),
+        (WITH_GAP, {"nearly_all_even": True, "files": {"report.md": "7" * 64}}, "rating_gap"),
+        (WITH_GAP, {"rating_gap": "above"}, "rating_gap"),
         (SHIPPED, {"files": {"report.md": "7" * 63}}, "files"),
         (SHIPPED, {"files": {"report.md": 7}}, "files"),
         (SHIPPED, {"files": {"../report.md": "7" * 64}}, "files"),
@@ -217,6 +225,19 @@ def test_a_record_that_disagrees_with_itself_is_neither_written_nor_read(
         score_record_bytes(broken)
     with pytest.raises(ScoreRecordError, match=message):
         parse_score_record(encode(broken), 2)
+
+
+def test_the_words_for_a_rating_gap_are_those_of_the_rule() -> None:
+    """typed_json reads no enum, so the record has the words themselves."""
+    assert get_args(RatingGap) == tuple(one.value for one in Outcome)
+
+
+def test_a_record_without_the_comparison_does_not_name_it() -> None:
+    assert "rating_gap" not in json.loads(score_record_bytes(SHIPPED))
+    assert json.loads(score_record_bytes(WITH_GAP))["rating_gap"] == "above the range"
+    null = json.loads(score_record_bytes(SHIPPED)) | {"rating_gap": None}
+    with pytest.raises(ScoreRecordError, match="rating_gap must be left out"):
+        parse_score_record(json.dumps(null).encode(), 2)
 
 
 def test_a_record_of_another_cycle_is_refused() -> None:
