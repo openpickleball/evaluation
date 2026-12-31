@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import pickle
 import random
 
 import pytest
@@ -13,6 +14,8 @@ WORLD = study.World("test", clubs=5, step_sd=0.05)
 
 @pytest.mark.parametrize("group", [SIDE_OUT_DOUBLES, SIDE_OUT_SINGLES, RALLY_DOUBLES])
 def test_a_world_has_enough_matches_of_its_group(group):
+    # As a process of the study gets it.
+    group = pickle.loads(pickle.dumps(group))
     ledger = study.play_world(random.Random("other"), WORLD, group, 300)
     assert len(eligible(ledger, study.LOCKED, group=group)) >= 300
     assert all(group.has(match) for match in ledger)
@@ -48,3 +51,9 @@ def test_the_design_is_fixed():
     assert len(study.GRID) == 25
     assert len(study.EDGES) == 8
     assert len(study.tasks(1, study.Sizes(2))) == 2 * (5 + 5 + 9)
+
+
+def test_a_world_without_enough_matches_stops(monkeypatch):
+    monkeypatch.setattr(study, "MOST_WEEKS", 5)
+    with pytest.raises(RuntimeError, match="too few eligible matches"):
+        study.play_world(random.Random("other"), WORLD, SIDE_OUT_DOUBLES, 5000)

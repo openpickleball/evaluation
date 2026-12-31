@@ -56,6 +56,7 @@ FIT_SIZES = (1000, 2500, 5000)
 TEST_SIZES = (400, 1000, 2000, 3500, 5000)
 GATE_HISTORY = 1000
 GATE_SIZES = (400, 1000, 2000, 3500)
+MOST_WEEKS = 500  # far more than any world needs, so that a mistake cannot play forever
 
 type Change = tuple[float, float]
 
@@ -128,7 +129,8 @@ def changed(change: Change) -> Config:
 
 def play_world(rng: random.Random, world: World, group: Group, enough: int) -> list[Match]:
     """Weeks of play until there are enough eligible matches, in order of play."""
-    singles = group is SIDE_OUT_SINGLES
+    # Not `is`: a group that came from another process is an equal copy.
+    singles = group == SIDE_OUT_SINGLES
     side = 1 if singles else 2
     rules = GameFormat(scoring=group.scoring)
     rating_format = RatingFormat.SINGLES if singles else RatingFormat.DOUBLES
@@ -146,6 +148,8 @@ def play_world(rng: random.Random, world: World, group: Group, enough: int) -> l
     played: list[Match] = []
     week = 0
     while len(played) < enough or len(eligible(played, LOCKED, group=group)) < enough:
+        if week >= MOST_WEEKS:
+            raise RuntimeError(f"{world.name} has too few eligible matches of {group.name}")
         # The eligible matches are counted every fifth week, because each count reads them all.
         for _ in range(5):
             for session in range(SESSIONS):
