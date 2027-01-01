@@ -17,6 +17,8 @@ from ..terms import load_hashes
 from . import (
     gap_report,
     gap_study,
+    match_count_report,
+    match_count_study,
     reliability_report,
     reliability_study,
     weight_report,
@@ -78,6 +80,13 @@ def _rating_gap(jobs: int) -> tuple[_Texts, _Draw]:
     return texts, partial(draw_gap_figures, results)
 
 
+def _match_counts(jobs: int) -> tuple[_Texts, _Draw]:
+    study, report = match_count_study, match_count_report
+    results = study.run_match_counts(study.SEED, study.Sizes(), jobs)
+    texts = {report.REPORT_NAME: report.markdown(results), **report.csv_files(results)}
+    return texts, lambda _: []  # its tables say it all
+
+
 # Each study with the names of its text files.
 _STUDIES = {
     NAME: (_self_reported, (REPORT_NAME, *CSV_NAMES)),
@@ -91,6 +100,10 @@ _STUDIES = {
     ),
     weight_study.NAME: (_team_weight, (weight_report.REPORT_NAME, *weight_report.CSV_NAMES)),
     gap_study.NAME: (_rating_gap, (gap_report.REPORT_NAME, *gap_report.CSV_NAMES)),
+    match_count_study.NAME: (
+        _match_counts,
+        (match_count_report.REPORT_NAME, *match_count_report.CSV_NAMES),
+    ),
 }
 
 

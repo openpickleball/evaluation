@@ -134,6 +134,24 @@ There are 20 kinds of league, with 200 leagues each. Each was read at 2,500 and 
 - **Unusual leagues with groups need more matches too.** With three groups by level and a shared habit, changing form, or levels that change over the season, the result was precise enough in only 7 of 600 leagues at 2,500.
 - **The rule finds only large misses.** When the result is only just precise enough, the measured share has to be below about 63% or above about 86% before the rule says anything against 11-4.
 
+## How many matches a retune needs, on simulated leagues
+
+[This study](reports/match-counts-2026-12/match-counts.md) asks how many matches OPEN needs to fit new engine settings, to test them, and to check the engine before ratings become official. **Every number comes from leagues that we made up**, so real play can differ. The seed, the worlds and the bars were public before the run ([plan](docs/plans/2026-12-31-match-count-study.md)). Two of the bars were met by none of the sizes.
+
+| Question | What the study found |
+| --- | --- |
+| Do useless changes pass the test? | Never, in 30 combinations of a change and a world without a true gain, at any size up to 5,000 matches |
+| How large must a test be? | 2,000 new matches found each true gain of 0.0015 or more in Brier score in at least 90% of leagues. 3,500 found all of them, and smaller gains of 0.001 to 0.0015 in 78% to 87% |
+| How many matches does a fit need? | **None of the sizes met the bar.** With 5,000 matches the best setting on past matches still did slightly worse later in 44% to 100% of leagues in four of five worlds. In those worlds no setting gained more than 0.0003, so there was little to find, and the test let none of the picks pass |
+| How many clubs? | **No number met the bar.** The spread of a measured gain fell from 0.0035 with 1 club to 0.0012 with 10 and 0.0010 with 20 |
+| How large must the check before official ratings be? | 3,500 matches for side-out doubles and 2,000 for side-out singles. Both rest on the one world of three in which the engine's bias was small |
+| And for rally doubles? | **None of the sizes was enough.** In two of three worlds the engine predicted rally matches worse than tuned Elo |
+
+- **The size of the test rests on one world.** Only in the world with little noise did any change within the caps gain 0.001 or more.
+- **Past matches alone don't show that a setting is better.** The fits used the first matches of each league, when ratings were still settling, which probably makes them look worse than a later fit would. The study did not test that.
+- **With more noise the engine was overconfident**, by about 2 percentage points of the favourite's share. That is inside the proposed limit of 3, but 3,500 doubles matches could show it in only 7% to 22% of leagues.
+- **The rally result has a likely cause.** The engine's win calibration for rally play was never fitted.
+
 ## Layout
 
 | Path | What it holds |
@@ -151,6 +169,7 @@ There are 20 kinds of league, with 200 leagues each. Each was read at 2,500 and 
 | `reports/win-weight-and-bridges-2026-12/` | A study of `win_weight` and of extra weight for matches between groups on simulated leagues, with CSV and figure files. Its results depend on leagues that we made up |
 | `reports/team-weight-2026-12/` | A study of how often the fit of the team weight is right on simulated leagues, with CSV and figure files. Its results depend on leagues that we made up |
 | `reports/rating-gap-2026-12/` | A study of whether the share of points at a rating gap of one point is measured right on simulated leagues, with CSV and figure files. Its results depend on leagues that we made up |
+| `reports/match-counts-2026-12/` | A study of how many matches a retune, its test and the check before official ratings need on simulated leagues, with a CSV file. Its results depend on leagues that we made up |
 | `preregistration/` | The plan for a pre-registered test on play after 2026-11-24, and its lock record. Withdrawn on 2026-12-05 and never scored; see its README |
 | `src/open_evaluation/`, `tests/` | The code for the next evaluation: the input validation, the privacy and wording checks, the weekly count and the lock of a cycle, the correction of a wrong lock record, the monitoring of the open window, the check of an engine release that changes only a label, the deletion of exports that are due, a cycle's score, report, PDF and ship decision, the scoring core (predictions, metrics, baselines, intervals), the comparison of the players' own estimates with the results, which tests the meaning of a rating gap, the simulations and a synthetic stand-in for the match data. A report on a candidate also has how far its ratings move, its results by match type, club and rating band, and the check of its change caps. The one on `team-weight` also has the results of lopsided teams and the fit of its value again. One candidate is built here: `team-weight`, another weight for the weaker player of a doubles team, on hold since 2026-12-27 so that no plan can use it, with the command that fits it |
 | `cycles/` | The format of a cycle's plan and result, how a cycle is locked, monitored and scored, how its lock record is corrected, and how exports are deleted. Each cycle that locks gets a folder here |
@@ -218,6 +237,12 @@ uv run open-eval study --name team-weight --out ../team-weight --compare reports
 
 ```sh
 uv run open-eval study --name rating-gap --out ../rating-gap --compare reports/rating-gap-2026-12
+```
+
+**The study in `reports/match-counts-2026-12/`**, in the same way:
+
+```sh
+uv run open-eval study --name match-counts --out ../match-counts --compare reports/match-counts-2026-12
 ```
 
 **The tests**, on as many processors as the computer has:
